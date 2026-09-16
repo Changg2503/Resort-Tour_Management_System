@@ -1,0 +1,715 @@
+<mxfile host="app.diagrams.net" modified="2026-09-16T01:12:00.000Z" agent="Antigravity" version="21.0.0" type="device">
+  <diagram id="context-diagram-1" name="Context Diagram - DFD Level 0">
+    <mxGraphModel dx="1800" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ============================================== -->
+        <!-- Title -->
+        <!-- ============================================== -->
+        <mxCell id="title" value="&lt;b&gt;Context Diagram (DFD Level 0)&lt;/b&gt;&lt;br&gt;PhucNguyen Resort &amp; Tour Hub&lt;br&gt;(Integrated Hospitality Management System)&lt;br&gt;&lt;i&gt;SWP391-HOS-02&lt;/i&gt;" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="500" y="20" width="600" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- CENTRAL PROCESS (Circle - DFD Standard) -->
+        <!-- ============================================== -->
+        <mxCell id="system" value="&lt;b&gt;0&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;PhucNguyen&lt;br&gt;Resort &amp; Tour Hub&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;i&gt;Integrated Hospitality&lt;br&gt;Management System&lt;/i&gt;" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=3;fontSize=12;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="600" y="420" width="340" height="280" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- EXTERNAL ENTITIES - ACTORS (Rectangles) -->
+        <!-- ============================================== -->
+
+        <!-- Guest (Top-Left) -->
+        <mxCell id="guest" value="&lt;b&gt;Guest&lt;br&gt;(Customer)&lt;/b&gt;" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;fontSize=13;shadow=1;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="100" y="180" width="160" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- Receptionist (Top-Right) -->
+        <mxCell id="receptionist" value="&lt;b&gt;Receptionist&lt;br&gt;(Front Desk)&lt;/b&gt;" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;fontSize=13;shadow=1;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="1280" y="180" width="160" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- Service Staff (Bottom-Left) -->
+        <mxCell id="staff" value="&lt;b&gt;Service Staff&lt;br&gt;(F&amp;B / Tour Guide)&lt;/b&gt;" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;fontSize=13;shadow=1;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="100" y="750" width="160" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- System Manager / Admin (Bottom-Right) -->
+        <mxCell id="admin" value="&lt;b&gt;System Manager&lt;br&gt;(Admin)&lt;/b&gt;" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;fontSize=13;shadow=1;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="1280" y="750" width="160" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- EXTERNAL ENTITIES - THIRD-PARTY SYSTEMS -->
+        <!-- ============================================== -->
+
+        <!-- Payment Gateway (Top-Center) -->
+        <mxCell id="payment" value="&lt;b&gt;Payment Gateway&lt;br&gt;(Stripe / VNPay)&lt;/b&gt;" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;strokeWidth=2;fontSize=12;shadow=1;rounded=1;dashed=1;dashPattern=8 4;" vertex="1" parent="1">
+          <mxGeometry x="690" y="120" width="170" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Email/SMS Service (Left-Center) -->
+        <mxCell id="email" value="&lt;b&gt;Email / SMS Service&lt;br&gt;(SendGrid / Twilio)&lt;/b&gt;" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;strokeWidth=2;fontSize=12;shadow=1;rounded=1;dashed=1;dashPattern=8 4;" vertex="1" parent="1">
+          <mxGeometry x="80" y="500" width="170" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Weather/Map API (Right-Center) -->
+        <mxCell id="weather" value="&lt;b&gt;Weather / Map API&lt;br&gt;(OpenWeather /&lt;br&gt;Google Maps)&lt;/b&gt;" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;strokeWidth=2;fontSize=12;shadow=1;rounded=1;dashed=1;dashPattern=8 4;" vertex="1" parent="1">
+          <mxGeometry x="1300" y="490" width="170" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- DATA FLOWS: GUEST <-> SYSTEM -->
+        <!-- ============================================== -->
+
+        <!-- Guest -> System (upper arrow) -->
+        <mxCell id="df_guest_to_sys" value="Registration / Login&lt;br&gt;Profile &amp; ID/Passport Info&lt;br&gt;Room Search &amp; Booking&lt;br&gt;Food Orders &amp; Table Reservations&lt;br&gt;Tour Bookings&lt;br&gt;Deposit Payments&lt;br&gt;Reviews &amp; Ratings&lt;br&gt;Data Deletion Request" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;strokeColor=#2D7600;strokeWidth=2;fontSize=10;align=left;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="guest" target="system" parent="1">
+          <mxGeometry x="0.1" y="20" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="400" y="215" />
+              <mxPoint x="400" y="504" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- System -> Guest (lower arrow) -->
+        <mxCell id="df_sys_to_guest" value="Booking Confirmations&lt;br&gt;Room Availability Results&lt;br&gt;Menu &amp; Tour Catalogs&lt;br&gt;Consolidated Invoice&lt;br&gt;QR Code Tickets&lt;br&gt;Order Status Notifications&lt;br&gt;Data Deletion Confirmation" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;strokeColor=#2D7600;strokeWidth=2;fontSize=10;align=left;verticalAlign=top;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="system" target="guest" parent="1">
+          <mxGeometry x="-0.1" y="-20" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="370" y="560" />
+              <mxPoint x="370" y="320" />
+              <mxPoint x="180" y="320" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- DATA FLOWS: RECEPTIONIST <-> SYSTEM -->
+        <!-- ============================================== -->
+
+        <!-- Receptionist -> System -->
+        <mxCell id="df_recep_to_sys" value="Check-In / Check-Out Requests&lt;br&gt;Room Allocation&lt;br&gt;Room Status Updates&lt;br&gt;Final Payment Processing" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;strokeColor=#0000CC;strokeWidth=2;fontSize=10;align=right;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="receptionist" target="system" parent="1">
+          <mxGeometry x="0.1" y="-20" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="1140" y="215" />
+              <mxPoint x="1140" y="504" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- System -> Receptionist -->
+        <mxCell id="df_sys_to_recep" value="Daily Arrivals / Departures Dashboard&lt;br&gt;Consolidated Invoice (Auto-generated)&lt;br&gt;Payment Confirmation&lt;br&gt;Room Status Board" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;strokeColor=#0000CC;strokeWidth=2;fontSize=10;align=right;verticalAlign=top;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="system" target="receptionist" parent="1">
+          <mxGeometry x="-0.1" y="20" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="1170" y="560" />
+              <mxPoint x="1170" y="320" />
+              <mxPoint x="1360" y="320" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- DATA FLOWS: SERVICE STAFF <-> SYSTEM -->
+        <!-- ============================================== -->
+
+        <!-- Service Staff -> System -->
+        <mxCell id="df_staff_to_sys" value="Food Order Status Updates&lt;br&gt;(Pending → Cooking → Delivered)&lt;br&gt;Charge-to-Room Requests&lt;br&gt;Tour Attendee Check-in" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;strokeColor=#CC6600;strokeWidth=2;fontSize=10;align=left;verticalAlign=top;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="staff" target="system" parent="1">
+          <mxGeometry x="0.1" y="-20" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="420" y="785" />
+              <mxPoint x="420" y="630" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- System -> Service Staff -->
+        <mxCell id="df_sys_to_staff" value="Incoming Food Orders (KOT)&lt;br&gt;Tour Manifest / Attendee List&lt;br&gt;Kitchen Dashboard Data" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#CC6600;strokeWidth=2;fontSize=10;align=left;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="system" target="staff" parent="1">
+          <mxGeometry x="-0.1" y="20" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="380" y="650" />
+              <mxPoint x="380" y="700" />
+              <mxPoint x="180" y="700" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- DATA FLOWS: ADMIN <-> SYSTEM -->
+        <!-- ============================================== -->
+
+        <!-- Admin -> System -->
+        <mxCell id="df_admin_to_sys" value="Master Data CRUD&lt;br&gt;(Rooms, Menus, Tours, Staff)&lt;br&gt;Review Moderation Actions&lt;br&gt;Report Export Requests" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;strokeColor=#990099;strokeWidth=2;fontSize=10;align=right;verticalAlign=top;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="admin" target="system" parent="1">
+          <mxGeometry x="0.1" y="20" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="1120" y="785" />
+              <mxPoint x="1120" y="630" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- System -> Admin -->
+        <mxCell id="df_sys_to_admin" value="Room Occupancy Dashboard&lt;br&gt;Revenue Dashboard&lt;br&gt;(Rooms / F&amp;B / Tours)&lt;br&gt;Financial Reports (Excel/PDF)&lt;br&gt;Guest Reviews List" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#990099;strokeWidth=2;fontSize=10;align=right;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="system" target="admin" parent="1">
+          <mxGeometry x="-0.1" y="-20" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="1160" y="650" />
+              <mxPoint x="1160" y="700" />
+              <mxPoint x="1360" y="700" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- DATA FLOWS: PAYMENT GATEWAY <-> SYSTEM -->
+        <!-- ============================================== -->
+
+        <!-- System -> Payment Gateway -->
+        <mxCell id="df_sys_to_pay" value="Payment Requests&lt;br&gt;(Deposits, Final Checkout,&lt;br&gt;Refund Requests)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.35;entryY=1;entryDx=0;entryDy=0;strokeColor=#B85450;strokeWidth=2;fontSize=10;align=right;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="system" target="payment" parent="1">
+          <mxGeometry x="-0.2" y="-10" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="720" y="380" />
+              <mxPoint x="720" y="250" />
+              <mxPoint x="750" y="250" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Payment Gateway -> System -->
+        <mxCell id="df_pay_to_sys" value="Payment Confirmation&lt;br&gt;Transaction Status&lt;br&gt;Refund Status" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=0.65;exitY=1;exitDx=0;exitDy=0;entryX=0.55;entryY=0;entryDx=0;entryDy=0;strokeColor=#B85450;strokeWidth=2;fontSize=10;align=left;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="payment" target="system" parent="1">
+          <mxGeometry x="0.2" y="10" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="801" y="250" />
+              <mxPoint x="801" y="380" />
+              <mxPoint x="787" y="380" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- DATA FLOWS: EMAIL/SMS SERVICE <-> SYSTEM -->
+        <!-- ============================================== -->
+
+        <!-- System -> Email/SMS -->
+        <mxCell id="df_sys_to_email" value="Notification Requests&lt;br&gt;(Booking Confirmations,&lt;br&gt;QR Tickets, Digital Invoices)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=0;exitY=0.45;exitDx=0;exitDy=0;entryX=1;entryY=0.35;entryDx=0;entryDy=0;strokeColor=#B85450;strokeWidth=2;fontSize=10;align=right;verticalAlign=top;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="system" target="email" parent="1">
+          <mxGeometry x="-0.1" y="-10" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="520" y="546" />
+              <mxPoint x="520" y="521" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Email/SMS -> System -->
+        <mxCell id="df_email_to_sys" value="Delivery Status&lt;br&gt;(Sent / Failed)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=1;exitY=0.65;exitDx=0;exitDy=0;entryX=0;entryY=0.55;entryDx=0;entryDy=0;strokeColor=#B85450;strokeWidth=2;fontSize=10;align=right;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="email" target="system" parent="1">
+          <mxGeometry x="0.1" y="10" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="500" y="539" />
+              <mxPoint x="500" y="574" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- DATA FLOWS: WEATHER/MAP API <-> SYSTEM -->
+        <!-- ============================================== -->
+
+        <!-- System -> Weather/Map API -->
+        <mxCell id="df_sys_to_weather" value="Weather Forecast Requests&lt;br&gt;Map / Location Queries" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=1;exitY=0.45;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;strokeColor=#B85450;strokeWidth=2;fontSize=10;align=left;verticalAlign=top;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="system" target="weather" parent="1">
+          <mxGeometry x="-0.1" y="-10" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="1050" y="546" />
+              <mxPoint x="1050" y="515" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Weather/Map API -> System -->
+        <mxCell id="df_weather_to_sys" value="Weather Data&lt;br&gt;Map / Geolocation Data" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;exitX=0;exitY=0.65;exitDx=0;exitDy=0;entryX=1;entryY=0.55;entryDx=0;entryDy=0;strokeColor=#B85450;strokeWidth=2;fontSize=10;align=left;verticalAlign=bottom;labelBackgroundColor=#FFFFFF;labelBorderColor=#CCCCCC;html=1;" edge="1" source="weather" target="system" parent="1">
+          <mxGeometry x="0.1" y="10" relative="1" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="1070" y="536" />
+              <mxPoint x="1070" y="574" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- LEGEND -->
+        <!-- ============================================== -->
+        <mxCell id="legend_border" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#999999;strokeWidth=1;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="50" y="900" width="600" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_title" value="&lt;b&gt;LEGEND&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="70" y="910" width="80" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- Legend: Central Process -->
+        <mxCell id="legend_proc" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="70" y="950" width="40" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_proc_txt" value="Central Process (System)" style="text;html=1;align=left;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="120" y="950" width="160" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- Legend: Actor -->
+        <mxCell id="legend_actor" value="" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="70" y="990" width="40" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_actor_txt" value="External Entity (Actor)" style="text;html=1;align=left;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="120" y="990" width="150" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- Legend: 3rd Party -->
+        <mxCell id="legend_3rd" value="" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;strokeWidth=2;rounded=1;dashed=1;dashPattern=8 4;" vertex="1" parent="1">
+          <mxGeometry x="70" y="1030" width="40" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_3rd_txt" value="External System (3rd-Party API)" style="text;html=1;align=left;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="120" y="1030" width="200" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- Legend: Data Flow -->
+        <mxCell id="legend_flow" value="" style="endArrow=classic;html=1;strokeWidth=2;strokeColor=#666666;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="340" y="965" as="sourcePoint" />
+            <mxPoint x="420" y="965" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend_flow_txt" value="Data Flow" style="text;html=1;align=left;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="430" y="950" width="80" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- Legend: Color coding note -->
+        <mxCell id="legend_note" value="&lt;i&gt;Arrow colors indicate actor grouping:&lt;br&gt;Green = Guest | Blue = Receptionist&lt;br&gt;Orange = Service Staff | Purple = Admin&lt;br&gt;Red = 3rd-Party Systems&lt;/i&gt;" style="text;html=1;align=left;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="340" y="990" width="240" height="70" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="use-case-diagram" name="Use Case Diagram">
+    <mxGraphModel dx="2400" dy="3600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2800" pageHeight="3600" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ============================================== -->
+        <!-- TITLE -->
+        <!-- ============================================== -->
+        <mxCell id="ucd_title" value="&lt;b&gt;Use Case Diagram&lt;/b&gt;&lt;br&gt;PhucNguyen Resort &amp; Tour Hub&lt;br&gt;&lt;i&gt;SWP391-HOS-02&lt;/i&gt;" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="20" width="400" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- SYSTEM BOUNDARY -->
+        <!-- ============================================== -->
+        <mxCell id="ucd_sys_boundary" value="&lt;b&gt;PhucNguyen Resort &amp; Tour Hub&lt;/b&gt;&lt;br&gt;(System Boundary)" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#333333;strokeWidth=3;dashed=1;dashPattern=12 6;verticalAlign=top;align=center;fontSize=14;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="500" y="100" width="1700" height="3350" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- MODULE 1: Auth, Profiles & Master Data -->
+        <!-- ============================================== -->
+        <mxCell id="ucd_m1_box" value="&lt;b&gt;Module 1: Auth, Profiles &amp; Master Data&lt;/b&gt;" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#9C27B0;strokeWidth=2;verticalAlign=top;align=left;fontSize=12;spacingTop=5;spacingLeft=10;rounded=1;opacity=60;" vertex="1" parent="1">
+          <mxGeometry x="550" y="150" width="1600" height="530" as="geometry" />
+        </mxCell>
+
+        <mxCell id="uc01" value="&lt;b&gt;UC01&lt;/b&gt;&lt;br&gt;Register, Verify Email&lt;br&gt;&amp; Login" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#3F51B5;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="650" y="220" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc02" value="&lt;b&gt;UC02&lt;/b&gt;&lt;br&gt;Manage Profile &amp;&lt;br&gt;Upload ID/Passport" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#3F51B5;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="220" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc03" value="&lt;b&gt;UC03&lt;/b&gt;&lt;br&gt;Manage Staff Accounts&lt;br&gt;&amp; Assign Roles" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#3F51B5;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="220" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc04" value="&lt;b&gt;UC04&lt;/b&gt;&lt;br&gt;Manage Master Data&lt;br&gt;(Rooms, Menus, Tours)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#3F51B5;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="380" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc05" value="&lt;b&gt;UC05&lt;/b&gt;&lt;br&gt;Request Personal&lt;br&gt;Data Deletion" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#3F51B5;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="850" y="520" width="280" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- MODULE 2: Room Reservation & Front Desk -->
+        <!-- ============================================== -->
+        <mxCell id="ucd_m2_box" value="&lt;b&gt;Module 2: Room Reservation &amp; Front Desk (CORE 1)&lt;/b&gt;" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#1565C0;strokeWidth=2;verticalAlign=top;align=left;fontSize=12;spacingTop=5;spacingLeft=10;rounded=1;opacity=60;" vertex="1" parent="1">
+          <mxGeometry x="550" y="720" width="1600" height="530" as="geometry" />
+        </mxCell>
+
+        <mxCell id="uc06" value="&lt;b&gt;UC06&lt;/b&gt;&lt;br&gt;Search Available&lt;br&gt;Rooms" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#1565C0;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="650" y="790" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc07" value="&lt;b&gt;UC07&lt;/b&gt;&lt;br&gt;Book Room &amp;&lt;br&gt;Pay Deposit" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#1565C0;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="790" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc08" value="&lt;b&gt;UC08&lt;/b&gt;&lt;br&gt;View Arrival/Departure&lt;br&gt;Dashboard" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#1565C0;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="790" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc09" value="&lt;b&gt;UC09&lt;/b&gt;&lt;br&gt;Perform Check-In&lt;br&gt;/ Check-Out" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#1565C0;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="950" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc10" value="&lt;b&gt;UC10&lt;/b&gt;&lt;br&gt;Update Room&lt;br&gt;Status" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#1565C0;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="1110" width="280" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- MODULE 3: Restaurant POS & Room Service -->
+        <!-- ============================================== -->
+        <mxCell id="ucd_m3_box" value="&lt;b&gt;Module 3: Restaurant POS &amp; Room Service (CORE 2)&lt;/b&gt;" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#2E7D32;strokeWidth=2;verticalAlign=top;align=left;fontSize=12;spacingTop=5;spacingLeft=10;rounded=1;opacity=60;" vertex="1" parent="1">
+          <mxGeometry x="550" y="1290" width="1600" height="400" as="geometry" />
+        </mxCell>
+
+        <mxCell id="uc11" value="&lt;b&gt;UC11&lt;/b&gt;&lt;br&gt;Browse Menu &amp;&lt;br&gt;Place Food Order" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#2E7D32;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="650" y="1360" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc12" value="&lt;b&gt;UC12&lt;/b&gt;&lt;br&gt;Reserve Dining&lt;br&gt;Table" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#2E7D32;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="650" y="1530" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc13" value="&lt;b&gt;UC13&lt;/b&gt;&lt;br&gt;View &amp; Update&lt;br&gt;Order Status (KOT)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#2E7D32;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="1360" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc14" value="&lt;b&gt;UC14&lt;/b&gt;&lt;br&gt;Charge Meal to&lt;br&gt;Guest Room Bill" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#2E7D32;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="1530" width="280" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- MODULE 4: Tour Booking & Feedback -->
+        <!-- ============================================== -->
+        <mxCell id="ucd_m4_box" value="&lt;b&gt;Module 4: Tour Booking &amp; Feedback System&lt;/b&gt;" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#E65100;strokeWidth=2;verticalAlign=top;align=left;fontSize=12;spacingTop=5;spacingLeft=10;rounded=1;opacity=60;" vertex="1" parent="1">
+          <mxGeometry x="550" y="1730" width="1600" height="550" as="geometry" />
+        </mxCell>
+
+        <mxCell id="uc15" value="&lt;b&gt;UC15&lt;/b&gt;&lt;br&gt;Browse Tours,&lt;br&gt;Itineraries &amp; Weather" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#E65100;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="650" y="1800" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc16" value="&lt;b&gt;UC16&lt;/b&gt;&lt;br&gt;Book Tour" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#E65100;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="650" y="1960" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc17" value="&lt;b&gt;UC17&lt;/b&gt;&lt;br&gt;View Tour Manifest&lt;br&gt;(Attendee List)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#E65100;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="1800" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc18" value="&lt;b&gt;UC18&lt;/b&gt;&lt;br&gt;Submit Rating&lt;br&gt;&amp; Review" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#E65100;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="650" y="2120" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc19" value="&lt;b&gt;UC19&lt;/b&gt;&lt;br&gt;Moderate Guest&lt;br&gt;Reviews" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#E65100;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="2120" width="280" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- MODULE 5: Consolidated Billing & Dashboards -->
+        <!-- ============================================== -->
+        <mxCell id="ucd_m5_box" value="&lt;b&gt;Module 5: Consolidated Billing &amp; Dashboards&lt;/b&gt;" style="shape=rectangle;whiteSpace=wrap;html=1;fillColor=#FCE4EC;strokeColor=#C62828;strokeWidth=2;verticalAlign=top;align=left;fontSize=12;spacingTop=5;spacingLeft=10;rounded=1;opacity=60;" vertex="1" parent="1">
+          <mxGeometry x="550" y="2320" width="1600" height="550" as="geometry" />
+        </mxCell>
+
+        <mxCell id="uc20" value="&lt;b&gt;UC20&lt;/b&gt;&lt;br&gt;Generate Consolidated&lt;br&gt;Invoice" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#C62828;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="850" y="2400" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc21" value="&lt;b&gt;UC21&lt;/b&gt;&lt;br&gt;Process Final&lt;br&gt;Payment" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#C62828;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1350" y="2400" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc22" value="&lt;b&gt;UC22&lt;/b&gt;&lt;br&gt;View Room Occupancy&lt;br&gt;Dashboard" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#C62828;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1350" y="2560" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc23" value="&lt;b&gt;UC23&lt;/b&gt;&lt;br&gt;View Revenue&lt;br&gt;Dashboard" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#C62828;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1350" y="2720" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc24" value="&lt;b&gt;UC24&lt;/b&gt;&lt;br&gt;Export Monthly&lt;br&gt;Financial Report" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#C62828;strokeWidth=2;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="850" y="2720" width="280" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- ACTORS - PRIMARY (Stick Figures) -->
+        <!-- ============================================== -->
+
+        <!-- Guest (Left side, centered) -->
+        <mxCell id="ucd_guest" value="&lt;b&gt;Guest&lt;br&gt;(Customer)&lt;/b&gt;" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=2;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="150" y="1300" width="50" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Receptionist (Right side, upper) -->
+        <mxCell id="ucd_recep" value="&lt;b&gt;Receptionist&lt;br&gt;(Front Desk)&lt;/b&gt;" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="2450" y="980" width="50" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Service Staff (Right side, middle) -->
+        <mxCell id="ucd_staff" value="&lt;b&gt;Service Staff&lt;br&gt;(F&amp;B / Tour Guide)&lt;/b&gt;" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#fff2cc;strokeColor=#d6b656;strokeWidth=2;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="2450" y="1550" width="50" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Admin/Manager (Right side, lower) -->
+        <mxCell id="ucd_admin" value="&lt;b&gt;System Manager&lt;br&gt;(Admin)&lt;/b&gt;" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#f8cecc;strokeColor=#b85450;strokeWidth=2;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="2450" y="2350" width="50" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- ACTORS - EXTERNAL SYSTEMS -->
+        <!-- ============================================== -->
+
+        <!-- Payment Gateway (Right, top) -->
+        <mxCell id="ucd_payment" value="&lt;b&gt;Payment Gateway&lt;br&gt;(Stripe / VNPay)&lt;/b&gt;" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#E0E0E0;strokeColor=#757575;strokeWidth=2;fontSize=11;fontStyle=2;" vertex="1" parent="1">
+          <mxGeometry x="2450" y="350" width="50" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Email/SMS Service (Left, top) -->
+        <mxCell id="ucd_email" value="&lt;b&gt;Email / SMS Service&lt;br&gt;(SendGrid / Twilio)&lt;/b&gt;" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#E0E0E0;strokeColor=#757575;strokeWidth=2;fontSize=11;fontStyle=2;" vertex="1" parent="1">
+          <mxGeometry x="150" y="250" width="50" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Weather/Map API (Left, lower) -->
+        <mxCell id="ucd_weather" value="&lt;b&gt;Weather / Map API&lt;br&gt;(OpenWeather /&lt;br&gt;Google Maps)&lt;/b&gt;" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#E0E0E0;strokeColor=#757575;strokeWidth=2;fontSize=11;fontStyle=2;" vertex="1" parent="1">
+          <mxGeometry x="150" y="1800" width="50" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- ASSOCIATIONS: GUEST -> Use Cases -->
+        <!-- ============================================== -->
+
+        <mxCell id="a_guest_uc01" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#6c8ebf;" edge="1" source="ucd_guest" target="uc01" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_guest_uc02" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#6c8ebf;" edge="1" source="ucd_guest" target="uc02" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_guest_uc05" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#6c8ebf;" edge="1" source="ucd_guest" target="uc05" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_guest_uc06" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#6c8ebf;" edge="1" source="ucd_guest" target="uc06" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_guest_uc07" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#6c8ebf;" edge="1" source="ucd_guest" target="uc07" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_guest_uc11" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#6c8ebf;" edge="1" source="ucd_guest" target="uc11" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_guest_uc12" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#6c8ebf;" edge="1" source="ucd_guest" target="uc12" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_guest_uc15" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#6c8ebf;" edge="1" source="ucd_guest" target="uc15" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_guest_uc16" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#6c8ebf;" edge="1" source="ucd_guest" target="uc16" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_guest_uc18" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#6c8ebf;" edge="1" source="ucd_guest" target="uc18" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- ASSOCIATIONS: RECEPTIONIST -> Use Cases -->
+        <!-- ============================================== -->
+
+        <mxCell id="a_recep_uc08" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#82b366;" edge="1" source="ucd_recep" target="uc08" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_recep_uc09" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#82b366;" edge="1" source="ucd_recep" target="uc09" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_recep_uc10" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#82b366;" edge="1" source="ucd_recep" target="uc10" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_recep_uc20" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#82b366;" edge="1" source="ucd_recep" target="uc20" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_recep_uc21" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#82b366;" edge="1" source="ucd_recep" target="uc21" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- ASSOCIATIONS: SERVICE STAFF -> Use Cases -->
+        <!-- ============================================== -->
+
+        <mxCell id="a_staff_uc13" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#d6b656;" edge="1" source="ucd_staff" target="uc13" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_staff_uc14" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#d6b656;" edge="1" source="ucd_staff" target="uc14" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_staff_uc17" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#d6b656;" edge="1" source="ucd_staff" target="uc17" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- ASSOCIATIONS: ADMIN -> Use Cases -->
+        <!-- ============================================== -->
+
+        <mxCell id="a_admin_uc03" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#b85450;" edge="1" source="ucd_admin" target="uc03" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_admin_uc04" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#b85450;" edge="1" source="ucd_admin" target="uc04" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_admin_uc19" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#b85450;" edge="1" source="ucd_admin" target="uc19" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_admin_uc22" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#b85450;" edge="1" source="ucd_admin" target="uc22" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_admin_uc23" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#b85450;" edge="1" source="ucd_admin" target="uc23" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_admin_uc24" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#b85450;" edge="1" source="ucd_admin" target="uc24" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- ASSOCIATIONS: EXTERNAL SYSTEMS -> Use Cases -->
+        <!-- ============================================== -->
+
+        <!-- Email/SMS -> UC01 -->
+        <mxCell id="a_email_uc01" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#757575;dashed=1;" edge="1" source="ucd_email" target="uc01" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <!-- Email/SMS -> UC07 (sends booking confirmation) -->
+        <mxCell id="a_email_uc07" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#757575;dashed=1;" edge="1" source="ucd_email" target="uc07" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Payment Gateway -> UC07 -->
+        <mxCell id="a_pay_uc07" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#757575;dashed=1;" edge="1" source="ucd_payment" target="uc07" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <!-- Payment Gateway -> UC21 -->
+        <mxCell id="a_pay_uc21" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#757575;dashed=1;" edge="1" source="ucd_payment" target="uc21" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Weather/Map -> UC15 -->
+        <mxCell id="a_weather_uc15" style="endArrow=none;html=1;strokeWidth=1.5;strokeColor=#757575;dashed=1;" edge="1" source="ucd_weather" target="uc15" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- INCLUDE RELATIONSHIPS -->
+        <!-- ============================================== -->
+
+        <!-- UC09 --include--> UC20 (Check-Out includes Generate Invoice) -->
+        <mxCell id="rel_uc09_uc20" value="&lt;i&gt;&amp;laquo;include&amp;raquo;&lt;/i&gt;" style="endArrow=open;endSize=12;html=1;strokeWidth=1.5;strokeColor=#C62828;dashed=1;dashPattern=8 4;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" source="uc09" target="uc20" parent="1">
+          <mxGeometry x="0.3" y="10" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- EXTEND RELATIONSHIPS -->
+        <!-- ============================================== -->
+
+        <!-- UC05 --extend--> UC02 (Data Deletion extends Manage Profile) -->
+        <mxCell id="rel_uc05_uc02" value="&lt;i&gt;&amp;laquo;extend&amp;raquo;&lt;/i&gt;" style="endArrow=open;endSize=12;html=1;strokeWidth=1.5;strokeColor=#9C27B0;dashed=1;dashPattern=8 4;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" source="uc05" target="uc02" parent="1">
+          <mxGeometry x="-0.3" y="-10" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- UC14 --extend--> UC11 (Charge to Room extends Place Food Order) -->
+        <mxCell id="rel_uc14_uc11" value="&lt;i&gt;&amp;laquo;extend&amp;raquo;&lt;/i&gt;" style="endArrow=open;endSize=12;html=1;strokeWidth=1.5;strokeColor=#2E7D32;dashed=1;dashPattern=8 4;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" source="uc14" target="uc11" parent="1">
+          <mxGeometry x="-0.3" y="-10" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ============================================== -->
+        <!-- LEGEND -->
+        <!-- ============================================== -->
+        <mxCell id="ucd_legend_box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FAFAFA;strokeColor=#999999;strokeWidth=1;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="50" y="2950" width="380" height="400" as="geometry" />
+        </mxCell>
+        <mxCell id="ucd_legend_title" value="&lt;b&gt;LEGEND&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="70" y="2960" width="80" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- Legend: Actor -->
+        <mxCell id="ucd_leg_actor" value="" style="shape=umlActor;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="3000" width="20" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="ucd_leg_actor_txt" value="Primary Actor" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="120" y="3000" width="120" height="35" as="geometry" />
+        </mxCell>
+
+        <!-- Legend: External System Actor -->
+        <mxCell id="ucd_leg_ext" value="" style="shape=umlActor;html=1;fillColor=#E0E0E0;strokeColor=#757575;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="3050" width="20" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="ucd_leg_ext_txt" value="External System (3rd-Party)" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="120" y="3050" width="200" height="35" as="geometry" />
+        </mxCell>
+
+        <!-- Legend: Use Case -->
+        <mxCell id="ucd_leg_uc" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#3F51B5;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="70" y="3100" width="40" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="ucd_leg_uc_txt" value="Use Case" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="120" y="3100" width="120" height="25" as="geometry" />
+        </mxCell>
+
+        <!-- Legend: Association -->
+        <mxCell id="ucd_leg_assoc" value="" style="endArrow=none;html=1;strokeWidth=2;strokeColor=#333333;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="70" y="3155" as="sourcePoint" />
+            <mxPoint x="110" y="3155" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ucd_leg_assoc_txt" value="Association" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="120" y="3140" width="120" height="25" as="geometry" />
+        </mxCell>
+
+        <!-- Legend: Include -->
+        <mxCell id="ucd_leg_incl" value="" style="endArrow=open;html=1;strokeWidth=2;strokeColor=#C62828;dashed=1;dashPattern=8 4;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="70" y="3190" as="sourcePoint" />
+            <mxPoint x="110" y="3190" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ucd_leg_incl_txt" value="«include» (always invoked)" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="120" y="3175" width="200" height="25" as="geometry" />
+        </mxCell>
+
+        <!-- Legend: Extend -->
+        <mxCell id="ucd_leg_ext2" value="" style="endArrow=open;html=1;strokeWidth=2;strokeColor=#9C27B0;dashed=1;dashPattern=8 4;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="70" y="3225" as="sourcePoint" />
+            <mxPoint x="110" y="3225" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ucd_leg_ext2_txt" value="«extend» (conditionally invoked)" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="120" y="3210" width="230" height="25" as="geometry" />
+        </mxCell>
+
+        <!-- Legend: Module boundary -->
+        <mxCell id="ucd_leg_mod" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#1565C0;strokeWidth=1;opacity=60;" vertex="1" parent="1">
+          <mxGeometry x="70" y="3250" width="40" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="ucd_leg_mod_txt" value="Module Subsystem Boundary" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="120" y="3248" width="220" height="25" as="geometry" />
+        </mxCell>
+
+        <!-- Legend: System boundary -->
+        <mxCell id="ucd_leg_sys" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#333333;strokeWidth=2;dashed=1;dashPattern=12 6;" vertex="1" parent="1">
+          <mxGeometry x="70" y="3290" width="40" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="ucd_leg_sys_txt" value="System Boundary" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="120" y="3290" width="150" height="25" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
