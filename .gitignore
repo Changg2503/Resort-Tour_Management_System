@@ -1,0 +1,22 @@
+# Dependencies & Build
+node_modules/
+**/node_modules/
+target/
+**/target/
+dist/
+**/dist/
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Agent & Logs
+.agents/
+*.log
+
+# Env & Secrets
+.env
+.env.local
