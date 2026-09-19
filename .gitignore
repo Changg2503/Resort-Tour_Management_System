@@ -1,23 +1,35 @@
-.idea/
-*.iml
-
+# Dependencies & Build
 node_modules/
-dist/
-build/
+**/node_modules/
 target/
+**/target/
+dist/
+**/dist/
+build/
+**/build/
 out/
+**/out/
 
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Agent & Logs
+.agents/
 *.log
 *.tmp
 *.swp
 *.crswap
 
+# Env & Secrets
 .env
+.env.local
 .env.*
 !.env.example
 
-.DS_Store
-Thumbs.db
-
+# Local Git backups
 .git_backup*/
 .git.nested-backup/
