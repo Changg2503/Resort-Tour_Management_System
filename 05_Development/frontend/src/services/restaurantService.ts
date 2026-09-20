@@ -1,14 +1,40 @@
-import { request } from './http';
+import { request, TOKEN_KEY } from './http';
 import type {
   BanAnResponse,
   DatBanRequest,
   DatBanResponse,
   DonMonRequest,
   DonMonResponse,
+  KitchenStreamEventName,
   MonAnResponse,
   NhomMonAnResponse,
+  OrderStatus,
   TableReservationStatus,
 } from '../types';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
+
+type KitchenStreamHandlers = {
+  onConnected?: () => void;
+  onCreated?: (order: DonMonResponse) => void;
+  onUpdated?: (order: DonMonResponse) => void;
+  onError?: (error: unknown) => void;
+};
+
+function readSseBlock(block: string) {
+  return block.split('\n').reduce(
+    (event, line) => {
+      if (line.startsWith('event:')) {
+        event.name = line.slice('event:'.length).trim() as KitchenStreamEventName;
+      }
+      if (line.startsWith('data:')) {
+        event.data = `${event.data}${line.slice('data:'.length).trim()}`;
+      }
+      return event;
+    },
+    { name: 'message' as KitchenStreamEventName | 'message', data: '' }
+  );
+}
 
 export const restaurantService = {
   listCategories() {
@@ -71,7 +97,19 @@ export const restaurantService = {
     });
   },
 
-  getKitchenOrders(status?: string) {
+  changeReservationTable(id: string, banAnId: string) {
+    return request<DatBanResponse>({
+      url: `/dat-ban/${id}/table`,
+      method: 'PATCH',
+      data: { banAnId },
+    });
+  },
+
+  createWalkInReservation(payload: DatBanRequest) {
+    return request<DatBanResponse>({ url: '/dat-ban/staff/walk-in', method: 'POST', data: payload });
+  },
+
+  getKitchenOrders(status?: OrderStatus) {
     return request<DonMonResponse[]>({
       url: '/don-mon/kitchen',
       method: 'GET',
@@ -79,7 +117,7 @@ export const restaurantService = {
     });
   },
 
-  updateOrderStatus(id: string, status: string) {
+  updateOrderStatus(id: string, status: OrderStatus) {
     return request<DonMonResponse>({
       url: `/don-mon/${id}/status`,
       method: 'PATCH',
@@ -92,6 +130,59 @@ export const restaurantService = {
       url: `/don-mon/${id}/charge-to-room`,
       method: 'POST',
     });
+  },
+
+  subscribeKitchenStream(handlers: KitchenStreamHandlers) {
+    const controller = new AbortController();
+    let cancelled = false;
+
+    const connect = async () => {
+      const token = localStorage.getItem(TOKEN_KEY);
+      const response = await fetch(`${API_BASE_URL}/don-mon/kitchen/stream`, {
+        headers: {
+          Accept: 'text/event-stream',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        signal: controller.signal,
+      });
+
+      if (!response.ok || !response.body) {
+        throw new Error('Khong ket noi duoc Kitchen realtime.');
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (!cancelled) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const blocks = buffer.split('\n\n');
+        buffer = blocks.pop() ?? '';
+
+        blocks.forEach((block) => {
+          const event = readSseBlock(block);
+          if (event.name === 'connected') {
+            handlers.onConnected?.();
+            return;
+          }
+          if (!event.data) return;
+          const order = JSON.parse(event.data) as DonMonResponse;
+          if (event.name === 'kot-created') handlers.onCreated?.(order);
+          if (event.name === 'kot-updated') handlers.onUpdated?.(order);
+        });
+      }
+    };
+
+    void connect().catch((error) => {
+      if (!cancelled) handlers.onError?.(error);
+    });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   },
 };
 

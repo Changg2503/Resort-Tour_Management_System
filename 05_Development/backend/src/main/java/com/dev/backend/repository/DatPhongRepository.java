@@ -4,6 +4,8 @@ import com.dev.backend.constant.enums.BookingStatus;
 import com.dev.backend.entity.DatPhong;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -29,4 +31,82 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
             BookingStatus status);
 
     List<DatPhong> findAllByOrderByCreatedAtDesc();
+
+    @Query(value = """
+            select dp.id as id,
+                   dp.booking_code as bookingCode,
+                   dp.status as status,
+                   dp.nguoi_dung_id as nguoiDungId
+            from dat_phong dp
+            where dp.id = :id
+              and dp.status = :status
+              and dp.nguoi_dung_id = :nguoiDungId
+            limit 1
+            """, nativeQuery = true)
+    Optional<Module3BookingInfo> findModule3BookingByIdAndStatusAndUser(
+            @Param("id") String id,
+            @Param("status") String status,
+            @Param("nguoiDungId") String nguoiDungId);
+
+    @Query(value = """
+            select dp.id as id,
+                   dp.booking_code as bookingCode,
+                   dp.status as status,
+                   dp.nguoi_dung_id as nguoiDungId
+            from dat_phong dp
+            where dp.booking_code = :bookingCode
+              and dp.status = :status
+              and dp.nguoi_dung_id = :nguoiDungId
+            limit 1
+            """, nativeQuery = true)
+    Optional<Module3BookingInfo> findModule3BookingByCodeAndStatusAndUser(
+            @Param("bookingCode") String bookingCode,
+            @Param("status") String status,
+            @Param("nguoiDungId") String nguoiDungId);
+
+    @Query(value = """
+            select dp.id as id,
+                   dp.booking_code as bookingCode,
+                   dp.status as status,
+                   dp.nguoi_dung_id as nguoiDungId
+            from dat_phong dp
+            where dp.nguoi_dung_id = :nguoiDungId
+              and dp.status = :status
+            order by dp.check_in_date desc
+            limit 1
+            """, nativeQuery = true)
+    Optional<Module3BookingInfo> findModule3LatestBookingByUserAndStatus(
+            @Param("nguoiDungId") String nguoiDungId,
+            @Param("status") String status);
+
+    @Query(value = """
+            select dp.id as id,
+                   dp.booking_code as bookingCode,
+                   dp.status as status,
+                   dp.nguoi_dung_id as nguoiDungId
+            from dat_phong dp
+            where dp.id = :id
+            limit 1
+            """, nativeQuery = true)
+    Optional<Module3BookingInfo> findModule3BookingInfoById(@Param("id") String id);
+
+    @Query(value = """
+            select p.room_number
+            from chi_tiet_dat_phong ctdp
+            join phong p on p.id = ctdp.phong_id
+            where ctdp.dat_phong_id = :datPhongId
+            order by ctdp.id asc
+            limit 1
+            """, nativeQuery = true)
+    Optional<String> findModule3RoomNumberByBookingId(@Param("datPhongId") String datPhongId);
+
+    interface Module3BookingInfo {
+        String getId();
+
+        String getBookingCode();
+
+        String getStatus();
+
+        String getNguoiDungId();
+    }
 }

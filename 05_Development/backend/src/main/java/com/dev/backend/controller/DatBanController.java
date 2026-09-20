@@ -1,6 +1,7 @@
 package com.dev.backend.controller;
 
 import com.dev.backend.constant.enums.TableReservationStatus;
+import com.dev.backend.dto.request.DatBanChangeTableRequest;
 import com.dev.backend.dto.request.DatBanRequest;
 import com.dev.backend.dto.request.DatBanStatusRequest;
 import com.dev.backend.dto.response.BaseResponse;
@@ -42,7 +43,8 @@ public class DatBanController {
             @PathVariable String id,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         String nguoiDungId = userDetails != null ? userDetails.getId() : null;
-        return ResponseEntity.ok(datBanService.cancelReservation(id, nguoiDungId));
+        BaseResponse<DatBanResponse> response = datBanService.cancelReservation(id, nguoiDungId);
+        return ResponseEntity.status(response.getCode()).body(response);
     }
 
     @GetMapping("/staff")
@@ -61,6 +63,29 @@ public class DatBanController {
             @PathVariable String id,
             @RequestBody DatBanStatusRequest request) {
         TableReservationStatus targetStatus = request != null ? request.getStatus() : null;
-        return ResponseEntity.ok(datBanService.updateReservationStatus(id, targetStatus));
+        BaseResponse<DatBanResponse> response = datBanService.updateReservationStatus(id, targetStatus);
+        return ResponseEntity.status(response.getCode()).body(response);
+    }
+
+    @PatchMapping("/{id}/table")
+    @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
+    @Operation(summary = "Doi ban cho reservation theo UC25")
+    public ResponseEntity<BaseResponse<DatBanResponse>> changeTable(
+            @PathVariable String id,
+            @RequestBody DatBanChangeTableRequest request) {
+        String banAnId = request != null ? request.getBanAnId() : null;
+        BaseResponse<DatBanResponse> response = datBanService.changeTable(id, banAnId);
+        return ResponseEntity.status(response.getCode()).body(response);
+    }
+
+    @PostMapping("/staff/walk-in")
+    @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
+    @Operation(summary = "Tao nhanh reservation walk-in va seat khach theo UC25")
+    public ResponseEntity<BaseResponse<DatBanResponse>> createWalkInReservation(
+            @RequestBody DatBanRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        String nguoiDungId = userDetails != null ? userDetails.getId() : null;
+        BaseResponse<DatBanResponse> response = datBanService.createWalkInReservation(request, nguoiDungId);
+        return ResponseEntity.status(response.getCode()).body(response);
     }
 }

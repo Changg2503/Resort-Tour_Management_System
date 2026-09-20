@@ -8,7 +8,7 @@ import com.dev.backend.dto.response.DonMonResponse;
 import java.util.List;
 
 public interface DonMonService {
-    BaseResponse<DonMonResponse> placeOrder(DonMonRequest request, String nguoiDungId);
+    BaseResponse<DonMonResponse> placeOrder(DonMonRequest request, String nguoiDungId, boolean staffOrder);
 
     BaseResponse<List<DonMonResponse>> getKitchenOrders(OrderStatus status);
 

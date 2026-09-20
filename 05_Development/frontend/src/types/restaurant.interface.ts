@@ -102,3 +102,9 @@ export interface DatBanResponse {
   createdAt: string | null;
   activeSlot: string | null;
 }
+
+export interface DatBanChangeTableRequest {
+  banAnId: string;
+}
+
+export type KitchenStreamEventName = 'connected' | 'kot-created' | 'kot-updated';

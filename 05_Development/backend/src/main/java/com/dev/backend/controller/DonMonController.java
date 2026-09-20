@@ -7,13 +7,16 @@ import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DonMonResponse;
 import com.dev.backend.security.CustomUserDetails;
 import com.dev.backend.service.DonMonService;
+import com.dev.backend.service.KotRealtimeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
@@ -24,6 +27,7 @@ import java.util.List;
 public class DonMonController {
 
     private final DonMonService donMonService;
+    private final KotRealtimeService kotRealtimeService;
 
     @PostMapping
     @Operation(summary = "Dat mon an theo UC11")
@@ -31,7 +35,8 @@ public class DonMonController {
             @RequestBody DonMonRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         String nguoiDungId = userDetails != null ? userDetails.getId() : null;
-        return ResponseEntity.ok(donMonService.placeOrder(request, nguoiDungId));
+        BaseResponse<DonMonResponse> response = donMonService.placeOrder(request, nguoiDungId, isStaff(userDetails));
+        return ResponseEntity.status(response.getCode()).body(response);
     }
 
     @GetMapping("/kitchen")
@@ -40,6 +45,13 @@ public class DonMonController {
     public ResponseEntity<BaseResponse<List<DonMonResponse>>> getKitchenOrders(
             @RequestParam(required = false) OrderStatus status) {
         return ResponseEntity.ok(donMonService.getKitchenOrders(status));
+    }
+
+    @GetMapping("/kitchen/stream")
+    @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
+    @Operation(summary = "SSE stream thong bao KOT moi/cap nhat")
+    public SseEmitter streamKitchenOrders() {
+        return kotRealtimeService.subscribe();
     }
 
     @PatchMapping("/{id}/status")
@@ -51,7 +63,8 @@ public class DonMonController {
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         String nguoiDungId = userDetails != null ? userDetails.getId() : null;
         OrderStatus targetStatus = request != null ? request.getStatus() : null;
-        return ResponseEntity.ok(donMonService.updateStatus(id, targetStatus, nguoiDungId));
+        BaseResponse<DonMonResponse> response = donMonService.updateStatus(id, targetStatus, nguoiDungId);
+        return ResponseEntity.status(response.getCode()).body(response);
     }
 
     @PostMapping("/{id}/charge-to-room")
@@ -61,6 +74,18 @@ public class DonMonController {
             @PathVariable String id,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         String nguoiDungId = userDetails != null ? userDetails.getId() : null;
-        return ResponseEntity.ok(donMonService.chargeToRoom(id, nguoiDungId));
+        BaseResponse<DonMonResponse> response = donMonService.chargeToRoom(id, nguoiDungId);
+        return ResponseEntity.status(response.getCode()).body(response);
+    }
+
+    private boolean isStaff(CustomUserDetails userDetails) {
+        if (userDetails == null) {
+            return false;
+        }
+        return userDetails.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(role -> role.equals("ROLE_FNB_STAFF")
+                        || role.equals("ROLE_MANAGER")
+                        || role.equals("ROLE_ADMIN"));
     }
 }

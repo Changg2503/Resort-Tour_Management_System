@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { Alert, Loading } from '../../components/ui/Feedback';
@@ -9,25 +9,25 @@ import type { DonMonResponse, OrderStatus } from '../../types';
 
 const STATUS_OPTIONS: Array<{ value: '' | OrderStatus; label: string }> = [
   { value: '', label: 'Tat ca' },
-  { value: 'PENDING', label: 'Pending' },
-  { value: 'PREPARING', label: 'Cooking' },
-  { value: 'SERVED', label: 'Delivered' },
-  { value: 'CANCELLED', label: 'Cancelled' },
+  { value: 'PENDING', label: 'Cho xu ly' },
+  { value: 'PREPARING', label: 'Dang che bien' },
+  { value: 'SERVED', label: 'Da phuc vu' },
+  { value: 'CANCELLED', label: 'Da huy' },
 ];
 
 const STATUS_LABEL: Record<OrderStatus, { text: string; tone: 'gold' | 'green' | 'red' | 'amber' | 'slate' | 'blue' }> = {
-  PENDING: { text: 'Pending', tone: 'amber' },
-  PREPARING: { text: 'Cooking', tone: 'blue' },
-  SERVED: { text: 'Delivered', tone: 'green' },
-  CANCELLED: { text: 'Cancelled', tone: 'red' },
+  PENDING: { text: 'Cho xu ly', tone: 'amber' },
+  PREPARING: { text: 'Dang che bien', tone: 'blue' },
+  SERVED: { text: 'Da phuc vu', tone: 'green' },
+  CANCELLED: { text: 'Da huy', tone: 'red' },
 };
 
 function locationLabel(order: DonMonResponse) {
   if (order.orderType === 'ROOM_SERVICE') {
-    return order.roomNumber ? `Room ${order.roomNumber}` : order.bookingCode ? `Booking ${order.bookingCode}` : 'Room Service';
+    return order.roomNumber ? `Phong ${order.roomNumber}` : order.bookingCode ? `Booking ${order.bookingCode}` : 'Room Service';
   }
   if (order.orderType === 'DINE_IN') {
-    return order.tableNumber ? `Table ${order.tableNumber}` : 'Dine-in';
+    return order.tableNumber ? `Ban ${order.tableNumber}` : 'Dine-in';
   }
   return order.orderType;
 }
@@ -35,23 +35,57 @@ function locationLabel(order: DonMonResponse) {
 export default function KitchenDashboard() {
   const [orders, setOrders] = useState<DonMonResponse[]>([]);
   const [status, setStatus] = useState<'' | OrderStatus>('');
+  const statusRef = useRef<'' | OrderStatus>('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState('');
   const [chargingId, setChargingId] = useState('');
+  const [streamState, setStreamState] = useState<'connecting' | 'connected' | 'offline'>('connecting');
   const [error, setError] = useState('');
 
+  const loadOrders = useCallback(async (nextStatus: '' | OrderStatus = statusRef.current, silent = false) => {
+    if (silent) setRefreshing(true);
+    try {
+      setOrders(await restaurantService.getKitchenOrders(nextStatus || undefined));
+      setError('');
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
   useEffect(() => {
-    let active = true;
-    restaurantService
-      .getKitchenOrders(status || undefined)
-      .then((data) => active && setOrders(data))
-      .catch((err) => active && setError(getErrorMessage(err)))
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
+    statusRef.current = status;
+    const timer = window.setTimeout(() => {
+      void loadOrders(status);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadOrders, status]);
+
+  useEffect(() => {
+    let reconnectTimer: number | undefined;
+    const connect = () => {
+      setStreamState('connecting');
+      const unsubscribe = restaurantService.subscribeKitchenStream({
+        onConnected: () => setStreamState('connected'),
+        onCreated: () => void loadOrders(statusRef.current),
+        onUpdated: () => void loadOrders(statusRef.current),
+        onError: () => {
+          setStreamState('offline');
+          reconnectTimer = window.setTimeout(connect, 5000);
+        },
+      });
+      return unsubscribe;
     };
-  }, [status]);
+
+    const unsubscribe = connect();
+    return () => {
+      unsubscribe();
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+    };
+  }, [loadOrders]);
 
   const grouped = useMemo(() => {
     const result: Record<OrderStatus, DonMonResponse[]> = {
@@ -64,24 +98,12 @@ export default function KitchenDashboard() {
     return result;
   }, [orders]);
 
-  const refresh = async () => {
-    setRefreshing(true);
-    setError('');
-    try {
-      setOrders(await restaurantService.getKitchenOrders(status || undefined));
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
   const updateStatus = async (id: string, nextStatus: OrderStatus) => {
     setUpdatingId(id);
     setError('');
     try {
       await restaurantService.updateOrderStatus(id, nextStatus);
-      setOrders(await restaurantService.getKitchenOrders(status || undefined));
+      await loadOrders();
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -94,7 +116,7 @@ export default function KitchenDashboard() {
     setError('');
     try {
       await restaurantService.chargeOrderToRoom(id);
-      setOrders(await restaurantService.getKitchenOrders(status || undefined));
+      await loadOrders();
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -113,6 +135,9 @@ export default function KitchenDashboard() {
           <p className="mt-1 text-sm text-ink-500">Theo doi KOT va cap nhat trang thai don mon.</p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-ink-500 ring-1 ring-cream-200">
+            SSE: {streamState === 'connected' ? 'Da ket noi' : streamState === 'connecting' ? 'Dang ket noi' : 'Tam ngat'}
+          </div>
           <select
             value={status}
             onChange={(event) => setStatus(event.target.value as '' | OrderStatus)}
@@ -124,7 +149,7 @@ export default function KitchenDashboard() {
               </option>
             ))}
           </select>
-          <Button variant="dark" loading={refreshing} onClick={refresh}>
+          <Button variant="dark" loading={refreshing} onClick={() => loadOrders(status, true)}>
             Refresh
           </Button>
         </div>
@@ -187,21 +212,21 @@ export default function KitchenDashboard() {
                         {order.status === 'PENDING' && (
                           <>
                             <Button size="sm" loading={updatingId === order.id} onClick={() => updateStatus(order.id, 'PREPARING')}>
-                              Start Cooking
+                              Bat dau che bien
                             </Button>
                             <Button size="sm" variant="danger" loading={updatingId === order.id} onClick={() => updateStatus(order.id, 'CANCELLED')}>
-                              Cancel
+                              Huy don
                             </Button>
                           </>
                         )}
                         {order.status === 'PREPARING' && (
                           <Button size="sm" loading={updatingId === order.id} onClick={() => updateStatus(order.id, 'SERVED')}>
-                            Mark Delivered
+                            Danh dau da phuc vu
                           </Button>
                         )}
                         {order.status === 'SERVED' && order.orderType === 'ROOM_SERVICE' && order.chargeToRoom && (
                           order.folioCharged ? (
-                            <Badge tone="green">Charged to Room</Badge>
+                            <Badge tone="green">Da tinh vao phong</Badge>
                           ) : (
                             <Button size="sm" variant="outline" loading={chargingId === order.id} onClick={() => chargeToRoom(order.id)}>
                               Charge to Room

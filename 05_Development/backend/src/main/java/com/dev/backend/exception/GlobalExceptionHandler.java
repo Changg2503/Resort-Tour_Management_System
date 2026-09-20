@@ -83,7 +83,7 @@ public class GlobalExceptionHandler {
 
         BaseResponse<Object> body = BaseResponse.builder()
                 .code(500)
-                .msg("Loi he thong: " + ex.getMessage())
+                .msg("Loi rang buoc du lieu. Vui long kiem tra lai thong tin.")
                 .build();
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
     }

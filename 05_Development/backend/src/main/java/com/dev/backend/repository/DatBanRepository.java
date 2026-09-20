@@ -33,4 +33,19 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
     List<DatBan> findByReservationDateAndStatusOrderBySlotStartAsc(
             LocalDate reservationDate,
             TableReservationStatus status);
+
+    @Query("""
+            select count(db) > 0
+            from DatBan db
+            where db.banAn.id = :banAnId
+              and db.reservationDate = :reservationDate
+              and db.status = :status
+              and db.slotStart <= :time
+              and db.slotEnd > :time
+            """)
+    boolean existsServingReservationAt(
+            @Param("banAnId") String banAnId,
+            @Param("reservationDate") LocalDate reservationDate,
+            @Param("time") LocalTime time,
+            @Param("status") TableReservationStatus status);
 }

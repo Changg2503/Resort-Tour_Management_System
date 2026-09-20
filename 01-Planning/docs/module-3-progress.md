@@ -142,3 +142,74 @@
   - Frontend: `npm run build` pass khi chay escalated do sandbox chan native Vite/Tailwind; `npm run lint` van fail 14 loi co san ngoai file Module 3 moi/sua.
   - Khong sua DB/schema/migration/seed/dependency trong Step 7.
   - Limitation con lai: `COMPLETED -> reuse same slot` bi DB chan do `active_slot` generated van la `Y`; chua co automated test rieng Module 3; UC13 chua co realtime WebSocket/SSE theo NFR.
+
+## Recovery Audit - 2026-09-20
+
+- Source hien tai: project moi dung `05_Development`; Module 3 code da duoc khoi phuc vao backend/frontend hien tai.
+- Requirement/design moi da doc: `SWP391-HOS-02.md`, `SWP391-HOS-02-UCS.md`, `Business_Rules.md`, `Requirements_Traceability_Matrix.md`, `RTM_Main_Flows_Analysis.md`, `03-Design/front-end-template.md`.
+- Module 3 requirement moi/nhan manh them: UC25 can table change, walk-in quick reservation, no-show chi sau `slot_start + 30 phut`; UC13/UC11 can realtime KOT; Flow 3 nhac credit limit/pay-now cho Charge to Room.
+- Backend con dung duoc: menu/table read API, create food order, checked-in gate cho Room Service, availability pre-check, reservation create/cancel/staff list/status update, KOT list/status update, folio native insert cho Charge to Room, mapping hep `uq_dat_ban_slot` -> 409.
+- Backend conflict/le ch requirement: enum/status KOT hien la `PENDING/PREPARING/SERVED/CANCELLED` trong khi main flow moi nhac `RECEIVED/PREPARING/READY/DELIVERED/BILLED`; chua co WebSocket/SSE realtime; chua co no-show 30 phut guard; chua co doi ban; chua co walk-in create-and-seat; chua co credit limit/pay-now; schema `active_slot` van khong release `COMPLETED`.
+- Frontend con dung duoc: `DiningSection`, `TableReservationPanel`, `KitchenDashboard`, `ReservationBoard`, `restaurantService`, shared types/routes/admin layout/auth role integration.
+- Frontend can tach/sua sau: `DiningSection` dang gom menu/cart/order lon; Kitchen Dashboard dung manual refresh, chua realtime; Reservation Board chua co search ten/SDT/id, table change, walk-in, no-show time guard; UI text con nhieu chuoi khong dau/English so voi design yeu cau tieng Viet.
+- Conflict marker: khong thay marker `<<<<<<<`, `=======`, `>>>>>>>` o dau dong trong `05_Development`, planning, requirement, design.
+- Build hien trang: backend `./mvnw.cmd test` pass, no tests to run; frontend `npm run build` fail do loi ngoai Module 3: `RoomTransferModal.tsx` dung `hangPhongId` khong co trong `BaseFilterRequest`, va `phong.constant.ts` enum syntax bi `erasableSyntaxOnly` chan.
+- Chua sua source code chuc nang, DB/schema/migration/seed, dependency trong Recovery Audit.
+
+## Step 2 - Full Backend Module 3 - 2026-09-20
+
+- Backend giu lai: menu API, sold-out/unavailable bang `MonAn.isAvailable`, create order lay gia DB, Room Service resolve booking `CHECKED_IN`, reservation availability overlap, charge-to-room native insert va duplicate check `FOOD_ORDER + source_ref_id`.
+- KOT lifecycle: requirement UC/BR chinh xac hoa `Pending/Cooking/Delivered`; DB/source hien chi ho tro `PENDING -> PREPARING -> SERVED` va `PENDING -> CANCELLED`, nen giu enum hien co. Flow mo rong `RECEIVED/READY/DELIVERED/BILLED` bi gioi han boi DB enum, khong sua schema.
+- UC13 backend sua: them SSE endpoint `GET /api/don-mon/kitchen/stream`, publish event khi tao order va khi doi status; REST kitchen API van giu.
+- UC13 transition/history: invalid transition tra code 422; history van ghi `LichSuTrangThaiDon`, timestamp transition dung `changed_at`; `served_at` set khi `SERVED`.
+- UC25 backend sua: `NO_SHOW` chi duoc set sau `reservation_date + slot_start + 30 phut`; them doi ban `PATCH /api/dat-ban/{id}/table`; them walk-in `POST /api/dat-ban/staff/walk-in` tao `DatBan` status `SEATED`.
+- Dine-in order tai ban: `DINE_IN` order chi duoc tao khi ban co reservation `SEATED` tai thoi diem hien tai; staff phai tao/seat walk-in truoc neu khach vang lai.
+- UC14 backend giu: chi charge `ROOM_SERVICE` da `SERVED`, booking `CHECKED_IN`, folio `OPEN`, amount tu backend; khong dung `.save()` tren `@Immutable`.
+- Pay-now/direct payment: chua co payment service/API phu hop trong backend hien tai; khong tao payment gateway hay invoice flow moi. Dine-in/no-room order duoc de `chargeToRoom=false`, thanh toan truc tiep la limitation cho Step frontend/Module billing sau.
+- Limitations: khong co credit-limit vi yeu cau Step 2 noi khong trien khai credit limit; `COMPLETED -> reuse same slot` van bi schema `active_slot` chan; KOT realtime chi backend SSE, frontend chua tich hop trong Step 2.
+- Build/test: backend `./mvnw.cmd test` pass; backend `./mvnw.cmd -DskipTests package` pass.
+- Khong sua frontend, DB/schema/migration/seed, dependency.
+
+## Step 3 - Backend Integration & API Contract - 2026-09-20
+
+- API contract da chot trong `01-Planning/docs/module-3-api-contract.md` cho Menu, Order, Reservation, Kitchen, Staff Reservation, Billing va SSE.
+- UC11 contract: menu chi tra mon available; create order reject unavailable; Room Service tu resolve booking `CHECKED_IN`; DINE_IN can `banAnId` va ban phai co reservation `SEATED`.
+- UC12 contract: availability/create/cancel reservation giu status/error ro rang, duplicate slot/overlap tra friendly 409.
+- UC13 contract: lifecycle backend giu `PENDING -> PREPARING -> SERVED` va `PENDING -> CANCELLED`; invalid transition tra 422; history ghi cung transaction.
+- SSE contract: `GET /api/don-mon/kitchen/stream`, roles `FNB_STAFF/MANAGER/ADMIN`, events `connected`, `kot-created`, `kot-updated`, payload `DonMonResponse`, timeout 30 phut.
+- UC25 contract: staff list, no-show sau `reservationDate + slotStart + 30 phut`, doi ban, walk-in tao `DatBan` status `SEATED`.
+- UC14 contract: charge-to-room giu rule `ROOM_SERVICE + SERVED + CHECKED_IN + OPEN folio`, amount tu backend, native insert, duplicate check `FOOD_ORDER + source_ref_id`.
+- Error contract: database integrity loi khac `uq_dat_ban_slot` khong con tra raw SQL/Hibernate message.
+- Integration code-path reviewed: Availability -> Create -> Cancel, Walk-in -> SEATED -> DINE_IN order, KOT transition/SSE, staff reservation state, no-show guard, change table, charge-to-room.
+- Build/test: backend `./mvnw.cmd test` pass; backend `./mvnw.cmd -DskipTests package` pass.
+- Khong sua frontend, DB/schema/migration/seed, dependency.
+
+## Step 4 - Full Frontend Module 3 - 2026-09-20
+
+- `DiningSection` da rut ve entry point/CTA, khong con om menu/cart/reservation logic.
+- Man public moi: `/restaurant/menu` dung `MenuOrderPanel` cho Room Service; backend tu resolve booking `CHECKED_IN`, frontend khong nhap booking id/code.
+- Man public moi: `/restaurant/reservation` reuse `TableReservationPanel` cho UC12 availability/create/cancel va friendly 409 refresh.
+- Component dung chung moi/reuse: `components/restaurant/MenuOrderPanel.tsx` dung cho ca Room Service va DINE_IN order tai ban.
+- `KitchenDashboard` ke thua man hien co, them label dung contract, REST refresh va SSE fetch-stream `GET /api/don-mon/kitchen/stream`; REST van la source of truth va UI khong crash khi SSE loi.
+- `ReservationBoard` ke thua man hien co, them search, Change Table, Walk-in tao `SEATED`, va modal tao `DINE_IN` order cho ban `SEATED`.
+- Man admin moi: `/admin/restaurant-billing` hien order `SERVED`, charge-to-room that qua API; Pay Now/direct payment bi disable va ghi chua tich hop do chua co backend endpoint.
+- `restaurantService.ts` mo rong API Module 3: change table, walk-in, SSE helper; khong tao HTTP client moi.
+- `PATH`, `App.tsx`, `Header`, `AdminLayout` duoc sua toi thieu de gan route/navigation Module 3 va dung layout hien co.
+- Khong sua backend, DB/schema/migration/seed/dependency trong Step 4.
+- `npm run build` fail do 2 loi co san ngoai Module 3: `RoomTransferModal.tsx` field `hangPhongId`, `phong.constant.ts` enum voi `erasableSyntaxOnly`.
+- `npm run lint` fail 14 loi co san ngoai Module 3; sau fix effect scheduling, khong con loi lint trong file Step 4.
+- Limitation: Pay Now chua tich hop; `COMPLETED -> reuse same slot` van la schema limitation da ghi truoc; SSE dung fetch stream de gui Authorization header thay vi browser `EventSource`.
+
+## Step 4 runtime fix - navigation, public menu, DatPhong projection - 2026-09-20
+
+- Navigation fix: Header link `Nha hang` tra ve `/#dining`; `DiningSection` van giu `id="dining"` va CTA rieng toi `/restaurant/menu`, `/restaurant/reservation`.
+- Public menu fix: `/restaurant/menu` duoc dua ra ngoai `RequireAuth`; anonymous user xem menu/filter duoc, nhung `MenuOrderPanel.submitOrder` van chan dat mon neu chua dang nhap.
+- Backend menu GET da public san trong `SecurityConfig` voi `GET /api/mon-an/**`, nen khong sua security.
+- Root cause `id_number_raw`: entity `DatPhong` co mapping `id_number_raw`, nhung DB runtime khong co column; cac derived query/getter hydrate full `DatPhong` lam Hibernate SELECT column nay.
+- Cach sua Module 3: khong sua `DatPhong.java`, khong sua DB; them native projection toi thieu trong `DatPhongRepository` chi select `id`, `booking_code`, `status`, `nguoi_dung_id`.
+- Room Service resolve booking bang projection theo user + `CHECKED_IN`, sau do gan FK vao `DonMon` bang `EntityManager.getReference(DatPhong.class, id)` de khong load full `DatPhong`.
+- Kitchen/Billing response khong doc `DatPhong.bookingCode/details`; lay booking info va room number bang native query rieng theo `dat_phong_id`.
+- Charge-to-room validate booking `CHECKED_IN` bang projection theo `datPhongId`, giu nguyen rule `ROOM_SERVICE`, `SERVED`, folio `OPEN`, native insert va duplicate check.
+- Backend `./mvnw.cmd test` pass; backend `./mvnw.cmd -DskipTests package` pass.
+- Frontend `npm run build` van fail 2 loi cu ngoai Module 3: `RoomTransferModal.tsx` va `phong.constant.ts`.
+- Frontend `npm run lint` van fail 14 loi cu ngoai Module 3; file vua sua khong sinh loi lint moi.

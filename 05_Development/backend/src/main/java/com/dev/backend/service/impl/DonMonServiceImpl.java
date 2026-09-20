@@ -6,6 +6,7 @@ import com.dev.backend.constant.enums.OpenClosedStatus;
 import com.dev.backend.constant.enums.OrderStatus;
 import com.dev.backend.constant.enums.OrderType;
 import com.dev.backend.constant.enums.SourceRefType;
+import com.dev.backend.constant.enums.TableReservationStatus;
 import com.dev.backend.constant.enums.TransactionType;
 import com.dev.backend.dto.request.DonMonItemRequest;
 import com.dev.backend.dto.request.DonMonRequest;
@@ -13,23 +14,25 @@ import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DonMonItemResponse;
 import com.dev.backend.dto.response.DonMonResponse;
 import com.dev.backend.entity.BanAn;
-import com.dev.backend.entity.ChiTietDatPhong;
 import com.dev.backend.entity.ChiTietDonMon;
 import com.dev.backend.entity.DatPhong;
 import com.dev.backend.entity.DonMon;
 import com.dev.backend.entity.LichSuTrangThaiDon;
 import com.dev.backend.entity.MonAn;
 import com.dev.backend.entity.NguoiDung;
-import com.dev.backend.entity.Phong;
 import com.dev.backend.entity.SoKhach;
 import com.dev.backend.repository.BanAnRepository;
 import com.dev.backend.repository.DatPhongRepository;
+import com.dev.backend.repository.DatBanRepository;
 import com.dev.backend.repository.DonMonRepository;
 import com.dev.backend.repository.GiaoDichSoKhachRepository;
 import com.dev.backend.repository.MonAnRepository;
 import com.dev.backend.repository.NguoiDungRepository;
 import com.dev.backend.repository.SoKhachRepository;
 import com.dev.backend.service.DonMonService;
+import com.dev.backend.service.KotRealtimeService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,27 +64,34 @@ public class DonMonServiceImpl implements DonMonService {
     private final DonMonRepository donMonRepository;
     private final MonAnRepository monAnRepository;
     private final DatPhongRepository datPhongRepository;
+    private final DatBanRepository datBanRepository;
     private final BanAnRepository banAnRepository;
     private final NguoiDungRepository nguoiDungRepository;
     private final SoKhachRepository soKhachRepository;
     private final GiaoDichSoKhachRepository giaoDichSoKhachRepository;
+    private final KotRealtimeService kotRealtimeService;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Override
     @Transactional
-    public BaseResponse<DonMonResponse> placeOrder(DonMonRequest request, String nguoiDungId) {
+    public BaseResponse<DonMonResponse> placeOrder(DonMonRequest request, String nguoiDungId, boolean staffOrder) {
         BaseResponse<DonMonResponse> invalid = validateBaseRequest(request);
         if (invalid != null) {
             return invalid;
         }
 
+        DatPhongRepository.Module3BookingInfo bookingInfo = null;
         DatPhong datPhong = null;
         BanAn banAn = null;
 
         if (request.getOrderType() == OrderType.ROOM_SERVICE) {
-            datPhong = resolveCheckedInBooking(request, nguoiDungId);
-            if (datPhong == null) {
+            bookingInfo = resolveCheckedInBooking(request, nguoiDungId);
+            if (bookingInfo == null) {
                 return BaseResponse.error(400, "Room Service chi ap dung cho booking CHECKED_IN cua tai khoan hien tai");
             }
+            datPhong = entityManager.getReference(DatPhong.class, bookingInfo.getId());
         }
 
         if (request.getOrderType() == OrderType.DINE_IN) {
@@ -91,6 +101,11 @@ public class DonMonServiceImpl implements DonMonService {
             banAn = banAnRepository.findById(request.getBanAnId()).orElse(null);
             if (banAn == null || !Boolean.TRUE.equals(banAn.getIsActive())) {
                 return BaseResponse.error(404, "Khong tim thay ban an dang hoat dong");
+            }
+            if (!isTableServingNow(banAn.getId())) {
+                return BaseResponse.error(409, staffOrder
+                        ? "Ban chua co reservation dang SEATED. Vui long tao walk-in hoac seat guest truoc khi tao order tai ban."
+                        : "Ban chua san sang phuc vu. Vui long dat ban hoac lien he nhan vien nha hang.");
             }
         }
 
@@ -139,10 +154,12 @@ public class DonMonServiceImpl implements DonMonService {
 
         details.forEach(detail -> detail.setDonMon(donMon));
         DonMon saved = donMonRepository.save(donMon);
+        DonMonResponse response = toResponse(saved, bookingInfo);
+        kotRealtimeService.publishOrderCreated(response);
         return BaseResponse.<DonMonResponse>builder()
                 .code(201)
                 .msg("Dat mon thanh cong")
-                .data(toResponse(saved))
+                .data(response)
                 .build();
     }
 
@@ -169,7 +186,7 @@ public class DonMonServiceImpl implements DonMonService {
 
         OrderStatus currentStatus = donMon.getStatus();
         if (!ALLOWED_TRANSITIONS.getOrDefault(currentStatus, List.of()).contains(targetStatus)) {
-            return BaseResponse.error(400, "Khong the chuyen trang thai tu " + currentStatus + " sang " + targetStatus);
+            return BaseResponse.error(422, "Khong the chuyen trang thai tu " + currentStatus + " sang " + targetStatus);
         }
 
         NguoiDung actor = resolveNguoiDung(nguoiDungId);
@@ -185,7 +202,9 @@ public class DonMonServiceImpl implements DonMonService {
                 .changedBy(actor)
                 .build());
 
-        return BaseResponse.success(toResponse(donMonRepository.save(donMon)));
+        DonMonResponse response = toResponse(donMonRepository.save(donMon));
+        kotRealtimeService.publishOrderUpdated(response);
+        return BaseResponse.success(response);
     }
 
     @Override
@@ -204,7 +223,10 @@ public class DonMonServiceImpl implements DonMonService {
         if (!Boolean.TRUE.equals(donMon.getChargeToRoom()) || donMon.getDatPhong() == null) {
             return BaseResponse.error(400, "Don mon khong lien ket luot luu tru de tinh phi.");
         }
-        if (donMon.getDatPhong().getStatus() != BookingStatus.CHECKED_IN) {
+        String datPhongId = resolveDatPhongId(donMon);
+        DatPhongRepository.Module3BookingInfo bookingInfo = datPhongRepository.findModule3BookingInfoById(datPhongId)
+                .orElse(null);
+        if (bookingInfo == null || !BookingStatus.CHECKED_IN.name().equals(bookingInfo.getStatus())) {
             return BaseResponse.error(400, "Khach hien khong co luot luu tru dang check-in de tinh phi.");
         }
         if (giaoDichSoKhachRepository.existsBySourceRefTypeAndSourceRefId(SourceRefType.FOOD_ORDER, donMon.getId())) {
@@ -212,7 +234,7 @@ public class DonMonServiceImpl implements DonMonService {
         }
 
         SoKhach soKhach = soKhachRepository
-                .findByDatPhong_IdAndStatus(donMon.getDatPhong().getId(), OpenClosedStatus.OPEN)
+                .findByDatPhong_IdAndStatus(datPhongId, OpenClosedStatus.OPEN)
                 .orElse(null);
         if (soKhach == null) {
             return BaseResponse.error(400, "Khong tim thay hoa don luu tru dang mo cho khach.");
@@ -229,7 +251,7 @@ public class DonMonServiceImpl implements DonMonService {
                 LocalDate.now(),
                 trimToNull(nguoiDungId));
 
-        return BaseResponse.success(toResponse(donMon));
+        return BaseResponse.success(toResponse(donMon, bookingInfo));
     }
 
     private BaseResponse<DonMonResponse> validateBaseRequest(DonMonRequest request) {
@@ -258,25 +280,25 @@ public class DonMonServiceImpl implements DonMonService {
         return null;
     }
 
-    private DatPhong resolveCheckedInBooking(DonMonRequest request, String nguoiDungId) {
+    private DatPhongRepository.Module3BookingInfo resolveCheckedInBooking(DonMonRequest request, String nguoiDungId) {
         if (nguoiDungId == null || nguoiDungId.isBlank()) {
             return null;
         }
         if (request.getDatPhongId() != null && !request.getDatPhongId().isBlank()) {
-            return datPhongRepository.findByIdAndStatusAndNguoiDung_Id(
+            return datPhongRepository.findModule3BookingByIdAndStatusAndUser(
                     request.getDatPhongId(),
-                    BookingStatus.CHECKED_IN,
+                    BookingStatus.CHECKED_IN.name(),
                     nguoiDungId).orElse(null);
         }
         if (request.getBookingCode() != null && !request.getBookingCode().isBlank()) {
-            return datPhongRepository.findByBookingCodeAndStatusAndNguoiDung_Id(
+            return datPhongRepository.findModule3BookingByCodeAndStatusAndUser(
                     request.getBookingCode().trim(),
-                    BookingStatus.CHECKED_IN,
+                    BookingStatus.CHECKED_IN.name(),
                     nguoiDungId).orElse(null);
         }
-        return datPhongRepository.findFirstByNguoiDung_IdAndStatusOrderByCheckInDateDesc(
+        return datPhongRepository.findModule3LatestBookingByUserAndStatus(
                 nguoiDungId,
-                BookingStatus.CHECKED_IN).orElse(null);
+                BookingStatus.CHECKED_IN.name()).orElse(null);
     }
 
     private NguoiDung resolveNguoiDung(String nguoiDungId) {
@@ -284,6 +306,14 @@ public class DonMonServiceImpl implements DonMonService {
             return null;
         }
         return nguoiDungRepository.findById(nguoiDungId).orElse(null);
+    }
+
+    private boolean isTableServingNow(String banAnId) {
+        return datBanRepository.existsServingReservationAt(
+                banAnId,
+                LocalDate.now(),
+                LocalDateTime.now().toLocalTime(),
+                TableReservationStatus.SEATED);
     }
 
     private String generateOrderCode() {
@@ -298,6 +328,15 @@ public class DonMonServiceImpl implements DonMonService {
     }
 
     private DonMonResponse toResponse(DonMon donMon) {
+        String datPhongId = resolveDatPhongId(donMon);
+        DatPhongRepository.Module3BookingInfo bookingInfo = datPhongId == null
+                ? null
+                : datPhongRepository.findModule3BookingInfoById(datPhongId).orElse(null);
+        return toResponse(donMon, bookingInfo);
+    }
+
+    private DonMonResponse toResponse(DonMon donMon, DatPhongRepository.Module3BookingInfo bookingInfo) {
+        String datPhongId = bookingInfo != null ? bookingInfo.getId() : resolveDatPhongId(donMon);
         return DonMonResponse.builder()
                 .id(donMon.getId())
                 .orderCode(donMon.getOrderCode())
@@ -310,27 +349,27 @@ public class DonMonServiceImpl implements DonMonService {
                 .totalAmount(donMon.getTotalAmount())
                 .note(donMon.getNote())
                 .orderedAt(donMon.getOrderedAt())
-                .datPhongId(donMon.getDatPhong() != null ? donMon.getDatPhong().getId() : null)
-                .bookingCode(donMon.getDatPhong() != null ? donMon.getDatPhong().getBookingCode() : null)
-                .roomNumber(resolveRoomNumber(donMon))
+                .datPhongId(datPhongId)
+                .bookingCode(bookingInfo != null ? bookingInfo.getBookingCode() : null)
+                .roomNumber(resolveRoomNumber(datPhongId))
                 .banAnId(donMon.getBanAn() != null ? donMon.getBanAn().getId() : null)
                 .tableNumber(donMon.getBanAn() != null ? donMon.getBanAn().getTableNumber() : null)
                 .items(donMon.getItems().stream().map(this::toItemResponse).toList())
                 .build();
     }
 
-    private String resolveRoomNumber(DonMon donMon) {
-        if (donMon.getDatPhong() == null
-                || donMon.getDatPhong().getDetails() == null
-                || donMon.getDatPhong().getDetails().isEmpty()) {
+    private String resolveDatPhongId(DonMon donMon) {
+        if (donMon.getDatPhong() == null) {
             return null;
         }
-        return donMon.getDatPhong().getDetails().stream()
-                .map(ChiTietDatPhong::getPhong)
-                .filter(phong -> phong != null && phong.getRoomNumber() != null)
-                .map(Phong::getRoomNumber)
-                .findFirst()
-                .orElse(null);
+        return donMon.getDatPhong().getId();
+    }
+
+    private String resolveRoomNumber(String datPhongId) {
+        if (datPhongId == null || datPhongId.isBlank()) {
+            return null;
+        }
+        return datPhongRepository.findModule3RoomNumberByBookingId(datPhongId).orElse(null);
     }
 
     private DonMonItemResponse toItemResponse(ChiTietDonMon item) {

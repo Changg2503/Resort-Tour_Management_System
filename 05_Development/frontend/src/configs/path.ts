@@ -9,6 +9,8 @@ const PATH = {
   FORBIDDEN: "/403",
   NOT_FOUND: "/404",
   ABOUT_ME: "/about-me",
+  RESTAURANT_MENU: "/restaurant/menu",
+  RESTAURANT_RESERVATION: "/restaurant/reservation",
   ADMIN: "/admin",
   ADMIN_ROOMS: "/admin/phong",
   ADMIN_ROOM_TYPES: "/admin/hang-phong",
@@ -17,6 +19,7 @@ const PATH = {
   ADMIN_RESERVATIONS: "/admin/dat-phong",
   ADMIN_KITCHEN: "/admin/kitchen",
   ADMIN_TABLE_RESERVATIONS: "/admin/table-reservations",
+  ADMIN_RESTAURANT_BILLING: "/admin/restaurant-billing",
   ADMIN_TRANSACTIONS: "/admin/thanh-toan",
   ADMIN_DATA_REQUESTS: "/admin/yeu-cau-du-lieu",
 } as const;

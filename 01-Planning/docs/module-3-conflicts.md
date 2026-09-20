@@ -70,3 +70,44 @@
   - `types/index.ts`, `services/index.ts`: chi them contract/export Module 3.
   - `GlobalExceptionHandler.java`: chi map hep `uq_dat_ban_slot` sang 409; khong them exception framework moi.
   - Existing dirty root files `00-Policy/p1.txt` va `02-Requirement/ContextDiagram-SWP391-HOS-02.drawio` khong thuoc Step 7 va khong bi sua trong luot review.
+
+## Recovery Audit - 2026-09-20
+
+- Requirement conflict: UC13/Flow 3 moi co KOT lifecycle `RECEIVED -> PREPARING -> READY -> DELIVERED -> BILLED`, nhung source/schema hien co chi co `PENDING -> PREPARING -> SERVED` va `CANCELLED`.
+- Requirement conflict: `BR-TECH-04` yeu cau realtime KOT bang WebSocket/SSE, nhung source hien tai chi dung REST/manual refresh trong `KitchenDashboard.tsx`.
+- Requirement conflict: UC25 yeu cau no-show sau 30 phut, doi ban trong cung slot, walk-in tao nhanh reservation record; source hien tai moi co status update co ban.
+- Requirement conflict: Flow 3 moi nhac credit limit 5,000,000 VND va pay-now/direct payment khi Charge to Room khong hop le; UC14 source hien tai moi post folio cho order `ROOM_SERVICE`/`SERVED`/booking `CHECKED_IN`/folio `OPEN`, chua co credit-limit/pay-now.
+- Schema conflict con ton tai: `dat_ban.active_slot` generated bang `IF(status IN ('CANCELLED','NO_SHOW'), NULL, 'Y')`, nen `COMPLETED` van giu `Y` va conflict voi BR-DATA-05A yeu cau `COMPLETED` giai phong slot. Khong sua SQL/migration trong Step 1.
+- Frontend contract risk: `restaurant.interface.ts` va `restaurantService.ts` dang match backend hien tai, nhung se lech requirement moi neu backend doi enum/status KOT sang `RECEIVED/READY/DELIVERED/BILLED`.
+- Build conflict ngoai Module 3: frontend build dang fail tai `components/admin/booking/RoomTransferModal.tsx` va `constants/phong.constant.ts`; chua sua trong Step 1.
+- Conflict marker: khong thay marker git conflict that su trong source/planning/requirement/design da quet.
+
+## Step 2 - Full Backend - 2026-09-20
+
+- Shared backend changed: `DonMonController`, `DonMonService`, `DonMonServiceImpl` de them SSE stream va phat event KOT; day la F&B flow, khong them dependency.
+- Shared backend changed: `DatBanController`, `DatBanService`, `DatBanServiceImpl`, `DatBanRepository` de ho tro no-show window, doi ban, walk-in va dine-in table validation.
+- Contract risk: frontend hien tai chua goi SSE, `PATCH /api/dat-ban/{id}/table`, `POST /api/dat-ban/staff/walk-in`; Step frontend sau can cap nhat `restaurantService`/screens.
+- Runtime behavior risk: `DINE_IN` order gio yeu cau ban co reservation `SEATED`; flow frontend cu neu chi chon ban active ma chua seat se nhan 409.
+- Schema limitation giu nguyen: khong doi `active_slot`; `COMPLETED` van khong the reuse same exact slot neu DB generated column con coi la `Y`.
+- Pay-now/direct payment limitation: backend hien chua co payment service rieng de Module 3 tich hop ma khong cham Module 5, nen khong tao duplicate payment flow.
+
+## Step 3 - Backend Contract - 2026-09-20
+
+- Shared backend changed: `GlobalExceptionHandler` doi DataIntegrity fallback thanh message generic de khong lo raw SQL/Hibernate. Mapping rieng `uq_dat_ban_slot` van giu 409.
+- Frontend Step sau phai theo `module-3-api-contract.md`; dac biet DINE_IN order khong con duoc tao chi bang active table neu chua co reservation `SEATED`.
+
+## Step 4 - Full Frontend - 2026-09-20
+
+- Shared frontend changed: `src/App.tsx`, `src/configs/path.ts`, `src/components/layout/Header.tsx`, `src/components/layout/AdminLayout.tsx` de them route/nav Module 3: `/restaurant/menu`, `/restaurant/reservation`, `/admin/restaurant-billing`.
+- Shared frontend changed: `src/services/restaurantService.ts`, `src/types/restaurant.interface.ts` de them contract change-table, walk-in va SSE; khong tao service/type song song.
+- Potential conflict: `AdminLayout.tsx` menu chung co the conflict neu module khac cung sua sidebar; thay doi hien tai chi gan them Module 3 billing va chuyen route sang `PATH`.
+- Potential duplicate screen resolved: khong tao Kitchen/Reservation dashboard moi; da mo rong `KitchenDashboard.tsx` va `ReservationBoard.tsx` hien co.
+- Khong co conflict thuc te moi voi backend, DB/schema/migration/seed/dependency trong Step 4.
+
+## Step 4 runtime fix - DatPhong schema mismatch - 2026-09-20
+
+- Runtime DB hien tai khong co `dat_phong.id_number_raw`, trong khi entity `DatPhong.java` co mapping column nay.
+- Conflict voi Module 2/booking duoc tranh bang cach khong sua `DatPhong.java`, khong them `@Transient`, khong doi schema va khong sua migration/seed.
+- Module 3 them native projection trong `DatPhongRepository` chi select `id`, `booking_code`, `status`, `nguoi_dung_id`, va query room number qua `chi_tiet_dat_phong -> phong`.
+- Risk con lai: neu module khac van hydrate full `DatPhong` tren DB runtime nay thi van co the gap loi `id_number_raw`; fix hien tai chi bao ve Room Service/Kitchen/Billing cua Module 3.
+- Shared frontend changed toi thieu: `Header.tsx` tra `Nha hang` ve `/#dining`, `App.tsx` cho public truy cap `/restaurant/menu`.

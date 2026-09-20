@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,8 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class DatBanServiceImpl implements DatBanService {
+
+    private static final int NO_SHOW_GRACE_MINUTES = 30;
 
     private static final String SLOT_CONFLICT_MESSAGE =
             "Ban nay vua duoc dat trong khung gio da chon. Vui long chon ban hoac thoi gian khac.";
@@ -141,11 +144,106 @@ public class DatBanServiceImpl implements DatBanService {
 
         TableReservationStatus currentStatus = datBan.getStatus();
         if (!ALLOWED_TRANSITIONS.getOrDefault(currentStatus, List.of()).contains(targetStatus)) {
-            return BaseResponse.error(400, "Khong the chuyen reservation tu " + currentStatus + " sang " + targetStatus);
+            return BaseResponse.error(422, "Khong the chuyen reservation tu " + currentStatus + " sang " + targetStatus);
+        }
+        if (targetStatus == TableReservationStatus.NO_SHOW && !isNoShowWindowReached(datBan)) {
+            return BaseResponse.error(422, "Chi duoc danh dau NO_SHOW sau "
+                    + NO_SHOW_GRACE_MINUTES + " phut ke tu gio bat dau reservation.");
         }
 
         datBan.setStatus(targetStatus);
         return BaseResponse.success(toResponse(datBanRepository.save(datBan)));
+    }
+
+    @Override
+    @Transactional
+    public BaseResponse<DatBanResponse> changeTable(String id, String banAnId) {
+        if (banAnId == null || banAnId.isBlank()) {
+            return BaseResponse.error(400, "Ban moi khong duoc de trong");
+        }
+
+        DatBan datBan = datBanRepository.findById(id).orElse(null);
+        if (datBan == null) {
+            return BaseResponse.error(404, "Khong tim thay reservation");
+        }
+        if (datBan.getStatus() != TableReservationStatus.CONFIRMED
+                && datBan.getStatus() != TableReservationStatus.SEATED) {
+            return BaseResponse.error(422, "Chi reservation CONFIRMED hoac SEATED moi duoc doi ban");
+        }
+        if (datBan.getBanAn() != null && banAnId.equals(datBan.getBanAn().getId())) {
+            return BaseResponse.success(toResponse(datBan));
+        }
+
+        BanAn newTable = banAnRepository.findById(banAnId).orElse(null);
+        if (newTable == null || !Boolean.TRUE.equals(newTable.getIsActive())) {
+            return BaseResponse.error(404, "Khong tim thay ban moi dang hoat dong");
+        }
+        if (newTable.getCapacity() < datBan.getPartySize()) {
+            return BaseResponse.error(400, "Suc chua cua ban moi khong du cho so khach");
+        }
+
+        BanAnAvailabilityRequest availabilityRequest = BanAnAvailabilityRequest.builder()
+                .reservationDate(datBan.getReservationDate())
+                .slotStart(datBan.getSlotStart())
+                .slotEnd(datBan.getSlotEnd())
+                .partySize(datBan.getPartySize())
+                .build();
+        if (!banAnService.isTableAvailable(newTable.getId(), availabilityRequest)) {
+            return BaseResponse.error(409, "Ban moi khong kha dung trong khung gio cua reservation.");
+        }
+
+        datBan.setBanAn(newTable);
+        return BaseResponse.success(toResponse(datBanRepository.saveAndFlush(datBan)));
+    }
+
+    @Override
+    @Transactional
+    public BaseResponse<DatBanResponse> createWalkInReservation(DatBanRequest request, String nguoiDungId) {
+        BaseResponse<DatBanResponse> invalid = validateRequest(request);
+        if (invalid != null) {
+            return invalid;
+        }
+
+        BanAn banAn = banAnRepository.findById(request.getBanAnId()).orElse(null);
+        if (banAn == null) {
+            return BaseResponse.error(404, "Khong tim thay ban an");
+        }
+        if (!Boolean.TRUE.equals(banAn.getIsActive())) {
+            return BaseResponse.error(400, "Ban an khong hoat dong");
+        }
+        if (banAn.getCapacity() < request.getPartySize()) {
+            return BaseResponse.error(400, "Suc chua cua ban khong du cho so khach");
+        }
+
+        BanAnAvailabilityRequest availabilityRequest = BanAnAvailabilityRequest.builder()
+                .reservationDate(request.getReservationDate())
+                .slotStart(request.getSlotStart())
+                .slotEnd(request.getSlotEnd())
+                .partySize(request.getPartySize())
+                .build();
+        if (!banAnService.isTableAvailable(banAn.getId(), availabilityRequest)) {
+            return BaseResponse.error(409, SLOT_CONFLICT_MESSAGE);
+        }
+
+        DatBan datBan = DatBan.builder()
+                .nguoiDung(resolveNguoiDung(nguoiDungId))
+                .banAn(banAn)
+                .reservationDate(request.getReservationDate())
+                .slotStart(request.getSlotStart())
+                .slotEnd(request.getSlotEnd())
+                .partySize(request.getPartySize())
+                .contactName(trimToNull(request.getContactName()))
+                .contactPhone(trimToNull(request.getContactPhone()))
+                .status(TableReservationStatus.SEATED)
+                .note(trimToNull(request.getNote()))
+                .build();
+
+        DatBan saved = datBanRepository.saveAndFlush(datBan);
+        return BaseResponse.<DatBanResponse>builder()
+                .code(201)
+                .msg("Tao walk-in va seat khach thanh cong")
+                .data(toResponse(saved))
+                .build();
     }
 
     private BaseResponse<DatBanResponse> validateRequest(DatBanRequest request) {
@@ -171,6 +269,12 @@ public class DatBanServiceImpl implements DatBanService {
             return BaseResponse.error(400, "Ten lien he khong duoc de trong");
         }
         return null;
+    }
+
+    private boolean isNoShowWindowReached(DatBan datBan) {
+        LocalDateTime threshold = LocalDateTime.of(datBan.getReservationDate(), datBan.getSlotStart())
+                .plusMinutes(NO_SHOW_GRACE_MINUTES);
+        return !LocalDateTime.now().isBefore(threshold);
     }
 
     private NguoiDung resolveNguoiDung(String nguoiDungId) {

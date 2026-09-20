@@ -16,4 +16,8 @@ public interface DatBanService {
     BaseResponse<List<DatBanResponse>> getStaffReservations(LocalDate reservationDate, TableReservationStatus status);
 
     BaseResponse<DatBanResponse> updateReservationStatus(String id, TableReservationStatus targetStatus);
+
+    BaseResponse<DatBanResponse> changeTable(String id, String banAnId);
+
+    BaseResponse<DatBanResponse> createWalkInReservation(DatBanRequest request, String nguoiDungId);
 }
