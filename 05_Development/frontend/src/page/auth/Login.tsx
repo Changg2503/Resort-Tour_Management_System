@@ -10,7 +10,7 @@ import type { LoginRequest } from '../../types';
 import { Eye, EyeOff } from 'lucide-react';
 import { RESORT_NAME } from '@/constants/system.constant';
 
-const STAFF = ['RECEPTIONIST', 'MANAGER', 'ADMIN'];
+const STAFF = ['RECEPTIONIST', 'FNB_STAFF', 'MANAGER', 'ADMIN'];
 
 export default function Login() {
   const { login } = useAuth();

@@ -4,6 +4,8 @@ import { useAuth } from '../../context/useAuth';
 import { classNames } from '../../lib/format';
 
 const MENU = [
+  { to: '/admin/kitchen', label: 'Kitchen', icon: '🍳' },
+  { to: '/admin/table-reservations', label: 'Reservations', icon: '🪑' },
   { to: '/admin', end: true, label: 'Tổng quan', icon: '📊' },
   { to: '/admin/dat-phong', label: 'Đặt phòng & Check-in', icon: '🛎️' },
   { to: '/admin/yeu-cau-du-lieu', label: 'Yêu cầu Xóa Dữ liệu (ND356)', icon: '🛡️', adminOnly: true },

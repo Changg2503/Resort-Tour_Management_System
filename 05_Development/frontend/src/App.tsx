@@ -18,6 +18,8 @@ import PhongPage from './page/admin/PhongPage';
 import TaiKhoanPage from './page/admin/TaiKhoanPage';
 import DatPhongPage from './page/admin/DatPhongPage';
 import YeuCauDuLieuPage from './page/admin/YeuCauDuLieuPage';
+import KitchenDashboard from './page/admin/KitchenDashboard';
+import ReservationBoard from './page/admin/ReservationBoard';
 import MyBookings from './page/MyBookings';
 import AboutMe from './page/AboutMe';
 import PATH from './configs/path';
@@ -50,9 +52,11 @@ export default function App() {
         </Route>
 
         {/* --------------- Khu quản trị ------------------- */}
-        <Route element={<RequireAuth roles={['RECEPTIONIST', 'MANAGER', 'ADMIN']} />}>
+        <Route element={<RequireAuth roles={['RECEPTIONIST', 'FNB_STAFF', 'MANAGER', 'ADMIN']} />}>
           <Route path={PATH.ADMIN} element={<AdminLayout />}>
             <Route index element={<Dashboard />} />
+            <Route path={PATH.ADMIN_KITCHEN} element={<KitchenDashboard />} />
+            <Route path={PATH.ADMIN_TABLE_RESERVATIONS} element={<ReservationBoard />} />
             <Route path={PATH.ADMIN_ROOM_TYPES} element={<HangPhongPage />} />
             <Route path={PATH.ADMIN_ROOMS} element={<PhongPage />} />
             <Route path={PATH.ADMIN_RESERVATIONS} element={<DatPhongPage />} />

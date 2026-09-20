@@ -2,6 +2,7 @@ package com.dev.backend.exception;
 
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.exception.customize.CommonException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -18,6 +19,10 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final String DAT_BAN_SLOT_CONSTRAINT = "uq_dat_ban_slot";
+    private static final String DAT_BAN_SLOT_CONFLICT_MESSAGE =
+            "Bàn này vừa được đặt trong khung giờ đã chọn. Vui lòng chọn bàn hoặc thời gian khác.";
 
     /** Loi validation tu @Valid: tra ve map ten truong -> thong bao. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -69,6 +74,20 @@ public class GlobalExceptionHandler {
     }
 
     /** Lỗi không lường trước -> 500, không lộ stack trace cho client. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<BaseResponse<Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        if (containsMessage(ex, DAT_BAN_SLOT_CONSTRAINT)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(BaseResponse.error(HttpStatus.CONFLICT.value(), DAT_BAN_SLOT_CONFLICT_MESSAGE));
+        }
+
+        BaseResponse<Object> body = BaseResponse.builder()
+                .code(500)
+                .msg("Loi he thong: " + ex.getMessage())
+                .build();
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<BaseResponse<Object>> handleOther(Exception ex) {
         BaseResponse<Object> body = BaseResponse.builder()
@@ -76,5 +95,18 @@ public class GlobalExceptionHandler {
                 .msg("Lỗi hệ thống: " + ex.getMessage())
                 .build();
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
+    }
+
+    private boolean containsMessage(Throwable throwable, String needle) {
+        Throwable current = throwable;
+        String lowerNeedle = needle.toLowerCase();
+        while (current != null) {
+            String message = current.getMessage();
+            if (message != null && message.toLowerCase().contains(lowerNeedle)) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 }

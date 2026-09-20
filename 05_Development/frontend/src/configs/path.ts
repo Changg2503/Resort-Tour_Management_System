@@ -15,6 +15,8 @@ const PATH = {
   ADMIN_DASHBOARD: "/admin/dashboard",
   ADMIN_ACCOUNTS: "/admin/tai-khoan",
   ADMIN_RESERVATIONS: "/admin/dat-phong",
+  ADMIN_KITCHEN: "/admin/kitchen",
+  ADMIN_TABLE_RESERVATIONS: "/admin/table-reservations",
   ADMIN_TRANSACTIONS: "/admin/thanh-toan",
   ADMIN_DATA_REQUESTS: "/admin/yeu-cau-du-lieu",
 } as const;
