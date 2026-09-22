@@ -21,7 +21,7 @@ export interface AuthContextValue {
 // eslint-disable-next-line react-refresh/only-export-components
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
-const STAFF_ROLES: RoleCode[] = ['RECEPTIONIST', 'MANAGER', 'ADMIN'];
+const STAFF_ROLES: RoleCode[] = ['RECEPTIONIST', 'FNB_STAFF', 'MANAGER', 'ADMIN'];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUserState] = useState<CurrentUser | null>(null);

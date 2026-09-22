@@ -31,3 +31,31 @@ export function EmptyState({ title, description, action }: { title: string; desc
     </div>
   );
 }
+
+export function Alert({
+  tone = 'warning',
+  children,
+  onClose,
+}: {
+  tone?: 'success' | 'warning' | 'info';
+  children: ReactNode;
+  onClose?: () => void;
+}) {
+  const toneClass =
+    tone === 'success'
+      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+      : tone === 'info'
+        ? 'border-sky-200 bg-sky-50 text-sky-800'
+        : 'border-amber-200 bg-amber-50 text-amber-800';
+
+  return (
+    <div className={classNames('flex items-start justify-between gap-3 rounded-xl border p-4 text-sm font-semibold', toneClass)}>
+      <div>{children}</div>
+      {onClose && (
+        <button type="button" className="text-current opacity-70 hover:opacity-100" onClick={onClose}>
+          ×
+        </button>
+      )}
+    </div>
+  );
+}

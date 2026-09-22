@@ -1,15 +1,11 @@
+import { Link } from 'react-router-dom';
+import PATH from '../../configs/path';
 import SectionHeading from './SectionHeading';
 
-/** Backend chưa có MonAnController / DatBanController — nội dung bám template. */
-const DISHES = [
-  { tag: "Chef's Pick", name: 'Pan-seared Salmon', desc: 'Sốt chanh dây, rau củ nướng', price: 285_000 },
-  { tag: 'Premium', name: 'Wagyu Tenderloin', desc: 'Sốt truffle, khoai tây nghiền', price: 580_000 },
-];
-
 const SERVICES = [
-  { icon: '🍽️', title: 'Gọi đồ ăn tận phòng', sub: '24/7 Room Service' },
-  { icon: '🪑', title: 'Đặt bàn nhà hàng', sub: 'Online Reservation' },
-  { icon: '💳', title: 'Tính vào hóa đơn phòng', sub: 'Charge to Room' },
+  { icon: 'RS', title: 'Goi mon tan phong', sub: 'Room Service cho khach dang CHECKED_IN', to: PATH.RESTAURANT_MENU },
+  { icon: 'TB', title: 'Dat ban nha hang', sub: 'Kiem tra ban trong theo ngay va khung gio', to: PATH.RESTAURANT_RESERVATION },
+  { icon: 'KT', title: 'Xu ly KOT', sub: 'Nhan bep cap nhat order trong khu quan tri', to: PATH.ADMIN_KITCHEN },
 ];
 
 export default function DiningSection() {
@@ -18,42 +14,27 @@ export default function DiningSection() {
       <div className="container-page">
         <SectionHeading
           light
-          eyebrow="Nhà hàng & F&B"
-          title="Ẩm Thực Đẳng Cấp 5 Sao"
-          description="Đặt bàn, gọi đồ ăn tận phòng — menu tươi mới mỗi ngày với nguyên liệu địa phương"
+          eyebrow="Nha hang & F&B"
+          title="Am Thuc Dang Cap 5 Sao"
+          description="Room Service, dat ban va van hanh bep duoc tach thanh cac man hinh nghiep vu rieng theo Module 3."
         />
 
-        <div className="mt-12 grid gap-5 md:grid-cols-2">
-          {DISHES.map((d) => (
-            <div
-              key={d.name}
-              className="flex flex-col gap-3 rounded-2xl bg-ink-900 p-6 ring-1 ring-white/5 transition hover:ring-gold-500/40"
+        <div className="mt-12 grid gap-5 sm:grid-cols-3">
+          {SERVICES.map((service) => (
+            <Link
+              key={service.title}
+              to={service.to}
+              className="group rounded-2xl bg-ink-900 p-6 text-center ring-1 ring-white/5 transition hover:-translate-y-1 hover:ring-gold-500/40"
             >
-              <span className="w-fit rounded-md bg-gold-500/15 px-2.5 py-1 text-[11px] font-bold text-gold-400">
-                {d.tag}
+              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-gold-500 text-sm font-black text-navy-900">
+                {service.icon}
               </span>
-              <h3 className="text-lg font-extrabold text-white">{d.name}</h3>
-              <p className="text-sm text-cream-200/60">{d.desc}</p>
-              <div className="mt-2 flex items-center justify-between">
-                <p className="text-xl font-black text-gold-500">{d.price.toLocaleString('vi-VN')} ₫</p>
-                <button
-                  className="rounded-xl border border-white/15 px-4 py-2 text-xs font-bold text-white transition hover:border-gold-500 hover:text-gold-400"
-                  title="Chức năng gọi món sẽ mở khi backend có API F&B"
-                >
-                  Gọi món
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-6 grid gap-5 sm:grid-cols-3">
-          {SERVICES.map((s) => (
-            <div key={s.title} className="rounded-2xl bg-ink-900 p-6 text-center ring-1 ring-white/5">
-              <div className="text-2xl">{s.icon}</div>
-              <p className="mt-3 text-sm font-bold text-white">{s.title}</p>
-              <p className="mt-0.5 text-xs text-cream-200/45">{s.sub}</p>
-            </div>
+              <p className="mt-4 text-sm font-bold text-white">{service.title}</p>
+              <p className="mt-1 text-xs leading-relaxed text-cream-200/60">{service.sub}</p>
+              <span className="mt-5 inline-flex text-xs font-bold text-gold-400 transition group-hover:text-gold-300">
+                Mo man hinh
+              </span>
+            </Link>
           ))}
         </div>
       </div>

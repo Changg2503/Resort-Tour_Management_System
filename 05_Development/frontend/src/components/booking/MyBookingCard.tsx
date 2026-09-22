@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, Clock, FileText, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Calendar, Clock, FileText, QrCode, LogOut, ShieldAlert, ShieldCheck } from 'lucide-react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import type { DatPhongResponse } from '../../types';
@@ -37,7 +37,9 @@ export const MyBookingCard: React.FC<MyBookingCardProps> = ({
   isRequestedErasure,
   isRequestingErasure,
   onOpenDetail,
+  onOpenDeposit,
   onCancel,
+  onCheckOut,
   onRequestErasure,
 }) => {
   const isAnonymized =
@@ -90,6 +92,14 @@ export const MyBookingCard: React.FC<MyBookingCardProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Privacy Erasure Warning Badge */}
+        {isAnonymized && (
+          <div className="mt-3 p-2 bg-emerald-50 rounded-lg border border-emerald-200 text-xs text-emerald-800 flex items-center gap-1.5 font-medium">
+            <ShieldCheck size={15} className="text-emerald-600 shrink-0" />
+            <span>Dữ liệu cá nhân đã được xóa / ẩn danh theo Nghị định 356/2025/NĐ-CP</span>
+          </div>
+        )}
       </div>
 
       {/* Card Actions */}
@@ -100,19 +110,28 @@ export const MyBookingCard: React.FC<MyBookingCardProps> = ({
           onClick={() => onOpenDetail(booking)}
           className="flex items-center gap-1 text-xs"
         >
-          <FileText size={13} />Chi Tiết
+          <FileText size={13} /> Xem Chi Tiết
         </Button>
 
         <div className="flex items-center gap-2 flex-wrap">
           {booking.status === 'PENDING' && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => onCancel(booking.id)}
-              className="text-red-600 border-red-200 hover:bg-red-50 text-xs"
-            >
-              Hủy đơn
-            </Button>
+            <>
+              <Button
+                size="sm"
+                onClick={() => onOpenDeposit(booking)}
+                className="bg-amber-600 hover:bg-amber-700 text-white flex items-center gap-1 text-xs"
+              >
+                <QrCode size={13} /> Thanh toán cọc
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onCancel(booking.id)}
+                className="text-red-600 border-red-200 hover:bg-red-50 text-xs"
+              >
+                Hủy đơn
+              </Button>
+            </>
           )}
 
           {booking.status === 'CONFIRMED' && (
@@ -123,6 +142,16 @@ export const MyBookingCard: React.FC<MyBookingCardProps> = ({
               className="text-red-600 border-red-200 hover:bg-red-50 text-xs"
             >
               Hủy đơn
+            </Button>
+          )}
+
+          {booking.status === 'CHECKED_IN' && (
+            <Button
+              size="sm"
+              onClick={() => onCheckOut(booking.id)}
+              className="bg-purple-600 hover:bg-purple-700 text-white flex items-center gap-1 text-xs"
+            >
+              <LogOut size={13} /> Check-out ngay
             </Button>
           )}
 
@@ -141,14 +170,6 @@ export const MyBookingCard: React.FC<MyBookingCardProps> = ({
                   ? 'Đã gửi yêu cầu xóa'
                   : 'Yêu cầu Xóa Dữ liệu (ND356)'}
             </Button>
-          )}
-
-          {/* Privacy Erasure Warning Badge */}
-          {isAnonymized && (
-            <div className="p-2 bg-emerald-50 rounded-lg border border-emerald-200 text-xs text-emerald-800 flex items-center gap-1.5 font-medium">
-              <ShieldCheck size={15} className="text-emerald-600 shrink-0" />
-              <span>Dữ liệu cá nhân đã được xóa theo Nghị định 356/2025/NĐ-CP</span>
-            </div>
           )}
         </div>
       </div>

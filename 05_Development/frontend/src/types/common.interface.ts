@@ -17,7 +17,7 @@ export type FilterLogicType = 'AND' | 'OR';
 export type SortDirection = 'ASC' | 'DESC';
 
 /** Mã vai trò trong bảng vai_tro */
-export type RoleCode = 'GUEST' | 'RECEPTIONIST' | 'MANAGER' | 'ADMIN' | (string & {});
+export type RoleCode = 'GUEST' | 'RECEPTIONIST' | 'FNB_STAFF' | 'MANAGER' | 'ADMIN' | (string & {});
 
 /** Mọi controller đều trả BaseResponse<T> { code, msg, data } */
 export interface BaseResponse<T> {

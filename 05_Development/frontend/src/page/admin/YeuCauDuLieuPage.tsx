@@ -2,12 +2,10 @@ import { useState, useEffect } from 'react';
 import { ShieldAlert, CheckCircle, RefreshCw } from 'lucide-react';
 import yeuCauDuLieuService, { type YeuCauDuLieuResponse } from '../../services/yeuCauDuLieuService';
 import Button from '../../components/ui/Button';
-import { useConfirm } from '../../components/ui/ConfirmModal';
 import { toast } from 'sonner';
 import { getErrorMessage } from '../../services/http';
 
 export default function YeuCauDuLieuPage() {
-  const { confirm, confirmModal } = useConfirm();
   const [requests, setRequests] = useState<YeuCauDuLieuResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -31,13 +29,9 @@ export default function YeuCauDuLieuPage() {
   }, []);
 
   const handleApprove = async (id: string) => {
-    const ok = await confirm({
-      title: 'Duyệt Xóa / Ẩn danh dữ liệu cá nhân?',
-      description: 'Áp dụng theo Nghị định 356/2025/NĐ-CP. Hành động này không thể hoàn tác.',
-      tone: 'danger',
-      confirmLabel: 'Duyệt xóa',
-    });
-    if (!ok) return;
+    if (!window.confirm('Bạn có chắc chắn muốn Duyệt Xóa / Ẩn danh dữ liệu cá nhân theo Nghị định 356/2025/NĐ-CP?')) {
+      return;
+    }
 
     try {
       setApprovingId(id);
@@ -139,7 +133,6 @@ export default function YeuCauDuLieuPage() {
           </div>
         </div>
       )}
-      {confirmModal}
     </div>
   );
 }
