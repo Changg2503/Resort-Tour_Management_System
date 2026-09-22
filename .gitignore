@@ -5,17 +5,21 @@
 *.user
 *.swp
 *.DS_Store
+*.iml
 
 # Build output
 bin/
 obj/
 target/
+**/target/
 dist/
+**/dist/
 build/
 out/
 
 # Node
 node_modules/
+**/node_modules/
 npm-debug.log*
 
 # Java
@@ -27,7 +31,6 @@ npm-debug.log*
 __pycache__/
 *.pyc
 *.pyo
-*.env
 
 # Environment files (chứa secret)
 .env
@@ -41,6 +44,9 @@ logs/
 # OS files
 Thumbs.db
 Desktop.ini
+
+# Agent
+.agents/
 
 # Temporary
 *.tmp
