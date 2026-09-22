@@ -19,138 +19,153 @@ PhucNguyen Resort & Tour Hub là hệ thống tích hợp quản lý nghỉ dư�
 
 ---
 
-## 2. PHÂN TÍCH ACTOR (TÁC NHÂN NGOẠI CẢNH)
+## 2. PHÂN TÍCH ACTORS (TÁC NHÂN NGOẠI CẢNH) & QUAN HỆ KẾ THỪA
 
-Trong Use Case Modeling và Context Diagram (DFD Level 0), các Tác nhân (Actors / External Entities) được chia làm 3 nhóm chính:
+Theo chuẩn UML 2.5.1 và sơ đồ `Context_Diagram.drawio`, các Tác nhân (Actors / External Entities) của hệ thống được chuẩn hóa thành **6 Human Actors** và **3 Third-Party External Systems**:
 
-### A. Human Primary Actors (Người dùng trực tiếp)
+### A. Human Actors (Người dùng hệ thống)
 
-1. **Guest (Khách hàng):** Khách nghỉ dưỡng. Thực hiện đăng ký, định danh (Upload ID/Passport), đặt phòng, đặt món ăn (Room Service), đặt bàn nhà hàng, đặt tour, xem hóa đơn gộp, và gửi review/rating 5 sao.
-2. **Receptionist (Nhân viên Tiền sảnh / Front Desk):** Quản lý quá trình Check-in (gán số phòng thực tế), Check-out, cập nhật trạng thái phòng, tạo Hóa đơn tổng hợp (Consolidated Invoice) và xác nhận thanh toán.
-3. **Service Staff (Nhân viên F&B / Bếp / Phục vụ):** Quản lý luồng đơn hàng KOT (Kitchen Order Ticket), cập nhật trạng thái chế biến (Pending -> Cooking -> Delivered) và thực hiện thao tác gộp tiền ăn vào hóa đơn phòng (Charge to Room).
-4. **Tour Guide (Hướng dẫn viên du lịch):** Truy cập danh sách hành khách (Manifest / Attendee List) cho các tour được phân công trong ngày.
-5. **System Manager (Admin / Ban Quản lý):** Quản lý tài khoản & phân quyền nhân viên, quản lý Master Data (Phòng, Menu, Tour), kiểm duyệt Review, theo dõi Dashboard công suất phòng & doanh thu, xuất báo cáo tài chính (Excel/PDF).
+1. **Guest (Khách vãng lai - Unauthenticated Visitor):**
+   - Người dùng truy cập hệ thống chưa đăng nhập.
+   - Hành vi: Xem trang chủ, tìm kiếm phòng trống theo ngày/loại phòng, xem chi tiết phòng, xem danh mục tour & thời tiết, xem thực đơn nhà hàng, xem đánh giá công khai, đăng ký tài khoản mới, tra cứu đặt phòng qua mã đặt chỗ (booking code).
+2. **Customer (Khách hàng đã đăng nhập - Registered Customer):**
+   - Là Actor kế thừa từ `Guest` (`Customer <|- Guest`), có toàn bộ quyền của Guest cộng thêm các tính năng của người dùng đã xác thực.
+   - Hành vi: Đăng nhập/quên mật khẩu, quản lý hồ sơ cá nhân & CCCD/Passport (tuân thủ NĐ 356/2025 Điều 6 về Consent rõ ràng), yêu cầu xóa dữ liệu cá nhân (Right to Deletion - NĐ 356 Điều 5), đặt phòng & thanh toán đặt cọc trực tuyến (Deposit), đặt bàn nhà hàng, đặt tour du lịch, đặt món Room Service tại phòng, thanh toán trực tiếp hoặc ghi nợ vào phòng (Charge to Room), xem lịch sử đặt chỗ/hóa đơn, hủy phòng & nhận hoàn cọc (theo chính sách 48h), gửi đánh giá rating 5 sao sau kỳ nghỉ/tour.
+3. **Receptionist (Nhân viên Tiền sảnh / Lễ tân thu ngân):**
+   - Quản lý vòng đời lưu trú của khách tại quầy resort.
+   - Hành vi: Theo dõi Dashboard khách đến/khách đi hàng ngày (Expected Arrivals/Departures), tạo đặt phòng trực tiếp cho khách vãng lai (Walk-in), thực hiện Check-In (đối soát CCCD/Passport, mã hóa lưu trữ AES-256 theo Luật Cư trú 2020, kiểm tra phòng sạch `VACANT_CLEAN`, gán số phòng vật lý, kích hoạt Master Folio), tiếp nhận order Room Service qua điện thoại, quản lý trạng thái buồng phòng, thực hiện Check-Out (kiểm tra Folio Zero-Balance, cấn trừ tiền cọc, xuất Hóa đơn điện tử tổng hợp Consolidated Invoice), thu tiền/quẹt thẻ qua POS quầy.
+4. **F&B Staff (Nhân viên Nhà hàng & Bếp / Bar):**
+   - Quản lý vận hành dịch vụ ẩm thực tại resort.
+   - Hành vi: Theo dõi hàng đợi đơn gọi món (Order Queue / KOT real-time), tiếp nhận/từ chối đơn (kèm lý do), cập nhật trạng thái chế biến một chiều (`PENDING` -> `COOKING` -> `DELIVERED`), thực hiện ghi nợ tiền ăn vào hóa đơn phòng (Charge to Room Folio Integration với kiểm soát Room Credit Limit), quản lý danh sách đặt bàn nhà hàng.
+5. **Tour Guide (Hướng dẫn viên du lịch):**
+   - Điều phối và thực thi các gói tour trải nghiệm địa phương.
+   - Hành vi: Xem lịch trình các tour được phân công trong ngày, truy cập danh sách hành khách đi tour (Tour Manifest), quét mã QR/điểm danh khách tham gia (Take Attendance), đánh dấu tour hoàn thành (`COMPLETED`) để kích hoạt quyền đánh giá cho khách.
+6. **Administrator / System Manager (Quản trị viên & Ban Quản lý Resort):**
+   - Quản lý toàn bộ cấu hình, dữ liệu tổng thể và kiểm soát tài chính.
+   - Hành vi: Quản lý tài khoản nhân viên & phân quyền vai trò (RBAC), quản lý Master Data (danh mục phòng, thực đơn món ăn, danh mục tour), phê duyệt yêu cầu xóa dữ liệu cá nhân (NĐ 356/2025 trong vòng 72h), kiểm duyệt đánh giá khách hàng (Ẩn/Hiện review), xem Executive Dashboard (Tỷ lệ lấp đầy Occupancy %, Doanh thu theo nguồn chuẩn USALI), thực hiện Đóng ngày kinh doanh (Night Audit / Daily Closing), xuất báo cáo tài chính & thống kê dạng Excel/PDF.
 
 ### B. Third-Party Systems / External APIs (Hệ thống bên thứ ba)
 
-1. **Payment Gateway API (Stripe / VNPay Sandbox):** Xử lý đặt cọc phòng trực tuyến và thanh toán hóa đơn tổng hợp khi Check-out.
-2. **Email / SMS Service API (SendGrid / Twilio):** Tự động gửi Email/SMS xác nhận đặt chỗ, mã QR vé tour, và hóa đơn điện tử.
-3. **Weather / Map API (OpenWeather / Google Maps):** Cung cấp dữ liệu dự báo thời tiết thời gian thực và bản đồ tương tác cho các gói Tour outdoor.
+1. **Payment Gateway API (Sepay / VNPay Sandbox):**
+   - Xử lý giao dịch thanh toán đặt cọc phòng trực tuyến (Deposit), thanh toán tour, và quyết toán hóa đơn tổng hợp tại quầy; phản hồi kết quả giao dịch và webhook xác thực tức thời.
+2. **Email Service API (Gmail SMTP / SendGrid):**
+   - Tự động gửi email kích hoạt tài khoản, email xác nhận đặt phòng kèm mã booking, vé tour đính kèm mã QR Code, và hóa đơn điện tử (Digital E-Invoice).
+3. **Weather API (OpenWeather):**
+   - Cung cấp dữ liệu dự báo thời tiết theo thời gian thực (nhiệt độ, lượng mưa, tọa độ) cho các tour du lịch ngoài trời.
 
 ### C. External Government Entity (Tác nhân Quản lý Nhà nước)
 
-1. **Cơ Quan Công An (Hệ thống Khai báo Tạm trú):** Nhận báo cáo khai báo tạm trú theo quy định của Luật Cư trú 2020 & Thông tư 55/2021/TT-BCA đối với khách lưu trú trong nước và quốc tế.
+1. **Cơ Quan Công An (Hệ thống Khai báo Tạm trú - QLHC / VNeID):**
+   - Nhận báo cáo dữ liệu định danh khách lưu trú được xuất định kỳ theo Luật Cư trú 2020 & Thông tư 55/2021/TT-BCA.
 
 ---
 
-## 3. BẢNG MA TRẬN USE CASE THEO MODULE (MODULE BREAKDOWN)
+## 3. BẢNG MA TRẬN USE CASE & 6 MAIN BUSINESS FLOWS
 
-| Module                                                | Mã UC | Tên Use Case                              | Actor Chính       | Mô tả Nghiệp vụ & Rang buộc                                              |
-| :---------------------------------------------------- | :----- | :----------------------------------------- | :----------------- | :---------------------------------------------------------------------------- |
-| **Module 1: Auth, Profiles & Master Data**      | UC01   | Đăng ký & Đăng nhập bảo mật        | Guest              | Đăng ký tài khoản, xác thực Email                                      |
-|                                                       | UC02   | Quản lý Profile & Upload ID/Passport     | Guest              | Tuân thủ Nghị định 356/2025 (Xin consent explicit, mã hóa Passport)    |
-|                                                       | UC03   | Quản lý Tài khoản & Phân quyền Staff | Admin              | Cấp quyền Receptionist, F&B Staff, Tour Guide, Manager                      |
-|                                                       | UC04   | Quản lý Master Data                      | Admin              | CRUD Loại phòng, Menu nhà hàng, Tour catalog                              |
-|                                                       | UC05   | Thực thi "Right to Deletion"              | Guest              | Xóa/Anonymize dữ liệu cá nhân sau khi check-out (Điều 5, NĐ 356/2025) |
-| **Module 2: Room Reservation & Front Desk**     | UC06   | Tìm kiếm phòng trống                   | Guest              | Lọc theo ngày, số lượng khách, loại phòng                             |
-|                                                       | UC07   | Đặt phòng & Thanh toán cọc            | Guest              | Tích hợp Payment Gateway, khóa phòng chống double-booking                |
-|                                                       | UC08   | Xem Dashboard Đến/Đi hàng ngày        | Receptionist       | Theo dõi danh sách chờ Check-in / Check-out trong ngày                    |
-|                                                       | UC09   | Thực hiện Check-In & Check-Out           | Receptionist       | Gán số phòng vật lý (Check-in), kiểm tra công nợ (Check-out)          |
-|                                                       | UC10   | Cập nhật Trạng thái Phòng             | Receptionist       | State Machine: Available -> Occupied -> Needs Cleaning -> Maintenance         |
-| **Module 3: Restaurant POS & Room Service**     | UC11   | Đặt món ăn giao về phòng             | Guest (Checked-in) | Duyệt menu, order room service                                               |
-|                                                       | UC12   | Đặt bàn nhà hàng                      | Guest              | Chọn ngày, giờ, số lượng người                                        |
-|                                                       | UC13   | Quản lý KOT (Kitchen Order Ticket)       | Service Staff      | Theo dõi order real-time, cập nhật: Pending -> Cooking -> Delivered        |
-|                                                       | UC14   | Ghi nợ tiền ăn vào hóa đơn phòng   | Service Staff      | Folio Integration: Đẩy nợ F&B vào Room Folio                              |
-| **Module 4: Tour Booking & Feedback**           | UC15   | Duyệt Tour & Xem Thời tiết/Bản đồ    | Guest              | Tích hợp OpenWeather API & Google Maps API                                  |
-|                                                       | UC16   | Đặt Tour du lịch                        | Guest              | Chọn ngày, số lượng hành khách                                         |
-|                                                       | UC17   | Xem Danh sách Điểm danh Tour (Manifest) | Tour Guide         | Xem danh sách khách đặt tour trong ngày                                  |
-|                                                       | UC18   | Gửi Đánh giá & Rating 5 sao            | Guest              | Gửi review sau khi Check-out hoặc kết thúc tour                           |
-|                                                       | UC19   | Kiểm duyệt Đánh giá                   | Admin              | Ẩn/Hiện đánh giá của khách trên public portal                         |
-| **Module 5: Consolidated Billing & Dashboards** | UC20   | Tạo Hóa đơn Tổng hợp (Consolidated)  | Receptionist       | Tự động tính gộp: Tiền phòng + F&B nợ + Tour nợ                      |
-|                                                       | UC21   | Xử lý Thanh toán Hóa đơn tổng hợp  | Receptionist       | Thanh toán tiền mặt/Thẻ qua Payment Gateway, đổi trạng thái Paid      |
-|                                                       | UC22   | Dashboard Tỷ lệ lấp đầy phòng (%)    | Admin/Manager      | Biểu đồ trực quan Occupancy Rate theo tháng                              |
-|                                                       | UC23   | Dashboard Doanh thu theo Nguồn            | Admin/Manager      | Phân loại doanh thu chuẩn USALI (Rooms vs F&B vs Tours)                    |
-|                                                       | UC24   | Xuất Báo cáo Tài chính                | Admin/Manager      | Export file báo cáo tháng dạng Excel/PDF                                  |
+Hệ thống được vận hành xuyên suốt bởi **6 Main Business Flows (BF-01 đến BF-06)**, tương ứng với toàn bộ vòng đời phục vụ khách (AHLEI Guest Cycle):
+
+| Mã Luồng | Tên Luồng Nghiệp Vụ Cốt Lõi | Actors Tham Gia | File Diagram Tương Ứng |
+| :---: | :--- | :--- | :--- |
+| **BF-01** | **Online Room Booking** (Đặt phòng & Cọc bảo đảm) | Guest, Customer, System, Payment Gateway, Email Service | `BF01_Booking.drawio` |
+| **BF-02** | **Check-In & Statutory Stay Declaration** (Đón tiếp & Khai báo tạm trú) | Receptionist, Customer, System, Cơ quan Công an | `BF02_Checkin.drawio` |
+| **BF-03** | **Food Order, KOT & Charge-to-Room** (Gọi món Room Service & Ghi nợ phòng) | In-House Customer, F&B Staff, Kitchen KDS, Folio Engine | `BF03_Food_Order_KOT_ChargeToRoom.drawio` |
+| **BF-04** | **Tour Booking, Manifest & Attendance** (Đặt tour, Manifest & Điểm danh) | Customer, Tour Guide, Tour Manager, External APIs | `BF4_Booking tour, Manifest & Attendance.drawio` |
+| **BF-05** | **Check-Out & Consolidated Invoice** (Quyết toán Folio, Hóa đơn VAT) | Receptionist, Customer, Housekeeping, Billing Engine | `BF5_Check-Out & Consolidated Invoice.drawio` |
+| **BF-06** | **Night Audit & Reporting** (Đóng ngày kinh doanh & Báo cáo USALI) | Administrator / Manager, Night Audit Engine, Ledger | `BF6_ Night Audit & Reporting.drawio` |
 
 ---
 
 ## 4. QUY TRÌNH & RÀNG BUỘC KIẾN TRÚC THEN CHỐT (STRICT BUSINESS RULES)
 
-1. **Strict Concurrency Control (Chống Double-Booking):**Áp dụng Cơ chế Lock (Optimistic/Pessimistic Locking) trong Database nhằm đảm bảo 1 phòng hoặc 1 bàn ăn không thể bị đặt trùng bởi 2 khách trong cùng khoảng thời gian.
-2. **Consolidated Billing Constraint (Ràng buộc Check-out):**Lễ tân **KHÔNG THỂ** Check-out cho khách (UC09) nếu còn đơn F&B (UC14) hoặc Tour chưa thanh toán. Tất cả nợ phải được gộp tự động vào Hóa đơn tổng hợp (UC20) để thanh toán dứt điểm (UC21).
-3. **Chính sách Hủy phòng (Cancellation Policy):**Hoàn 100% cọc nếu hủy trước > 48 giờ so với thời điểm Check-in. Hủy trong vòng 48 giờ không được hoàn cọc.
-4. **Folio State Machine & KOT Workflow:**
-   - Luồng phòng: Vacant/Clean -> Occupied/Clean -> Occupied/Dirty -> Vacant/Dirty -> Housekeeping -> Vacant/Clean.
-   - Luồng KOT: Pending -> Cooking -> Delivered.
+1. **Strict Concurrency Control (Chống Double-Booking):** Áp dụng Cơ chế Lock (Transaction / Optimistic & Pessimistic Locking) trong Database nhằm đảm bảo 1 phòng hoặc 1 bàn ăn, 1 chỗ ngồi tour không thể bị đặt trùng bởi 2 khách trong cùng khoảng thời gian.
+2. **Consolidated Billing Constraint (Ràng buộc Check-out):** Lễ tân **KHÔNG THỂ** Check-out cho khách nếu số dư Master Folio khác 0 (`Folio Balance != 0.00`). Tất cả khoản phát sinh (Phòng, KOT, Tour, Minibar) phải được gom tự động vào Consolidated Invoice để cấn trừ với tiền cọc và thanh toán dứt điểm.
+3. **Chính sách Hủy phòng (Cancellation Policy):** Hoàn 100% cọc nếu hủy trước > 48 giờ so với thời điểm Check-in. Hủy trong vòng 48 giờ không được hoàn cọc.
+4. **Bảo vệ Dữ liệu Cá nhân & Tuân thủ Pháp lý:**
+   - **Nghị định 356/2025/NĐ-CP:** Số CCCD/Passport mã hóa đối xứng AES-256-GCM. Khách hàng có nút yêu cầu xóa dữ liệu (Right to Deletion - Điều 5), hệ thống anonymize trong vòng 72 giờ nhưng lưu giữ chứng từ tài chính tối thiểu 5 năm theo Luật Kế toán.
+   - **Luật Cư trú 2020:** Thu thập đủ thông tin định danh khi check-in để xuất báo cáo tạm trú công an.
+   - **Luật Du lịch 2017:** Tour bắt buộc hiển thị cảnh báo an toàn, bảo hiểm du lịch và chính sách hoàn hủy.
+   - **Chuẩn kế toán USALI:** Phân loại doanh thu thành Rooms Revenue, F&B Revenue, Minor Operating Departments (Tours).
 
 ---
 
-## 5. SƠ ĐỒ CƠ CẤU NGHỆ SĨ MERMAID (CONTEXT DIAGRAM PREVIEW)
+## 5. SƠ ĐỒ NGỮ CẢNH HỆ THỐNG (CONTEXT DIAGRAM PREVIEW)
 
-```JavaScript
+```mermaid
 graph TD
     classDef system fill:#0F172A,stroke:#2563EB,stroke-width:3px,color:#FFFFFF;
     classDef actor fill:#EFF6FF,stroke:#2563EB,stroke-width:2px,color:#1E3A8A;
-    classDef admin fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#78350F;
+    classDef staff fill:#FFFBEB,stroke:#D97706,stroke-width:2px,color:#78350F;
+    classDef admin fill:#FEF2F2,stroke:#DC2626,stroke-width:2px,color:#7F1D1D;
     classDef external fill:#F0FDF4,stroke:#16A34A,stroke-width:2px,color:#14532D;
     classDef police fill:#FAF5FF,stroke:#9333EA,stroke-width:2px,color:#581C87;
 
-    SYS[PhucNguyen Resort & Tour Hub<br/>Core Integrated System - PMS & POS]:::system
+    SYS[PhucNguyen Resort & Tour Hub<br/>Central PMS & POS System]:::system
 
-    GUEST[👤 Guest / Khách hàng]:::actor
-    RECEP[👨‍💼 Receptionist / Lễ tân]:::actor
-    STAFF[🧑‍🍳 Service Staff / F&B & Bếp]:::actor
-    GUIDE[🧭 Tour Guide / HDV]:::actor
-    ADMIN[👑 System Manager / Admin]:::admin
+    GUEST[👤 Guest<br/>Khách vãng lai]:::actor
+    CUST[👤 Customer<br/>Khách đã đăng ký / đăng nhập]:::actor
+    RECEP[👨‍💼 Receptionist<br/>Lễ tân / Tiền sảnh]:::staff
+    FNB[🧑‍🍳 F&B Staff<br/>Nhân viên Bếp & Nhà hàng]:::staff
+    GUIDE[🧭 Tour Guide<br/>Hướng dẫn viên]:::staff
+    ADMIN[👑 Administrator / Manager<br/>Ban Quản lý & Admin]:::admin
 
-    PAY[💳 Payment Gateway API<br/>Stripe / VNPay]:::external
-    NOTIF[📧 Email/SMS API<br/>SendGrid / Twilio]:::external
-    MAPS[🌤️ Weather & Map API<br/>OpenWeather / Google Maps]:::external
-    POLICE[🏛️ Cơ quan Công an<br/>Khai báo tạm trú NĐ 356 & Luật Cư trú]:::police
+    PAY[💳 Payment Gateway<br/>Sepay / VNPay]:::external
+    MAIL[📧 Email Service<br/>Gmail SMTP / SendGrid]:::external
+    WEATHER[🌤️ Weather API<br/>OpenWeather]:::external
+    POLICE[🏛️ Cơ quan Công an<br/>Khai báo tạm trú]:::police
+
+    %% Quan hệ Kế thừa
+    CUST -.->|Kế thừa quyền| GUEST
 
     %% Flow Guest
-    GUEST -->|Đăng ký, Đặt phòng, Order đồ ăn, Đặt tour, Review| SYS
-    SYS -->|Xác nhận booking, Menu/Tour, Hóa đơn tổng hợp| GUEST
+    GUEST -->|Đăng ký tài khoản, Tra cứu phòng, Xem Menu/Tour| SYS
+    SYS -->|Thông tin phòng/tour/menu, Xác nhận đăng ký| GUEST
+
+    %% Flow Customer
+    CUST -->|Đặt phòng, Đặt món, Đặt bàn, Đặt tour, Thanh toán, Yêu cầu xóa dữ liệu| SYS
+    SYS -->|Xác nhận booking, Vé QR, Hóa đơn điện tử| CUST
 
     %% Flow Receptionist
-    RECEP -->|Check-in/out, Gán phòng, Xác nhận thanh toán| SYS
-    SYS -->|Dashboard đến/đi, Hóa đơn gộp, Cảnh báo nợ| RECEP
+    RECEP -->|Check-in, Gán phòng, Quản lý trạng thái phòng, Check-out, Thu tiền| SYS
+    SYS -->|Dashboard Đến/Đi, Hóa đơn tổng hợp, Cảnh báo công nợ| RECEP
 
-    %% Flow Staff
-    STAFF -->|Cập nhật trạng thái KOT, Charge to Room| SYS
-    SYS -->|Danh sách order KOT real-time| STAFF
+    %% Flow F&B Staff
+    FNB -->|Tiếp nhận order, Cập nhật trạng thái KOT, Ghi nợ vào phòng| SYS
+    SYS -->|Danh sách hàng đợi KOT real-time, Lịch đặt bàn| FNB
 
     %% Flow Tour Guide
-    GUIDE -->|Yêu cầu danh sách tour| SYS
-    SYS -->|Danh sách khách đi tour (Manifest)| GUIDE
+    GUIDE -->|Điểm danh khách, Cập nhật hoàn thành tour| SYS
+    SYS -->|Lịch trình tour, Danh sách Manifest hành khách| GUIDE
 
     %% Flow Admin
-    ADMIN -->|Master Data, Phân quyền, Moderation| SYS
-    SYS -->|Dashboard Occupancy %, USALI Revenue, Report PDF/Excel| ADMIN
+    ADMIN -->|Quản lý Staff, Quản lý Master Data, Duyệt xóa dữ liệu, Night Audit| SYS
+    SYS -->|Dashboard Occupancy %, Báo cáo doanh thu USALI, File Excel/PDF| ADMIN
 
-    %% External Systems Flow
-    SYS -->|Xử lý cọc phòng & Checkout| PAY
-    PAY -->|Kết quả giao dịch & Token Webhook| SYS
+    %% External Systems
+    SYS -->|Yêu cầu giao dịch cọc & Thanh toán| PAY
+    PAY -->|Kết quả giao dịch & Webhook IPN| SYS
 
-    SYS -->|Gửi Email/SMS confirm, Ticket QR, Digital Invoice| NOTIF
-    NOTIF -->|Trạng thái gửi Email/SMS| SYS
+    SYS -->|Lệnh gửi email xác nhận, QR vé, Hóa đơn| MAIL
 
-    SYS -->|Truy vấn thời tiết & Tọa độ bản đồ| MAPS
-    MAPS -->|Dữ liệu thời tiết real-time & Bản đồ| SYS
+    SYS -->|Truy vấn tọa độ & ngày| WEATHER
+    WEATHER -->|Dữ liệu dự báo thời tiết| SYS
 
-    SYS -->|Xuất báo cáo thông tin khách lưu trú| POLICE
+    SYS -->|Xuất báo cáo lưu trú pháp định| POLICE
 ```
 
 ---
 
-## 6. THÔNG TIN FILE DRAW.IO
+## 6. THÔNG TIN FILE DRAW.IO LIÊN QUAN
 
-File Context Diagram hoàn chỉnh dưới dạng draw.io chuẩn XML đã được lưu tại:
-📁 [`PhucNguyen_Resort_Context_Diagram.drawio`](file:///e:/Semester_8/ISP392/FA26_ISP392_IS2005-EIS_G2/02_Requirements/PhucNguyen_Resort_Context_Diagram.drawio)
-
-Bạn có thể mở file này bằng ứng dụng **Draw.io (diagrams.net)** hoặc Extension Draw.io trong VS Code để xem, chỉnh sửa và xuất thành dạng PNG/SVG/PDF.
-
----
+Tất cả các sơ đồ kiến trúc chuẩn Draw.io XML đã được phân loại lưu trữ tại:
+1. **Context Diagram:** [`Context_Diagram.drawio`](file:///e:/Semester_8/ISP392/FA26_ISP392_IS2005-EIS_G2/02_Requirements/Context/Context_Diagram.drawio)
+2. **6 Use Case Diagrams (theo từng Actor):**
+   - [`UC_Guest.drawio`](file:///e:/Semester_8/ISP392/FA26_ISP392_IS2005-EIS_G2/02_Requirements/UseCase/UC_Guest.drawio)
+   - [`UC_Customer.drawio`](file:///e:/Semester_8/ISP392/FA26_ISP392_IS2005-EIS_G2/02_Requirements/UseCase/UC_Customer.drawio)
+   - [`UC_Receptionist.drawio`](file:///e:/Semester_8/ISP392/FA26_ISP392_IS2005-EIS_G2/02_Requirements/UseCase/UC_Receptionist.drawio)
+   - [`UC_F&B.drawio`](file:///e:/Semester_8/ISP392/FA26_ISP392_IS2005-EIS_G2/02_Requirements/UseCase/UC_F&B.drawio)
+   - [`UC_TourGuide.drawio`](file:///e:/Semester_8/ISP392/FA26_ISP392_IS2005-EIS_G2/02_Requirements/UseCase/UC_TourGuide.drawio)
+   - [`UC_Admin.drawio`](file:///e:/Semester_8/ISP392/FA26_ISP392_IS2005-EIS_G2/02_Requirements/UseCase/UC_Admin.drawio)
+3. **6 Main Business Flow Diagrams:** Thư mục [`Business_Flow/`](file:///e:/Semester_8/ISP392/FA26_ISP392_IS2005-EIS_G2/02_Requirements/Business_Flow/) (BF01 đến BF06)
 
 ## 7. PHÂN TÍCH QUAN HỆ USE CASE (USE CASE RELATIONSHIPS — UML 2.5.1)
 

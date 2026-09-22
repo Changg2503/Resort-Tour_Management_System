@@ -3,6 +3,7 @@ import { BedDouble, Compass, Utensils, ChevronLeft, ChevronRight } from 'lucide-
 import Button from '../components/ui/Button';
 import { Loading } from '../components/ui/Feedback';
 import { toast } from 'sonner';
+import { useConfirm } from '../components/ui/ConfirmModal';
 import { datPhongService } from '../services';
 import { getErrorMessage } from '../services/http';
 import yeuCauDuLieuService from '../services/yeuCauDuLieuService';
@@ -17,6 +18,7 @@ import { RESORT_NAME } from '@/constants/system.constant';
 type ServiceTab = 'ROOMS' | 'TOURS' | 'DINING';
 
 export const MyBookings: React.FC = () => {
+  const { confirm, confirmModal } = useConfirm();
   const [activeTab, setActiveTab] = useState<ServiceTab>('ROOMS');
   const [roomBookings, setRoomBookings] = useState<DatPhongResponse[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -49,7 +51,8 @@ export const MyBookings: React.FC = () => {
   }, []);
 
   const handleGuestCheckOut = async (id: string) => {
-    if (!window.confirm('Xác nhận trả phòng (Check-out)?')) return;
+    if (!(await confirm({ title: 'Xác nhận trả phòng?', description: 'Xác nhận trả phòng (Check-out) cho đơn này.' })))
+      return;
     try {
       await datPhongService.checkOutGuest(id);
       toast.success('Đã trả phòng thành công');
@@ -60,9 +63,11 @@ export const MyBookings: React.FC = () => {
   };
 
   const handleRequestErasure = async (bookingId: string) => {
-    if (!window.confirm('Bạn có chắc chắn muốn gửi Yêu cầu Xóa Dữ liệu Cá nhân theo Nghị định 356/2025/NĐ-CP?')) {
-      return;
-    }
+    const ok = await confirm({
+      title: 'Gửi Yêu cầu Xóa Dữ liệu Cá nhân?',
+      description: 'Theo Nghị định 356/2025/NĐ-CP. Trang Admin sẽ tiếp nhận và xử lý yêu cầu này.',
+    });
+    if (!ok) return;
     try {
       setRequestingErasureId(bookingId);
       await yeuCauDuLieuService.guiYeuCauXoa('Khách hàng tự yêu cầu xóa dữ liệu cá nhân sau chuyến đi');
@@ -76,12 +81,13 @@ export const MyBookings: React.FC = () => {
   };
 
   const handleCancel = async (id: string) => {
-    if (
-      !window.confirm(
-        'Bạn có chắc chắn muốn hủy đơn đặt phòng này? (Áp dụng chính sách hủy 48h: >48h hoàn 100% cọc, <=48h phạt 100% cọc)'
-      )
-    )
-      return;
+    const ok = await confirm({
+      title: 'Hủy đơn đặt phòng này?',
+      description: 'Áp dụng chính sách hủy 48h: >48h hoàn 100% cọc, ≤48h phạt 100% cọc.',
+      tone: 'danger',
+      confirmLabel: 'Hủy đơn',
+    });
+    if (!ok) return;
     try {
       await datPhongService.huyDatPhong(id);
       toast.success('Đã hủy đơn đặt phòng');
@@ -233,6 +239,7 @@ export const MyBookings: React.FC = () => {
           }}
         />
       )}
+      {confirmModal}
     </div>
   );
 };

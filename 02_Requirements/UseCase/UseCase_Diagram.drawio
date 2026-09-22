@@ -6,7 +6,7 @@
         <mxCell id="1" parent="0" />
 
         <!-- ===== TITLE ===== -->
-        <mxCell id="title" value="USE CASE DIAGRAM — PhucNguyen Resort &amp; Tour Hub&#10;UML 2.5.1 | SWP391-HOS-02 | 5 Modules | 24 Use Cases | 9 Actors" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+        <mxCell id="title" value="USE CASE DIAGRAM — PhucNguyen Resort &amp; Tour Hub&#10;UML 2.5.1 | SWP391-HOS-02 | 5 Modules | 24 Use Cases | 6 Human Actors + 3 External Systems" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
           <mxGeometry x="400" y="10" width="1200" height="50" as="geometry" />
         </mxCell>
 
@@ -193,33 +193,40 @@
         </mxCell>
 
         <!-- ===== HUMAN ACTORS (LEFT SIDE) ===== -->
-        <!-- GUEST -->
-        <mxCell id="actor_guest_fig" value="" style="shape=mxgraph.flowchart.start_2;fillColor=#2563EB;strokeColor=#1E40AF;strokeWidth=2;" vertex="1" parent="1">
-          <mxGeometry x="90" y="250" width="30" height="30" as="geometry" />
+        <!-- GUEST (Unauthenticated Visitor) -->
+        <mxCell id="actor_guest" value="👤&#10;GUEST&#10;(Khách vãng lai)" style="text;html=1;strokeColor=none;fillColor=#EFF6FF;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=11;fontStyle=1;fontColor=#1E3A8A;border-radius:8;" vertex="1" parent="1">
+          <mxGeometry x="55" y="110" width="115" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="actor_guest" value="👤&#10;GUEST&#10;(Khách hàng)" style="text;html=1;strokeColor=none;fillColor=#EFF6FF;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=11;fontStyle=1;fontColor=#1E3A8A;border-radius:8;" vertex="1" parent="1">
-          <mxGeometry x="55" y="155" width="110" height="80" as="geometry" />
+
+        <!-- CUSTOMER (Authenticated Member - Inherits from Guest) -->
+        <mxCell id="actor_customer" value="👤&#10;CUSTOMER&#10;(Khách thành viên)" style="text;html=1;strokeColor=none;fillColor=#EFF6FF;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=11;fontStyle=1;fontColor=#1E3A8A;border-radius:8;" vertex="1" parent="1">
+          <mxGeometry x="55" y="240" width="115" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- Generalization: Customer -> Guest -->
+        <mxCell id="gen_cust_guest" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=0;endSize=10;strokeColor=#1E3A8A;strokeWidth=1.5;" edge="1" parent="1" source="actor_customer" target="actor_guest">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
         <!-- RECEPTIONIST -->
         <mxCell id="actor_recep" value="👨‍💼&#10;RECEPTIONIST&#10;(Lễ tân)" style="text;html=1;strokeColor=none;fillColor=#EFF6FF;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=11;fontStyle=1;fontColor=#1E3A8A;" vertex="1" parent="1">
-          <mxGeometry x="55" y="430" width="110" height="80" as="geometry" />
+          <mxGeometry x="55" y="430" width="115" height="70" as="geometry" />
         </mxCell>
 
-        <!-- SERVICE STAFF -->
-        <mxCell id="actor_staff" value="🧑‍🍳&#10;SERVICE STAFF&#10;(F&amp;B / Bếp)" style="text;html=1;strokeColor=none;fillColor=#EFF6FF;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=11;fontStyle=1;fontColor=#1E3A8A;" vertex="1" parent="1">
-          <mxGeometry x="55" y="630" width="110" height="80" as="geometry" />
+        <!-- F&B STAFF -->
+        <mxCell id="actor_staff" value="🧑‍🍳&#10;F&amp;B STAFF&#10;(Nhân viên Bếp/F&amp;B)" style="text;html=1;strokeColor=none;fillColor=#EFF6FF;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=11;fontStyle=1;fontColor=#1E3A8A;" vertex="1" parent="1">
+          <mxGeometry x="55" y="630" width="115" height="70" as="geometry" />
         </mxCell>
 
         <!-- TOUR GUIDE -->
         <mxCell id="actor_guide" value="🧭&#10;TOUR GUIDE&#10;(Hướng dẫn viên)" style="text;html=1;strokeColor=none;fillColor=#EFF6FF;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=11;fontStyle=1;fontColor=#1E3A8A;" vertex="1" parent="1">
-          <mxGeometry x="55" y="810" width="110" height="80" as="geometry" />
+          <mxGeometry x="55" y="810" width="115" height="70" as="geometry" />
         </mxCell>
 
         <!-- ===== HUMAN ACTORS (RIGHT SIDE) ===== -->
-        <!-- ADMIN / MANAGER -->
-        <mxCell id="actor_admin" value="👑&#10;SYSTEM MANAGER&#10;(Admin)" style="text;html=1;strokeColor=none;fillColor=#FEF3C7;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=11;fontStyle=1;fontColor=#78350F;" vertex="1" parent="1">
-          <mxGeometry x="1700" y="155" width="130" height="80" as="geometry" />
+        <!-- ADMIN / NIGHT AUDITOR -->
+        <mxCell id="actor_admin" value="👑&#10;SYSTEM ADMIN&#10;(Quản trị / Night Auditor)" style="text;html=1;strokeColor=none;fillColor=#FEF3C7;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=1;fontSize=11;fontStyle=1;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="1700" y="155" width="140" height="80" as="geometry" />
         </mxCell>
 
         <!-- ===== EXTERNAL SYSTEM ACTORS (RIGHT SIDE) ===== -->
@@ -244,35 +251,40 @@
         </mxCell>
 
         <!-- ===== ACTOR → UC CONNECTIONS ===== -->
-        <!-- Guest to UCs -->
+        <!-- Guest (Unauthenticated) to UCs -->
         <mxCell id="conn_g_uc01" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_guest" target="UC01">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="conn_g_uc02" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_guest" target="UC02">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="conn_g_uc05" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_guest" target="UC05">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="conn_g_uc06" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_guest" target="UC06">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="conn_g_uc07" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_guest" target="UC07">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="conn_g_uc11" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_guest" target="UC11">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="conn_g_uc12" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_guest" target="UC12">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
         <mxCell id="conn_g_uc15" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_guest" target="UC15">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="conn_g_uc16" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_guest" target="UC16">
+
+        <!-- Customer (Authenticated) to UCs -->
+        <mxCell id="conn_c_uc01" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_customer" target="UC01">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="conn_g_uc18" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_guest" target="UC18">
+        <mxCell id="conn_c_uc02" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_customer" target="UC02">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="conn_c_uc05" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_customer" target="UC05">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="conn_c_uc07" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_customer" target="UC07">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="conn_c_uc11" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_customer" target="UC11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="conn_c_uc12" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_customer" target="UC12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="conn_c_uc16" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_customer" target="UC16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="conn_c_uc18" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#2563EB;strokeWidth=1.5;" edge="1" parent="1" source="actor_customer" target="UC18">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
@@ -293,7 +305,10 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
-        <!-- Service Staff to UCs -->
+        <!-- F&B Staff to UCs -->
+        <mxCell id="conn_s_uc12" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#CA8A04;strokeWidth=1.5;" edge="1" parent="1" source="actor_staff" target="UC12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
         <mxCell id="conn_s_uc13" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#CA8A04;strokeWidth=1.5;" edge="1" parent="1" source="actor_staff" target="UC13">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
@@ -311,6 +326,9 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="conn_a_uc04" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#D97706;strokeWidth=1.5;" edge="1" parent="1" source="actor_admin" target="UC04">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="conn_a_uc05" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#D97706;strokeWidth=1.5;" edge="1" parent="1" source="actor_admin" target="UC05">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="conn_a_uc19" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#D97706;strokeWidth=1.5;" edge="1" parent="1" source="actor_admin" target="UC19">
@@ -364,8 +382,8 @@
         </mxCell>
 
         <!-- ===== LEGEND ===== -->
-        <mxCell id="legend" value="&lt;b&gt;CHÚ THÍCH (LEGEND):&lt;/b&gt;&#10;─── Liên kết Actor–UC (Association)&#10;──«include»──&gt; Quan hệ Include (bắt buộc)&#10;- -«extend»- -&gt; Quan hệ Extend (có điều kiện)&#10;🔴 Use Case Critical Priority&#10;🟠 Use Case High Priority&#10;⚪ Use Case Medium Priority&#10;🔷 Human Actor&#10;🟩 External System Actor&#10;🟪 Government Entity Actor" style="text;html=0;strokeColor=#CBD5E1;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingTop=6;rounded=1;fontSize=10;" vertex="1" parent="1">
-          <mxGeometry x="55" y="980" width="250" height="175" as="geometry" />
+        <mxCell id="legend" value="&lt;b&gt;CHÚ THÍCH (LEGEND):&lt;/b&gt;&#10;─── Liên kết Actor–UC (Association)&#10;──▷ Kế thừa Tác nhân (Customer &lt;|- Guest)&#10;──«include»──&gt; Quan hệ Include (bắt buộc)&#10;- -«extend»- -&gt; Quan hệ Extend (có điều kiện)&#10;🔴 Use Case Critical Priority&#10;🟠 Use Case High Priority&#10;⚪ Use Case Medium Priority&#10;🔷 Human Actor (6 Actors)&#10;🟩 External System Actor (3 Systems)&#10;🟪 Government Entity Actor (Công an)" style="text;html=0;strokeColor=#CBD5E1;fillColor=#FFFFFF;align=left;verticalAlign=top;spacingLeft=8;spacingTop=6;rounded=1;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="55" y="980" width="250" height="185" as="geometry" />
         </mxCell>
 
       </root>

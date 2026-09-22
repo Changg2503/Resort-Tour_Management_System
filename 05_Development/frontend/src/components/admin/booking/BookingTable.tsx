@@ -9,7 +9,7 @@ interface BookingTableProps {
   onOpenCheckIn: (b: DatPhongResponse) => void;
   onConfirmBooking: (id: string) => void;
   onRoomTransfer: (b: DatPhongResponse) => void;
-  onCheckOutBooking: (id: string) => void;
+  onCheckOutBooking: (b: DatPhongResponse) => void;
   onNoShowBooking: (id: string) => void;
   onViewDetail: (b: DatPhongResponse) => void;
   onCancelBooking: (id: string) => void;
@@ -154,7 +154,7 @@ export default function BookingTable({
                             </Button>
                             <Button
                               size="sm"
-                              onClick={() => onCheckOutBooking(b.id)}
+                              onClick={() => onCheckOutBooking(b)}
                               className="bg-purple-600 hover:bg-purple-700 text-white flex items-center gap-1"
                             >
                               <LogOut size={13} /> Check-out

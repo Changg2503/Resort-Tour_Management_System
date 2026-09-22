@@ -2,18 +2,34 @@
 
 **Dự án:** SWP391-HOS-02 — PhucNguyen Resort & Tour Hub  
 **Phương pháp:** Use Case Modeling theo chuẩn UML 2.5.1 (Fully-Dressed Format)  
-**Tác giả:** Senior Business Analyst  
-**Ngày:** 16/09/2026  
-**Version:** 1.0
+**Tác giả:** Senior Business Analyst & Solution Architect  
+**Ngày cập nhật:** 22/09/2026  
+**Version:** 2.0 (Đồng bộ hóa 6 Human Actors, 3 External Systems & 6 Business Flows)
 
 > **Quy ước đọc tài liệu:**
->
-> - **Actor (Tác nhân):** Thực thể nằm ngoài hệ thống tương tác với UC
+> - **Actor (Tác nhân):** Thực thể nằm ngoài hệ thống tương tác với UC. Áp dụng chuẩn kế thừa UML: `Customer <|- Guest`.
 > - **Precondition:** Điều kiện phải đúng TRƯỚC khi UC bắt đầu
 > - **Postcondition:** Trạng thái hệ thống SAU KHI UC hoàn thành thành công
 > - **Main Flow:** Luồng thực thi chính (Happy Path)
 > - **Alternative Flow (AF):** Luồng thay thế hợp lệ
 > - **Exception Flow (EF):** Luồng lỗi / ngoại lệ cần xử lý
+
+---
+
+## 0. HỆ THỐNG TÁC NHÂN (ACTOR MODELING & HIERARCHY — UML 2.5.1)
+
+| Nhóm Tác nhân | Tác nhân (Actor) | Vai trò & Trách nhiệm nghiệp vụ chính | Mô hình hóa UML |
+| :--- | :--- | :--- | :--- |
+| **Human Actors** | **Guest** (Khách vãng lai) | Khách truy cập ẩn danh (chưa đăng nhập): Tìm kiếm phòng trống, xem danh mục tour/menu, xem thời tiết, tra cứu mã booking, đăng ký tài khoản. | Base Actor |
+| | **Customer** (Khách thành viên) | Khách đã đăng ký & đăng nhập. Thực hiện các giao dịch cá nhân & tài chính: Đặt phòng, cọc 50%, gọi món Room Service, nợ Folio, đặt tour, gửi review, quản lý hồ sơ CCCD, yêu cầu xóa dữ liệu NĐ 356. | Kế thừa `Customer <\|- Guest` |
+| | **Receptionist** (Lễ tân) | Quản lý tiền sảnh (Front Desk): Check-In, gán phòng vật lý, mã hóa CCCD/Passport AES-256, kích hoạt Master Folio, tiếp nhận walk-in booking, Check-Out, thu ngân cấn trừ nợ Folio, xuất hóa đơn VAT điện tử. | Front-Desk Staff |
+| | **F&B Staff** (Nhân viên F&B/Bếp) | Vận hành nhà hàng/bếp: Tiếp nhận order queue, duyệt/từ chối món (kèm lý do), cập nhật trạng thái chế biến (Cooking/Delivered), quản lý đặt bàn, quẹt nợ hóa đơn phòng (Charge to Room Folio). | Service Staff |
+| | **Tour Guide** (Hướng dẫn viên) | Quản lý tour thực địa: Xem lịch trình được phân công, xem danh sách đoàn khách (Passenger Manifest), quét mã QR điểm danh, xác nhận hoàn tất tour. | Service Staff |
+| | **Admin** (Quản trị & Night Auditor) | Quản trị toàn diện: Phân quyền nhân viên (RBAC), quản lý Master Data (phòng, menu, tour), duyệt xóa dữ liệu trong 72h theo NĐ 356, kiểm duyệt review, chốt ca đêm (Night Audit - Daily Closing), xem dashboard USALI và xuất báo cáo. | System Manager |
+| **External Systems** | **Payment Gateway API** | Cổng thanh toán trực tuyến (VNPay / SePay Sandbox): Xử lý tiền cọc và thanh toán hóa đơn tổng hợp qua Webhook IPN an toàn (HMAC SHA256). | Secondary System |
+| | **Email Service API** | Mail Server (SendGrid / Gmail SMTP): Gửi email kích hoạt tài khoản OTP, xác nhận booking phòng, vé tour QR Code, và hóa đơn điện tử PDF. | Secondary System |
+| | **Weather & Map API** | Cổng tích hợp thời tiết & bản đồ (OpenWeather / Google Maps): Cung cấp dự báo thời tiết 7 ngày cảnh báo an toàn tour biển đảo và bản đồ số resort. | Secondary System |
+| **Legal Entity** | **Cơ quan Công an** | Tiếp nhận dữ liệu khai báo tạm trú trích xuất từ hệ thống theo đúng quy định của Luật Cư trú 2020 và Thông tư 55/2021/TT-BCA. | Legal Observer |
 
 ---
 
@@ -23,16 +39,16 @@
 
 ## UC01: Đăng ký tài khoản & Đăng nhập bảo mật
 
-| Thuộc tính                  | Nội dung                                                                |
-| :-------------------------- | :---------------------------------------------------------------------- |
-| **Use Case ID**             | UC01                                                                    |
-| **Use Case Name**           | Đăng ký tài khoản & Đăng nhập bảo mật                                   |
-| **Actor(s)**                | Guest (Primary), Email Service API / SendGrid (Secondary)               |
-| **Module**                  | Module 1 — Auth, Profiles & Master Data                                 |
-| **Priority**                | 🔴 Critical                                                             |
-| **Precondition**            | Người dùng chưa có tài khoản (Đăng ký) hoặc đã có tài khoản (Đăng nhập) |
-| **Postcondition (Success)** | Guest có Session Token / JWT hợp lệ, truy cập được hệ thống             |
-| **Postcondition (Failure)** | Hệ thống hiển thị lỗi; không cấp token                                  |
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Use Case ID** | UC01 |
+| **Use Case Name** | Đăng ký tài khoản & Đăng nhập bảo mật |
+| **Actor(s)** | Guest (Primary - Đăng ký), Customer / Staff / Admin (Primary - Đăng nhập), Email Service API (Secondary) |
+| **Module** | Module 1 — Auth, Profiles & Master Data |
+| **Priority** | 🔴 Critical |
+| **Precondition** | Người dùng chưa có tài khoản (Đăng ký) hoặc đã có tài khoản (Đăng nhập) |
+| **Postcondition (Success)** | Người dùng có Session Token / JWT hợp lệ, truy cập được hệ thống đúng Role |
+| **Postcondition (Failure)** | Hệ thống hiển thị lỗi; không cấp token |
 
 ### Main Flow — Đăng ký (Registration):
 
@@ -84,10 +100,10 @@
 | :-------------------------- | :--------------------------------------------------------------------------- |
 | **Use Case ID**             | UC02                                                                         |
 | **Use Case Name**           | Quản lý Profile & Upload ID/Passport                                         |
-| **Actor(s)**                | Guest (Primary)                                                              |
+| **Actor(s)**                | Customer (Primary)                                                           |
 | **Module**                  | Module 1 — Auth, Profiles & Master Data                                      |
 | **Priority**                | 🔴 Critical (Tuân thủ Nghị định 356/2025/NĐ-CP)                              |
-| **Precondition**            | Guest đã đăng nhập thành công (UC01 hoàn thành)                              |
+| **Precondition**            | Customer đã đăng nhập thành công (UC01 hoàn thành)                           |
 | **Postcondition (Success)** | Thông tin cá nhân được cập nhật; Passport/CCCD đã được mã hóa AES-256 lưu DB |
 
 ### Main Flow:
@@ -187,15 +203,15 @@
 
 ## UC05: Thực thi "Right to Deletion" (Quyền xóa dữ liệu cá nhân)
 
-| Thuộc tính                  | Nội dung                                                                                           |
-| :-------------------------- | :------------------------------------------------------------------------------------------------- |
-| **Use Case ID**             | UC05                                                                                               |
-| **Use Case Name**           | Thực thi Right to Deletion                                                                         |
-| **Actor(s)**                | Guest (Primary), System Manager (Xét duyệt - Secondary)                                            |
-| **Module**                  | Module 1 — Auth, Profiles & Master Data                                                            |
-| **Priority**                | 🔴 Critical (Pháp lý: Nghị định 356/2025, Điều 5)                                                  |
-| **Precondition**            | Guest đã đăng nhập; Không còn booking nào đang hoạt động (`status = CHECKED_OUT` hoặc `CANCELLED`) |
-| **Postcondition (Success)** | Toàn bộ dữ liệu nhạy cảm bị xóa / anonymize; Account bị deactivate                                 |
+| Thuộc tính                  | Nội dung                                                                                              |
+| :-------------------------- | :---------------------------------------------------------------------------------------------------- |
+| **Use Case ID**             | UC05                                                                                                  |
+| **Use Case Name**           | Thực thi Right to Deletion                                                                            |
+| **Actor(s)**                | Customer (Primary - Yêu cầu xóa), System Manager / Admin (Secondary - Xét duyệt & thực thi trong 72h) |
+| **Module**                  | Module 1 — Auth, Profiles & Master Data                                                               |
+| **Priority**                | 🔴 Critical (Pháp lý: Nghị định 356/2025, Điều 5)                                                     |
+| **Precondition**            | Customer đã đăng nhập; Không còn booking nào đang hoạt động (`status = CHECKED_OUT` hoặc `CANCELLED`) |
+| **Postcondition (Success)** | Toàn bộ dữ liệu nhạy cảm bị xóa / anonymize; Account bị deactivate                                    |
 
 ### Main Flow:
 
@@ -236,7 +252,7 @@
 | :-------------------------- | :------------------------------------------------------ |
 | **Use Case ID**             | UC06                                                    |
 | **Use Case Name**           | Tìm kiếm phòng trống                                    |
-| **Actor(s)**                | Guest (Primary)                                         |
+| **Actor(s)**                | Guest (Primary), Customer (Kế thừa)                     |
 | **Module**                  | Module 2 — Room Reservation & Front Desk                |
 | **Priority**                | 🟠 High                                                 |
 | **Precondition**            | Khách có thể tìm kiếm không cần đăng nhập (Browse mode) |
@@ -260,16 +276,16 @@
 
 ## UC07: Đặt phòng & Thanh toán tiền cọc
 
-| Thuộc tính                  | Nội dung                                                                                |
-| :-------------------------- | :-------------------------------------------------------------------------------------- |
-| **Use Case ID**             | UC07                                                                                    |
-| **Use Case Name**           | Đặt phòng & Thanh toán tiền cọc                                                         |
-| **Actor(s)**                | Guest (Primary), Payment Gateway API (Secondary), Email/SMS API (Secondary)             |
-| **Module**                  | Module 2 — Room Reservation & Front Desk                                                |
-| **Priority**                | 🔴 Critical                                                                             |
-| **«include»**               | UC01 (Xác thực), UC06 (Tìm kiếm phòng)                                                  |
-| **«extend»**                | UC07-EX1 (Hủy & Hoàn cọc), UC07-EX2 (Hủy không hoàn)                                    |
-| **Precondition**            | Guest đã đăng nhập; Phòng còn available trong khoảng thời gian được chọn                |
+| Thuộc tính                  | Nội dung                                                                                  |
+| :-------------------------- | :---------------------------------------------------------------------------------------- |
+| **Use Case ID**             | UC07                                                                                      |
+| **Use Case Name**           | Đặt phòng & Thanh toán tiền cọc                                                           |
+| **Actor(s)**                | Customer (Primary), Payment Gateway API (Secondary), Email/SMS API (Secondary)            |
+| **Module**                  | Module 2 — Room Reservation & Front Desk                                                  |
+| **Priority**                | 🔴 Critical                                                                               |
+| **«include»**               | UC01 (Xác thực), UC06 (Tìm kiếm phòng)                                                    |
+| **«extend»**                | UC07-EX1 (Hủy & Hoàn cọc), UC07-EX2 (Hủy không hoàn)                                      |
+| **Precondition**            | Customer đã đăng nhập; Phòng còn available trong khoảng thời gian được chọn               |
 | **Postcondition (Success)** | Booking được tạo với `status = CONFIRMED`; Cọc được thanh toán; Email xác nhận được gửi |
 
 ### Main Flow:
@@ -342,35 +358,37 @@
 | :---------------- | :------------------------------------------------------------------------ |
 | **Use Case ID**   | UC09                                                                      |
 | **Use Case Name** | Thực hiện Check-In & Check-Out                                            |
-| **Actor(s)**      | Receptionist (Primary), Guest (Secondary)                                 |
+| **Actor(s)**      | Receptionist (Primary), Customer / Guest (Secondary)                      |
 | **Module**        | Module 2 — Room Reservation & Front Desk                                  |
 | **Priority**      | 🔴 Critical                                                               |
-| **«include»**     | UC08 (Check-in); UC20 (Check-out)                                         |
-| **«extend»**      | UC09-EX1 (Chặn check-out do còn nợ); UC09-EX2 (Thu thập khai báo tạm trú) |
+| **«include»**     | UC08 (Dashboard), UC10 (Trạng thái phòng), UC20 (Check-out Master Folio)  |
+| **«extend»**      | UC09-EX1 (Chặn check-out do nợ Folio), UC09-EX2 (Khai báo tạm trú Công an), UC09-EX3 (Walk-in Room Booking) |
 
 ### Main Flow — Check-In:
 
-1. Receptionist tìm booking của khách qua mã đặt phòng hoặc tên.
-2. Hệ thống hiển thị thông tin booking: Loại phòng, Ngày check-in/out, Tiền cọc đã thanh toán.
-3. Receptionist xác minh danh tính Guest (xem CCCD/Passport so với ảnh trong hệ thống).
-4. Hệ thống kiểm tra: Nếu Guest chưa cung cấp thông tin khai báo tạm trú → «extend» UC09-EX2.
-5. Receptionist chọn **số phòng vật lý** từ danh sách phòng trống đúng loại.
-6. Receptionist nhấn **"Xác nhận Check-In"**.
-7. Hệ thống cập nhật `Booking.status = CHECKED_IN`, lưu `physical_room_number`, `actual_checkin_time`.
-8. Hệ thống cập nhật trạng thái phòng vật lý → `OCCUPIED/CLEAN`.
-9. Hệ thống in (hoặc hiển thị) phiếu Check-in cho Guest.
+1. Receptionist tìm booking của khách qua mã đặt phòng hoặc tên (hoặc tạo booking walk-in tại quầy nếu là khách vãng lai «extend» UC09-EX3).
+2. Hệ thống hiển thị thông tin booking: Loại phòng, Ngày check-in/out, Tiền cọc 50% đã thanh toán.
+3. Receptionist xác minh danh tính khách (đối chiếu CCCD/Passport).
+4. Hệ thống thực thi **«include» Collect & Encrypt Stored Information**: Thu thập và mã hóa số CCCD/Passport bằng AES-256-GCM theo NĐ 356/2025 và xuất dữ liệu khai báo tạm trú Công an («extend» UC09-EX2).
+5. Receptionist thực thi **«include» Assign Room & Key**: Chọn số phòng vật lý sẵn sàng (`VACANT/CLEAN`) và bàn giao khóa phòng.
+6. Hệ thống thực thi **«include» Open Guest Folio**: Kích hoạt Master Folio với hạn mức tín dụng 5,000,000 VNĐ để ghi nhận các chi phí phát sinh trong kỳ lưu trú.
+7. Receptionist nhấn **"Xác nhận Check-In"**.
+8. Hệ thống cập nhật `Booking.status = CHECKED_IN`, lưu `physical_room_number`, `actual_checkin_time`.
+9. Hệ thống cập nhật trạng thái phòng vật lý → `OCCUPIED/CLEAN`.
+10. Hệ thống in (hoặc hiển thị) phiếu Check-in và mã QR tiện ích cho khách.
 
 ### Main Flow — Check-Out:
 
-1. Receptionist tìm booking của khách.
-2. Hệ thống kiểm tra Guest Folio: Nếu còn F&B orders hoặc Tour bookings chưa thanh toán → «extend» UC09-EX1 (Chặn).
-3. Hệ thống tự động kích hoạt **UC20: Tạo Hóa đơn Tổng hợp**.
-4. Receptionist xác nhận Hóa đơn tổng hợp với Guest.
-5. Receptionist kích hoạt **UC21: Xử lý thanh toán** cho số tiền còn lại (Tổng - Cọc đã trả).
-6. Sau khi thanh toán thành công:
-   - `Booking.status = CHECKED_OUT`.
-   - `Room.status = VACANT/DIRTY`.
-   - Hệ thống gửi thông báo trigger mời Guest viết review (UC18).
+1. Receptionist tìm booking của khách khi khách đến quầy làm thủ tục trả phòng.
+2. Hệ thống thực thi **«include» Check Folio Balance**: Kiểm tra số dư Master Folio. Nếu còn bất kỳ khoản F&B, minibar, hoặc Tour chưa thanh toán → kích hoạt chốt chặn «extend» UC09-EX1 (Chặn check-out nếu số dư Folio khác 0 theo quy tắc `BR-BIZ-19`).
+3. Hệ thống tự động kích hoạt **«include» Generate Final Invoice (UC20)**: Gom toàn bộ tiền phòng còn lại + dịch vụ phát sinh, cấn trừ tiền cọc 50%.
+4. Receptionist xác nhận Hóa đơn tổng hợp với khách.
+5. Receptionist kích hoạt **UC21: Xử lý thanh toán** (tiền mặt / POS quầy / QR động).
+6. Sau khi thanh toán thành công (Folio Balance = 0):
+   - Đóng Master Folio (`status = CLOSED`).
+   - Cập nhật `Booking.status = CHECKED_OUT`.
+   - Cập nhật trạng thái phòng vật lý `Room.status = VACANT/DIRTY` sẵn sàng cho ca dọn phòng.
+   - Hệ thống tự động gửi email Hóa đơn điện tử VAT có mã xác thực và trigger mời khách đánh giá dịch vụ (UC18).
 
 ### Exception Flows:
 
@@ -392,10 +410,10 @@
 | :-------------------------- | :--------------------------------------------------------------- |
 | **Use Case ID**             | UC10                                                             |
 | **Use Case Name**           | Cập nhật Trạng thái Phòng vật lý                                 |
-| **Actor(s)**                | Receptionist (Primary), Service Staff (Secondary - Housekeeping) |
+| **Actor(s)**                | Receptionist (Primary), Housekeeping / F&B Staff (Secondary)     |
 | **Module**                  | Module 2 — Room Reservation & Front Desk                         |
 | **Priority**                | 🟡 Medium                                                        |
-| **Precondition**            | Receptionist đã đăng nhập                                        |
+| **Precondition**            | Receptionist hoặc Nhân viên buồng phòng đã đăng nhập             |
 | **Postcondition (Success)** | Trạng thái phòng vật lý được cập nhật đúng                       |
 
 ### Room Status State Machine:
@@ -421,15 +439,16 @@ VACANT/CLEAN ←──(Housekeeping Done)── VACANT/DIRTY ←──(Check-Out
 
 ## UC11: Đặt món ăn giao về phòng (Room Service)
 
-| Thuộc tính                  | Nội dung                                                                                |
-| :-------------------------- | :-------------------------------------------------------------------------------------- |
-| **Use Case ID**             | UC11                                                                                    |
-| **Use Case Name**           | Đặt món ăn giao về phòng (Room Service)                                                 |
-| **Actor(s)**                | Guest (Primary, Checked-in)                                                             |
-| **Module**                  | Module 3 — Restaurant POS & Room Service                                                |
-| **Priority**                | 🟠 High                                                                                 |
-| **«include»**               | UC01 (Xác thực + Kiểm tra đang checked-in)                                              |
-| **Precondition**            | Guest đã Check-in (`Booking.status = CHECKED_IN`)                                       |
+| Thuộc tính                  | Nội dung                                                                               |
+| :-------------------------- | :------------------------------------------------------------------------------------- |
+| **Use Case ID**             | UC11                                                                                   |
+| **Use Case Name**           | Đặt món ăn giao về phòng (Room Service)                                                |
+| **Actor(s)**                | Customer (Primary - Checked-in), Receptionist (Secondary - nhận order qua điện thoại)  |
+| **Module**                  | Module 3 — Restaurant POS & Room Service                                               |
+| **Priority**                | 🟠 High                                                                                |
+| **«include»**               | UC01 (Xác thực + Kiểm tra đang checked-in)                                             |
+| **«extend»**                | UC14 (Charge to Room Folio)                                                            |
+| **Precondition**            | Customer đã Check-in (`Booking.status = CHECKED_IN`)                                   |
 | **Postcondition (Success)** | KOT (Kitchen Order Ticket) được tạo với `status = PENDING`; Nhà bếp nhận được thông báo |
 
 ### Main Flow:
@@ -452,15 +471,15 @@ VACANT/CLEAN ←──(Housekeeping Done)── VACANT/DIRTY ←──(Check-Out
 
 ## UC12: Đặt bàn nhà hàng
 
-| Thuộc tính                  | Nội dung                                           |
-| :-------------------------- | :------------------------------------------------- |
-| **Use Case ID**             | UC12                                               |
-| **Use Case Name**           | Đặt bàn nhà hàng                                   |
-| **Actor(s)**                | Guest (Primary)                                    |
-| **Module**                  | Module 3 — Restaurant POS & Room Service           |
-| **Priority**                | 🟡 Medium                                          |
-| **Precondition**            | Guest đã đăng nhập                                 |
-| **Postcondition (Success)** | Đặt bàn được xác nhận; Email/SMS xác nhận được gửi |
+| Thuộc tính                  | Nội dung                                                           |
+| :-------------------------- | :----------------------------------------------------------------- |
+| **Use Case ID**             | UC12                                                               |
+| **Use Case Name**           | Đặt bàn nhà hàng                                                   |
+| **Actor(s)**                | Customer (Primary), Guest (Primary), F&B Staff (Quản lý đặt bàn)   |
+| **Module**                  | Module 3 — Restaurant POS & Room Service                           |
+| **Priority**                | 🟡 Medium                                                          |
+| **Precondition**            | Người dùng truy cập form đặt bàn (hoặc đăng nhập nếu là Customer)  |
+| **Postcondition (Success)** | Đặt bàn được xác nhận; Email/SMS xác nhận được gửi                 |
 
 ### Main Flow:
 
@@ -480,16 +499,16 @@ VACANT/CLEAN ←──(Housekeeping Done)── VACANT/DIRTY ←──(Check-Out
 
 ## UC13: Quản lý KOT — Kitchen Order Ticket
 
-| Thuộc tính                  | Nội dung                                                            |
-| :-------------------------- | :------------------------------------------------------------------ |
-| **Use Case ID**             | UC13                                                                |
-| **Use Case Name**           | Quản lý KOT (Kitchen Order Ticket)                                  |
-| **Actor(s)**                | Service Staff / F&B Staff (Primary)                                 |
-| **Module**                  | Module 3 — Restaurant POS & Room Service                            |
-| **Priority**                | 🔴 Critical                                                         |
-| **«extend»**                | UC14 (Ghi nợ vào phòng)                                             |
-| **Precondition**            | Staff đã đăng nhập với Role = FB_STAFF; Có KOT với status = PENDING |
-| **Postcondition (Success)** | KOT status được cập nhật đúng theo luồng nghiệp vụ                  |
+| Thuộc tính                  | Nội dung                                                                  |
+| :-------------------------- | :------------------------------------------------------------------------ |
+| **Use Case ID**             | UC13                                                                      |
+| **Use Case Name**           | Quản lý KOT (Kitchen Order Ticket)                                        |
+| **Actor(s)**                | F&B Staff (Primary)                                                       |
+| **Module**                  | Module 3 — Restaurant POS & Room Service                                  |
+| **Priority**                | 🔴 Critical                                                               |
+| **«extend»**                | UC14 (Ghi nợ vào phòng - Charge to Room Folio), Từ chối đơn kèm lý do     |
+| **Precondition**            | F&B Staff đã đăng nhập với Role = FB_STAFF; Có KOT với status = PENDING   |
+| **Postcondition (Success)** | KOT status được cập nhật đúng theo luồng nghiệp vụ                        |
 
 ### KOT Status Flow:
 
@@ -516,15 +535,15 @@ PENDING → COOKING → DELIVERED
 
 ## UC14: Ghi nợ tiền ăn vào hóa đơn phòng (Charge to Room / Folio Integration)
 
-| Thuộc tính                  | Nội dung                                                          |
-| :-------------------------- | :---------------------------------------------------------------- |
-| **Use Case ID**             | UC14                                                              |
-| **Use Case Name**           | Ghi nợ tiền ăn vào hóa đơn phòng (Charge to Room)                 |
-| **Actor(s)**                | Service Staff (Primary), Guest (Trigger - yêu cầu Charge to Room) |
-| **Module**                  | Module 3 — Restaurant POS & Room Service                          |
-| **Priority**                | 🔴 Critical                                                       |
-| **Precondition**            | KOT `status = DELIVERED`; Guest đang có booking `CHECKED_IN`      |
-| **Postcondition (Success)** | Chi phí F&B được ghi vào `Guest_Folio`, hiển thị trong Room Bill  |
+| Thuộc tính                  | Nội dung                                                             |
+| :-------------------------- | :------------------------------------------------------------------- |
+| **Use Case ID**             | UC14                                                                 |
+| **Use Case Name**           | Ghi nợ tiền ăn vào hóa đơn phòng (Charge to Room)                    |
+| **Actor(s)**                | F&B Staff (Primary), Customer (Trigger - yêu cầu Charge to Room)     |
+| **Module**                  | Module 3 — Restaurant POS & Room Service                             |
+| **Priority**                | 🔴 Critical                                                          |
+| **Precondition**            | KOT `status = DELIVERED`; Customer đang có booking `CHECKED_IN`      |
+| **Postcondition (Success)** | Chi phí F&B được ghi vào `Guest_Folio`, hiển thị trong Room Bill      |
 
 ### Main Flow:
 
@@ -562,11 +581,11 @@ PENDING → COOKING → DELIVERED
 | :-------------------------- | :------------------------------------------------------------------------ |
 | **Use Case ID**             | UC15                                                                      |
 | **Use Case Name**           | Duyệt Tour & Xem Thời tiết/Bản đồ                                         |
-| **Actor(s)**                | Guest (Primary), OpenWeather API (Secondary), Google Maps API (Secondary) |
+| **Actor(s)**                | Guest (Primary), Customer (Kế thừa), OpenWeather API (Secondary), Google Maps API (Secondary) |
 | **Module**                  | Module 4 — Tour Booking & Feedback                                        |
 | **Priority**                | 🟡 Medium                                                                 |
 | **Precondition**            | Tour catalog đã được Admin khởi tạo (UC04)                                |
-| **Postcondition (Success)** | Guest xem được thông tin tour đầy đủ kèm thời tiết và bản đồ              |
+| **Postcondition (Success)** | Người dùng xem được thông tin tour đầy đủ kèm thời tiết và bản đồ         |
 
 ### Main Flow:
 
@@ -591,11 +610,11 @@ PENDING → COOKING → DELIVERED
 | :-------------------------- | :------------------------------------------------------------------ |
 | **Use Case ID**             | UC16                                                                |
 | **Use Case Name**           | Đặt Tour du lịch                                                    |
-| **Actor(s)**                | Guest (Primary), Email/SMS API (Secondary)                          |
+| **Actor(s)**                | Customer (Primary), Email/SMS API (Secondary), Payment Gateway (Secondary) |
 | **Module**                  | Module 4 — Tour Booking & Feedback                                  |
 | **Priority**                | 🟠 High                                                             |
 | **«include»**               | UC01 (Xác thực), UC15 (Duyệt Tour)                                  |
-| **Precondition**            | Guest đã đăng nhập; Tour còn chỗ (`available_slots > 0`)            |
+| **Precondition**            | Customer đã đăng nhập; Tour còn chỗ (`available_slots > 0`)         |
 | **Postcondition (Success)** | `TourBooking.status = CONFIRMED`; QR vé tour được gửi qua Email/SMS |
 
 ### Main Flow:
@@ -627,30 +646,32 @@ PENDING → COOKING → DELIVERED
 | **Module**                  | Module 4 — Tour Booking & Feedback                                            |
 | **Priority**                | 🟡 Medium                                                                     |
 | **Precondition**            | Tour Guide đã đăng nhập với Role = TOUR_GUIDE; Hôm nay có tour được phân công |
-| **Postcondition (Success)** | Tour Guide xem được danh sách đầy đủ khách tham gia tour hôm nay              |
+| **Postcondition (Success)** | Tour Guide xem được danh sách đầy đủ, hoàn tất điểm danh và kết thúc tour     |
 
 ### Main Flow:
 
-1. Tour Guide truy cập `/guide/my-tours`.
+1. Tour Guide truy cập `/guide/my-tours` để xem **Lịch trình tour được phân công (View assigned tour schedule)**.
 2. Hệ thống lọc các tour `tour_date = TODAY` được phân công cho Guide này.
-3. Guide chọn tour cụ thể.
-4. Hệ thống hiển thị Manifest: STT, Tên khách, Số người, Phòng đang ở, Trạng thái đặt vé, Ghi chú.
-5. Guide có thể đánh dấu khách đã điểm danh (check-in tour).
-6. Sau khi kết thúc, Guide nhấn **"Đóng Manifest"** → hệ thống trigger gửi thông báo mời review cho tất cả khách (UC18-EX2).
+3. Guide chọn tour cụ thể để mở **Danh sách đoàn khách (View tour guest manifest)**.
+4. Hệ thống hiển thị Manifest: STT, Tên khách, Số người, Phòng đang ở, Trạng thái đặt vé, Thông tin bảo hiểm và Ghi chú đặc biệt.
+5. **Điểm danh khách (Take attendance):** Guide thực hiện quét mã QR vé tour của khách trên điện thoại hoặc tích chọn điểm danh thủ công.
+6. Hệ thống cập nhật trạng thái `attended = true` cho khách tương ứng.
+7. Sau khi hoàn thành hành trình tour, Guide nhấn **"Mark tour as completed" (Đóng Manifest & Xác nhận hoàn tất)**.
+8. Hệ thống trigger tự động gửi email/SMS mời khách tham gia đánh giá chất lượng tour (UC18-EX2).
 
 ---
 
 ## UC18: Gửi Đánh giá & Rating 5 sao
 
-| Thuộc tính                  | Nội dung                                                                  |
-| :-------------------------- | :------------------------------------------------------------------------ |
-| **Use Case ID**             | UC18                                                                      |
-| **Use Case Name**           | Gửi Đánh giá & Rating 5 sao                                               |
-| **Actor(s)**                | Guest (Primary)                                                           |
-| **Module**                  | Module 4 — Tour Booking & Feedback                                        |
-| **Priority**                | 🟡 Medium                                                                 |
-| **«extend»**                | UC18-EX1 (Trigger sau check-out); UC18-EX2 (Trigger sau kết thúc tour)    |
-| **Precondition**            | Guest đã Check-out HOẶC vừa hoàn thành tour                               |
+| Thuộc tính                  | Nội dung                                                                 |
+| :-------------------------- | :----------------------------------------------------------------------- |
+| **Use Case ID**             | UC18                                                                     |
+| **Use Case Name**           | Gửi Đánh giá & Rating 5 sao                                              |
+| **Actor(s)**                | Customer (Primary)                                                       |
+| **Module**                  | Module 4 — Tour Booking & Feedback                                       |
+| **Priority**                | 🟡 Medium                                                                |
+| **«extend»**                | UC18-EX1 (Trigger sau check-out); UC18-EX2 (Trigger sau kết thúc tour)   |
+| **Precondition**            | Customer đã Check-out HOẶC vừa hoàn thành tour                           |
 | **Postcondition (Success)** | Review được lưu với `status = PENDING_MODERATION`; chờ Admin duyệt (UC19) |
 
 ### Main Flow:
@@ -666,22 +687,22 @@ PENDING → COOKING → DELIVERED
 
 ## UC19: Kiểm duyệt Đánh giá
 
-| Thuộc tính                  | Nội dung                                                        |
-| :-------------------------- | :-------------------------------------------------------------- |
-| **Use Case ID**             | UC19                                                            |
-| **Use Case Name**           | Kiểm duyệt Đánh giá của Khách                                   |
-| **Actor(s)**                | System Manager / Admin (Primary)                                |
-| **Module**                  | Module 4 — Tour Booking & Feedback                              |
-| **Priority**                | 🟡 Medium                                                       |
-| **Precondition**            | Admin đăng nhập; Có review với `status = PENDING_MODERATION`    |
-| **Postcondition (Success)** | Review được cập nhật `APPROVED` (hiển thị public) hoặc `HIDDEN` |
+| Thuộc tính                  | Nội dung                                                       |
+| :-------------------------- | :------------------------------------------------------------- |
+| **Use Case ID**             | UC19                                                           |
+| **Use Case Name**           | Kiểm duyệt Đánh giá của Khách                                  |
+| **Actor(s)**                | System Manager / Admin (Primary)                               |
+| **Module**                  | Module 4 — Tour Booking & Feedback                             |
+| **Priority**                | 🟡 Medium                                                      |
+| **Precondition**            | Admin đăng nhập; Có review với`status = PENDING_MODERATION`    |
+| **Postcondition (Success)** | Review được cập nhật`APPROVED` (hiển thị public) hoặc `HIDDEN` |
 
 ### Main Flow:
 
 1. Admin vào `/admin/reviews`.
 2. Hệ thống liệt kê reviews theo thứ tự thời gian, ưu tiên `PENDING_MODERATION`.
 3. Admin đọc nội dung review.
-4. Admin nhấn **"Duyệt"** → `status = APPROVED` → Hiển thị trên trang public.  
+4. Admin nhấn **"Duyệt"** → `status = APPROVED` → Hiển thị trên trang public.
    HOẶC Admin nhấn **"Ẩn"** → `status = HIDDEN` → Không hiển thị, có thể ẩn kèm lý do.
 
 ---
@@ -779,43 +800,48 @@ PENDING → COOKING → DELIVERED
 
 ---
 
-## UC23: Dashboard Doanh thu theo Nguồn (USALI Revenue Dashboard)
+## UC23: Dashboard Doanh thu theo Nguồn & Night Audit (USALI Revenue Dashboard)
 
-| Thuộc tính        | Nội dung                                                           |
-| :---------------- | :----------------------------------------------------------------- |
-| **Use Case ID**   | UC23                                                               |
-| **Use Case Name** | Dashboard Doanh thu theo Nguồn                                     |
-| **Actor(s)**      | System Manager / Admin (Primary)                                   |
-| **Module**        | Module 5 — Consolidated Billing & Dashboards                       |
-| **Priority**      | 🟡 Medium                                                          |
-| **Precondition**  | Admin đăng nhập; Có Invoice với `status = PAID` trong kỳ được chọn |
-| **Postcondition** | Dashboard hiển thị breakdown doanh thu theo chuẩn USALI            |
+| Thuộc tính        | Nội dung                                                                 |
+| :---------------- | :----------------------------------------------------------------------- |
+| **Use Case ID**   | UC23                                                                     |
+| **Use Case Name** | Dashboard Doanh thu theo Nguồn & Night Audit                             |
+| **Actor(s)**      | System Manager / Admin / Night Auditor (Primary)                         |
+| **Module**        | Module 5 — Consolidated Billing & Dashboards                             |
+| **Priority**      | 🟡 Medium                                                                |
+| **Precondition**  | Admin đăng nhập; Có Invoice với `status = PAID` trong kỳ được chọn        |
+| **Postcondition** | Dashboard hiển thị breakdown doanh thu theo chuẩn USALI và chốt số liệu ca |
 
 ### Main Flow:
 
 1. Admin truy cập `/dashboard/revenue`.
 2. Admin chọn kỳ báo cáo (tháng/quý/năm).
-3. Hệ thống truy vấn tất cả `Invoice.status = PAID` trong kỳ.
-4. Hệ thống phân loại theo chuẩn **USALI**:
-   - **Rooms Revenue:** Tổng `room_charge` từ tất cả Invoices.
-   - **Food & Beverage Revenue:** Tổng `fnb_charges` từ tất cả Invoices.
-   - **Minor Operated Departments:** Tổng `tour_charges` từ tất cả Invoices.
-5. Hệ thống render biểu đồ tròn (Pie chart) và biểu đồ cột so sánh theo tháng.
+3. Hệ thống truy vấn tất cả `Invoice.status = CLOSED / PAID` trong kỳ.
+4. Hệ thống phân loại theo chuẩn tài chính khách sạn quốc tế **USALI**:
+   - **Rooms Revenue:** Doanh thu Buồng phòng từ tất cả Folio đã đóng.
+   - **Food & Beverage Revenue:** Doanh thu Ẩm thực nhà hàng & Room service.
+   - **Minor Operated Departments:** Doanh thu Tour du lịch và dịch vụ phụ trợ.
+5. **Thực thi Kiểm toán đêm (Night Audit — Daily Closing):**
+   - Chốt ca đêm vào lúc 23:59 hàng ngày.
+   - Cân đối doanh thu thực tế so với tiền mặt/thẻ đã thanh toán.
+   - Tự động tính toán các chỉ số kinh doanh then chốt: **ADR (Average Daily Rate)**, **RevPAR (Revenue Per Available Room)**, **Occupancy Rate (%)**.
+   - Khóa sổ ngày kinh doanh (Day Closing Lock) để đảm bảo tính bất biến của sổ sách tài chính.
+6. Hệ thống render biểu đồ cơ cấu doanh thu và xu hướng tăng trưởng.
 
 ---
 
-## UC24: Xuất Báo cáo Tài chính (Excel/PDF)
+## UC24: Xuất Báo cáo Tài chính & Khai báo Tạm trú (Excel/PDF)
 
-| Thuộc tính                  | Nội dung                                                     |
-| :-------------------------- | :----------------------------------------------------------- |
-| **Use Case ID**             | UC24                                                         |
-| **Use Case Name**           | Xuất Báo cáo Tài chính                                       |
-| **Actor(s)**                | System Manager / Admin (Primary)                             |
-| **Module**                  | Module 5 — Consolidated Billing & Dashboards                 |
-| **Priority**                | 🟡 Medium                                                    |
-| **«extend»**                | Được kích hoạt từ UC22 hoặc UC23 khi Admin yêu cầu xuất file |
-| **Precondition**            | Admin đăng nhập; Đang xem Dashboard UC22 hoặc UC23           |
-| **Postcondition (Success)** | File Excel/PDF báo cáo tháng được download thành công        |
+| Thuộc tính                  | Nội dung                                                                  |
+| :-------------------------- | :------------------------------------------------------------------------ |
+| **Use Case ID**             | UC24                                                                      |
+| **Use Case Name**           | Xuất Báo cáo Tài chính & Khai báo Tạm trú                                 |
+| **Actor(s)**                | System Manager / Admin (Primary)                                          |
+| **Module**                  | Module 5 — Consolidated Billing & Dashboards                              |
+| **Priority**                | 🟡 Medium                                                                 |
+| **«extend»**                | Được kích hoạt từ UC22 hoặc UC23 khi Admin yêu cầu xuất file              |
+| **Precondition**            | Admin đăng nhập; Đang xem Dashboard UC22 hoặc UC23                        |
+| **Postcondition (Success)** | File Excel/PDF báo cáo tài chính hoặc file tạm trú được download thành công |
 
 ### Main Flow:
 
@@ -834,17 +860,19 @@ PENDING → COOKING → DELIVERED
 
 # TÓM TẮT THỐNG KÊ USE CASE
 
-| Tiêu chí                | Số lượng |
-| :---------------------- | :------: |
-| **Tổng số Use Cases**   |  **24**  |
-| UC Priority 🔴 Critical |    11    |
-| UC Priority 🟠 High     |    6     |
-| UC Priority 🟡 Medium   |    7     |
-| Tổng quan hệ «include»  |    12    |
-| Tổng quan hệ «extend»   |    9     |
-| Số Actors (Human)       |    5     |
-| Số External Systems     |    4     |
+| Tiêu chí | Số lượng | Chi tiết |
+| :--- | :---: | :--- |
+| **Tổng số Use Cases** | **24** | Phân bổ xuyên suốt 5 Modules |
+| UC Priority 🔴 Critical | 11 | Nghiệp vụ cốt lõi và tuân thủ pháp lý bắt buộc |
+| UC Priority 🟠 High | 6 | Tính năng nghiệp vụ quan trọng |
+| UC Priority 🟡 Medium | 7 | Báo cáo, đánh giá và cấu hình |
+| Tổng quan hệ «include» | 12 | Ràng buộc nghiệp vụ tiên quyết |
+| Tổng quan hệ «extend» | 10 | Các nhánh rẽ nghiệp vụ có điều kiện |
+| **Số Tác nhân Con người (Human Actors)** | **6** | Guest, Customer, Receptionist, F&B Staff, Tour Guide, Admin |
+| **Quan hệ Kế thừa Tác nhân** | 1 | `Customer <\|- Guest` (Khách đăng nhập kế thừa Khách vãng lai) |
+| **Số Hệ thống Ngoài (External Systems)** | **3** | Payment Gateway (VNPay/SePay), Email Service (SendGrid), Weather API |
+| **Thực thể Pháp lý (Legal Observer)** | **1** | Cơ quan Công an (Khai báo tạm trú Luật Cư trú 2020) |
 
 ---
 
-_Tài liệu này là kết quả phân tích Use Case theo chuẩn UML 2.5.1 (Fully-Dressed Format) cho dự án PhucNguyen Resort & Tour Hub — SWP391-HOS-02._
+_Tài liệu này là kết quả phân tích Use Case theo chuẩn UML 2.5.1 (Fully-Dressed Format) cho dự án PhucNguyen Resort & Tour Hub — SWP391-HOS-02, đồng bộ 100% với 6 Business Flows (BF01–BF06) và sơ đồ Use Case tổng thể._
