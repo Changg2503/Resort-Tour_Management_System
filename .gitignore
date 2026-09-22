@@ -1,0 +1,54 @@
+# IDE & Editor
+.idea/
+.vscode/
+*.suo
+*.user
+*.swp
+*.DS_Store
+*.iml
+
+# Build output
+bin/
+obj/
+target/
+**/target/
+dist/
+**/dist/
+build/
+out/
+
+# Node
+node_modules/
+**/node_modules/
+npm-debug.log*
+
+# Java
+*.class
+*.jar
+*.war
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Environment files (chứa secret)
+.env
+.env.local
+.env.*.local
+
+# Logs
+logs/
+*.log
+
+# OS files
+Thumbs.db
+Desktop.ini
+
+# Agent
+.agents/
+
+# Temporary
+*.tmp
+*.temp
+~$*

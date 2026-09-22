@@ -1,93 +1,65 @@
-# FAL26-ISP392-IS2005-g2
+# PhucNguyen Resort & Tour Hub — ISP392 FA26 (IS2005 EIS G2)
 
+> **Hệ thống Quản lý Khách sạn, Nghỉ dưỡng & Tour Du lịch Sinh thái**  
+> Đồ án môn học ISP392 — Học kỳ Fall 2026 — Nhóm IS2005 EIS G2.
 
+---
 
-## Getting started
+## 📌 Tổng quan nhanh
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Hệ thống được thiết kế và xây dựng nhằm số hóa toàn diện quy trình vận hành của khu nghỉ dưỡng & du lịch sinh thái cao cấp PhucNguyen Resort, đồng thời tích hợp chặt chẽ việc tuân thủ pháp lý theo **Luật Bảo vệ Dữ liệu Cá nhân**, **Luật Cư trú** và **Luật Du lịch** Việt Nam.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+### 📚 Tài liệu quan trọng
+- **Bối cảnh & Kiến trúc chi tiết**: [.agents/rule/project-context.md](file:///.agents/rule/project-context.md)
+- **Quy tắc lập trình Backend & Frontend**: [.agents/rule/coding-rule.md](file:///.agents/rule/coding-rule.md)
+- **Thiết kế giao diện UI & Design Tokens (EN)**: [DESIGN.md](file:///DESIGN.md) hoặc [03_Design/DESIGN.md](file:///03_Design/DESIGN.md)
+- **Đặc tả mẫu giao diện gốc (VI)**: [03_Design/front-end-template.md](file:///03_Design/front-end-template.md)
+- **Đặc tả yêu cầu & Mô hình dữ liệu**: [02_Requirements/](file:///02_Requirements/)
+- **Cơ sở pháp lý & Chính sách**: [00_Policy/](file:///00_Policy/)
 
-## Add your files
+---
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## 🏗️ Cấu trúc thư mục dự án
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/manhnc2/fal26-isp392-is2005-g2.git
-git branch -M main
-git push -uf origin main
+FA26_ISP392_IS2005-EIS_G2/
+├── .agents/                               # Cấu hình & context cho AI coding assistant
+├── 00_Policy/                             # Văn bản pháp lý (Bảo vệ dữ liệu, Cư trú, Du lịch)
+├── 01_Planning/                           # Kế hoạch phát triển dự án, Sprint Planning, WBS
+├── 02_Requirements/                       # Yêu cầu hệ thống: Business Flow, Data Model, Use Case, RTM
+├── 03_Design/                             # Tài liệu thiết kế giao diện & Design Spec
+├── 04_Implement/                          # Kế hoạch tích hợp, triển khai & kiểm thử
+├── 05_Development/                        # Mã nguồn thực tế của hệ thống
+│   ├── backend/                           # Spring Boot 4.0.6 (Java 21) RESTful API
+│   ├── frontend/                          # React 19 + TypeScript + Vite + Tailwind CSS v4
+│   └── database/                          # Script MySQL DDL & Initial Data (33 bảng)
+├── 06_Manual-Guide/                       # Tài liệu hướng dẫn sử dụng & vận hành
+├── 07_Reports/                            # Báo cáo tiến độ, Meeting Minutes
+├── 08_Document-References/                # Tài liệu tham khảo, Slide thuyết trình
+├── DESIGN.md                              # Bản sao Design Spec tiếng Anh tại root
+└── README.md                              # Tổng quan dự án (file này)
 ```
 
-## Integrate with your tools
+---
 
-* [Set up project integrations](https://gitlab.com/manhnc2/fal26-isp392-is2005-g2/-/settings/integrations)
+## 🚀 Hướng dẫn chạy nhanh
 
-## Collaborate with your team
+### 1. Database
+- Bật MySQL Server (port `3306`).
+- Tạo database `hotel_management` với charset `utf8mb4`.
+- Import file: `05_Development/database/hotel_management.sql`.
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+### 2. Backend (Spring Boot)
+```bash
+cd 05_Development/backend
+./mvnw spring-boot:run
+# Server chạy tại port 8080. Swagger UI: http://localhost:8080/swagger-ui.html
+```
 
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+### 3. Frontend (React Vite)
+```bash
+cd 05_Development/frontend
+npm install
+npm run dev
+# Web app chạy tại http://localhost:5173
+```
