@@ -1,0 +1,371 @@
+@startuml WF01_Guest_Onboarding_Data_Privacy
+title WF01 - Guest Onboarding & Data Privacy
+skinparam backgroundColor #F7FBFF
+skinparam shadowing true
+skinparam activity {
+  BackgroundColor #E3F2FD
+  BorderColor #1565C0
+  FontColor #0D47A1
+  DiamondBackgroundColor #BBDEFB
+  DiamondBorderColor #0D47A1
+  StartColor #1565C0
+  EndColor #1565C0
+}
+skinparam partition {
+  BackgroundColor #EAF4FF
+  BorderColor #1976D2
+  FontColor #0D47A1
+}
+start
+partition "Guest" {
+  :1. Chon Register;
+  :2. Nhap ho ten, email, mat khau, so dien thoai;
+}
+partition "System" {
+  :3. Kiem tra email, do manh mat khau va consent dang ky;
+  if (Du lieu hop le?) then (Co)
+    :4. Tao account trang thai Pending Verification;
+  else (Khong)
+    :4a. Thong bao loi va yeu cau nhap lai;
+    stop
+  endif
+}
+partition "Email/SMS Service" {
+  :5. Gui link hoac OTP xac thuc;
+}
+partition "Guest" {
+  :6. Xac thuc email bang link/OTP;
+}
+partition "System" {
+  if (Token hop le?) then (Co)
+    :7. Kich hoat account;
+    :8. Cho phep dang nhap;
+  else (Khong)
+    :7a. Bao token het han va cho gui lai;
+    stop
+  endif
+}
+partition "Guest" {
+  :9. Cap nhat profile va upload ID/Passport;
+  :10. Chap nhan explicit consent xu ly du lieu nhay cam;
+}
+partition "System" {
+  :11. Ma hoa va luu giay to tuy than;
+  if (Khach yeu cau xoa du lieu sau checkout?) then (Co)
+    :12. Kiem tra khong con booking/charge chua thanh toan;
+    :13. An danh hoa profile va giu giao dich o dang an danh;
+  else (Khong)
+    :12a. Duy tri profile active;
+  endif
+}
+stop
+@enduml
+
+@startuml WF02_Room_Reservation_Front_Desk
+title WF02 - Room Reservation, Deposit, Check-in & Check-out
+skinparam backgroundColor #F7FBFF
+skinparam shadowing true
+skinparam activity {
+  BackgroundColor #E3F2FD
+  BorderColor #1565C0
+  FontColor #0D47A1
+  DiamondBackgroundColor #BBDEFB
+  DiamondBorderColor #0D47A1
+  StartColor #1565C0
+  EndColor #1565C0
+}
+skinparam partition {
+  BackgroundColor #EAF4FF
+  BorderColor #1976D2
+  FontColor #0D47A1
+}
+start
+partition "Guest" {
+  :1. Nhap ngay den, ngay di, so khach, loai phong;
+}
+partition "System" {
+  :2. Kiem tra tieu chi va loai tru phong bi trung lich;
+  :3. Hien thi room categories con kha dung;
+}
+partition "Guest" {
+  :4. Chon loai phong va xac nhan dat phong;
+}
+partition "System" {
+  :5. Re-validate availability de chan double-booking;
+  if (Con phong?) then (Co)
+    :6. Tao booking Pending Payment;
+  else (Khong)
+    :6a. Bao het phong va goi y lua chon khac;
+    stop
+  endif
+}
+partition "Payment Gateway" {
+  :7. Xu ly thanh toan dat coc;
+}
+partition "System" {
+  if (Dat coc thanh cong?) then (Co)
+    :8. Cap nhat booking Confirmed;
+    :9. Gui confirmation va QR booking;
+  else (Khong)
+    :8a. Giu Pending trong thoi gian cho phep hoac auto-cancel;
+    stop
+  endif
+}
+partition "Receptionist" {
+  :10. Xem arrival dashboard va tim booking;
+  :11. Xac minh danh tinh khach;
+}
+partition "System" {
+  :12. Ghi nhan thong tin khai bao tam tru;
+  :13. Liet ke phong vat ly trong cung room category;
+}
+partition "Receptionist" {
+  :14. Gan phong vat ly va check-in;
+}
+partition "System" {
+  :15. Chuyen booking Checked-In, room Occupied, mo Guest Folio;
+}
+partition "Receptionist" {
+  :16. Khi khach roi di, bat dau check-out;
+}
+partition "System" {
+  :17. Kich hoat WF05 de lap hoa don tong hop va thanh toan;
+  :18. Cap nhat booking Checked-Out, room Needs Cleaning;
+}
+stop
+@enduml
+
+@startuml WF03_Restaurant_POS_Room_Service
+title WF03 - Restaurant POS, Room Service & Table Reservation
+skinparam backgroundColor #F7FBFF
+skinparam shadowing true
+skinparam activity {
+  BackgroundColor #E3F2FD
+  BorderColor #1565C0
+  FontColor #0D47A1
+  DiamondBackgroundColor #BBDEFB
+  DiamondBorderColor #0D47A1
+  StartColor #1565C0
+  EndColor #1565C0
+}
+skinparam partition {
+  BackgroundColor #EAF4FF
+  BorderColor #1976D2
+  FontColor #0D47A1
+}
+start
+partition "Guest" {
+  :1. Browse menu hoac dat ban nha hang;
+}
+partition "System" {
+  if (Khach dat ban?) then (Dat ban)
+    :2. Kiem tra ban, ngay, khung gio va suc chua;
+    if (Slot ban kha dung?) then (Co)
+      :3. Tao Table Reservation trang thai Confirmed;
+    else (Khong)
+      :3a. Bao slot khong kha dung va goi y khung gio khac;
+      stop
+    endif
+  else (Goi mon)
+    :2b. Kiem tra menu item con ban;
+  endif
+}
+partition "Guest" {
+  :4. Xac nhan food order hoac thong tin dat ban;
+}
+partition "System" {
+  :5. Tao Food Order va Kitchen Order Ticket Pending;
+  :6. Day thong bao realtime den Kitchen Dashboard;
+}
+partition "F&B Staff" {
+  :7. Nhan KOT va chuyen trang thai Cooking;
+  :8. Hoan tat va chuyen trang thai Delivered;
+}
+partition "System" {
+  :9. Cap nhat order status va tinh total amount;
+  if (Charge to room?) then (Co)
+    :10. Xac minh khach dang checked-in;
+    if (Hop le?) then (Co)
+      :11. Post Food Order vao Guest Folio;
+      :12. Danh dau payment Pending;
+    else (Khong)
+      :11a. Yeu cau thanh toan truc tiep;
+    endif
+  else (Khong)
+    :10a. Ghi nhan thanh toan truc tiep;
+  endif
+}
+partition "F&B Staff" {
+  :13. Quan ly seating, completed, cancelled hoac no-show cho dat ban;
+}
+stop
+@enduml
+
+@startuml WF04_Tour_Booking_Manifest_Feedback
+title WF04 - Tour Booking, Manifest & Feedback
+skinparam backgroundColor #F7FBFF
+skinparam shadowing true
+skinparam activity {
+  BackgroundColor #E3F2FD
+  BorderColor #1565C0
+  FontColor #0D47A1
+  DiamondBackgroundColor #BBDEFB
+  DiamondBorderColor #0D47A1
+  StartColor #1565C0
+  EndColor #1565C0
+}
+skinparam partition {
+  BackgroundColor #EAF4FF
+  BorderColor #1976D2
+  FontColor #0D47A1
+}
+start
+partition "Guest" {
+  :1. Browse tours va chon tour chi tiet;
+}
+partition "System" {
+  :2. Hien thi itinerary, safety warnings, insurance, refund policy;
+}
+partition "Weather/Map API" {
+  :3. Tra du bao thoi tiet va ban do vi tri tour;
+}
+partition "Guest" {
+  :4. Chon ngay tour va so nguoi tham gia;
+}
+partition "System" {
+  :5. Kiem tra remaining slots;
+  if (Con cho?) then (Co)
+    :6. Tao Tour Booking;
+  else (Khong)
+    :6a. Bao tour full va goi y ngay khac;
+    stop
+  endif
+  if (Guest dang checked-in?) then (Co)
+    :7. Post tour charge vao Guest Folio;
+  else (Khong)
+    :7a. Yeu cau thanh toan truc tiep;
+  endif
+  :8. Tao QR ticket;
+}
+partition "Email/SMS Service" {
+  :9. Gui QR ticket va xac nhan dat tour;
+}
+partition "Tour Guide" {
+  :10. Xem manifest tour trong ngay;
+  :11. Check-in attendee bang QR ticket;
+}
+partition "Guest" {
+  :12. Sau khi hoan thanh tour, gui rating va review;
+}
+partition "Admin" {
+  :13. Kiem duyet Visible/Hidden neu can;
+}
+stop
+@enduml
+
+@startuml WF05_Consolidated_Billing_Final_Payment
+title WF05 - Consolidated Billing & Final Payment
+skinparam backgroundColor #F7FBFF
+skinparam shadowing true
+skinparam activity {
+  BackgroundColor #E3F2FD
+  BorderColor #1565C0
+  FontColor #0D47A1
+  DiamondBackgroundColor #BBDEFB
+  DiamondBorderColor #0D47A1
+  StartColor #1565C0
+  EndColor #1565C0
+}
+skinparam partition {
+  BackgroundColor #EAF4FF
+  BorderColor #1976D2
+  FontColor #0D47A1
+}
+start
+partition "Receptionist" {
+  :1. Chon booking dang Checked-In de check-out;
+}
+partition "System" {
+  :2. Truy van Guest Folio theo Room Booking;
+  :3. Tap hop room charges, food charges, tour charges, other charges;
+  :4. Tru deposit da thanh toan;
+  :5. Tinh VAT va grand total;
+  :6. Tao Consolidated Invoice Unpaid;
+}
+partition "Receptionist" {
+  :7. Xem invoice va xac nhan voi Guest;
+  if (Guest dispute charge?) then (Co)
+    :8. Dieu chinh charge/discount theo chinh sach;
+  else (Khong)
+    :8a. Chon phuong thuc thanh toan;
+  endif
+}
+partition "System" {
+  :9. Cap nhat invoice sau dieu chinh neu co;
+}
+partition "Payment Gateway / Cash" {
+  :10. Xu ly thanh toan tien mat, the hoac e-wallet;
+}
+partition "System" {
+  if (Thanh toan thanh cong?) then (Co)
+    :11. Mark Invoice Paid;
+    :12. Cap nhat Food Orders va Tour Bookings lien quan thanh Paid;
+    :13. Dong Guest Folio;
+  else (Khong)
+    :11a. Bao loi va cho retry/doi phuong thuc;
+    stop
+  endif
+}
+partition "Email/SMS Service" {
+  :14. Gui digital invoice cho Guest;
+}
+stop
+@enduml
+
+@startuml WF06_Night_Audit_Dashboard_Report
+title WF06 - Night Audit, Dashboards & Monthly Report
+skinparam backgroundColor #F7FBFF
+skinparam shadowing true
+skinparam activity {
+  BackgroundColor #E3F2FD
+  BorderColor #1565C0
+  FontColor #0D47A1
+  DiamondBackgroundColor #BBDEFB
+  DiamondBorderColor #0D47A1
+  StartColor #1565C0
+  EndColor #1565C0
+}
+skinparam partition {
+  BackgroundColor #EAF4FF
+  BorderColor #1976D2
+  FontColor #0D47A1
+}
+start
+partition "System" {
+  :1. Bat dau daily closing theo business date;
+  :2. Khoa du lieu giao dich trong ngay de tong hop;
+  :3. Tinh rooms sold, rooms available, occupancy rate;
+  :4. Tong hop paid invoices theo Rooms, F&B, Tours;
+  :5. Tinh ADR va RevPAR;
+  :6. Luu Daily Occupancy Snapshot va revenue summary;
+}
+partition "Manager" {
+  :7. Mo Occupancy Dashboard hoac Revenue Dashboard;
+}
+partition "System" {
+  :8. Hien thi KPI, chart theo ngay/thang/category/department;
+}
+partition "Manager" {
+  :9. Chon ky bao cao va dinh dang Excel/PDF;
+}
+partition "System" {
+  if (Du lieu da night audit?) then (Co)
+    :10. Tao monthly financial report theo USALI;
+    :11. Bao gom summary, room, F&B, tour, outstanding charges;
+    :12. Cho phep download report;
+  else (Khong)
+    :10a. Canh bao du lieu chua final;
+  endif
+}
+stop
+@enduml

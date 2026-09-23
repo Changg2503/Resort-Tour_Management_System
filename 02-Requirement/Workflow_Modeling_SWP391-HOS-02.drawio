@@ -1,0 +1,142 @@
+<mxfile host="app.diagrams.net" modified="2026-09-21T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="WF01" name="WF01 Guest Onboarding">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="wf01_title" value="WF01 - Guest Onboarding &amp; Data Privacy" style="text;html=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="40" y="20" width="700" height="40" as="geometry"/></mxCell>
+        <mxCell id="wf01_s" value="Start" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="60" y="90" width="90" height="50" as="geometry"/></mxCell>
+        <mxCell id="wf01_a1" value="1. Guest registers&lt;br&gt;2. System validates data" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="210" y="80" width="210" height="70" as="geometry"/></mxCell>
+        <mxCell id="wf01_d1" value="Valid?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#bbdefb;strokeColor=#0D47A1;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="480" y="80" width="110" height="70" as="geometry"/></mxCell>
+        <mxCell id="wf01_a2" value="3. Create pending account&lt;br&gt;4. Send OTP/link" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="650" y="80" width="220" height="70" as="geometry"/></mxCell>
+        <mxCell id="wf01_a3" value="5. Guest verifies&lt;br&gt;6. Activate account" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="930" y="80" width="220" height="70" as="geometry"/></mxCell>
+        <mxCell id="wf01_a4" value="7. Upload ID/Passport&lt;br&gt;8. Capture explicit consent&lt;br&gt;9. Encrypt document" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="360" y="230" width="300" height="90" as="geometry"/></mxCell>
+        <mxCell id="wf01_d2" value="Deletion requested?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#bbdefb;strokeColor=#0D47A1;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="740" y="230" width="140" height="90" as="geometry"/></mxCell>
+        <mxCell id="wf01_a5" value="10. Verify no outstanding charges&lt;br&gt;11. Anonymize personal data" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="950" y="230" width="260" height="90" as="geometry"/></mxCell>
+        <mxCell id="wf01_e" value="End" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="1280" y="250" width="90" height="50" as="geometry"/></mxCell>
+        <mxCell id="wf01_x1" style="endArrow=block;html=1;rounded=0;strokeColor=#1565C0" edge="1" parent="1" source="wf01_s" target="wf01_a1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf01_x2" style="endArrow=block;html=1;rounded=0;strokeColor=#1565C0" edge="1" parent="1" source="wf01_a1" target="wf01_d1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf01_x3" value="Yes" style="endArrow=block;html=1;rounded=0;strokeColor=#1565C0;fontColor=#0D47A1" edge="1" parent="1" source="wf01_d1" target="wf01_a2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf01_x4" style="endArrow=block;html=1;rounded=0;strokeColor=#1565C0" edge="1" parent="1" source="wf01_a2" target="wf01_a3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf01_x5" style="endArrow=block;html=1;rounded=0;strokeColor=#1565C0" edge="1" parent="1" source="wf01_a3" target="wf01_a4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf01_x6" style="endArrow=block;html=1;rounded=0;strokeColor=#1565C0" edge="1" parent="1" source="wf01_a4" target="wf01_d2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf01_x7" value="Yes" style="endArrow=block;html=1;rounded=0;strokeColor=#1565C0;fontColor=#0D47A1" edge="1" parent="1" source="wf01_d2" target="wf01_a5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf01_x8" style="endArrow=block;html=1;rounded=0;strokeColor=#1565C0" edge="1" parent="1" source="wf01_a5" target="wf01_e"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="WF02" name="WF02 Room Reservation">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" page="1" pageWidth="1600" pageHeight="900">
+      <root><mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="wf02_title" value="WF02 - Room Reservation, Deposit, Check-in &amp; Check-out" style="text;html=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="40" y="20" width="760" height="40" as="geometry"/></mxCell>
+        <mxCell id="wf02_s" value="Start" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="50" y="100" width="90" height="50" as="geometry"/></mxCell>
+        <mxCell id="wf02_a1" value="1. Guest searches rooms&lt;br&gt;2. System filters availability" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="190" y="85" width="230" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf02_a2" value="3. Re-validate inventory&lt;br&gt;4. Create Pending Payment booking" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="480" y="85" width="260" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf02_d1" value="Deposit success?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#bbdefb;strokeColor=#0D47A1;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="800" y="85" width="130" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf02_a3" value="5. Confirm booking&lt;br&gt;6. Send confirmation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="990" y="85" width="220" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf02_a4" value="7. Receptionist verifies identity&lt;br&gt;8. Record residence declaration" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="280" y="250" width="290" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf02_a5" value="9. Assign physical room&lt;br&gt;10. Open Guest Folio" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="640" y="250" width="250" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf02_a6" value="11. Checkout triggers WF05&lt;br&gt;12. Room Needs Cleaning" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="960" y="250" width="250" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf02_e" value="End" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="1280" y="265" width="90" height="50" as="geometry"/></mxCell>
+        <mxCell id="wf02_x1" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf02_s" target="wf02_a1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf02_x2" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf02_a1" target="wf02_a2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf02_x3" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf02_a2" target="wf02_d1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf02_x4" value="Yes" style="endArrow=block;html=1;strokeColor=#1565C0;fontColor=#0D47A1" edge="1" parent="1" source="wf02_d1" target="wf02_a3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf02_x5" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf02_a3" target="wf02_a4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf02_x6" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf02_a4" target="wf02_a5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf02_x7" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf02_a5" target="wf02_a6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf02_x8" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf02_a6" target="wf02_e"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="WF03" name="WF03 Restaurant POS">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" page="1" pageWidth="1600" pageHeight="900">
+      <root><mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="wf03_title" value="WF03 - Restaurant POS, Room Service &amp; Table Reservation" style="text;html=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="40" y="20" width="760" height="40" as="geometry"/></mxCell>
+        <mxCell id="wf03_s" value="Start" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="50" y="100" width="90" height="50" as="geometry"/></mxCell>
+        <mxCell id="wf03_a1" value="1. Guest browses menu or reserves table" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="190" y="90" width="250" height="70" as="geometry"/></mxCell>
+        <mxCell id="wf03_d1" value="Table reservation?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#bbdefb;strokeColor=#0D47A1;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="500" y="85" width="140" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf03_a2" value="2. Check table slot&lt;br&gt;3. Confirm reservation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="710" y="45" width="240" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf03_a3" value="4. Create Food Order&lt;br&gt;5. Create KOT Pending" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="710" y="160" width="240" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf03_a4" value="6. F&amp;B updates KOT&lt;br&gt;Pending - Cooking - Delivered" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="1010" y="100" width="260" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf03_d2" value="Charge to room?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#bbdefb;strokeColor=#0D47A1;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="1330" y="100" width="140" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf03_a5" value="7. Verify checked-in guest&lt;br&gt;8. Post to Guest Folio" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="1030" y="260" width="260" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf03_e" value="End" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="1370" y="275" width="90" height="50" as="geometry"/></mxCell>
+        <mxCell id="wf03_x1" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf03_s" target="wf03_a1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf03_x2" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf03_a1" target="wf03_d1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf03_x3" value="Yes" style="endArrow=block;html=1;strokeColor=#1565C0;fontColor=#0D47A1" edge="1" parent="1" source="wf03_d1" target="wf03_a2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf03_x4" value="Food order" style="endArrow=block;html=1;strokeColor=#1565C0;fontColor=#0D47A1" edge="1" parent="1" source="wf03_d1" target="wf03_a3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf03_x5" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf03_a3" target="wf03_a4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf03_x6" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf03_a4" target="wf03_d2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf03_x7" value="Yes" style="endArrow=block;html=1;strokeColor=#1565C0;fontColor=#0D47A1" edge="1" parent="1" source="wf03_d2" target="wf03_a5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf03_x8" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf03_a5" target="wf03_e"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="WF04" name="WF04 Tour Booking">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" page="1" pageWidth="1600" pageHeight="900">
+      <root><mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="wf04_title" value="WF04 - Tour Booking, Manifest &amp; Feedback" style="text;html=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="40" y="20" width="680" height="40" as="geometry"/></mxCell>
+        <mxCell id="wf04_s" value="Start" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="50" y="100" width="90" height="50" as="geometry"/></mxCell>
+        <mxCell id="wf04_a1" value="1. Browse tour catalog&lt;br&gt;2. Show itinerary and legal info" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="190" y="85" width="270" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf04_a2" value="3. Weather/Map API returns forecast and map" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="520" y="85" width="270" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf04_d1" value="Slots available?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#bbdefb;strokeColor=#0D47A1;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="850" y="85" width="130" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf04_a3" value="4. Create tour booking&lt;br&gt;5. Charge folio or direct pay&lt;br&gt;6. Generate QR ticket" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="1040" y="75" width="270" height="100" as="geometry"/></mxCell>
+        <mxCell id="wf04_a4" value="7. Tour guide views manifest&lt;br&gt;8. Check-in attendees" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="360" y="250" width="260" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf04_a5" value="9. Guest submits review&lt;br&gt;10. Admin moderates visibility" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="700" y="250" width="270" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf04_e" value="End" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="1040" y="265" width="90" height="50" as="geometry"/></mxCell>
+        <mxCell id="wf04_x1" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf04_s" target="wf04_a1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf04_x2" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf04_a1" target="wf04_a2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf04_x3" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf04_a2" target="wf04_d1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf04_x4" value="Yes" style="endArrow=block;html=1;strokeColor=#1565C0;fontColor=#0D47A1" edge="1" parent="1" source="wf04_d1" target="wf04_a3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf04_x5" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf04_a3" target="wf04_a4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf04_x6" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf04_a4" target="wf04_a5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf04_x7" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf04_a5" target="wf04_e"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="WF05" name="WF05 Billing">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" page="1" pageWidth="1600" pageHeight="900">
+      <root><mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="wf05_title" value="WF05 - Consolidated Billing &amp; Final Payment" style="text;html=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="40" y="20" width="700" height="40" as="geometry"/></mxCell>
+        <mxCell id="wf05_s" value="Start" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="50" y="100" width="90" height="50" as="geometry"/></mxCell>
+        <mxCell id="wf05_a1" value="1. Receptionist starts checkout&lt;br&gt;2. System retrieves Guest Folio" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="190" y="85" width="280" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf05_a2" value="3. Consolidate room, F&amp;B, tour, other charges&lt;br&gt;4. Deduct deposit, calculate VAT" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="530" y="85" width="330" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf05_a3" value="5. Create Unpaid Invoice&lt;br&gt;6. Review with Guest" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="920" y="85" width="250" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf05_d1" value="Payment success?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#bbdefb;strokeColor=#0D47A1;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="1230" y="85" width="140" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf05_a4" value="7. Mark invoice Paid&lt;br&gt;8. Mark linked services Paid&lt;br&gt;9. Close Guest Folio" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="640" y="250" width="300" height="90" as="geometry"/></mxCell>
+        <mxCell id="wf05_a5" value="10. Send digital invoice" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="1000" y="260" width="220" height="70" as="geometry"/></mxCell>
+        <mxCell id="wf05_e" value="End" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="1280" y="270" width="90" height="50" as="geometry"/></mxCell>
+        <mxCell id="wf05_x1" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf05_s" target="wf05_a1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf05_x2" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf05_a1" target="wf05_a2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf05_x3" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf05_a2" target="wf05_a3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf05_x4" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf05_a3" target="wf05_d1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf05_x5" value="Yes" style="endArrow=block;html=1;strokeColor=#1565C0;fontColor=#0D47A1" edge="1" parent="1" source="wf05_d1" target="wf05_a4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf05_x6" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf05_a4" target="wf05_a5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf05_x7" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf05_a5" target="wf05_e"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="WF06" name="WF06 Night Audit">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" page="1" pageWidth="1600" pageHeight="900">
+      <root><mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="wf06_title" value="WF06 - Night Audit, Dashboards &amp; Monthly Report" style="text;html=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="40" y="20" width="720" height="40" as="geometry"/></mxCell>
+        <mxCell id="wf06_s" value="Start" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="50" y="100" width="90" height="50" as="geometry"/></mxCell>
+        <mxCell id="wf06_a1" value="1. Start daily closing&lt;br&gt;2. Finalize business date data" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="190" y="85" width="270" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf06_a2" value="3. Calculate occupancy rate&lt;br&gt;4. Aggregate paid revenue by USALI department" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="520" y="85" width="340" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf06_a3" value="5. Store occupancy snapshot&lt;br&gt;6. Store revenue summary" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="920" y="85" width="270" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf06_a4" value="7. Manager opens dashboards&lt;br&gt;8. System displays KPI/charts" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="350" y="250" width="290" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf06_d1" value="Data audited?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#bbdefb;strokeColor=#0D47A1;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="700" y="250" width="130" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf06_a5" value="9. Generate monthly report&lt;br&gt;10. Export Excel/PDF" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="900" y="250" width="270" height="80" as="geometry"/></mxCell>
+        <mxCell id="wf06_e" value="End" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#1565C0;shadow=1;fontColor=#0D47A1" vertex="1" parent="1"><mxGeometry x="1230" y="265" width="90" height="50" as="geometry"/></mxCell>
+        <mxCell id="wf06_x1" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf06_s" target="wf06_a1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf06_x2" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf06_a1" target="wf06_a2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf06_x3" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf06_a2" target="wf06_a3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf06_x4" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf06_a3" target="wf06_a4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf06_x5" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf06_a4" target="wf06_d1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf06_x6" value="Yes" style="endArrow=block;html=1;strokeColor=#1565C0;fontColor=#0D47A1" edge="1" parent="1" source="wf06_d1" target="wf06_a5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="wf06_x7" style="endArrow=block;html=1;strokeColor=#1565C0" edge="1" parent="1" source="wf06_a5" target="wf06_e"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
