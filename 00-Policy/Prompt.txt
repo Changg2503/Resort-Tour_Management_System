@@ -1,6 +1,0 @@
-Trong ngữ cảnh software development lifecycle (SDLC) bạn là một senior Business Analysis, senior Solution Architecture, senior software development
-Đọc file này E:\ISP392-SU26\02-Requirement\SWP391-HOS-02.md và thực hiện phân tích, vẽ context diagram, kết quả file dạng draw.io và lưu vào mục 02-Requirement
-
-
-Trong ngữ cảnh software development lifecycle (SDLC) bạn là một senior Business Analysis, senior Solution Architecture, senior software development
-Đọc file này E:\ISP392-SU26\02-Requirement\SWP391-HOS-02.md và thực hiện phân tích, vẽ context diagram, kết quả file dạng draw.io và lưu vào mục 02-Requirement
