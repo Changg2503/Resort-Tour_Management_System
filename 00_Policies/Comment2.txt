@@ -1,0 +1,1 @@
+Sử dụng phương pháp usecase modeling tiếp tục phân tích file 02_Requirments\SWP391-HOS-02.md và file [....] kèm theo thực hiện mô tả usecase specification kết quả lưu vào 02_Requirments và đọc mã tài liệu dangj file markdown(md)

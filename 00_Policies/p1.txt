@@ -1,0 +1,3 @@
+Trong ngữ cảnh là software development lifecycle (SDLC), bạn là một senior Business Analysis, senior solution architecture, senior software development, 
+
+Sử dụng phương pháp use case modeling tiếp tục phân tích file 02-Requirement\SWP391-HOS-02.md và 02-Requirement\ContextDiagram-SWP391-HOS-02.drawio để vẽ use case kết quả bổ sung vào 02-Requirement\ContextDiagram-SWP391-HOS-02.drawio kèm theo thực hiện mô tả use case specification kết quả lưu vào 02-Requirement và đặt mã tài liệu dạng file markdown (md) 
