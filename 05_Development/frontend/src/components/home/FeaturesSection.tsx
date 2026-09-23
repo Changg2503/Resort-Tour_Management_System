@@ -1,48 +1,62 @@
+import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import SectionHeading from './SectionHeading';
+import PATH from '../../configs/path';
 
-const FEATURES = [
+const OFFERS = [
   {
-    icon: '🏨',
-    title: 'Đặt phòng thông minh',
-    desc: 'Chống double-booking, xác nhận tức thì, hoàn tiền minh bạch theo chính sách 48h',
+    title: 'Đặt phòng thông minh — xác nhận tức thì',
+    desc: 'Chống trùng lịch, xác nhận ngay và hoàn tiền minh bạch theo chính sách 48h.',
+    to: PATH.ROOMS,
+    image: 'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=900&q=70',
   },
   {
-    icon: '🍜',
-    title: 'F&B tích hợp',
-    desc: 'KOT real-time, giao đồ ăn tận phòng, tự động cộng vào hóa đơn phòng',
+    title: 'Giao đồ ăn tận phòng, cộng thẳng vào hóa đơn',
+    desc: 'Bếp nhận order real-time, món ăn được tự động ghi vào hóa đơn phòng.',
+    to: PATH.RESTAURANT_MENU,
+    image: 'https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=900&q=70',
   },
   {
-    icon: '🗺️',
-    title: 'Tour & Thời tiết',
-    desc: 'Xem dự báo thời tiết trực tiếp, đặt tour, manifest rõ ràng theo ngày',
-  },
-  {
-    icon: '📋',
-    title: 'Hóa đơn tổng hợp',
-    desc: 'Check-out một lần, thanh toán tất cả dịch vụ qua VNPay hoặc Stripe',
+    title: 'Hóa đơn tổng hợp — check-out một lần',
+    desc: 'Thanh toán mọi dịch vụ qua VNPay, Stripe hoặc tiền mặt tại quầy lễ tân.',
+    to: PATH.MY_BOOKINGS,
+    image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=70',
   },
 ];
 
+/** "Ưu đãi & đặc quyền" — 3 thẻ ảnh + tiêu đề serif, giống section Ưu đãi khuyến mãi. */
 export default function FeaturesSection() {
   return (
-    <section id="about" className="container-page py-20">
-      <SectionHeading
-        eyebrow="Tại sao chọn chúng tôi"
-        title="Nền Tảng All-in-One Duy Nhất"
-        description="Một đăng nhập, mọi dịch vụ — hóa đơn tổng hợp minh bạch khi check-out"
-      />
+    <section id="about" className="scroll-mt-28 bg-cream-50 py-20">
+      <div className="container-page">
+        <SectionHeading
+          title="Ưu đãi & đặc quyền"
+          description="Một tài khoản cho mọi dịch vụ — minh bạch từ lúc đặt đến khi check-out"
+        />
 
-      <div className="mt-12 grid gap-5 sm:grid-cols-2">
-        {FEATURES.map((f) => (
-          <div
-            key={f.title}
-            className="rounded-2xl bg-white p-6 shadow-soft ring-1 ring-cream-200 transition hover:ring-gold-400"
-          >
-            <div className="text-3xl">{f.icon}</div>
-            <h3 className="mt-4 text-base font-extrabold text-navy-900">{f.title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-ink-400">{f.desc}</p>
-          </div>
-        ))}
+        <div className="mt-10 grid gap-8 md:grid-cols-3">
+          {OFFERS.map((o) => (
+            <Link key={o.title} to={o.to} className="group block bg-white">
+              <div className="aspect-[4/3] overflow-hidden">
+                <img
+                  src={o.image}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                />
+              </div>
+              <div className="p-6">
+                <h3 className="text-[22px] leading-snug text-ink-800 transition group-hover:text-gold-600">
+                  {o.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink-600">{o.desc}</p>
+                <span className="link-explore mt-4 text-base">
+                  Xem chi tiết <ArrowRight size={18} strokeWidth={1.5} />
+                </span>
+              </div>
+            </Link>
+          ))}
+        </div>
       </div>
     </section>
   );

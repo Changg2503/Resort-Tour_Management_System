@@ -1,27 +1,45 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Menu, Phone, Search, X, Globe } from 'lucide-react';
 import UserDropdownMenu from './UserDropdownMenu';
 import Logo from './Logo';
-import Button from '../ui/Button';
 import { useAuth } from '../../context/useAuth';
 import { classNames } from '../../lib/format';
 import PATH from '../../configs/path';
+import { HOTLINE } from '@/constants/system.constant';
 
-const NAV = [
-  { to: PATH.ROOMS, label: 'Phòng' },
-  { to: '/#dining', label: 'Nhà hàng' },
-  { to: PATH.TOURS, label: 'Tour' },
+const NAV_LEFT = [
+  { to: PATH.ROOMS, label: 'Phòng & Villa' },
+  { to: '/#dining', label: 'Ẩm thực' },
+  { to: '/#tours', label: 'Trải nghiệm' },
+];
+const NAV_RIGHT = [
+  { to: PATH.RESTAURANT_MENU, label: 'Thực đơn' },
+  { to: PATH.RESTAURANT_RESERVATION, label: 'Đặt bàn' },
   { to: PATH.ABOUT_ME, label: 'Về chúng tôi' },
 ];
+const NAV_ALL = [...NAV_LEFT, ...NAV_RIGHT];
 
+/**
+ * Header kiểu Vinpearl: trong suốt nằm đè lên hero ở trang chủ,
+ * chuyển nền trắng khi cuộn / ở các trang khác. Logo ở giữa, menu chia 2 bên,
+ * nút "Đặt ngay" màu cam bên phải, hàng tiện ích nhỏ (hotline, đăng nhập, ngôn ngữ) phía trên.
+ */
 export default function Header() {
   const { isAuthenticated, isStaff, logout } = useAuth();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
+  // Menu tự đóng khi đổi trang: chỉ "mở" nếu được mở ở đúng URL hiện tại
+  const here = location.pathname + location.hash;
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === here;
+
+  const isHome = location.pathname === PATH.HOME;
+  const transparent = isHome && !scrolled && !open;
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
+    const onScroll = () => setScrolled(window.scrollY > 40);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -32,102 +50,140 @@ export default function Header() {
     navigate('/');
   };
 
+  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+    classNames(
+      'font-serif text-[17px] font-medium transition-colors',
+      transparent
+        ? 'text-white hover:text-gold-300'
+        : isActive
+          ? 'text-gold-600'
+          : 'text-ink-800 hover:text-gold-600'
+    );
+
   return (
     <header
       className={classNames(
-        'sticky top-0 z-40 border-b transition-all duration-300',
-        scrolled
-          ? 'border-cream-200 bg-cream-50/95 backdrop-blur-md shadow-soft'
-          : 'border-transparent bg-cream-50'
+        'fixed inset-x-0 top-0 z-40 transition-all duration-300',
+        transparent
+          ? 'bg-gradient-to-b from-black/55 to-transparent'
+          : 'bg-white shadow-[0_1px_0_rgba(0,0,0,0.06),0_6px_20px_-12px_rgba(21,27,64,0.25)]'
       )}
     >
-      <div className="container-page flex h-16 items-center justify-between gap-4">
-        <Logo />
-
-        <nav className="hidden items-center gap-8 md:flex">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                classNames(
-                  'text-sm font-semibold transition-colors',
-                  isActive ? 'text-gold-700' : 'text-ink-600 hover:text-navy-900'
-                )
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="hidden items-center gap-3 md:flex">
+      {/* Hàng tiện ích */}
+      <div className="hidden lg:block">
+        <div
+          className={classNames(
+            'container-page flex h-9 items-center justify-end gap-5 text-[13px]',
+            transparent ? 'text-white/90' : 'text-ink-600'
+          )}
+        >
+          <a href={`tel:${HOTLINE.replace(/\s/g, '')}`} className="inline-flex items-center gap-1.5 hover:text-gold-500">
+            <Phone size={14} /> Hotline: {HOTLINE}
+          </a>
+          <span className="h-3 w-px bg-current opacity-30" />
+          <Link to={PATH.ROOMS} className="inline-flex items-center gap-1.5 hover:text-gold-500" aria-label="Tìm kiếm">
+            <Search size={14} /> Tìm kiếm
+          </Link>
+          <span className="h-3 w-px bg-current opacity-30" />
           {isAuthenticated ? (
             <UserDropdownMenu />
           ) : (
-            <>
-              <Link to="/login" className="text-sm font-bold text-navy-900 transition hover:text-gold-700">
-                Đăng nhập
-              </Link>
-              <Button variant="dark" size="sm" onClick={() => navigate('/rooms')}>
-                Đặt ngay
-              </Button>
-            </>
+            <span className="inline-flex items-center gap-1.5">
+              <Link to={PATH.LOGIN} className="hover:text-gold-500">Đăng nhập</Link>
+              <span className="opacity-50">/</span>
+              <Link to={PATH.REGISTER} className="hover:text-gold-500">Đăng ký</Link>
+            </span>
           )}
+          <span className="h-3 w-px bg-current opacity-30" />
+          <span className="inline-flex items-center gap-1.5">
+            <Globe size={14} /> VIE
+          </span>
         </div>
-
-        <button
-          className="rounded-lg p-2 text-navy-900 md:hidden"
-          aria-label="Mở menu"
-          onClick={() => setOpen((v) => !v)}
-        >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            {open ? <path d="M18 6 6 18M6 6l12 12" /> : <path d="M3 6h18M3 12h18M3 18h18" />}
-          </svg>
-        </button>
       </div>
 
-      {open && (
-        <div className="border-t border-cream-200 bg-cream-50 md:hidden">
-          <div className="container-page flex flex-col gap-1 py-3">
-            {NAV.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={() => setOpen(false)}
-                className="rounded-lg px-2 py-2.5 text-sm font-semibold text-ink-600 hover:bg-white hover:text-navy-900"
-              >
+      {/* Hàng chính */}
+      <div className="container-page grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 lg:h-20">
+        <div className="flex items-center gap-8">
+          <button
+            className={classNames('-ml-1 p-1', transparent ? 'text-white' : 'text-navy-900')}
+            aria-label={open ? 'Đóng menu' : 'Mở menu'}
+            onClick={() => setOpenAt(open ? null : here)}
+          >
+            {open ? <X size={28} strokeWidth={1.5} /> : <Menu size={28} strokeWidth={1.5} />}
+          </button>
+          <nav className="hidden items-center gap-7 xl:flex">
+            {NAV_LEFT.map((item) => (
+              <NavLink key={item.to} to={item.to} className={navLinkClass}>
                 {item.label}
-              </Link>
+              </NavLink>
             ))}
-            <div className="mt-2 flex flex-col gap-2 border-t border-cream-200 pt-3">
+          </nav>
+        </div>
+
+        <Logo light={transparent} />
+
+        <div className="flex items-center justify-end gap-7">
+          <nav className="hidden items-center gap-7 xl:flex">
+            {NAV_RIGHT.map((item) => (
+              <NavLink key={item.to} to={item.to} className={navLinkClass}>
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+          <button onClick={() => navigate(PATH.ROOMS)} className="btn-cta whitespace-nowrap px-4 py-2 text-sm sm:px-7 sm:py-2.5 sm:text-[15px]">
+            Đặt ngay
+          </button>
+        </div>
+      </div>
+
+      {/* Menu mở rộng (hamburger) */}
+      {open && (
+        <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-cream-200 bg-white">
+          <div className="container-page grid gap-8 py-8 md:grid-cols-[2fr_1fr]">
+            <nav className="grid gap-1 sm:grid-cols-2">
+              {NAV_ALL.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="border-b border-cream-200 py-3 font-serif text-2xl text-ink-800 transition hover:pl-2 hover:text-gold-600"
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+            <div className="flex flex-col gap-3 bg-cream-50 p-6">
+              <p className="eyebrow">Tài khoản</p>
               {isAuthenticated ? (
                 <>
                   {isStaff && (
-                    <Link to="/admin" onClick={() => setOpen(false)} className="px-2 py-2 text-sm font-semibold">
-                      Quản trị
+                    <Link to={PATH.ADMIN} className="text-sm font-medium hover:text-gold-600">
+                      Bảng điều khiển quản trị
                     </Link>
                   )}
-                  <Link to={PATH.PROFILE} onClick={() => setOpen(false)} className="px-2 py-2 text-sm font-semibold">
+                  <Link to={PATH.PROFILE} className="text-sm font-medium hover:text-gold-600">
                     Thông tin cá nhân
                   </Link>
-                  <Link to={PATH.MY_BOOKINGS} onClick={() => setOpen(false)} className="px-2 py-2 text-sm font-semibold text-emerald-800">
+                  <Link to={PATH.MY_BOOKINGS} className="text-sm font-medium hover:text-gold-600">
                     Dịch vụ đã đặt
                   </Link>
-                  <Button variant="outline" onClick={handleLogout}>
+                  <button onClick={handleLogout} className="mt-2 text-left text-sm font-medium text-red-600">
                     Đăng xuất
-                  </Button>
+                  </button>
                 </>
               ) : (
                 <>
-                  <Button variant="outline" onClick={() => navigate('/login')}>
-                    Đăng nhập
-                  </Button>
-                  <Button variant="dark" onClick={() => navigate('/register')}>
-                    Đăng ký miễn phí
-                  </Button>
+                  <Link to={PATH.LOGIN} className="btn-cta">Đăng nhập</Link>
+                  <Link
+                    to={PATH.REGISTER}
+                    className="inline-flex items-center justify-center border border-navy-900 px-7 py-3 font-serif font-semibold text-navy-900 transition hover:bg-navy-900 hover:text-white"
+                  >
+                    Đăng ký thành viên
+                  </Link>
                 </>
               )}
+              <p className="mt-4 text-sm text-ink-600">
+                Hotline: <span className="font-semibold text-navy-900">{HOTLINE}</span>
+              </p>
             </div>
           </div>
         </div>

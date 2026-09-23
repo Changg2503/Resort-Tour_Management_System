@@ -5,11 +5,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 
-import com.dev.backend.constant.enums.UserStatus;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -24,8 +19,4 @@ public interface NguoiDungRepository extends JpaRepository<NguoiDung, String>,
     Optional<NguoiDung> findByEmail(String email);
 
     boolean existsByEmail(String email);
-
-    /** Danh sách tài khoản theo vai trò, vd TOUR_GUIDE để phân công lịch tour. */
-    @Query("SELECT DISTINCT n FROM NguoiDung n JOIN n.roles r WHERE r.code = :roleCode AND n.status = :status ORDER BY n.fullName")
-    List<NguoiDung> findByRoleCodeAndStatus(@Param("roleCode") String roleCode, @Param("status") UserStatus status);
 }

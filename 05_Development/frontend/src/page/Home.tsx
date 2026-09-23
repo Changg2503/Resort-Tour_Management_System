@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import Hero from '../components/home/Hero';
 import SearchBar from '../components/home/SearchBar';
-import Stats from '../components/home/Stats';
+import EcosystemSection from '../components/home/EcosystemSection';
 import RoomsSection from '../components/home/RoomsSection';
 import ToursSection from '../components/home/ToursSection';
 import DiningSection from '../components/home/DiningSection';
@@ -15,7 +15,6 @@ import type { HangPhongResponse } from '../types';
 
 export default function Home() {
   const [rooms, setRooms] = useState<HangPhongResponse[]>([]);
-  const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -26,7 +25,6 @@ export default function Home() {
       .then((page) => {
         if (!alive) return;
         setRooms(page.data ?? []);
-        setTotal(page.total ?? null);
       })
       .catch((err: unknown) => {
         if (!alive) return;
@@ -52,10 +50,10 @@ export default function Home() {
     <>
       <Hero />
       <SearchBar />
-      <Stats totalRoomTypes={total} />
+      <EcosystemSection />
       <RoomsSection rooms={rooms} loading={loading} />
-      <ToursSection />
       <DiningSection />
+      <ToursSection />
       <FeaturesSection />
       <TestimonialsSection />
       <CtaSection />
