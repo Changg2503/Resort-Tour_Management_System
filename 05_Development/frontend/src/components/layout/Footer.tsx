@@ -8,7 +8,7 @@ const COLUMNS = [
       { label: 'Đặt phòng', to: '/rooms' },
       { label: 'Nhà hàng', to: '/#dining' },
       { label: 'Room Service', to: '/#dining' },
-      { label: 'Tour & Hoạt động', to: '/#tours' },
+      { label: 'Tour & Hoạt động', to: '/tours' },
     ],
   },
   {

@@ -10,7 +10,7 @@ import PATH from '../../configs/path';
 const NAV = [
   { to: PATH.ROOMS, label: 'Phòng' },
   { to: '/#dining', label: 'Nhà hàng' },
-  { to: '/#tours', label: 'Tour' },
+  { to: PATH.TOURS, label: 'Tour' },
   { to: PATH.ABOUT_ME, label: 'Về chúng tôi' },
 ];
 

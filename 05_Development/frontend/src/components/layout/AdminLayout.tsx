@@ -4,7 +4,9 @@ import PATH from '../../configs/path';
 import { useAuth } from '../../context/useAuth';
 import { classNames } from '../../lib/format';
 
-const MENU = [
+type MenuItem = { to: string; label: string; icon: string; end?: boolean; adminOnly?: boolean; roles?: string[] };
+
+const MENU: MenuItem[] = [
   { to: PATH.ADMIN_KITCHEN, label: 'Kitchen', icon: 'KOT' },
   { to: PATH.ADMIN_TABLE_RESERVATIONS, label: 'Reservations', icon: 'RSV' },
   { to: PATH.ADMIN_RESTAURANT_BILLING, label: 'Restaurant Billing', icon: 'BIL' },
@@ -13,6 +15,8 @@ const MENU = [
   { to: PATH.ADMIN_DATA_REQUESTS, label: 'Yeu cau Xoa Du lieu (ND356)', icon: 'GDPR', adminOnly: true },
   { to: PATH.ADMIN_ROOM_TYPES, label: 'Hang phong', icon: 'RT' },
   { to: PATH.ADMIN_ROOMS, label: 'Phong', icon: 'RM' },
+  { to: PATH.ADMIN_TOURS, label: 'Quan ly Tour', icon: 'TR', roles: ['ADMIN', 'MANAGER'] },
+  { to: PATH.ADMIN_TOUR_BOOKINGS, label: 'Khach dat Tour', icon: 'TB', roles: ['ADMIN', 'MANAGER'] },
   { to: PATH.ADMIN_ACCOUNTS, label: 'Tai khoan', icon: 'ACC', adminOnly: true },
 ];
 
@@ -22,7 +26,11 @@ export default function AdminLayout() {
   const [open, setOpen] = useState(false);
 
   const isAdmin = user?.roles?.some((r) => r === 'ADMIN' || r === 'ROLE_ADMIN');
-  const filteredMenu = MENU.filter((m) => !m.adminOnly || isAdmin);
+  const filteredMenu = MENU.filter(
+    (m) =>
+      (!m.adminOnly || isAdmin) &&
+      (!m.roles || m.roles.some((r) => user?.roles?.includes(r) || user?.roles?.includes(`ROLE_${r}`)))
+  );
 
   const handleLogout = async () => {
     await logout();

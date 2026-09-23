@@ -6,6 +6,8 @@ import RequireAuth from './components/RequireAuth';
 import Home from './page/Home';
 import Rooms from './page/Rooms';
 import RoomDetail from './page/RoomDetail';
+import Tours from './page/Tours';
+import TourDetail from './page/TourDetail';
 import Profile from './page/Profile';
 import Forbidden from './page/Forbidden';
 import NotFound from './page/NotFound';
@@ -23,6 +25,8 @@ import YeuCauDuLieuPage from './page/admin/YeuCauDuLieuPage';
 import KitchenDashboard from './page/admin/KitchenDashboard';
 import ReservationBoard from './page/admin/ReservationBoard';
 import RestaurantBillingPage from './page/admin/RestaurantBillingPage';
+import TourPage from './page/admin/TourPage';
+import TourBookingPage from './page/admin/TourBookingPage';
 import MyBookings from './page/MyBookings';
 import AboutMe from './page/AboutMe';
 import PATH from './configs/path';
@@ -42,6 +46,8 @@ export default function App() {
           <Route index element={<Home />} />
           <Route path={PATH.ROOMS} element={<Rooms />} />
           <Route path={PATH.ROOM_DETAIL} element={<RoomDetail />} />
+          <Route path={PATH.TOURS} element={<Tours />} />
+          <Route path={PATH.TOUR_DETAIL} element={<TourDetail />} />
           <Route path={PATH.ABOUT_ME} element={<AboutMe />} />
           <Route path={PATH.RESTAURANT_MENU} element={<RestaurantMenuPage />} />
 
@@ -70,6 +76,10 @@ export default function App() {
             <Route path={adminChildPath(PATH.ADMIN_RESERVATIONS)} element={<DatPhongPage />} />
             <Route path={adminChildPath(PATH.ADMIN_DATA_REQUESTS)} element={<YeuCauDuLieuPage />} />
             <Route path={adminChildPath(PATH.ADMIN_ACCOUNTS)} element={<TaiKhoanPage />} />
+            <Route element={<RequireAuth roles={['ADMIN', 'MANAGER']} />}>
+              <Route path={adminChildPath(PATH.ADMIN_TOURS)} element={<TourPage />} />
+              <Route path={adminChildPath(PATH.ADMIN_TOUR_BOOKINGS)} element={<TourBookingPage />} />
+            </Route>
             <Route path="*" element={<Navigate to={PATH.ADMIN} replace />} />
           </Route>
         </Route>

@@ -9,3 +9,4 @@ export * from './hang-phong.interface';
 export * from './phong.interface';
 export * from './booking.interface';
 export * from './restaurant.interface';
+export * from './tour.interface';
