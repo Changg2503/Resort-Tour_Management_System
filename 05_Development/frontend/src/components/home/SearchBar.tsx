@@ -10,7 +10,7 @@ type Tab = 'room' | 'dining' | 'tour';
 const TABS: { id: Tab; label: string; icon: typeof BedDouble }[] = [
   { id: 'room', label: 'Khách sạn', icon: BedDouble },
   { id: 'dining', label: 'Nhà hàng', icon: UtensilsCrossed },
-  { id: 'tour', label: 'Tour & Trải nghiệm', icon: Compass },
+  { id: 'tour', label: 'Trải nghiệm', icon: Compass },
 ];
 
 function FieldBox({

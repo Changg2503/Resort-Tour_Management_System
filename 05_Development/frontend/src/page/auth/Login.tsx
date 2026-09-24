@@ -15,32 +15,32 @@ const STAFF = ['RECEPTIONIST', 'FNB_STAFF', 'MANAGER', 'ADMIN'];
 const DEMO_ACCOUNTS = [
   {
     label: "Admin Hệ Thống",
-    username: "admin@phucnguyen.vn",
+    username: "admin@phucnguyenresort.vn",
     matKhau: "123456",
   },
   {
     label: "Lễ Tân",
-    username: "letan@phucnguyen.vn",
+    username: "reception@phucnguyenresort.vn",
     matKhau: "123456",
   },
   {
     label: "Bếp",
-    username: "bep@phucnguyen.vn",
+    username: "restaurant@phucnguyenresort.vn",
     matKhau: "123456",
   },
   {
     label: "Hướng dẫn viên",
-    username: "guide2@phucnguyen.vn",
+    username: "tourguide@phucnguyenresort.vn",
     matKhau: "123456",
   },
   {
     label: "Khách 1",
-    username: "khach1@gmail.com",
+    username: "guest.giahan@demo.phucnguyen.vn",
     matKhau: "123456",
   },
   {
     label: "Khách 2",
-    username: "khach2@gmail.com",
+    username: "guest.david@demo.phucnguyen.vn",
     matKhau: "123456",
   },
 ];
@@ -167,7 +167,7 @@ export default function Login() {
                 {acc.label}
               </span>
               <span className="text-muted-foreground text-[10px]">
-                {acc.username} - {acc.matKhau}
+                {acc.username}
               </span>
             </button>
           ))}

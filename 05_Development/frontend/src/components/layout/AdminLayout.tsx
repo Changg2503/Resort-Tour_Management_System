@@ -21,7 +21,7 @@ export default function AdminLayout() {
     <div className="flex min-h-screen bg-cream-100">
       <aside
         className={classNames(
-          'fixed inset-y-0 left-0 z-40 w-64 shrink-0 bg-navy-900 text-cream-200 transition-transform lg:static lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-40 w-64 overflow-y-auto bg-navy-900 text-cream-200 transition-transform lg:translate-x-0',
           open ? 'translate-x-0' : '-translate-x-full'
         )}
       >
@@ -73,7 +73,7 @@ export default function AdminLayout() {
 
       {open && <div className="fixed inset-0 z-30 bg-navy-950/50 lg:hidden" onClick={() => setOpen(false)} />}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col lg:ml-64">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-cream-300 bg-white px-4 sm:px-6">
           <button
             className="rounded-lg p-2 text-navy-900 lg:hidden"

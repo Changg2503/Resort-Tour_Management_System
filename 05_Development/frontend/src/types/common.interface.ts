@@ -33,6 +33,18 @@ export interface BaseResponsePaging<T> {
   total: number;
 }
 
+/** Cấu trúc JSON mặc định của Spring Data Page. */
+export interface PageResponse<T> {
+  content: T[];
+  number: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  first: boolean;
+  last: boolean;
+  empty: boolean;
+}
+
 export interface FilterCriteria {
   fieldName: string;
   operation: FilterOperation;
