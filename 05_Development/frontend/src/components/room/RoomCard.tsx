@@ -61,7 +61,7 @@ export default function RoomCard({ room, index = 0 }: Props) {
         )}
 
         <div className="h-5" />
-        <div className="mt-auto flex items-end justify-between gap-3 border-t border-cream-200 pt-4">
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-cream-200 pt-4">
           <div>
             <p className="text-xs text-ink-400">Giá chỉ từ</p>
             <p className="font-serif text-2xl text-ink-800">

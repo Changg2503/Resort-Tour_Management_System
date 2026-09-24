@@ -15,10 +15,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 @Service
 @RequiredArgsConstructor
 public class MonAnServiceImpl implements MonAnService {
+
+    private static final int MENU_PAGE_SIZE = 9;
 
     private final NhomMonAnRepository nhomMonAnRepository;
     private final MonAnRepository monAnRepository;
@@ -34,11 +40,15 @@ public class MonAnServiceImpl implements MonAnService {
 
     @Override
     @Transactional(readOnly = true)
-    public BaseResponse<List<MonAnResponse>> getAvailableItems(String nhomMonAnId) {
-        List<MonAn> items = (nhomMonAnId == null || nhomMonAnId.isBlank())
-                ? monAnRepository.findByIsAvailableTrueAndNhomMonAn_IsActiveTrueOrderByNhomMonAn_SortOrderAscNameAsc()
-                : monAnRepository.findByIsAvailableTrueAndNhomMonAn_IdAndNhomMonAn_IsActiveTrueOrderByNameAsc(nhomMonAnId);
-        return BaseResponse.success(items.stream().map(monAnMapper::toResponse).toList());
+    public BaseResponse<Page<MonAnResponse>> getAvailableItems(String nhomMonAnId, int page) {
+        Sort sort = (nhomMonAnId == null || nhomMonAnId.isBlank())
+                ? Sort.by("nhomMonAn.sortOrder").ascending().and(Sort.by("name").ascending())
+                : Sort.by("name").ascending();
+        Pageable pageable = PageRequest.of(page, MENU_PAGE_SIZE, sort);
+        Page<MonAn> items = (nhomMonAnId == null || nhomMonAnId.isBlank())
+                ? monAnRepository.findByIsAvailableTrueAndNhomMonAn_IsActiveTrue(pageable)
+                : monAnRepository.findByIsAvailableTrueAndNhomMonAn_IdAndNhomMonAn_IsActiveTrue(nhomMonAnId, pageable);
+        return BaseResponse.success(items.map(monAnMapper::toResponse));
     }
 
     @Override

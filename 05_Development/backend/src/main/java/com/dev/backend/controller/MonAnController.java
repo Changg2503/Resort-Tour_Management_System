@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import org.springframework.data.domain.Page;
 
 @RestController
 @RequestMapping("/api/mon-an")
@@ -28,9 +29,10 @@ public class MonAnController {
 
     @GetMapping
     @Operation(summary = "Danh sach mon dang kha dung")
-    public ResponseEntity<BaseResponse<List<MonAnResponse>>> getItems(
-            @RequestParam(required = false) String nhomMonAnId) {
-        return ResponseEntity.ok(monAnService.getAvailableItems(nhomMonAnId));
+    public ResponseEntity<BaseResponse<Page<MonAnResponse>>> getItems(
+            @RequestParam(required = false) String nhomMonAnId,
+            @RequestParam(defaultValue = "0") int page) {
+        return ResponseEntity.ok(monAnService.getAvailableItems(nhomMonAnId, Math.max(page, 0)));
     }
 
     @GetMapping("/{id}")

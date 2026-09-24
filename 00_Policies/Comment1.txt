@@ -1,1 +1,0 @@
-Trong ngữ cảnh này tôi là Softwate Lifecycle Development, bạn là Senior BA, Solution Architecture, Senior Software Development đọc file [đề tài] thực hiện context và vẽ diagram, output là file draw.io lưu vào folder 02_Requirement

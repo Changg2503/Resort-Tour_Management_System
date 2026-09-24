@@ -54,7 +54,7 @@ CREATE TABLE vai_tro (
                          id          CHAR(36)    NOT NULL DEFAULT (UUID()),
                          code        VARCHAR(30) NOT NULL,   -- GUEST, RECEPTIONIST, FNB_STAFF, TOUR_GUIDE, MANAGER, ADMIN
                          name        VARCHAR(80) NOT NULL,
-                         description VARCHAR(255)    NULL,
+                         description TEXT            NULL,
                          CONSTRAINT pk_vai_tro PRIMARY KEY (id),
                          CONSTRAINT uq_vai_tro_code UNIQUE (code)
 ) ENGINE = InnoDB;
@@ -350,7 +350,7 @@ CREATE TABLE mon_an (
                         nhom_mon_an_id CHAR(36)      NOT NULL,
                         code           VARCHAR(20)   NOT NULL,
                         name           VARCHAR(150)  NOT NULL,
-                        description    VARCHAR(500)      NULL,
+                        description    TEXT              NULL,
                         price          DECIMAL(15,2) NOT NULL,
                         image_url      VARCHAR(500)      NULL,
                         prep_minutes   SMALLINT          NULL,
@@ -1110,15 +1110,262 @@ DELIMITER ;
 -- =====================================================================
 
 INSERT INTO vai_tro (code, name, description) VALUES
-                                                  ('GUEST',        'Khách hàng',       'Đặt phòng, gọi món, đặt tour, xem hóa đơn'),
-                                                  ('RECEPTIONIST', 'Lễ tân',           'Check-in/out, trạng thái phòng, hóa đơn hợp nhất'),
-                                                  ('FNB_STAFF',    'Nhân viên nhà hàng','Xử lý KOT, cập nhật trạng thái đơn món'),
-                                                  ('TOUR_GUIDE',   'Hướng dẫn viên',   'Xem manifest tour được phân công'),
-                                                  ('MANAGER',      'Quản lý',          'Dashboard công suất, doanh thu, xuất báo cáo'),
-                                                  ('ADMIN',        'Quản trị hệ thống','Quản lý tài khoản, phân quyền, dữ liệu nền');
+('GUEST', 'Khách hàng', 'Vai trò dành cho khách sử dụng dịch vụ nghỉ dưỡng. Người dùng có thể quản lý hồ sơ cá nhân, tìm kiếm hạng phòng, tạo và theo dõi đơn đặt phòng, thanh toán tiền cọc, đặt bàn nhà hàng, đăng ký tour, xem hóa đơn và gửi đánh giá sau khi hoàn thành trải nghiệm. Quyền này không được truy cập khu vực vận hành nội bộ, dữ liệu của khách khác, báo cáo doanh thu hoặc chức năng quản trị hệ thống.'),
+('RECEPTIONIST', 'Lễ tân', 'Vai trò vận hành quầy lễ tân, chịu trách nhiệm tiếp nhận và xác nhận đơn đặt phòng, tạo booking cho khách vãng lai, phân phòng thực tế, thực hiện check-in và check-out, cập nhật tình trạng lưu trú, ghi nhận thông tin khách đi cùng và hỗ trợ lập hóa đơn hợp nhất. Nhân viên lễ tân chỉ được xem dữ liệu cần thiết cho nghiệp vụ, không được sửa cấu hình hạng phòng, phân quyền tài khoản hoặc xem đầy đủ giấy tờ tùy thân ngoài phạm vi cho phép.'),
+('FNB_STAFF', 'Nhân viên nhà hàng', 'Vai trò dành cho bộ phận ẩm thực và nhà hàng. Nhân viên có thể tiếp nhận đặt bàn, sắp xếp bàn, tạo phiếu gọi món, theo dõi hàng đợi bếp, chuyển trạng thái món từ chờ xử lý sang đang chế biến và đã phục vụ, đồng thời ghi nhận thanh toán trực tiếp hoặc chuyển chi phí vào phòng khách. Vai trò này không được thao tác booking khách sạn, cấu hình phòng, quản lý tài khoản hay truy cập các báo cáo tài chính ngoài phạm vi F&B.'),
+('TOUR_GUIDE', 'Hướng dẫn viên', 'Vai trò dành cho hướng dẫn viên phụ trách các lịch khởi hành đã được phân công. Người dùng có thể xem thông tin tour, thời gian và điểm tập trung, danh sách khách tham gia, số điện thoại liên hệ cần thiết, cảnh báo an toàn và trạng thái chuyến đi. Hướng dẫn viên cập nhật tiến độ khởi hành theo quy trình vận hành nhưng không được thay đổi giá bán, tồn chỗ, dữ liệu phòng, hóa đơn hoặc thông tin quản trị của khách sạn.'),
+('MANAGER', 'Quản lý', 'Vai trò quản lý vận hành có quyền theo dõi tổng quan công suất phòng, doanh thu theo bộ phận, tình trạng phòng, hoạt động nhà hàng, tour và các ngày kinh doanh. Quản lý được cấu hình hạng phòng, phòng vật lý, giá bán, kiểm tra giao dịch, duyệt các tình huống nghiệp vụ và xem dữ liệu phục vụ báo cáo. Quyền này vẫn tách biệt với quản trị hệ thống cấp cao; việc thay đổi tài khoản, phân quyền đặc biệt và một số thao tác dữ liệu nền nhạy cảm thuộc trách nhiệm của ADMIN.'),
+('ADMIN', 'Quản trị hệ thống', 'Vai trò có phạm vi cao nhất để quản trị tài khoản, gán nhiều vai trò, khóa hoặc kích hoạt người dùng, duy trì dữ liệu nền và xử lý các yêu cầu bảo vệ dữ liệu cá nhân. Quản trị viên có thể truy cập các màn hình vận hành cần thiết để hỗ trợ kiểm tra sự cố, nhưng mọi thao tác phải tuân thủ nguyên tắc tối thiểu hóa dữ liệu và được ghi nhận rõ ràng. Tài khoản ADMIN chỉ dùng cho quản trị, không nên dùng thay tài khoản nghiệp vụ trong hoạt động hằng ngày.');
 
 INSERT INTO nhom_mon_an (name, sort_order) VALUES
                                                ('Khai vị', 1), ('Món chính', 2), ('Tráng miệng', 3), ('Đồ uống', 4);
 
--- Ví dụ khởi tạo tồn kho 90 ngày kể từ hôm nay:
--- CALL sp_khoi_tao_ton_kho(CURDATE(), CURDATE() + INTERVAL 90 DAY);
+-- =====================================================================
+-- GOLDEN DEMO DATASET
+-- Tài khoản demo dùng chung mật khẩu: 123456
+-- Ngày nghiệp vụ được neo theo CURDATE() để bộ dữ liệu luôn dùng được.
+-- =====================================================================
+
+SET @demo_password = '$2a$10$IBoN5eXEZpoTW9eDDcXLo.6OXLGlwpXG6CtfYKitSl8JI8I7hDNvi';
+
+INSERT INTO nguoi_dung (id, email, password_hash, full_name, phone, status, email_verified_at) VALUES
+('10000000-0000-0000-0000-000000000001', 'admin@phucnguyenresort.vn',      @demo_password, 'Nguyễn Minh Quản', '0901000001', 'ACTIVE', NOW()),
+('10000000-0000-0000-0000-000000000002', 'manager@phucnguyenresort.vn',    @demo_password, 'Trần Hoài An',     '0901000002', 'ACTIVE', NOW()),
+('10000000-0000-0000-0000-000000000003', 'reception@phucnguyenresort.vn',  @demo_password, 'Lê Thu Hà',        '0901000003', 'ACTIVE', NOW()),
+('10000000-0000-0000-0000-000000000004', 'restaurant@phucnguyenresort.vn', @demo_password, 'Phạm Quốc Bảo',    '0901000004', 'ACTIVE', NOW()),
+('10000000-0000-0000-0000-000000000005', 'tourguide@phucnguyenresort.vn',  @demo_password, 'Võ Minh Khôi',      '0901000005', 'ACTIVE', NOW()),
+('10000000-0000-0000-0000-000000000006', 'guest.giahan@demo.phucnguyen.vn',@demo_password, 'Nguyễn Gia Hân',    '0912000001', 'ACTIVE', NOW()),
+('10000000-0000-0000-0000-000000000007', 'guest.david@demo.phucnguyen.vn', @demo_password, 'David Wilson',      '0912000002', 'ACTIVE', NOW()),
+('10000000-0000-0000-0000-000000000008', 'operations@phucnguyenresort.vn', @demo_password, 'Đặng Anh Tuấn',     '0901000008', 'ACTIVE', NOW());
+
+INSERT INTO nguoi_dung_vai_tro (nguoi_dung_id, vai_tro_id)
+SELECT '10000000-0000-0000-0000-000000000001', id FROM vai_tro WHERE code = 'ADMIN'
+UNION ALL SELECT '10000000-0000-0000-0000-000000000002', id FROM vai_tro WHERE code = 'MANAGER'
+UNION ALL SELECT '10000000-0000-0000-0000-000000000003', id FROM vai_tro WHERE code = 'RECEPTIONIST'
+UNION ALL SELECT '10000000-0000-0000-0000-000000000004', id FROM vai_tro WHERE code = 'FNB_STAFF'
+UNION ALL SELECT '10000000-0000-0000-0000-000000000005', id FROM vai_tro WHERE code = 'TOUR_GUIDE'
+UNION ALL SELECT '10000000-0000-0000-0000-000000000006', id FROM vai_tro WHERE code = 'GUEST'
+UNION ALL SELECT '10000000-0000-0000-0000-000000000007', id FROM vai_tro WHERE code = 'GUEST'
+UNION ALL SELECT '10000000-0000-0000-0000-000000000008', id FROM vai_tro WHERE code = 'RECEPTIONIST'
+UNION ALL SELECT '10000000-0000-0000-0000-000000000008', id FROM vai_tro WHERE code = 'FNB_STAFF';
+
+INSERT INTO hang_phong (id, code, name, description, base_price, max_adults, max_children, bed_type, area_sqm, amenities) VALUES
+('20000000-0000-0000-0000-000000000001', 'DLX-GDN', 'Deluxe Garden', 'Deluxe Garden mang đến không gian nghỉ dưỡng thư thái nhìn ra khu vườn nhiệt đới xanh mát của resort. Căn phòng rộng 38 m² được hoàn thiện bằng gỗ tự nhiên, gam màu trung tính và hệ cửa kính lớn giúp tận dụng ánh sáng ban ngày nhưng vẫn giữ được sự riêng tư. Ban công riêng có bàn ghế nhỏ để khách dùng trà, đọc sách hoặc tận hưởng không khí buổi sáng. Bên trong bố trí giường King, khu vực làm việc, ghế thư giãn, minibar, Smart TV và Wi-Fi tốc độ cao. Phòng tắm có bồn tắm, vòi sen tách biệt, áo choàng và bộ tiện nghi chăm sóc cá nhân. Đây là lựa chọn phù hợp cho cặp đôi hoặc gia đình nhỏ muốn nghỉ ngơi trong không gian yên tĩnh, thuận tiện di chuyển đến hồ bơi, nhà hàng và khu vui chơi trung tâm.', 1800000, 2, 1, '1 King', 38, JSON_ARRAY('Wi-Fi', 'Smart TV', 'Ban công', 'Minibar', 'Bồn tắm')),
+('20000000-0000-0000-0000-000000000002', 'DLX-OCN', 'Deluxe Ocean', 'Deluxe Ocean sở hữu tầm nhìn rộng hướng thẳng ra biển, nổi bật với ban công riêng đón ánh bình minh và tiếng sóng nhẹ vào mỗi buổi sáng. Không gian 42 m² được thiết kế theo phong cách nghỉ dưỡng hiện đại, sử dụng màu xanh biển, vật liệu gỗ sáng và các chi tiết trang trí lấy cảm hứng từ miền duyên hải. Khách có thể lựa chọn một giường King hoặc hai giường Twin tùy nhu cầu. Phòng được trang bị Smart TV, Wi-Fi tốc độ cao, minibar, bàn làm việc, két an toàn và khu vực ghế ngồi cạnh cửa sổ. Phòng tắm rộng có vòi sen, bồn tắm và đầy đủ vật dụng cao cấp. Hạng phòng phù hợp cho cặp đôi, bạn bè hoặc khách công tác muốn kết hợp tiện nghi, sự thoải mái và trải nghiệm ngắm biển ngay trong phòng.', 2400000, 2, 1, '1 King hoặc 2 Twin', 42, JSON_ARRAY('Hướng biển', 'Wi-Fi', 'Smart TV', 'Ban công', 'Minibar')),
+('20000000-0000-0000-0000-000000000003', 'FAM-STE', 'Family Suite', 'Family Suite được thiết kế riêng cho gia đình nhiều thế hệ hoặc nhóm khách có trẻ nhỏ, với diện tích 68 m² và cách bố trí linh hoạt giữa khu vực nghỉ ngơi và sinh hoạt chung. Suite gồm một giường King, hai giường Twin, phòng khách có sofa lớn và bếp nhỏ để chuẩn bị đồ ăn nhẹ. Không gian sử dụng vật liệu an toàn, các góc nội thất bo tròn và có sẵn bộ tiện ích dành cho trẻ em theo yêu cầu. Phòng tắm trang bị bồn tắm, vòi sen riêng và hai khu vực lavabo, giúp gia đình chuẩn bị thuận tiện hơn. Máy pha cà phê, minibar, bàn ăn nhỏ, Smart TV và Wi-Fi tốc độ cao đều được cung cấp. Hạng phòng này phù hợp cho kỳ nghỉ dài ngày, bảo đảm cha mẹ có không gian thư giãn trong khi trẻ vẫn có khu vực sinh hoạt thoải mái và gần gũi.', 3600000, 4, 2, '1 King + 2 Twin', 68, JSON_ARRAY('Phòng khách', 'Bếp nhỏ', 'Bồn tắm', 'Máy pha cà phê', 'Kids kit')),
+('20000000-0000-0000-0000-000000000004', 'EXE-STE', 'Executive Suite', 'Executive Suite là lựa chọn cao cấp dành cho khách doanh nhân, khách VIP hoặc cặp đôi mong muốn không gian riêng tư cùng dịch vụ ưu tiên. Suite rộng 82 m² gồm phòng ngủ giường King, phòng khách độc lập, bàn làm việc lớn và khu vực tiếp khách nhìn ra biển. Nội thất kết hợp đá tự nhiên, gỗ tối màu và ánh sáng ấm, tạo cảm giác sang trọng nhưng dễ chịu. Khách được sử dụng Executive Lounge, quầy đồ uống chọn lọc, máy pha cà phê, minibar cao cấp và dịch vụ hỗ trợ hành lý ưu tiên. Phòng tắm có bồn tắm sâu, vòi sen mưa, hai lavabo và bộ sản phẩm chăm sóc cao cấp. Tùy tình trạng phòng, khách có thể được hỗ trợ nhận phòng sớm hoặc trả phòng muộn. Đây là không gian phù hợp để nghỉ dưỡng, làm việc hoặc tiếp đón đối tác trong thời gian lưu trú.', 5200000, 3, 1, '1 King', 82, JSON_ARRAY('Executive lounge', 'Hướng biển', 'Máy pha cà phê', 'Bồn tắm', 'Late checkout')),
+('20000000-0000-0000-0000-000000000005', 'PRE-VIL', 'Presidential Villa', 'Presidential Villa là biệt thự nghỉ dưỡng biệt lập rộng 220 m², được thiết kế cho gia đình lớn, nhóm khách cao cấp hoặc những dịp kỷ niệm đặc biệt cần sự riêng tư tuyệt đối. Biệt thự có ba phòng ngủ giường King, phòng khách rộng, khu bếp đầy đủ thiết bị, phòng ăn riêng và khu vực tổ chức tiệc nhỏ. Không gian ngoài trời gồm hồ bơi riêng, sân hiên, ghế tắm nắng và khu vườn được chăm sóc hằng ngày. Khách được phục vụ bởi quản gia theo khung giờ, hỗ trợ chuẩn bị bữa ăn, sắp xếp lịch trình và kết nối xe đưa đón trong resort. Mỗi phòng ngủ có phòng tắm riêng với bồn tắm, vòi sen và tiện nghi cao cấp. Hệ thống giải trí, Wi-Fi, minibar, máy pha cà phê và két an toàn được bố trí đầy đủ, tạo nên trải nghiệm nghỉ dưỡng trọn vẹn, kín đáo và sang trọng.', 12500000, 6, 2, '3 King', 220, JSON_ARRAY('Hồ bơi riêng', 'Quản gia', 'Bếp', 'Phòng ăn', 'Xe đưa đón')),
+('20000000-0000-0000-0000-000000000006', 'SUP-GDN', 'Superior Garden', 'Superior Garden là lựa chọn cân bằng giữa chi phí và chất lượng cho khách muốn tận hưởng không gian xanh của resort. Phòng rộng 32 m², bố trí một giường Queen, bàn làm việc nhỏ, ghế thư giãn và cửa sổ lớn nhìn ra vườn cây. Thiết kế sử dụng màu sáng, vật liệu tự nhiên và ánh sáng dịu để tạo cảm giác thoải mái trong cả kỳ nghỉ ngắn lẫn chuyến công tác. Khách được sử dụng Wi-Fi tốc độ cao, Smart TV, minibar, két an toàn và bộ pha trà. Phòng tắm có vòi sen kính, khăn tắm, máy sấy tóc và tiện nghi cá nhân thiết yếu. Hạng phòng phù hợp cho khách đi một mình hoặc cặp đôi, nằm gần khu tiện ích trung tâm và có lối di chuyển thuận tiện đến nhà hàng, hồ bơi và sảnh chính.', 1450000, 2, 0, '1 Queen', 32, JSON_ARRAY('Hướng vườn', 'Wi-Fi', 'Smart TV', 'Minibar', 'Vòi sen')),
+('20000000-0000-0000-0000-000000000007', 'OCN-BUN', 'Ocean Bungalow', 'Ocean Bungalow mang đến trải nghiệm nghỉ dưỡng gần biển trong một căn bungalow độc lập có hiên riêng và lối đi ngắn ra bãi cát. Không gian 58 m² gồm giường King, khu ghế ngồi, bàn ăn nhỏ và cửa kính mở rộng để đón gió biển. Nội thất sử dụng gỗ, mây đan và các tông màu cát, tạo cảm giác gần gũi với thiên nhiên nhưng vẫn bảo đảm tiện nghi hiện đại. Phòng tắm có bồn tắm, vòi sen ngoài trời được che chắn và bộ sản phẩm chăm sóc cao cấp. Khách được cung cấp Wi-Fi, Smart TV, máy pha cà phê, minibar và túi đi biển. Hạng phòng phù hợp cho cặp đôi muốn có không gian riêng tư, ngắm bình minh và dễ dàng tham gia các hoạt động biển của resort.', 4300000, 2, 1, '1 King', 58, JSON_ARRAY('Sát biển', 'Hiên riêng', 'Vòi sen ngoài trời', 'Máy pha cà phê', 'Túi đi biển')),
+('20000000-0000-0000-0000-000000000008', 'FAM-CON', 'Family Connecting', 'Family Connecting gồm hai phòng ngủ có cửa kết nối bên trong, giúp gia đình ở gần nhau nhưng vẫn duy trì không gian riêng cho cha mẹ và trẻ em. Tổng diện tích 76 m², bố trí một giường King, hai giường Twin, hai phòng tắm và hai khu vực lưu trữ hành lý. Mỗi phòng đều có Smart TV, bàn làm việc, minibar và Wi-Fi tốc độ cao; cửa kết nối có thể khóa riêng khi khách không sử dụng. Resort có thể chuẩn bị nôi, thanh chắn giường và bộ vật dụng trẻ em nếu được yêu cầu trước. Hạng phòng phù hợp cho gia đình từ bốn đến sáu người hoặc hai cặp đôi đi cùng nhau, mang lại sự thuận tiện khi sinh hoạt chung mà không cần đặt hai phòng ở vị trí tách rời.', 4800000, 4, 2, '1 King + 2 Twin', 76, JSON_ARRAY('Phòng kết nối', '2 phòng tắm', '2 Smart TV', 'Kids kit', 'Wi-Fi')),
+('20000000-0000-0000-0000-000000000009', 'WELL-STE', 'Wellness Spa Suite', 'Wellness Spa Suite được thiết kế cho kỳ nghỉ phục hồi sức khỏe, kết hợp không gian ngủ yên tĩnh với khu chăm sóc riêng trong phòng. Suite rộng 72 m² có giường King, góc thiền, thảm yoga, bồn tắm ngâm sâu và phòng xông hơi nhỏ. Ánh sáng có thể điều chỉnh theo nhiều chế độ, rèm cản sáng và danh mục gối giúp khách tối ưu giấc ngủ. Minibar ưu tiên đồ uống lành mạnh, trà thảo mộc và nước khoáng; bữa sáng có thể lựa chọn thực đơn cân bằng dinh dưỡng. Gói phòng bao gồm một lần tư vấn wellness ngắn và quyền ưu tiên đặt lịch spa, tùy tình trạng dịch vụ. Đây là lựa chọn phù hợp cho khách muốn nghỉ ngơi sâu, giảm căng thẳng hoặc kết hợp chuyến đi với các hoạt động chăm sóc thể chất nhẹ nhàng.', 6100000, 2, 1, '1 King', 72, JSON_ARRAY('Bồn ngâm', 'Phòng xông hơi', 'Yoga kit', 'Pillow menu', 'Trà thảo mộc'));
+
+INSERT INTO anh_hang_phong (hang_phong_id, image_url, caption, sort_order) VALUES
+('20000000-0000-0000-0000-000000000001', 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1400&q=80', 'Deluxe Garden – phòng ngủ', 1),
+('20000000-0000-0000-0000-000000000001', 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1400&q=80', 'Deluxe Garden – khu vực thư giãn', 2),
+('20000000-0000-0000-0000-000000000002', 'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=1400&q=80', 'Deluxe Ocean – hướng biển', 1),
+('20000000-0000-0000-0000-000000000003', 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1400&q=80', 'Family Suite – không gian gia đình', 1),
+('20000000-0000-0000-0000-000000000004', 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1400&q=80', 'Executive Suite – phòng khách', 1),
+('20000000-0000-0000-0000-000000000005', 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1400&q=80', 'Presidential Villa – hồ bơi riêng', 1),
+('20000000-0000-0000-0000-000000000006', 'https://images.unsplash.com/photo-1560185008-b033106af5c3?auto=format&fit=crop&w=1400&q=80', 'Superior Garden – không gian xanh', 1),
+('20000000-0000-0000-0000-000000000007', 'https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?auto=format&fit=crop&w=1400&q=80', 'Ocean Bungalow – sát biển', 1),
+('20000000-0000-0000-0000-000000000008', 'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1400&q=80', 'Family Connecting – phòng gia đình', 1),
+('20000000-0000-0000-0000-000000000009', 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=1400&q=80', 'Wellness Spa Suite – thư giãn', 1);
+
+INSERT INTO phong (id, hang_phong_id, room_number, floor_no, occupancy_status, housekeeping_status, service_status, note) VALUES
+('21000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','101',1,'VACANT','CLEAN','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','102',1,'OCCUPIED','CLEAN','IN_SERVICE','Khách đang lưu trú'),
+('21000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001','103',1,'VACANT','DIRTY','IN_SERVICE','Chờ housekeeping'),
+('21000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000002','201',2,'VACANT','INSPECTED','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000005','20000000-0000-0000-0000-000000000002','202',2,'OCCUPIED','CLEAN','IN_SERVICE','Khách VIP'),
+('21000000-0000-0000-0000-000000000006','20000000-0000-0000-0000-000000000002','203',2,'VACANT','CLEAN','OUT_OF_ORDER','Bảo trì điều hòa'),
+('21000000-0000-0000-0000-000000000007','20000000-0000-0000-0000-000000000003','301',3,'VACANT','CLEAN','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000008','20000000-0000-0000-0000-000000000003','302',3,'VACANT','CLEAN','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000009','20000000-0000-0000-0000-000000000003','303',3,'VACANT','DIRTY','OUT_OF_SERVICE','Cải tạo nội thất'),
+('21000000-0000-0000-0000-000000000010','20000000-0000-0000-0000-000000000004','401',4,'VACANT','INSPECTED','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000004','402',4,'VACANT','CLEAN','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000012','20000000-0000-0000-0000-000000000005','V01',1,'VACANT','CLEAN','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000013','20000000-0000-0000-0000-000000000005','V02',1,'VACANT','CLEAN','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000014','20000000-0000-0000-0000-000000000006','104',1,'VACANT','CLEAN','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000015','20000000-0000-0000-0000-000000000006','105',1,'VACANT','INSPECTED','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000016','20000000-0000-0000-0000-000000000007','B01',1,'VACANT','CLEAN','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000017','20000000-0000-0000-0000-000000000007','B02',1,'VACANT','CLEAN','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000018','20000000-0000-0000-0000-000000000008','304',3,'VACANT','CLEAN','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000019','20000000-0000-0000-0000-000000000008','305',3,'VACANT','CLEAN','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000020','20000000-0000-0000-0000-000000000009','403',4,'VACANT','CLEAN','IN_SERVICE',NULL),
+('21000000-0000-0000-0000-000000000021','20000000-0000-0000-0000-000000000009','404',4,'VACANT','CLEAN','IN_SERVICE',NULL);
+
+CALL sp_khoi_tao_ton_kho(CURDATE() - INTERVAL 30 DAY, CURDATE() + INTERVAL 90 DAY);
+
+INSERT INTO gia_phong_theo_ngay (hang_phong_id, rate_date, price)
+SELECT id, CURDATE() + INTERVAL 5 DAY, ROUND(base_price * 1.20, -3) FROM hang_phong
+UNION ALL SELECT id, CURDATE() + INTERVAL 6 DAY, ROUND(base_price * 1.20, -3) FROM hang_phong
+UNION ALL SELECT id, CURDATE() + INTERVAL 30 DAY, ROUND(base_price * 1.35, -3) FROM hang_phong;
+
+INSERT INTO dat_phong (id, booking_code, nguoi_dung_id, contact_name, contact_email, contact_phone, id_number_raw, check_in_date, check_out_date, num_adults, num_children, status, deposit_amount, estimated_total, special_request, cancelled_at, refund_amount, created_by, created_at) VALUES
+('30000000-0000-0000-0000-000000000001','BK-DEMO-001','10000000-0000-0000-0000-000000000006','Nguyễn Gia Hân','guest.giahan@demo.phucnguyen.vn','0912000001','079203001234',CURDATE()+INTERVAL 10 DAY,CURDATE()+INTERVAL 13 DAY,2,1,'PENDING',0,5400000,'Cần nôi em bé và phòng yên tĩnh',NULL,NULL,NULL,NOW()-INTERVAL 2 HOUR),
+('30000000-0000-0000-0000-000000000002','BK-DEMO-002','10000000-0000-0000-0000-000000000007','David Wilson','guest.david@demo.phucnguyen.vn','0912000002','P12345678',CURDATE()+INTERVAL 3 DAY,CURDATE()+INTERVAL 6 DAY,2,0,'CONFIRMED',2160000,7200000,'Airport pickup at 14:30',NULL,NULL,NULL,NOW()-INTERVAL 2 DAY),
+('30000000-0000-0000-0000-000000000003','BK-DEMO-003','10000000-0000-0000-0000-000000000006','Nguyễn Gia Hân','guest.giahan@demo.phucnguyen.vn','0912000001','079203001234',CURDATE()-INTERVAL 1 DAY,CURDATE()+INTERVAL 2 DAY,2,0,'CHECKED_IN',1620000,5400000,'Kỷ niệm ngày cưới',NULL,NULL,NULL,NOW()-INTERVAL 7 DAY),
+('30000000-0000-0000-0000-000000000004','BK-DEMO-004',NULL,'Trần Bảo Ngọc',NULL,'0935004004',NULL,CURDATE(),CURDATE()+INTERVAL 1 DAY,1,0,'CHECKED_IN',720000,2400000,'Khách walk-in',NULL,NULL,'10000000-0000-0000-0000-000000000003',NOW()-INTERVAL 4 HOUR),
+('30000000-0000-0000-0000-000000000005','BK-DEMO-005','10000000-0000-0000-0000-000000000007','David Wilson','guest.david@demo.phucnguyen.vn','0912000002','P12345678',CURDATE()-INTERVAL 8 DAY,CURDATE()-INTERVAL 5 DAY,2,0,'CHECKED_OUT',2160000,7200000,NULL,NULL,NULL,NULL,NOW()-INTERVAL 20 DAY),
+('30000000-0000-0000-0000-000000000006','BK-DEMO-006',NULL,'Phan Đức Long',NULL,'0905666006',NULL,CURDATE()+INTERVAL 15 DAY,CURDATE()+INTERVAL 17 DAY,4,2,'CANCELLED',2160000,7200000,'Gia đình 6 người',NOW()-INTERVAL 1 DAY,2160000,NULL,NOW()-INTERVAL 8 DAY),
+('30000000-0000-0000-0000-000000000007','BK-DEMO-007',NULL,'Hoàng Minh Anh','minhanh@example.test','0905777007',NULL,CURDATE()-INTERVAL 2 DAY,CURDATE()+INTERVAL 1 DAY,2,0,'NO_SHOW',540000,1800000,NULL,NULL,0,NULL,NOW()-INTERVAL 12 DAY);
+
+INSERT INTO chi_tiet_dat_phong (id, dat_phong_id, hang_phong_id, phong_id, rate_per_night, actual_check_in, actual_check_out, checked_in_by, checked_out_by) VALUES
+('31000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',NULL,1800000,NULL,NULL,NULL,NULL),
+('31000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000002',NULL,2400000,NULL,NULL,NULL,NULL),
+('31000000-0000-0000-0000-000000000003','30000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001','21000000-0000-0000-0000-000000000002',1800000,NOW()-INTERVAL 1 DAY,NULL,'10000000-0000-0000-0000-000000000003',NULL),
+('31000000-0000-0000-0000-000000000004','30000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000002','21000000-0000-0000-0000-000000000005',2400000,NOW()-INTERVAL 3 HOUR,NULL,'10000000-0000-0000-0000-000000000003',NULL),
+('31000000-0000-0000-0000-000000000005','30000000-0000-0000-0000-000000000005','20000000-0000-0000-0000-000000000002','21000000-0000-0000-0000-000000000004',2400000,NOW()-INTERVAL 8 DAY,NOW()-INTERVAL 5 DAY,'10000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003'),
+('31000000-0000-0000-0000-000000000006','30000000-0000-0000-0000-000000000006','20000000-0000-0000-0000-000000000003',NULL,3600000,NULL,NULL,NULL,NULL),
+('31000000-0000-0000-0000-000000000007','30000000-0000-0000-0000-000000000007','20000000-0000-0000-0000-000000000001',NULL,1800000,NULL,NULL,NULL,NULL);
+
+UPDATE ton_kho_phong tk
+SET sold = (
+    SELECT COUNT(*)
+    FROM chi_tiet_dat_phong ct
+    JOIN dat_phong dp ON dp.id = ct.dat_phong_id
+    WHERE ct.hang_phong_id = tk.hang_phong_id
+      AND dp.status IN ('PENDING','CONFIRMED','CHECKED_IN')
+      AND tk.stay_date >= dp.check_in_date
+      AND tk.stay_date < dp.check_out_date
+);
+
+INSERT INTO mon_an (id, nhom_mon_an_id, code, name, description, price, image_url, prep_minutes, is_available)
+SELECT '40000000-0000-0000-0000-000000000001', id, 'APP-001', 'Gỏi cuốn tôm', 'Gỏi cuốn được chuẩn bị ngay khi khách gọi để bánh tráng giữ độ mềm và phần rau luôn tươi. Mỗi cuốn gồm tôm hấp ngọt tự nhiên, bún gạo, xà lách, hẹ, rau thơm và một lát xoài xanh tạo vị thanh nhẹ. Món ăn được phục vụ cùng sốt đậu phộng rang xay, pha theo công thức riêng với độ béo vừa phải, thêm chút mè và ớt riêng bên ngoài để khách chủ động điều chỉnh. Đây là món khai vị nhẹ, ít dầu, phù hợp dùng chung hoặc bắt đầu bữa ăn trong ngày nóng. Khách có dị ứng đậu phộng, hải sản hoặc cần phiên bản không cay nên thông báo trước để bếp chuẩn bị loại sốt và nguyên liệu thay thế phù hợp.', 125000, 'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=900&q=80', 12, 1 FROM nhom_mon_an WHERE name='Khai vị'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000002', id, 'MAIN-001', 'Cá chẽm nướng lá chuối', 'Cá chẽm tươi được sơ chế trong ngày, ướp nhẹ với sả, nghệ, gừng và các loại gia vị địa phương trước khi gói trong lá chuối rồi nướng chậm. Phương pháp này giúp thịt cá giữ độ ẩm, vị ngọt và mùi thơm tự nhiên mà không cần sử dụng quá nhiều dầu. Món chính được phục vụ cùng rau củ theo mùa, cơm thơm và chén nước mắm chua ngọt pha riêng. Nhân viên sẽ mở lớp lá chuối tại bàn để giữ trọn hương thơm khi thưởng thức. Khẩu phần phù hợp cho một người dùng no hoặc hai người dùng chung cùng món phụ. Cá có thể còn xương nhỏ; khách có dị ứng hải sản hoặc cần điều chỉnh độ mặn vui lòng báo trước cho nhà hàng.', 385000, 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=900&q=80', 25, 1 FROM nhom_mon_an WHERE name='Món chính'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000003', id, 'MAIN-002', 'Mì Quảng Phúc Nguyên', 'Mì Quảng Phúc Nguyên được xây dựng từ hương vị miền Trung truyền thống với sợi mì gạo bản rộng, thịt gà ta mềm, tôm tươi và phần nước dùng cô đặc nấu từ xương cùng gia vị rang. Tô mì được hoàn thiện bằng đậu phộng, bánh tráng mè nướng, hành lá, rau thơm và đĩa rau sống ăn kèm. Lượng nước dùng vừa đủ bao quanh sợi mì, đậm đà nhưng không quá mặn, phù hợp cho cả bữa trưa và bữa tối. Khách có thể yêu cầu giảm cay, bỏ đậu phộng hoặc tách bánh tráng riêng. Phiên bản tiêu chuẩn có sử dụng hải sản, đậu phộng và nước mắm; vui lòng thông báo tình trạng dị ứng để bếp tư vấn phương án thay thế an toàn trước khi xác nhận món.', 185000, 'https://images.unsplash.com/photo-1559314809-0d155014e29e?auto=format&fit=crop&w=900&q=80', 18, 1 FROM nhom_mon_an WHERE name='Món chính'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000004', id, 'DES-001', 'Chè xoài trân châu', 'Món tráng miệng kết hợp xoài chín xay mịn, những miếng xoài tươi cắt nhỏ, nước cốt dừa và trân châu nấu trong ngày. Vị ngọt được điều chỉnh vừa phải để giữ hương thơm tự nhiên của trái cây, trong khi nước cốt dừa tạo độ béo nhẹ và kết cấu mềm mượt. Chè được phục vụ lạnh trong ly thủy tinh, trang trí bằng lá bạc hà và một ít dừa sấy. Đây là lựa chọn phù hợp để kết thúc bữa ăn nhiều gia vị hoặc dùng như món giải nhiệt buổi chiều. Sản phẩm có thành phần từ dừa và sữa; khách ăn thuần chay, không sử dụng sữa hoặc cần giảm đường có thể yêu cầu nhân viên kiểm tra phiên bản phù hợp tại thời điểm gọi món.', 95000, 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=900&q=80', 8, 1 FROM nhom_mon_an WHERE name='Tráng miệng'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000005', id, 'DRK-001', 'Nước ép nhiệt đới', 'Nước ép nhiệt đới được pha từ dứa chín, cam tươi và chanh dây, ép theo từng lượt gọi để giữ màu sắc, hương thơm và vị chua ngọt tự nhiên. Công thức tiêu chuẩn không dùng hương liệu nhân tạo; một lượng nhỏ syrup chỉ được thêm khi trái cây có độ chua cao và có thể bỏ hoàn toàn theo yêu cầu. Thức uống được phục vụ lạnh cùng đá riêng, trang trí bằng lát cam và lá bạc hà. Sự kết hợp giữa dứa, cam và chanh dây tạo cảm giác sảng khoái, phù hợp dùng tại hồ bơi, trong bữa sáng hoặc kèm các món nướng. Khách cần kiểm soát đường, không dùng đá hoặc muốn điều chỉnh tỷ lệ từng loại trái cây có thể ghi chú khi gọi món.', 85000, 'https://images.unsplash.com/photo-1621263764928-df1444c5e859?auto=format&fit=crop&w=900&q=80', 5, 1 FROM nhom_mon_an WHERE name='Đồ uống'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000006', id, 'DRK-002', 'Cà phê muối', 'Cà phê muối sử dụng hạt Robusta rang vừa, pha đậm theo kiểu phin Việt Nam rồi phủ một lớp kem sữa có vị mặn nhẹ. Sự cân bằng giữa vị đắng của cà phê, vị béo của kem và một chút muối giúp hậu vị tròn hơn mà không làm mất mùi hạt rang. Thức uống có thể phục vụ nóng hoặc lạnh, kèm đường riêng để khách tự điều chỉnh. Đây là lựa chọn phù hợp cho buổi sáng hoặc đầu giờ chiều, tuy nhiên hàm lượng caffeine tương đối cao. Món tiêu chuẩn có sữa và sản phẩm từ sữa; khách không dung nạp lactose hoặc muốn dùng sữa thực vật nên hỏi nhân viên về nguyên liệu thay thế. Trạng thái tạm hết trong dữ liệu demo dùng để kiểm thử giao diện món không khả dụng.', 75000, NULL, 7, 0 FROM nhom_mon_an WHERE name='Đồ uống';
+
+-- Bổ sung thực đơn để Golden Demo Dataset có đúng 30 món, phân bổ theo 4 nhóm.
+INSERT INTO mon_an (id, nhom_mon_an_id, code, name, description, price, image_url, prep_minutes, is_available)
+SELECT '40000000-0000-0000-0000-000000000007', id, 'APP-002', 'Chả giò hải sản', 'Chả giò được cuốn thủ công với tôm, mực, thịt cua, củ sắn và nấm mèo, chiên khi khách gọi để lớp vỏ giòn nhưng phần nhân vẫn mọng. Món dùng cùng xà lách, rau thơm và nước mắm chua ngọt. Khách dị ứng hải sản nên chọn món khai vị khác.', 165000, 'https://storage.googleapis.com/onelife-public/blog.onelife.vn/2026/01/601d02ee-cha-gio-hai-san-5.jpg', 15, 1 FROM nhom_mon_an WHERE name='Khai vị'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000008', id, 'APP-003', 'Salad bưởi tôm nướng', 'Bưởi tươi được tách múi, kết hợp tôm nướng, rau mầm, cà rốt, hành phi và sốt chanh dây có vị chua ngọt nhẹ. Món salad thanh mát, giàu màu sắc và phù hợp để mở đầu bữa ăn. Có thể yêu cầu tách sốt hoặc bỏ hành phi khi gọi món.', 195000, 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=900&q=80', 14, 1 FROM nhom_mon_an WHERE name='Khai vị'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000009', id, 'APP-004', 'Súp bí đỏ hạt rang', 'Bí đỏ được nướng trước khi xay cùng hành tây và nước dùng rau củ, tạo kết cấu sánh mịn cùng vị ngọt tự nhiên. Súp dùng nóng với hạt bí rang, bánh mì giòn và một lớp kem mỏng. Khách ăn thuần chay có thể yêu cầu bỏ kem và bơ.', 115000, 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=900&q=80', 12, 1 FROM nhom_mon_an WHERE name='Khai vị'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000010', id, 'APP-005', 'Bò tái chanh kiểu Việt', 'Thăn bò thái mỏng được làm chín nhẹ bằng nước cốt chanh, trộn cùng hành tây, rau răm, đậu phộng và hành phi. Vị chua thanh, cay nhẹ và mùi thơm của rau giúp món ăn cân bằng, phù hợp dùng chung. Khách có dị ứng đậu phộng cần báo trước.', 225000, 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=900&q=80', 16, 1 FROM nhom_mon_an WHERE name='Khai vị'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000011', id, 'APP-006', 'Đậu hũ non sốt nấm', 'Đậu hũ non hấp nóng được phủ sốt nấm đông cô, nấm đùi gà và rau củ cắt nhỏ, nêm bằng nước tương thanh nhẹ. Món có kết cấu mềm, vị umami tự nhiên và phù hợp cho khách muốn một món khai vị không thịt. Có thể chuẩn bị phiên bản thuần chay theo yêu cầu.', 145000, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80', 15, 1 FROM nhom_mon_an WHERE name='Khai vị'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000012', id, 'MAIN-003', 'Bò lúc lắc khoai tây', 'Thăn bò cắt khối được áp chảo nhanh với tỏi, hành tây và ớt chuông để giữ độ mềm mọng. Món ăn kèm khoai tây chiên, salad cà chua cùng sốt tiêu đen đậm vừa. Khách có thể chọn mức chín của bò và yêu cầu sốt để riêng.', 365000, 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=900&q=80', 22, 1 FROM nhom_mon_an WHERE name='Món chính'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000013', id, 'MAIN-004', 'Cơm gà Hội An', 'Cơm được nấu bằng nước luộc gà và nghệ cho màu vàng tự nhiên, dùng cùng gà xé, rau răm, hành tây, đu đủ ngâm và chén súp nóng. Nước mắm gừng phục vụ riêng giúp khách tự điều chỉnh. Món phù hợp cho bữa trưa nhanh nhưng vẫn đầy đủ hương vị địa phương.', 175000, 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=900&q=80', 18, 1 FROM nhom_mon_an WHERE name='Món chính'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000014', id, 'MAIN-005', 'Tôm sú sốt bơ tỏi', 'Tôm sú được nướng vừa chín rồi áo sốt bơ tỏi, chanh vàng và mùi tây. Món dùng cùng cơm thảo mộc, rau củ nướng và lát chanh tươi, tạo vị béo nhưng không nặng. Tôm còn nguyên vỏ một phần để giữ độ ngọt; món có hải sản và sản phẩm từ sữa.', 425000, 'https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?auto=format&fit=crop&w=900&q=80', 24, 1 FROM nhom_mon_an WHERE name='Món chính'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000015', id, 'MAIN-006', 'Ức vịt sốt cam', 'Ức vịt được áp chảo phần da đến khi vàng giòn, giữ thịt bên trong mềm và dùng với sốt cam cô đặc có vị chua ngọt. Khoai nghiền, cà rốt baby và rau theo mùa hoàn thiện khẩu phần. Khách có thể chọn mức chín và yêu cầu giảm độ ngọt của sốt.', 395000, 'https://images.unsplash.com/photo-1569058242253-92a9c755a0ec?auto=format&fit=crop&w=900&q=80', 28, 1 FROM nhom_mon_an WHERE name='Món chính'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000016', id, 'MAIN-007', 'Sườn heo nướng ngũ vị', 'Sườn heo được ướp ngũ vị, mật ong và tỏi trong nhiều giờ trước khi nướng chậm để thịt mềm, thơm và dễ tách xương. Món dùng với khoai lang nướng, bắp cải trộn và sốt riêng. Khẩu phần lớn, phù hợp cho một khách dùng no hoặc hai khách dùng chung.', 345000, 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=900&q=80', 30, 1 FROM nhom_mon_an WHERE name='Món chính'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000017', id, 'MAIN-008', 'Phở bò Phúc Nguyên', 'Nước dùng được ninh chậm từ xương bò, hành, gừng và gia vị rang để tạo vị trong, thơm và ngọt tự nhiên. Tô phở gồm bánh phở mềm, thịt bò tái, nạm, hành lá cùng rau thơm ăn kèm. Khách có thể yêu cầu chỉ dùng thịt chín hoặc giảm hành.', 195000, 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?auto=format&fit=crop&w=900&q=80', 16, 1 FROM nhom_mon_an WHERE name='Món chính'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000018', id, 'MAIN-009', 'Cá hồi áp chảo', 'Phi lê cá hồi được áp chảo giòn mặt da, dùng cùng sốt chanh bơ, măng tây và khoai tây nghiền. Bếp kiểm soát nhiệt để phần giữa cá giữ độ ẩm và vị béo tự nhiên. Khách có thể yêu cầu cá chín kỹ; món có cá và sản phẩm từ sữa.', 455000, 'https://images.unsplash.com/photo-1467003909585-2f8a72700288?auto=format&fit=crop&w=900&q=80', 25, 1 FROM nhom_mon_an WHERE name='Món chính'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000019', id, 'MAIN-010', 'Cà ri rau củ nước dừa', 'Khoai lang, bí đỏ, cà tím, đậu gà và rau theo mùa được nấu trong sốt cà ri nước dừa thơm sả. Món có vị cay nhẹ, dùng cùng cơm Jasmine và rau thơm. Đây là lựa chọn thuần chay giàu dinh dưỡng; khách có thể yêu cầu không cay khi đặt món.', 245000, 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=900&q=80', 22, 1 FROM nhom_mon_an WHERE name='Món chính'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000020', id, 'MAIN-011', 'Mì Ý hải sản', 'Mì Ý được trộn với tôm, mực, nghêu và sốt cà chua nấu chậm cùng tỏi, dầu ô liu và thảo mộc. Sợi mì giữ độ dai vừa, sốt có vị chua dịu và hương biển rõ ràng. Có thể điều chỉnh cay; món không phù hợp với khách dị ứng hải sản hoặc gluten.', 325000, 'https://images.unsplash.com/photo-1551892374-ecf8754cf8b0?auto=format&fit=crop&w=900&q=80', 24, 1 FROM nhom_mon_an WHERE name='Món chính'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000021', id, 'MAIN-012', 'Gà nướng sả mật ong', 'Đùi gà rút xương được ướp sả, mật ong, tỏi và nước mắm rồi nướng đến khi bề mặt vàng thơm. Món ăn kèm cơm gạo lứt, rau củ hấp và nước sốt riêng. Vị ngọt mặn cân bằng, phù hợp với cả người lớn và trẻ em khi yêu cầu bỏ ớt.', 265000, 'https://images.unsplash.com/photo-1598103442097-8b74394b95c6?auto=format&fit=crop&w=900&q=80', 25, 1 FROM nhom_mon_an WHERE name='Món chính'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000022', id, 'DES-002', 'Bánh flan cà phê', 'Bánh flan mềm mịn được làm từ trứng, sữa và vanilla, phủ caramel có vị đắng nhẹ cùng một lớp sốt cà phê Việt Nam. Món phục vụ lạnh, trang trí bằng hạt cà phê rang và kem tươi. Sản phẩm có trứng, sữa và caffeine; khách nhỏ tuổi có thể chọn phiên bản không cà phê.', 95000, 'https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=900&q=80', 8, 1 FROM nhom_mon_an WHERE name='Tráng miệng'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000023', id, 'DES-003', 'Bánh chocolate nóng', 'Bánh chocolate được nướng theo từng lượt gọi để phần ngoài vừa chín trong khi nhân giữa còn mềm chảy. Món dùng nóng với kem vanilla, dâu tươi và sốt cacao. Thời gian chờ khoảng mười lăm phút; sản phẩm có gluten, trứng và sữa nên khách dị ứng cần cân nhắc.', 145000, 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=900&q=80', 16, 1 FROM nhom_mon_an WHERE name='Tráng miệng'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000024', id, 'DES-004', 'Trái cây nhiệt đới', 'Đĩa trái cây thay đổi theo mùa, thường gồm xoài, dứa, thanh long, dưa hấu và chanh dây được sơ chế ngay trước khi phục vụ. Món không thêm đường, phù hợp cho khách muốn kết thúc bữa ăn nhẹ nhàng. Có thể yêu cầu loại bỏ một loại trái cây theo sở thích hoặc dị ứng.', 125000, 'https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?auto=format&fit=crop&w=900&q=80', 7, 1 FROM nhom_mon_an WHERE name='Tráng miệng'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000025', id, 'DES-005', 'Kem dừa Hội An', 'Kem dừa có kết cấu mịn, vị ngọt vừa và hương dừa tự nhiên, dùng trong trái dừa nhỏ cùng dừa sấy, đậu phộng và sốt caramel. Món mang phong cách nhiệt đới, phù hợp dùng sau bữa tối hoặc cạnh hồ bơi. Có thể yêu cầu bỏ đậu phộng khi phục vụ.', 115000, 'https://images.unsplash.com/photo-1560008581-09826d1de69e?auto=format&fit=crop&w=900&q=80', 6, 1 FROM nhom_mon_an WHERE name='Tráng miệng'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000026', id, 'DES-006', 'Tiramisu trà Việt', 'Phiên bản tiramisu của resort kết hợp lớp bánh mềm thấm trà đen Việt Nam, kem mascarpone và bột cacao. Hương trà tạo hậu vị thơm, giảm cảm giác ngọt và làm món cân bằng hơn. Món được phục vụ lạnh, có gluten, trứng và sữa; không sử dụng đồ uống có cồn.', 135000, 'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?auto=format&fit=crop&w=900&q=80', 8, 1 FROM nhom_mon_an WHERE name='Tráng miệng'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000027', id, 'DRK-003', 'Trà đào cam sả', 'Trà đen ủ mới được kết hợp với đào, cam tươi và sả, tạo thức uống thơm nhẹ, chua ngọt cân bằng. Syrup được phục vụ ở mức vừa và có thể giảm hoặc bỏ theo yêu cầu. Món dùng lạnh, phù hợp trong thời tiết nóng và không chứa sản phẩm từ sữa.', 85000, 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=900&q=80', 6, 1 FROM nhom_mon_an WHERE name='Đồ uống'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000028', id, 'DRK-004', 'Sinh tố xoài dừa', 'Xoài chín được xay cùng nước dừa và một lượng nhỏ sữa chua để tạo kết cấu mượt, vị ngọt tự nhiên. Thức uống không dùng màu nhân tạo và có thể chuẩn bị phiên bản thuần chay bằng cách bỏ sữa chua. Phù hợp cho bữa sáng hoặc sau hoạt động ngoài trời.', 95000, 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4?auto=format&fit=crop&w=900&q=80', 7, 1 FROM nhom_mon_an WHERE name='Đồ uống'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000029', id, 'DRK-005', 'Mocktail Sunset Beach', 'Mocktail không cồn kết hợp nước cam, dứa, chanh dây và syrup lựu, tạo ba lớp màu lấy cảm hứng từ hoàng hôn trên biển. Thức uống được lắc lạnh, trang trí bằng trái cây tươi và lá bạc hà. Khách có thể yêu cầu giảm ngọt hoặc phục vụ không đá.', 125000, 'https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=900&q=80', 8, 1 FROM nhom_mon_an WHERE name='Đồ uống'
+UNION ALL SELECT '40000000-0000-0000-0000-000000000030', id, 'DRK-006', 'Trà thảo mộc wellness', 'Hỗn hợp hoa cúc, gừng, sả và lá dứa được ủ ở nhiệt độ phù hợp để tạo hương thơm dịu cùng vị ấm nhẹ. Trà có thể dùng nóng hoặc lạnh, mật ong phục vụ riêng để khách tự điều chỉnh. Đây là lựa chọn không caffeine, phù hợp trước giờ nghỉ hoặc sau liệu trình spa.', 75000, 'https://images.unsplash.com/photo-1594631252845-29fc4cc8cde9?auto=format&fit=crop&w=900&q=80', 7, 1 FROM nhom_mon_an WHERE name='Đồ uống';
+
+INSERT INTO ban_an (id, table_number, capacity, zone, is_active) VALUES
+('41000000-0000-0000-0000-000000000001','A01',2,'Indoor',1),('41000000-0000-0000-0000-000000000002','A02',4,'Indoor',1),
+('41000000-0000-0000-0000-000000000003','A03',6,'Indoor',1),('41000000-0000-0000-0000-000000000004','P01',2,'Poolside',1),
+('41000000-0000-0000-0000-000000000005','P02',4,'Poolside',1),('41000000-0000-0000-0000-000000000006','T01',4,'Terrace',1),
+('41000000-0000-0000-0000-000000000007','T02',6,'Terrace',1),('41000000-0000-0000-0000-000000000008','VIP1',10,'Private',1);
+
+INSERT INTO dat_ban (id, nguoi_dung_id, dat_phong_id, ban_an_id, reservation_date, slot_start, slot_end, party_size, contact_name, contact_phone, status, note) VALUES
+('42000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000006','30000000-0000-0000-0000-000000000003','41000000-0000-0000-0000-000000000002',CURDATE(),'18:00','20:00',3,'Nguyễn Gia Hân','0912000001','CONFIRMED','Ghế trẻ em'),
+('42000000-0000-0000-0000-000000000002',NULL,'30000000-0000-0000-0000-000000000004','41000000-0000-0000-0000-000000000004',CURDATE(),'19:00','21:00',2,'Trần Bảo Ngọc','0935004004','SEATED','Kỷ niệm sinh nhật'),
+('42000000-0000-0000-0000-000000000003',NULL,NULL,'41000000-0000-0000-0000-000000000006',CURDATE()-INTERVAL 1 DAY,'18:30','20:30',4,'Lâm Mỹ Duyên','0905888008','COMPLETED',NULL),
+('42000000-0000-0000-0000-000000000004',NULL,NULL,'41000000-0000-0000-0000-000000000007',CURDATE()+INTERVAL 1 DAY,'19:30','21:30',5,'Đỗ Hoàng Nam','0905999009','CONFIRMED','Bàn ngoài trời'),
+('42000000-0000-0000-0000-000000000005',NULL,NULL,'41000000-0000-0000-0000-000000000001',CURDATE()-INTERVAL 1 DAY,'12:00','13:30',2,'Demo No Show','0905000010','NO_SHOW',NULL);
+
+INSERT INTO don_mon (id, order_code, order_type, dat_phong_id, ban_an_id, nguoi_dung_id, status, charge_to_room, total_amount, note, ordered_at, served_at, handled_by) VALUES
+('43000000-0000-0000-0000-000000000001','KOT-DEMO-001','DINE_IN','30000000-0000-0000-0000-000000000004','41000000-0000-0000-0000-000000000004',NULL,'PREPARING',1,645000,'Không cay',NOW()-INTERVAL 20 MINUTE,NULL,'10000000-0000-0000-0000-000000000004'),
+('43000000-0000-0000-0000-000000000002','KOT-DEMO-002','ROOM_SERVICE','30000000-0000-0000-0000-000000000003',NULL,'10000000-0000-0000-0000-000000000006','PENDING',1,270000,'Giao phòng 102',NOW()-INTERVAL 5 MINUTE,NULL,NULL),
+('43000000-0000-0000-0000-000000000003','KOT-DEMO-003','DINE_IN',NULL,'41000000-0000-0000-0000-000000000006',NULL,'SERVED',0,655000,NULL,NOW()-INTERVAL 1 DAY,NOW()-INTERVAL 1 DAY,'10000000-0000-0000-0000-000000000004');
+
+INSERT INTO chi_tiet_don_mon (don_mon_id, mon_an_id, quantity, unit_price, note) VALUES
+('43000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',1,125000,NULL),
+('43000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000002',1,385000,'Ít muối'),
+('43000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000005',1,85000,NULL),
+('43000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000003',1,185000,NULL),
+('43000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000005',1,85000,NULL),
+('43000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000002',1,385000,NULL),
+('43000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000003',1,185000,NULL),
+('43000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000005',1,85000,NULL);
+
+INSERT INTO lich_su_trang_thai_don (don_mon_id, from_status, to_status, changed_by, changed_at) VALUES
+('43000000-0000-0000-0000-000000000001',NULL,'PENDING',NULL,NOW()-INTERVAL 20 MINUTE),
+('43000000-0000-0000-0000-000000000001','PENDING','PREPARING','10000000-0000-0000-0000-000000000004',NOW()-INTERVAL 15 MINUTE),
+('43000000-0000-0000-0000-000000000002',NULL,'PENDING',NULL,NOW()-INTERVAL 5 MINUTE),
+('43000000-0000-0000-0000-000000000003','PREPARING','SERVED','10000000-0000-0000-0000-000000000004',NOW()-INTERVAL 1 DAY);
+
+INSERT INTO tour (id, code, name, description, itinerary, duration_hours, price_per_person, min_participants, meeting_point, latitude, longitude, safety_warning, insurance_info, refund_policy) VALUES
+('50000000-0000-0000-0000-000000000001','HOIAN-NIGHT','Hội An về đêm','Hành trình Hội An về đêm đưa khách khám phá vẻ đẹp chuyển mình từ chiều muộn đến khi phố cổ lên đèn. Xe đón tại sảnh resort, dừng tham quan ngắn tại Ngũ Hành Sơn trước khi tiếp tục đến trung tâm Hội An. Hướng dẫn viên giới thiệu lịch sử thương cảng, kiến trúc nhà cổ, Chùa Cầu và các hội quán tiêu biểu, đồng thời dành thời gian để khách tự do chụp ảnh, mua sắm hoặc thưởng thức đặc sản địa phương. Trải nghiệm kết thúc bằng hoạt động thả hoa đăng trên sông Hoài trong điều kiện thời tiết cho phép. Tour phù hợp cho gia đình, cặp đôi và khách quốc tế muốn tìm hiểu văn hóa miền Trung với nhịp độ thoải mái. Giá bao gồm xe đưa đón, hướng dẫn viên, vé tham quan theo lịch trình và nước uống; chi phí ăn tối, mua sắm cá nhân không nằm trong giá niêm yết.','Resort → Ngũ Hành Sơn → Phố cổ Hội An → Resort',6,890000,2,'Sảnh chính resort',15.880058,108.338047,'Mang giày thoải mái; trẻ em phải đi cùng người lớn.','Bảo hiểm du lịch nội địa tối đa 100.000.000 VNĐ/người.','Hoàn 100% trước 48 giờ; 50% trước 24 giờ.'),
+('50000000-0000-0000-0000-000000000002','BANA-DAY','Bà Nà Hills trọn ngày','Tour Bà Nà Hills trọn ngày mang đến trải nghiệm kết hợp cảnh quan núi cao, kiến trúc giải trí và hệ thống cáp treo nổi tiếng. Khách khởi hành từ resort vào buổi sáng, làm thủ tục cáp treo và tham quan Cầu Vàng trước thời điểm đông khách nhất có thể. Lịch trình tiếp tục qua vườn hoa, hầm rượu, khu làng Pháp và các điểm ngắm cảnh theo điều kiện vận hành thực tế. Bữa trưa buffet được bố trí tại nhà hàng trong khu du lịch, sau đó khách có thời gian tự do trải nghiệm trò chơi hoặc chụp ảnh. Hướng dẫn viên sẽ thông báo rõ điểm tập trung và giờ quay lại để bảo đảm đoàn khởi hành đúng kế hoạch. Giá tour bao gồm xe đưa đón, vé cáp treo, buffet trưa, hướng dẫn viên và nước uống. Một số trò chơi đặc biệt, bảo tàng sáp và chi phí cá nhân có thể không nằm trong gói.','Resort → Bà Nà Hills → Cầu Vàng → Resort',9,1650000,2,'Sảnh chính resort',15.995300,107.996200,'Chuẩn bị áo khoác nhẹ và thuốc cá nhân.','Bảo hiểm tour theo quy định của nhà tổ chức.','Không hoàn trong vòng 24 giờ trước khởi hành.'),
+('50000000-0000-0000-0000-000000000003','SONTRA','Bình minh Sơn Trà','Chuyến Bình minh Sơn Trà khởi hành sớm để khách đón những tia nắng đầu ngày trên bán đảo và quan sát thành phố từ độ cao thoáng đãng. Xe đưa đoàn từ resort đến khu vực Đỉnh Bàn Cờ hoặc điểm ngắm cảnh thay thế tùy tình hình thời tiết và quy định giao thông. Sau thời gian chụp ảnh, hướng dẫn viên dẫn đoàn tham quan chùa Linh Ứng, giới thiệu cảnh quan tự nhiên, đời sống văn hóa địa phương và những nguyên tắc bảo vệ hệ sinh thái Sơn Trà. Khách được phục vụ bữa sáng nhẹ và nước uống trước khi trở về resort. Tour có thời lượng vừa phải nhưng đi qua đường dốc và một số khu vực nhiều gió, phù hợp với khách có sức khỏe ổn định. Giá gồm xe đưa đón, hướng dẫn viên, bữa sáng nhẹ và bảo hiểm. Lịch trình có thể thay đổi để bảo đảm an toàn khi mưa lớn, sương mù hoặc có cảnh báo từ cơ quan chức năng.','Resort → Đỉnh Bàn Cờ → Chùa Linh Ứng → Resort',5,650000,2,'Sảnh chính resort',16.106000,108.277000,'Tuân thủ hướng dẫn tại khu vực có động vật hoang dã.','Bảo hiểm tai nạn du lịch cơ bản.','Hoàn 100% trước 24 giờ.');
+
+INSERT INTO lich_khoi_hanh_tour (id, tour_id, departure_date, departure_time, capacity, booked_seats, guide_id, status) VALUES
+('51000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',CURDATE()+INTERVAL 2 DAY,'15:00',18,2,'10000000-0000-0000-0000-000000000005','SCHEDULED'),
+('51000000-0000-0000-0000-000000000002','50000000-0000-0000-0000-000000000002',CURDATE()+INTERVAL 4 DAY,'07:30',24,0,'10000000-0000-0000-0000-000000000005','SCHEDULED'),
+('51000000-0000-0000-0000-000000000003','50000000-0000-0000-0000-000000000003',CURDATE()+INTERVAL 1 DAY,'04:45',12,2,'10000000-0000-0000-0000-000000000005','SCHEDULED');
+
+INSERT INTO dat_tour (id, booking_code, lich_khoi_hanh_id, nguoi_dung_id, dat_phong_id, contact_name, contact_phone, num_participants, unit_price, charge_to_room, status, qr_ticket_code) VALUES
+('52000000-0000-0000-0000-000000000001','TOUR-DEMO-001','51000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000006','30000000-0000-0000-0000-000000000003','Nguyễn Gia Hân','0912000001',2,890000,1,'CONFIRMED','QR-TOUR-DEMO-001'),
+('52000000-0000-0000-0000-000000000002','TOUR-DEMO-002','51000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000007',NULL,'David Wilson','0912000002',2,650000,0,'CONFIRMED','QR-TOUR-DEMO-002');
+
+INSERT INTO so_khach (id, folio_number, dat_phong_id, status, opened_at, closed_at) VALUES
+('60000000-0000-0000-0000-000000000001','FOLIO-DEMO-001','30000000-0000-0000-0000-000000000003','OPEN',NOW()-INTERVAL 1 DAY,NULL),
+('60000000-0000-0000-0000-000000000002','FOLIO-DEMO-002','30000000-0000-0000-0000-000000000004','OPEN',NOW()-INTERVAL 3 HOUR,NULL),
+('60000000-0000-0000-0000-000000000003','FOLIO-DEMO-003','30000000-0000-0000-0000-000000000005','CLOSED',NOW()-INTERVAL 8 DAY,NOW()-INTERVAL 5 DAY);
+
+INSERT INTO giao_dich_so_khach (id, so_khach_id, transaction_type, direction, amount, description, source_ref_type, source_ref_id, business_date, posted_by) VALUES
+('62000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','ROOM','DEBIT',1800000,'Tiền phòng đêm đầu tiên','ROOM_NIGHT','31000000-0000-0000-0000-000000000003',CURDATE()-INTERVAL 1 DAY,'10000000-0000-0000-0000-000000000003'),
+('62000000-0000-0000-0000-000000000002','60000000-0000-0000-0000-000000000001','FNB','DEBIT',270000,'Room service KOT-DEMO-002','FOOD_ORDER','43000000-0000-0000-0000-000000000002',CURDATE(),'10000000-0000-0000-0000-000000000004'),
+('62000000-0000-0000-0000-000000000003','60000000-0000-0000-0000-000000000001','TOUR','DEBIT',1780000,'Tour Hội An về đêm','TOUR_BOOKING','52000000-0000-0000-0000-000000000001',CURDATE(),'10000000-0000-0000-0000-000000000005'),
+('62000000-0000-0000-0000-000000000004','60000000-0000-0000-0000-000000000001','PAYMENT','CREDIT',1620000,'Tiền cọc booking','PAYMENT','61000000-0000-0000-0000-000000000002',CURDATE()-INTERVAL 7 DAY,NULL),
+('62000000-0000-0000-0000-000000000005','60000000-0000-0000-0000-000000000002','ROOM','DEBIT',2400000,'Tiền phòng walk-in','ROOM_NIGHT','31000000-0000-0000-0000-000000000004',CURDATE(),'10000000-0000-0000-0000-000000000003'),
+('62000000-0000-0000-0000-000000000006','60000000-0000-0000-0000-000000000002','FNB','DEBIT',645000,'Nhà hàng KOT-DEMO-001','FOOD_ORDER','43000000-0000-0000-0000-000000000001',CURDATE(),'10000000-0000-0000-0000-000000000004');
+
+INSERT INTO thanh_toan (id, payment_code, payment_scope, dat_phong_id, method, amount, status, gateway_txn_id, paid_at) VALUES
+('61000000-0000-0000-0000-000000000001','PAY-DEMO-001','DEPOSIT','30000000-0000-0000-0000-000000000002','BANK_TRANSFER',2160000,'SUCCEEDED','DEMO-BANK-001',NOW()-INTERVAL 2 DAY),
+('61000000-0000-0000-0000-000000000002','PAY-DEMO-002','DEPOSIT','30000000-0000-0000-0000-000000000003','VNPAY',1620000,'SUCCEEDED','DEMO-VNPAY-002',NOW()-INTERVAL 7 DAY),
+('61000000-0000-0000-0000-000000000003','PAY-DEMO-003','DEPOSIT','30000000-0000-0000-0000-000000000001','VNPAY',1620000,'INITIATED','DEMO-VNPAY-003',NULL);
+
+INSERT INTO ngay_lam_viec (business_date, status, rooms_available, rooms_sold, occupancy_rate, room_revenue, fnb_revenue, tour_revenue, closed_at, closed_by) VALUES
+(CURDATE()-INTERVAL 2 DAY,'CLOSED',13,8,61.54,14400000,2850000,1780000,NOW()-INTERVAL 2 DAY,'10000000-0000-0000-0000-000000000002'),
+(CURDATE()-INTERVAL 1 DAY,'CLOSED',13,7,53.85,12600000,1980000,1300000,NOW()-INTERVAL 1 DAY,'10000000-0000-0000-0000-000000000002'),
+(CURDATE(),'OPEN',13,2,15.38,0,0,0,NULL,NULL);
+
+INSERT INTO nhat_ky_thong_bao (channel, template_code, recipient, subject, payload, status, provider_id, sent_at) VALUES
+('EMAIL','BOOKING_CONFIRM','guest.david@demo.phucnguyen.vn','Xác nhận đơn BK-DEMO-002',JSON_OBJECT('bookingCode','BK-DEMO-002'),'SENT','DEMO-MAIL-001',NOW()-INTERVAL 2 DAY),
+('SMS','CHECKIN_REMINDER','0912000002',NULL,JSON_OBJECT('bookingCode','BK-DEMO-002'),'QUEUED',NULL,NULL),
+('EMAIL','PAYMENT_FAILED','minhanh@example.test','Thanh toán chưa hoàn tất',JSON_OBJECT('bookingCode','BK-DEMO-007'),'FAILED',NULL,NULL);
+
+-- =====================================================================
+-- KIỂM TRA SAU KHI KHỞI TẠO
+-- Các cột invalid_* phải bằng 0. Các SELECT này chỉ đọc dữ liệu và đồng
+-- thời giúp người chạy nhận biết script đã hoàn tất đến dòng cuối cùng.
+-- =====================================================================
+
+SELECT
+    (SELECT COUNT(*) FROM nguoi_dung) AS demo_accounts,
+    (SELECT COUNT(*) FROM hang_phong) AS room_types,
+    (SELECT COUNT(*) FROM phong) AS rooms,
+    (SELECT COUNT(*) FROM dat_phong) AS bookings,
+    (SELECT COUNT(*) FROM mon_an) AS menu_items,
+    (SELECT COUNT(*) FROM ban_an) AS restaurant_tables,
+    (SELECT COUNT(*) FROM dat_ban) AS table_reservations,
+    (SELECT COUNT(*) FROM tour) AS tours;
+
+SELECT
+    (SELECT COUNT(*) FROM dat_phong WHERE check_out_date <= check_in_date) AS invalid_booking_dates,
+    (SELECT COUNT(*) FROM dat_phong WHERE deposit_amount < 0 OR deposit_amount > estimated_total) AS invalid_deposits,
+    (SELECT COUNT(*) FROM ton_kho_phong WHERE sold < 0 OR sold > allotment) AS invalid_room_inventory,
+    (SELECT COUNT(*) FROM lich_khoi_hanh_tour WHERE booked_seats < 0 OR booked_seats > capacity) AS invalid_tour_inventory,
+    (SELECT COUNT(*) FROM dat_ban WHERE slot_end <= slot_start OR party_size <= 0) AS invalid_table_reservations;
+
+SELECT status, COUNT(*) AS total
+FROM dat_phong
+GROUP BY status
+ORDER BY status;

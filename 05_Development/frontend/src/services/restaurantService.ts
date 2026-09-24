@@ -9,6 +9,7 @@ import type {
   MonAnResponse,
   NhomMonAnResponse,
   OrderStatus,
+  PageResponse,
   TableReservationStatus,
 } from '../types';
 
@@ -41,11 +42,14 @@ export const restaurantService = {
     return request<NhomMonAnResponse[]>({ url: '/mon-an/nhom', method: 'GET' });
   },
 
-  listMenuItems(nhomMonAnId?: string) {
-    return request<MonAnResponse[]>({
+  listMenuItems(nhomMonAnId?: string, page = 0) {
+    return request<PageResponse<MonAnResponse> | MonAnResponse[]>({
       url: '/mon-an',
       method: 'GET',
-      params: nhomMonAnId ? { nhomMonAnId } : undefined,
+      params: {
+        page,
+        ...(nhomMonAnId ? { nhomMonAnId } : {}),
+      },
     });
   },
 
