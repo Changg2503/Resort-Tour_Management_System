@@ -67,7 +67,7 @@ export default function BookingModal({ isOpen, onClose, hangPhong }: BookingModa
           <div>
             <div className="mb-4">
               <h2 className="text-2xl font-bold text-gray-900">Đặt phòng {hangPhong.name}</h2>
-              <p className="text-sm text-gray-500">Vui lòng điền thông tin để giữ phòng của bạn tại Grandeur Hotel.</p>
+              <p className="text-sm text-gray-500">Vui lòng điền thông tin để giữ phòng của bạn tại Phúc Nguyên Luxury Resort.</p>
             </div>
 
             <BookingForm

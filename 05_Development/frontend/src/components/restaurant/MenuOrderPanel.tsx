@@ -96,15 +96,15 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
     setSuccess(null);
 
     if (!isAuthenticated) {
-      setError('Vui long dang nhap de dat mon.');
+      setError('Vui lòng đăng nhập để đặt món.');
       return;
     }
     if (cart.length === 0) {
-      setError('Vui long chon it nhat mot mon.');
+      setError('Vui lòng chọn ít nhất một món.');
       return;
     }
     if (mode === 'DINE_IN' && !banAnId) {
-      setError('Dine-in can co ban dang phuc vu.');
+      setError('Ăn tại bàn cần chọn bàn đang phục vụ.');
       return;
     }
 
@@ -133,7 +133,7 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
   };
 
   if (loading) {
-    return <Loading label="Dang tai menu..." />;
+    return <Loading label="Đang tải thực đơn..." />;
   }
 
   return (
@@ -147,7 +147,7 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
         {success && (
           <div className="mb-5">
             <Alert tone="success" onClose={() => setSuccess(null)}>
-              Dat mon thanh cong. Ma don {success.orderCode}, trang thai {success.status}, tong tien{' '}
+              Đặt món thành công! Mã đơn: {success.orderCode}, trạng thái: {success.status}, tổng tiền:{' '}
               {formatVnd(success.totalAmount)}.
             </Alert>
           </div>
@@ -163,7 +163,7 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
                 : 'bg-white text-ink-600 ring-1 ring-cream-200 hover:text-gold-700'
             }`}
           >
-            Tat ca
+            Tất cả
           </button>
           {categories.map((category) => (
             <button
@@ -183,7 +183,7 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
 
         {items.length === 0 ? (
           <div className="mt-6">
-            <EmptyState title="Chua co mon kha dung" description="Vui long chon nhom mon khac hoac thu lai sau." />
+            <EmptyState title="Chưa có món khả dụng" description="Vui lòng chọn nhóm món khác hoặc thử lại sau." />
           </div>
         ) : (
           <div className="mt-6 grid gap-5 md:grid-cols-2">
@@ -208,7 +208,7 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
                   <div className="mt-auto flex items-center justify-between gap-3">
                     <p className="text-xl font-black text-gold-700">{formatVnd(item.price)}</p>
                     <Button size="sm" onClick={() => addToCart(item)}>
-                      Them mon
+                      Thêm món
                     </Button>
                   </div>
                 </div>
@@ -222,16 +222,16 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-gold-700">
-              {mode === 'ROOM_SERVICE' ? 'Room Service' : 'Dine-in'}
+              {mode === 'ROOM_SERVICE' ? 'Dịch vụ phòng' : 'Ăn tại bàn'}
             </p>
-            <h3 className="text-xl font-black">Gio mon</h3>
+            <h3 className="text-xl font-black">Giỏ món</h3>
           </div>
-          <span className="rounded-full bg-navy-900 px-3 py-1 text-xs font-bold text-gold-400">{cart.length} mon</span>
+          <span className="rounded-full bg-navy-900 px-3 py-1 text-xs font-bold text-gold-400">{cart.length} món</span>
         </div>
 
         <div className="mt-5 space-y-4">
           {cart.length === 0 ? (
-            <p className="rounded-xl bg-cream-100 p-4 text-sm text-ink-500">Chon mon tu menu de bat dau.</p>
+            <p className="rounded-xl bg-cream-100 p-4 text-sm text-ink-500">Chọn món từ thực đơn để bắt đầu.</p>
           ) : (
             cart.map((row) => (
               <div key={row.item.id} className="rounded-xl border border-cream-300 p-3">
@@ -240,8 +240,8 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
                     <p className="font-bold">{row.item.name}</p>
                     <p className="text-xs text-ink-500">{formatVnd(row.item.price)}</p>
                   </div>
-                  <button type="button" className="text-xs font-bold text-red-600" onClick={() => updateQuantity(row.item.id, 0)}>
-                    Xoa
+                  <button type="button" className="text-xs font-bold text-red-600 cursor-pointer" onClick={() => updateQuantity(row.item.id, 0)}>
+                    Xóa
                   </button>
                 </div>
                 <div className="mt-3 flex items-center gap-2">
@@ -255,7 +255,7 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
                 </div>
                 <Input
                   className="mt-3"
-                  placeholder="Ghi chu mon: di ung, it cay..."
+                  placeholder="Ghi chú món: dị ứng, ít cay..."
                   value={row.note}
                   onChange={(event) => updateItemNote(row.item.id, event.target.value)}
                 />
@@ -267,16 +267,16 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
         <div className="mt-5 space-y-4 border-t border-cream-300 pt-5">
           <p className="rounded-xl bg-cream-100 p-3 text-sm font-semibold text-ink-600">
             {mode === 'ROOM_SERVICE'
-              ? 'He thong se tu dung booking dang CHECKED_IN cua tai khoan hien tai.'
-              : `Tao don tai ban ${tableLabel ?? banAnId ?? ''}. Ban phai dang SEATED.`}
+              ? 'Hệ thống sẽ tự động liên kết với booking đang lưu trú (CHECKED_IN) của tài khoản hiện tại.'
+              : `Tạo đơn tại bàn ${tableLabel ?? banAnId ?? ''}. Bàn phải đang trong trạng thái phục vụ.`}
           </p>
-          <Textarea label="Ghi chu don" value={note} onChange={(event) => setNote(event.target.value)} />
+          <Textarea label="Ghi chú đơn hàng" value={note} onChange={(event) => setNote(event.target.value)} />
           <div className="flex items-center justify-between text-sm">
-            <span className="font-bold text-ink-600">Tong tien</span>
+            <span className="font-bold text-ink-600">Tổng tiền</span>
             <span className="text-xl font-black text-gold-700">{formatVnd(total)}</span>
           </div>
           <Button className="w-full" loading={submitting} disabled={cart.length === 0} onClick={submitOrder}>
-            Dat mon
+            Đặt món
           </Button>
         </div>
       </aside>

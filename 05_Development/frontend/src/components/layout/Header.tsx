@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, Phone, Search, X, Globe } from 'lucide-react';
 import UserDropdownMenu from './UserDropdownMenu';
-import Logo from './Logo';
+import WeatherWidget from './WeatherWidget';
 import { useAuth } from '../../context/useAuth';
 import { classNames } from '../../lib/format';
 import PATH from '../../configs/path';
 import { HOTLINE } from '@/constants/system.constant';
+import Logo from './Logo';
 
 const NAV_LEFT = [
   { to: PATH.ROOMS, label: 'Phòng & Villa' },
@@ -20,11 +21,6 @@ const NAV_RIGHT = [
 ];
 const NAV_ALL = [...NAV_LEFT, ...NAV_RIGHT];
 
-/**
- * Header kiểu Vinpearl: trong suốt nằm đè lên hero ở trang chủ,
- * chuyển nền trắng khi cuộn / ở các trang khác. Logo ở giữa, menu chia 2 bên,
- * nút "Đặt ngay" màu cam bên phải, hàng tiện ích nhỏ (hotline, đăng nhập, ngôn ngữ) phía trên.
- */
 export default function Header() {
   const { isAuthenticated, isStaff, logout } = useAuth();
   const navigate = useNavigate();
@@ -63,41 +59,50 @@ export default function Header() {
   return (
     <header
       className={classNames(
-        'fixed inset-x-0 top-0 z-40 transition-all duration-300',
+        'fixed inset-x-0 top-0 z-40 transition-all duration-300 max-h-30 ',
         transparent
-          ? 'bg-gradient-to-b from-black/55 to-transparent'
+          ? 'bg-linear-to-b from-black/55 to-transparent'
           : 'bg-white shadow-[0_1px_0_rgba(0,0,0,0.06),0_6px_20px_-12px_rgba(21,27,64,0.25)]'
       )}
     >
       {/* Hàng tiện ích */}
-      <div className="hidden lg:block">
+      <div className="hidden lg:block mt-1 ">
         <div
           className={classNames(
-            'container-page flex h-9 items-center justify-end gap-5 text-[13px]',
+            'container-page flex h-9 items-center justify-between text-[13px]',
             transparent ? 'text-white/90' : 'text-ink-600'
           )}
         >
-          <a href={`tel:${HOTLINE.replace(/\s/g, '')}`} className="inline-flex items-center gap-1.5 hover:text-gold-500">
-            <Phone size={14} /> Hotline: {HOTLINE}
-          </a>
-          <span className="h-3 w-px bg-current opacity-30" />
-          <Link to={PATH.ROOMS} className="inline-flex items-center gap-1.5 hover:text-gold-500" aria-label="Tìm kiếm">
-            <Search size={14} /> Tìm kiếm
-          </Link>
-          <span className="h-3 w-px bg-current opacity-30" />
-          {isAuthenticated ? (
-            <UserDropdownMenu />
-          ) : (
+          {/* Cụm trái: Widget thời tiết Đà Nẵng */}
+          <WeatherWidget transparent={transparent} />
+
+          {/* Cụm phải: Hotline + Tìm kiếm + Ngôn ngữ + Tài khoản */}
+          <div className="flex items-center gap-5">
+            <a href={`tel:${HOTLINE.replace(/\s/g, '')}`} className="inline-flex items-center gap-1.5 hover:text-gold-500">
+              <Phone size={14} /> Hotline: {HOTLINE}
+            </a>
+
+            <span className="h-3 w-px bg-current opacity-30" />
+            <Link to={PATH.ROOMS} className="inline-flex items-center gap-1.5 hover:text-gold-500" aria-label="Tìm kiếm">
+              <Search size={14} /> Tìm kiếm
+            </Link>
+            <span className="h-3 w-px bg-current opacity-30" />
+
             <span className="inline-flex items-center gap-1.5">
-              <Link to={PATH.LOGIN} className="hover:text-gold-500">Đăng nhập</Link>
-              <span className="opacity-50">/</span>
-              <Link to={PATH.REGISTER} className="hover:text-gold-500">Đăng ký</Link>
+              <Globe size={14} /> VIE
             </span>
-          )}
-          <span className="h-3 w-px bg-current opacity-30" />
-          <span className="inline-flex items-center gap-1.5">
-            <Globe size={14} /> VIE
-          </span>
+
+            <span className="h-3 w-px bg-current opacity-30" />
+            {isAuthenticated ? (
+              <UserDropdownMenu transparent={transparent} />
+            ) : (
+              <span className="inline-flex items-center gap-1.5">
+                <Link to={PATH.LOGIN} className="hover:text-gold-500">Đăng nhập</Link>
+                <span className="opacity-50">/</span>
+                <Link to={PATH.REGISTER} className="hover:text-gold-500">Đăng ký</Link>
+              </span>
+            )}
+          </div>
         </div>
       </div>
 

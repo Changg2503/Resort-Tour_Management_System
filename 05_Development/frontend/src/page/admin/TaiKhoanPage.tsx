@@ -9,12 +9,6 @@ import { getErrorMessage, getFieldErrors } from '../../services/http';
 import { formatDateTime } from '../../lib/format';
 import type { NguoiDungResponse } from '../../types';
 
-/**
- * Backend hiện chỉ có 2 endpoint cho người dùng:
- *   GET  /api/user/user/{id}
- *   POST /api/user/update   (tìm theo email, luôn mã hoá lại mật khẩu)
- * Chưa có API liệt kê người dùng nên trang này là màn hình tra cứu theo ID.
- */
 export default function TaiKhoanPage() {
 
   const [userId, setUserId] = useState('');
@@ -142,17 +136,28 @@ export default function TaiKhoanPage() {
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-ink-400">Vai trò</dt>
                 <dd className="flex flex-wrap justify-end gap-1.5">
-                  {user.roles.map((r) => (
-                    <Badge key={r} tone="gold">
-                      {r}
-                    </Badge>
-                  ))}
+                  {user.roles.map((r) => {
+                    const roleMap: Record<string, string> = {
+                      ADMIN: 'Quản trị viên',
+                      RECEPTIONIST: 'Lễ tân',
+                      KITCHEN: 'Bếp & Nhà hàng',
+                      GUIDE: 'Hướng dẫn viên',
+                      CUSTOMER: 'Khách hàng',
+                    };
+                    return (
+                      <Badge key={r} tone="gold">
+                        {roleMap[r] ?? r}
+                      </Badge>
+                    );
+                  })}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-ink-400">Trạng thái</dt>
                 <dd>
-                  <Badge tone={user.status === 'ACTIVE' ? 'green' : 'amber'}>{user.status}</Badge>
+                  <Badge tone={user.status === 'ACTIVE' ? 'green' : 'amber'}>
+                    {user.status === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm khóa'}
+                  </Badge>
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
