@@ -2,14 +2,14 @@
 
 ## Dự án: PhucNguyen Resort & Tour Hub (SWP391-HOS-02)
 
-| Thuộc tính                     | Chi tiết                                                                                                              |
-| :------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
-| **Hệ thống**             | PhucNguyen Resort & Tour Hub Enterprise Information System                                                             |
-| **Mã môn / Dự án**     | SWP391-HOS-02 / ISP392                                                                                                 |
-| **Tài liệu nguồn**      | `Requirements_Traceability_Matrix.md`, `Business_Rules.md`, `UseCase_Specifications.md`, `Context_Analysis.md` |
-| **Vai trò thiết kế**    | Senior Solution Architect & Senior Business Analyst                                                                    |
-| **Tiêu chuẩn áp dụng** | UML 2.5.1, BPMN 2.0, AHLEI Guest Cycle, NĐ 356/2025/NĐ-CP, Luật Cư trú 2020, Chuẩn tài chính khách sạn USALI         |
-| **Trạng thái**           | Production Ready / Approved for Development & QA Execution                                                             |
+| Thuộc tính             | Chi tiết                                                                                                       |
+| :--------------------- | :------------------------------------------------------------------------------------------------------------- |
+| **Hệ thống**           | PhucNguyen Resort & Tour Hub Enterprise Information System                                                     |
+| **Mã môn / Dự án**     | SWP391-HOS-02 / ISP392                                                                                         |
+| **Tài liệu nguồn**     | `Requirements_Traceability_Matrix.md`, `Business_Rules.md`, `UseCase_Specifications.md`, `Context_Analysis.md` |
+| **Vai trò thiết kế**   | Senior Solution Architect & Senior Business Analyst                                                            |
+| **Tiêu chuẩn áp dụng** | UML 2.5.1, BPMN 2.0, AHLEI Guest Cycle, NĐ 356/2025/NĐ-CP, Luật Cư trú 2020, Chuẩn tài chính khách sạn USALI   |
+| **Trạng thái**         | Production Ready / Approved for Development & QA Execution                                                     |
 
 ---
 
@@ -41,11 +41,9 @@ graph LR
 
 ## 2. CHI TIẾT 6 MAIN BUSINESS FLOWS
 
----
-
 ### 🌊 FLOW 1 (BF-01): GUEST ONBOARDING, ROOM SEARCH & GUARANTEED RESERVATION FLOW
 
-*(Luồng Khách Đăng ký, Duyệt Phòng Trống & Đặt Phòng Có Đặt Cọc Bảo Đảm)*
+_(Luồng Khách Đăng ký, Duyệt Phòng Trống & Đặt Phòng Có Đặt Cọc Bảo Đảm)_
 
 #### 1. Mục tiêu nghiệp vụ (Business Objective)
 
@@ -88,7 +86,7 @@ Cho phép khách hàng vãng lai tiếp cận hệ thống, tìm kiếm phòng n
 
 ### 🌊 FLOW 2 (BF-02): GUEST ARRIVAL, RECEPTION CHECK-IN & STATUTORY STAY DECLARATION FLOW
 
-*(Luồng Đón Tiếp Tại Quầy Lễ Tân, Check-In, Kích Hoạt Folio & Khai Báo Tạm Trú Pháp Định)*
+_(Luồng Đón Tiếp Tại Quầy Lễ Tân, Check-In, Kích Hoạt Folio & Khai Báo Tạm Trú Pháp Định)_
 
 #### 1. Mục tiêu nghiệp vụ (Business Objective)
 
@@ -134,7 +132,7 @@ Quản lý chu trình khách đặt chân đến resort: đối soát booking, k
 
 ### 🌊 FLOW 3 (BF-03): IN-STAY POINT OF SALE, ROOM SERVICE & ATOMIC FOLIO CHARGING FLOW
 
-*(Luồng Sử Dụng Dịch Vụ Ẩm Thực Tại Chỗ, Room Service KOT & Tích Hợp Ghi Nợ Phòng)*
+_(Luồng Sử Dụng Dịch Vụ Ẩm Thực Tại Chỗ, Room Service KOT & Tích Hợp Ghi Nợ Phòng)_
 
 #### 1. Mục tiêu nghiệp vụ (Business Objective)
 
@@ -179,7 +177,7 @@ Cung cấp dịch vụ ẩm thực nhà hàng và Room Service cao cấp cho kh�
 
 ### 🌊 FLOW 4 (BF-04): TOUR DISCOVERY, GROUP BOOKING, MANIFEST DISPATCH & POST-TRIP REVIEW FLOW
 
-*(Luồng Khám Phá Tour Du Lịch, Đặt Tour Đoàn, Điều Phối Danh Sách Manifest & Đánh Giá Chất Lượng)*
+_(Luồng Khám Phá Tour Du Lịch, Đặt Tour Đoàn, Điều Phối Danh Sách Manifest & Đánh Giá Chất Lượng)_
 
 #### 1. Mục tiêu nghiệp vụ (Business Objective)
 
@@ -223,7 +221,7 @@ Mở rộng doanh thu ngoài buồng phòng thông qua hệ thống Tour lữ h�
 
 ### 🌊 FLOW 5 (BF-05): GUEST DEPARTURE, MASTER FOLIO SETTLEMENT & FISCAL INVOICING FLOW
 
-*(Luồng Quyết Toán Master Folio, Trả Phòng Check-Out, Xuất Hóa Đơn Thuế Điện Tử & Xử Lý Quyền Xóa Dữ Liệu NĐ 356)*
+_(Luồng Quyết Toán Master Folio, Trả Phòng Check-Out, Xuất Hóa Đơn Thuế Điện Tử & Xử Lý Quyền Xóa Dữ Liệu NĐ 356)_
 
 #### 1. Mục tiêu nghiệp vụ (Business Objective)
 
@@ -270,7 +268,7 @@ Hoàn tất toàn bộ nghĩa vụ tài chính của khách lưu trú tại th�
 
 ### 🌊 FLOW 6 (BF-06): NIGHT AUDIT, STATUTORY REPORTING & USALI MANAGEMENT ANALYTICS FLOW
 
-*(Luồng Khóa Sổ Đêm Night Audit, Đối Soát Giao Dịch, Khai Báo Tạm Trú Pháp Định & Báo Cáo Doanh Thu Chuẩn USALI)*
+_(Luồng Khóa Sổ Đêm Night Audit, Đối Soát Giao Dịch, Khai Báo Tạm Trú Pháp Định & Báo Cáo Doanh Thu Chuẩn USALI)_
 
 #### 1. Mục tiêu nghiệp vụ (Business Objective)
 
@@ -315,32 +313,32 @@ Thực hiện quy trình đóng sổ định kỳ cuối ngày (End-of-Day / Nig
 
 Bảng đối chiếu chứng minh **100% Use Cases và Business Rules** trong RTM đã được bao phủ chặt chẽ trong 6 Main Flows:
 
-| Use Case ID    | Tên Use Case                       |     Phân bổ Main Flow     | Vai trò trong Luồng                | Business Rules chi phối chính                                           |
-| :------------- | :---------------------------------- | :-------------------------: | :----------------------------------- | :------------------------------------------------------------------------ |
-| **UC01** | Đăng ký & Đăng nhập bảo mật |      **Flow 1**      | Identity Onboarding                  | BR-BIZ-01, BR-BIZ-02, BR-BIZ-03, BR-BIZ-04, BR-LEGAL-07, BR-TECH-01       |
-| **UC02** | Quản lý Hồ sơ & Upload ID         |  **Flow 1, Flow 2**  | PII & Consent Processing             | BR-LEGAL-01, BR-LEGAL-02, BR-LEGAL-05, BR-LEGAL-06, BR-TECH-07            |
-| **UC03** | Phân quyền Quản trị Staff       |   _Cross-cutting (1-6)_   | RBAC Enforcement                     | BR-BIZ-05, BR-BIZ-06, BR-LEGAL-05, BR-LEGAL-06                            |
-| **UC04** | Quản lý Dữ liệu Master Data       | _Cross-cutting (1, 3, 4)_ | Cấu hình giá, phòng, tour        | BR-BIZ-07, BR-BIZ-08, BR-BIZ-09, BR-LEGAL-16                              |
-| **UC05** | Right to Deletion NĐ 356           |      **Flow 5**      | Quyền riêng tư sau Checkout       | BR-LEGAL-03, BR-LEGAL-04, BR-LEGAL-05, BR-LEGAL-08, BR-BIZ-10             |
-| **UC06** | Tìm kiếm Phòng Trống            |      **Flow 1**      | Inventory Discovery                  | BR-BIZ-11, BR-BIZ-21, BR-TECH-01                                          |
-| **UC07** | Đặt Phòng & Thanh Toán Cọc     |      **Flow 1**      | **Core Flow 1 Engine**         | BR-BIZ-12, BR-BIZ-13, BR-BIZ-14, BR-BIZ-15, BR-BIZ-16, BR-TECH-02, 03, 05 |
-| **UC08** | Dashboard Đến/Đi Hàng Ngày     |      **Flow 2**      | Arrival Dispatching                  | BR-LEGAL-06, BR-LEGAL-07                                                  |
-| **UC09** | Check-In & Check-Out                |  **Flow 2, Flow 5**  | **Core Lifecycle Engine**      | BR-LEGAL-11, 12, 13, 14, 15, BR-BIZ-17, 18, 19, 22                        |
-| **UC10** | Trạng thái Phòng Vật Lý        |  **Flow 2, Flow 5**  | Housekeeping Coordination            | BR-BIZ-18, BR-BIZ-20, BR-BIZ-21                                           |
-| **UC11** | Đặt Món Ăn Room Service         |      **Flow 3**      | In-house Ordering                    | BR-BIZ-23, BR-BIZ-24, BR-BIZ-28, BR-BIZ-30                                |
-| **UC12** | Đặt Bàn Nhà Hàng               |      **Flow 3**      | Restaurant Reservation               | BR-BIZ-26, BR-DATA-05                                                     |
-| **UC13** | Quản lý KOT (Bếp/Bar)            |      **Flow 3**      | Kitchen Execution                    | BR-BIZ-25, BR-BIZ-28, BR-BIZ-29, BR-TECH-04                               |
-| **UC14** | Charge to Room Folio                |      **Flow 3**      | **Core Flow 3 Engine**         | BR-BIZ-23, BR-BIZ-27, BR-DATA-02, BR-DATA-06                              |
-| **UC15** | Duyệt Tour & Thời Tiết/Bản Đồ |      **Flow 4**      | Tour Catalog Discovery               | BR-LEGAL-16, BR-LEGAL-17, BR-TECH-05, BR-TECH-06                          |
-| **UC16** | Đặt Tour Du Lịch                 |      **Flow 4**      | **Core Flow 4 Engine**         | BR-LEGAL-16, 17, 18, 19, BR-BIZ-31, 32, 33, BR-TECH-02                    |
-| **UC17** | Manifest Danh Sách Tour            |      **Flow 4**      | HDV Dispatching                      | BR-BIZ-34, BR-LEGAL-06, BR-LEGAL-18                                       |
-| **UC18** | Gửi Đánh Giá 5 Sao              |      **Flow 4**      | Verified Feedback                    | BR-BIZ-35, BR-BIZ-36, BR-BIZ-37, BR-BIZ-38                                |
-| **UC19** | Kiểm Duyệt Đánh Giá            |      **Flow 4**      | Quality Moderation                   | BR-BIZ-37, BR-LEGAL-07                                                    |
-| **UC20** | Tạo Hóa Đơn Tổng Hợp (Folio)  |      **Flow 5**      | **Core Flow 5 Billing Engine** | BR-BIZ-19, BR-BIZ-39, BR-BIZ-40, BR-BIZ-41, BR-DATA-06                    |
-| **UC21** | Xử Lý Thanh Toán Hóa Đơn      |      **Flow 5**      | Payment & Settlement                 | BR-BIZ-42, BR-BIZ-43, BR-DATA-02, BR-DATA-03, BR-TECH-02                  |
-| **UC22** | Dashboard Tỷ Lệ Lấp Đầy        |      **Flow 6**      | **Core Flow 6 Analytics**      | BR-BIZ-45, BR-BIZ-46                                                      |
-| **UC23** | Báo Cáo Doanh Thu USALI & Audit     |      **Flow 6**      | **Core Flow 6 Night Audit**    | BR-BIZ-44, BR-BIZ-46, BR-BIZ-47, BR-BIZ-48                                |
-| **UC24** | Xuất Báo Cáo Thuế & Tạm Trú   |  **Flow 2, Flow 6**  | Legal & Tax Output                   | BR-LEGAL-12, BR-BIZ-47, BR-BIZ-48                                         |
+| Use Case ID | Tên Use Case                    |     Phân bổ Main Flow     | Vai trò trong Luồng            | Business Rules chi phối chính                                             |
+| :---------- | :------------------------------ | :-----------------------: | :----------------------------- | :------------------------------------------------------------------------ |
+| **UC01**    | Đăng ký & Đăng nhập bảo mật     |        **Flow 1**         | Identity Onboarding            | BR-BIZ-01, BR-BIZ-02, BR-BIZ-03, BR-BIZ-04, BR-LEGAL-07, BR-TECH-01       |
+| **UC02**    | Quản lý Hồ sơ & Upload ID       |    **Flow 1, Flow 2**     | PII & Consent Processing       | BR-LEGAL-01, BR-LEGAL-02, BR-LEGAL-05, BR-LEGAL-06, BR-TECH-07            |
+| **UC03**    | Phân quyền Quản trị Staff       |   _Cross-cutting (1-6)_   | RBAC Enforcement               | BR-BIZ-05, BR-BIZ-06, BR-LEGAL-05, BR-LEGAL-06                            |
+| **UC04**    | Quản lý Dữ liệu Master Data     | _Cross-cutting (1, 3, 4)_ | Cấu hình giá, phòng, tour      | BR-BIZ-07, BR-BIZ-08, BR-BIZ-09, BR-LEGAL-16                              |
+| **UC05**    | Right to Deletion NĐ 356        |        **Flow 5**         | Quyền riêng tư sau Checkout    | BR-LEGAL-03, BR-LEGAL-04, BR-LEGAL-05, BR-LEGAL-08, BR-BIZ-10             |
+| **UC06**    | Tìm kiếm Phòng Trống            |        **Flow 1**         | Inventory Discovery            | BR-BIZ-11, BR-BIZ-21, BR-TECH-01                                          |
+| **UC07**    | Đặt Phòng & Thanh Toán Cọc      |        **Flow 1**         | **Core Flow 1 Engine**         | BR-BIZ-12, BR-BIZ-13, BR-BIZ-14, BR-BIZ-15, BR-BIZ-16, BR-TECH-02, 03, 05 |
+| **UC08**    | Dashboard Đến/Đi Hàng Ngày      |        **Flow 2**         | Arrival Dispatching            | BR-LEGAL-06, BR-LEGAL-07                                                  |
+| **UC09**    | Check-In & Check-Out            |    **Flow 2, Flow 5**     | **Core Lifecycle Engine**      | BR-LEGAL-11, 12, 13, 14, 15, BR-BIZ-17, 18, 19, 22                        |
+| **UC10**    | Trạng thái Phòng Vật Lý         |    **Flow 2, Flow 5**     | Housekeeping Coordination      | BR-BIZ-18, BR-BIZ-20, BR-BIZ-21                                           |
+| **UC11**    | Đặt Món Ăn Room Service         |        **Flow 3**         | In-house Ordering              | BR-BIZ-23, BR-BIZ-24, BR-BIZ-28, BR-BIZ-30                                |
+| **UC12**    | Đặt Bàn Nhà Hàng                |        **Flow 3**         | Restaurant Reservation         | BR-BIZ-26, BR-DATA-05                                                     |
+| **UC13**    | Quản lý KOT (Bếp/Bar)           |        **Flow 3**         | Kitchen Execution              | BR-BIZ-25, BR-BIZ-28, BR-BIZ-29, BR-TECH-04                               |
+| **UC14**    | Charge to Room Folio            |        **Flow 3**         | **Core Flow 3 Engine**         | BR-BIZ-23, BR-BIZ-27, BR-DATA-02, BR-DATA-06                              |
+| **UC15**    | Duyệt Tour & Thời Tiết/Bản Đồ   |        **Flow 4**         | Tour Catalog Discovery         | BR-LEGAL-16, BR-LEGAL-17, BR-TECH-05, BR-TECH-06                          |
+| **UC16**    | Đặt Tour Du Lịch                |        **Flow 4**         | **Core Flow 4 Engine**         | BR-LEGAL-16, 17, 18, 19, BR-BIZ-31, 32, 33, BR-TECH-02                    |
+| **UC17**    | Manifest Danh Sách Tour         |        **Flow 4**         | HDV Dispatching                | BR-BIZ-34, BR-LEGAL-06, BR-LEGAL-18                                       |
+| **UC18**    | Gửi Đánh Giá 5 Sao              |        **Flow 4**         | Verified Feedback              | BR-BIZ-35, BR-BIZ-36, BR-BIZ-37, BR-BIZ-38                                |
+| **UC19**    | Kiểm Duyệt Đánh Giá             |        **Flow 4**         | Quality Moderation             | BR-BIZ-37, BR-LEGAL-07                                                    |
+| **UC20**    | Tạo Hóa Đơn Tổng Hợp (Folio)    |        **Flow 5**         | **Core Flow 5 Billing Engine** | BR-BIZ-19, BR-BIZ-39, BR-BIZ-40, BR-BIZ-41, BR-DATA-06                    |
+| **UC21**    | Xử Lý Thanh Toán Hóa Đơn        |        **Flow 5**         | Payment & Settlement           | BR-BIZ-42, BR-BIZ-43, BR-DATA-02, BR-DATA-03, BR-TECH-02                  |
+| **UC22**    | Dashboard Tỷ Lệ Lấp Đầy         |        **Flow 6**         | **Core Flow 6 Analytics**      | BR-BIZ-45, BR-BIZ-46                                                      |
+| **UC23**    | Báo Cáo Doanh Thu USALI & Audit |        **Flow 6**         | **Core Flow 6 Night Audit**    | BR-BIZ-44, BR-BIZ-46, BR-BIZ-47, BR-BIZ-48                                |
+| **UC24**    | Xuất Báo Cáo Thuế & Tạm Trú     |    **Flow 2, Flow 6**     | Legal & Tax Output             | BR-LEGAL-12, BR-BIZ-47, BR-BIZ-48                                         |
 
 ---
 
@@ -349,15 +347,15 @@ Bảng đối chiếu chứng minh **100% Use Cases và Business Rules** trong R
 ### 4.1 Điểm giao thoa (Inter-Flow Gatekeepers)
 
 1. **Gate 1 (Flow 1 $\to$ Flow 2): Trạng thái Booking `CONFIRMED` & Ghi nhận tiền cọc**
-   - *Ràng buộc:* Lễ tân chỉ được làm thủ tục Check-in khi booking đã được xác nhận tiền cọc 50% (`BR-BIZ-13`). Không cho phép Check-in "khống" booking ở trạng thái `PENDING_PAYMENT`.
+   - _Ràng buộc:_ Lễ tân chỉ được làm thủ tục Check-in khi booking đã được xác nhận tiền cọc 50% (`BR-BIZ-13`). Không cho phép Check-in "khống" booking ở trạng thái `PENDING_PAYMENT`.
 2. **Gate 2 (Flow 2 $\to$ Flow 3 & Flow 4): Kích hoạt Master Folio & Trạng thái phòng `OCCUPIED`**
-   - *Ràng buộc:* Dịch vụ Room Service và POS chỉ cho phép chọn phương thức "Charge to Room" nếu phòng đó có trạng thái `CHECKED_IN` / `OCCUPIED` và tổng dư nợ hiện tại chưa chạm trần hạn mức 5,000,000 VNĐ (`BR-BIZ-27`).
+   - _Ràng buộc:_ Dịch vụ Room Service và POS chỉ cho phép chọn phương thức "Charge to Room" nếu phòng đó có trạng thái `CHECKED_IN` / `OCCUPIED` và tổng dư nợ hiện tại chưa chạm trần hạn mức 5,000,000 VNĐ (`BR-BIZ-27`).
 3. **Gate 3 (Flow 3 & Flow 4 $\to$ Flow 5): Toàn vẹn giao dịch nợ (Debit Entry)**
-   - *Ràng buộc:* Mọi khoản phát sinh từ nhà hàng (KOT) và tour du lịch (nếu nợ phòng) phải có UUID liên kết chặt chẽ vào Master Folio của phòng trước khi khách tiến hành thanh toán trả phòng.
+   - _Ràng buộc:_ Mọi khoản phát sinh từ nhà hàng (KOT) và tour du lịch (nếu nợ phòng) phải có UUID liên kết chặt chẽ vào Master Folio của phòng trước khi khách tiến hành thanh toán trả phòng.
 4. **Gate 4 (Flow 5 $\to$ Exit): Folio Zero-Balance Enforcement**
-   - *Ràng buộc:* Tuyệt đối không hoàn tất Check-Out nếu số dư Folio khác 0.00 VNĐ (`BR-BIZ-19`). Phòng không thể chuyển sang `DIRTY` / `AVAILABLE` nếu khách chưa thanh toán đủ hoặc chưa được lễ tân xác nhận hoàn tiền cọc thừa.
+   - _Ràng buộc:_ Tuyệt đối không hoàn tất Check-Out nếu số dư Folio khác 0.00 VNĐ (`BR-BIZ-19`). Phòng không thể chuyển sang `DIRTY` / `AVAILABLE` nếu khách chưa thanh toán đủ hoặc chưa được lễ tân xác nhận hoàn tiền cọc thừa.
 5. **Gate 5 (Flow 5 $\to$ Flow 6): Day Closing Lock & Night Audit Reconciliation**
-   - *Ràng buộc:* Đóng sổ ngày kinh doanh (Business Date Roll) vào 23:59 (`BR-BIZ-47`, `BR-BIZ-48`). Đóng băng toàn bộ giao dịch ngày cũ trước khi phân bổ doanh thu chuẩn USALI và xuất báo cáo lưu trú pháp định.
+   - _Ràng buộc:_ Đóng sổ ngày kinh doanh (Business Date Roll) vào 23:59 (`BR-BIZ-47`, `BR-BIZ-48`). Đóng băng toàn bộ giao dịch ngày cũ trước khi phân bổ doanh thu chuẩn USALI và xuất báo cáo lưu trú pháp định.
 
 ### 4.2 Chiến lược xử lý đồng thời & Toàn vẹn dữ liệu (Concurrency & Data Integrity)
 

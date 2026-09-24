@@ -2,16 +2,17 @@ import { Link } from 'react-router-dom';
 import { ShieldCheck, Award, Sparkles, Building2, Utensils, Compass, Waves, CheckCircle2, ArrowRight, HeartHandshake, Lock, Star } from 'lucide-react';
 import Button from '../components/ui/Button';
 import PATH from '../configs/path';
+import { RESORT_NAME } from '@/constants/system.constant';
 
 export default function AboutMe() {
   return (
     <div className="min-h-screen bg-cream-50 text-navy-900 font-sans selection:bg-gold-500 selection:text-navy-900">
       {/* 1. Hero Section */}
-      <section className="relative overflow-hidden pt-16 pb-20 md:pt-24 md:pb-28 bg-gradient-to-b from-cream-100 via-cream-50 to-cream-50 border-b border-cream-200">
+      <section className="relative overflow-hidden pt-16 pb-20 md:pt-24 md:pb-28 bg-linear-to-b from-cream-100 via-cream-50 to-cream-50 border-b border-cream-200">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--tw-gradient-stops))] from-gold-500/10 via-transparent to-transparent pointer-events-none" />
         <div className="container-page relative z-10 text-center max-w-4xl mx-auto">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gold-100 border border-gold-300 text-gold-800 text-xs font-bold uppercase tracking-widest mb-6 shadow-xs">
-            <Sparkles size={14} className="text-gold-600" /> Chào mừng tới Grandeur Luxury Resort
+            <Sparkles size={14} className="text-gold-600" /> Chào mừng tới {RESORT_NAME}
           </div>
 
           <h1 className="text-4xl sm:text-6xl font-black text-navy-900 tracking-tight leading-tight">
@@ -22,7 +23,7 @@ export default function AboutMe() {
           </h1>
 
           <p className="mt-6 text-base sm:text-lg text-ink-600 max-w-2xl mx-auto leading-relaxed">
-            Grandeur Hotel & Resort tự hào là thương hiệu khách sạn nghỉ dưỡng 5 sao hàng đầu, nơi hòa quyện hoàn hảo giữa kiến trúc đương đại tinh tế, ẩm thực thượng hạng và hạ tầng công nghệ bảo vệ tuyệt đối dữ liệu cá nhân du khách.
+            {RESORT_NAME} tự hào là thương hiệu khách sạn nghỉ dưỡng 5 sao hàng đầu, nơi hòa quyện hoàn hảo giữa kiến trúc đương đại tinh tế, ẩm thực thượng hạng và hạ tầng công nghệ bảo vệ tuyệt đối dữ liệu cá nhân du khách.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
@@ -71,7 +72,7 @@ export default function AboutMe() {
               Kiến trúc tuyệt tác hòa quyện cùng sự an tâm trọn vẹn
             </h2>
             <p className="text-ink-600 leading-relaxed text-base">
-              Tọa lạc tại vị trí độc tôn ven đại dương, Grandeur Hotel được xây dựng với tầm nhìn trở thành biểu tượng nghỉ dưỡng hàng đầu. Mỗi phòng nghỉ và biệt thự đều mang dấu ấn thiết kế riêng biệt, tràn ngập ánh sáng tự nhiên và mở ra tầm nhìn hướng biển tuyệt đẹp.
+              Tọa lạc tại vị trí độc tôn ven đại dương, Phúc Nguyên Luxury Resort được xây dựng với tầm nhìn trở thành biểu tượng nghỉ dưỡng hàng đầu. Mỗi phòng nghỉ và biệt thự đều mang dấu ấn thiết kế riêng biệt, tràn ngập ánh sáng tự nhiên và mở ra tầm nhìn hướng biển tuyệt đẹp.
             </p>
             <p className="text-ink-500 leading-relaxed text-sm">
               Chúng tôi không chỉ chăm chút từng bữa ăn, giấc ngủ của khách hàng mà còn tiên phong ứng dụng công nghệ mã hóa số hóa thông tin cá nhân, mang lại trải nghiệm nghỉ dưỡng riêng tư tuyệt đối.
@@ -91,10 +92,10 @@ export default function AboutMe() {
           </div>
 
           <div className="relative">
-            <div className="absolute -inset-2 rounded-3xl bg-gradient-to-r from-gold-400/20 to-emerald-400/20 blur-lg" />
+            <div className="absolute -inset-2 rounded-3xl bg-linear-to-r from-gold-400/20 to-emerald-400/20 blur-lg" />
             <img
               src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80"
-              alt="Grandeur Hotel Architecture"
+              alt="Phúc Nguyên Luxury Resort Architecture"
               className="relative rounded-2xl border border-cream-200 shadow-card object-cover aspect-4/3 w-full"
             />
           </div>
@@ -108,7 +109,7 @@ export default function AboutMe() {
             <div className="inline-block px-3 py-1 rounded-md bg-gold-100 text-gold-800 text-xs font-bold uppercase tracking-wider mb-2">
               Triết lý Kinh doanh
             </div>
-            <h2 className="text-3xl font-extrabold text-navy-900">5 Giá Trị Cốt Lõi Của Grandeur</h2>
+            <h2 className="text-3xl font-extrabold text-navy-900">5 Giá Trị Cốt Lõi Của Phúc Nguyên</h2>
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -170,7 +171,7 @@ export default function AboutMe() {
             </div>
             <h2 className="text-3xl font-extrabold text-navy-900">Cam kết Tuân thủ Quy định Pháp luật</h2>
             <p className="text-ink-600 text-sm mt-2 max-w-2xl mx-auto">
-              Grandeur Hotel nghiêm túc chấp hành các quy chuẩn pháp lý Việt Nam để đảm bảo an toàn tuyệt đối cho du khách.
+              Phúc Nguyên Luxury Resort nghiêm túc chấp hành các quy chuẩn pháp lý Việt Nam để đảm bảo an toàn tuyệt đối cho du khách.
             </p>
           </div>
 
@@ -239,16 +240,16 @@ export default function AboutMe() {
                 ))}
               </div>
               <p className="text-xs text-ink-600 leading-relaxed italic">
-                "Amazing experience at Grandeur! The ocean view suites are breathtaking and the staff made us feel truly welcomed and safe."
+                "Trải nghiệm tuyệt vời tại Phúc Nguyên! Các căn phòng suite hướng biển đẹp choáng ngợp và đội ngũ nhân viên khiến chúng tôi cảm thấy được chào đón chu đáo và an toàn tuyệt đối."
               </p>
-              <div className="mt-4 font-bold text-navy-900 text-sm">— Ms. Sarah Jenkins (Australia)</div>
+              <div className="mt-4 font-bold text-navy-900 text-sm">— Bà Sarah Jenkins (Du khách Úc)</div>
             </div>
           </div>
         </div>
       </section>
 
       {/* 7. Call To Action (CTA) */}
-      <section className="py-16 bg-gradient-to-r from-navy-950 via-navy-900 to-navy-950 text-white text-center">
+      <section className="py-16 bg-linear-to-r from-navy-950 via-navy-900 to-navy-950 text-white text-center">
         <div className="container-page max-w-3xl">
           <Award size={40} className="mx-auto text-gold-500 mb-4" />
           <h2 className="text-3xl font-extrabold text-white">Sẵn sàng cho Kỳ nghỉ Đẳng cấp Thượng lưu?</h2>

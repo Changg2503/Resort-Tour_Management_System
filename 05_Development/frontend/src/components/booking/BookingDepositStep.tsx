@@ -16,7 +16,7 @@ interface BookingDepositStepProps {
 const DEMO_BANK_INFO = {
   bankName: 'Vietcombank - CN Hồ Chí Minh',
   accountNumber: '1023456789',
-  accountHolder: 'KHACH SAN GRANDEUR',
+  accountHolder: 'KHACH SAN PHUC NGUYEN',
 };
 
 function CopyRow({ label, value }: { label: string; value: string }) {
