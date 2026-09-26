@@ -48,6 +48,11 @@ public class DatTourResponse {
     private String contactName;
     private String contactPhone;
 
+    // Các thông tin cho HDV (Manifest)
+    private String roomNumber;
+    private String specialRequests;
+    private String insuranceInfo;
+
     // Trạng thái & QR
     private BookingStatus status;
     private String qrTicketCode;       // BR-BIZ-33

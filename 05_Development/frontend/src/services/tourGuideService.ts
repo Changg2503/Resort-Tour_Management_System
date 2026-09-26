@@ -28,6 +28,13 @@ export const tourGuideService = {
     const res = await http.put<DatTourResponse>(`/dat-tour/${id}/guide-update`, null, { params: { status } });
     return res.data;
   },
+
+  /**
+   * Hướng dẫn viên kết thúc toàn bộ chuyến đi.
+   */
+  async hoanThanhChuyenDi(departureId: string): Promise<void> {
+    await http.put(`/guide/departures/${departureId}/complete`);
+  },
 };
 
 export default tourGuideService;

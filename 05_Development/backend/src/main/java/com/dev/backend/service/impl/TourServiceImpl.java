@@ -390,10 +390,8 @@ public class TourServiceImpl implements TourService {
         datTour.setStatus(status);
         datTourRepository.save(datTour);
 
-        // Gửi thông báo mời đánh giá nếu tour hoàn thành tốt
-        if (status == BookingStatus.COMPLETED) {
-            queueReviewInvitation(datTour);
-        }
+        // Gửi thông báo mời đánh giá sẽ được thực hiện khi HDV hoàn thành toàn bộ chuyến đi
+        // Không gửi ở đây nữa.
 
         log.info("HDV {} cập nhật booking {} → {}", hdvEmail, bookingId, status);
         return toDatTourResponse(datTour);
@@ -682,5 +680,41 @@ public class TourServiceImpl implements TourService {
                 List.of(BookingStatus.PENDING, BookingStatus.CANCELLED) // Only show CONFIRMED, COMPLETED, NO_SHOW
         );
         return dsKhach.stream().map(this::toDatTourResponse).toList();
+    }
+
+    @Override
+    @Transactional
+    public com.dev.backend.dto.response.LichKhoiHanhResponse hoanThanhChuyenDi(String departureId, String guideEmail) {
+        LichKhoiHanhTour lich = lichKhoiHanhRepository.findById(departureId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy lịch khởi hành"));
+
+        if (lich.getGuide() == null || !lich.getGuide().getEmail().equalsIgnoreCase(guideEmail)) {
+            throw error(HttpStatus.FORBIDDEN, "Bạn không được phân công hướng dẫn lịch khởi hành này");
+        }
+
+        if (lich.getStatus() == DepartureStatus.COMPLETED || lich.getStatus() == DepartureStatus.CANCELLED) {
+            throw error(HttpStatus.BAD_REQUEST, "Chuyến đi này đã hoàn tất hoặc đã bị hủy.");
+        }
+
+        lich.setStatus(DepartureStatus.COMPLETED);
+        lichKhoiHanhRepository.save(lich);
+
+        // Auto-complete các khách còn lại đang CONFIRMED và trigger email cho các khách COMPLETED
+        List<DatTour> dsKhach = datTourRepository.findByLichKhoiHanhExcludingStatuses(
+                departureId, 
+                List.of(BookingStatus.PENDING, BookingStatus.CANCELLED)
+        );
+
+        for (DatTour dt : dsKhach) {
+            if (dt.getStatus() == BookingStatus.CONFIRMED) {
+                dt.setStatus(BookingStatus.COMPLETED); // Default to COMPLETED if guide didn't explicitly mark
+                datTourRepository.save(dt);
+                queueReviewInvitation(dt);
+            } else if (dt.getStatus() == BookingStatus.COMPLETED) {
+                queueReviewInvitation(dt);
+            }
+        }
+        
+        return tourMapper.toLichKhoiHanhResponse(lich);
     }
 }

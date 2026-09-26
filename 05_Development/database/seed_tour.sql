@@ -1,4 +1,4 @@
-﻿-- =====================================================================
+-- =====================================================================
 -- DỮ LIỆU MẪU MODULE 4 — TOUR (dùng để test UC15 / UC16)
 -- Resort: PhucNguyen Resort & Tour Hub
 --   ▶ Vị trí: Đường Võ Nguyên Giáp, Phường Mỹ An, Quận Ngũ Hành Sơn, Đà Nẵng
@@ -97,3 +97,33 @@ VALUES
     (UUID(), @t3, DATE_ADD(CURDATE(), INTERVAL 2 DAY),  '06:30:00', 15, 0, 'SCHEDULED'),
     (UUID(), @t3, DATE_ADD(CURDATE(), INTERVAL 5 DAY),  '06:30:00', 15, 0, 'SCHEDULED'),
     (UUID(), @t3, DATE_ADD(CURDATE(), INTERVAL 9 DAY),  '06:30:00', 15, 0, 'SCHEDULED');
+
+-- =====================================================================
+-- SCRIPT TẠO DỮ LIỆU ĐỂ TEST TOUR GUIDE (Mô đun 4)
+-- =====================================================================
+
+-- Sử dụng tài khoản có sẵn trong datatest.txt:
+-- Email: guide@phucnguyen.vn
+-- Mật khẩu: 123456
+
+-- 1. Cập nhật lịch khởi hành TOUR 1 thành HÔM NAY và gán cho Guide này (tránh lỗi Duplicate Key)
+INSERT IGNORE INTO lich_khoi_hanh_tour (id, tour_id, departure_date, departure_time, capacity, booked_seats, status) 
+VALUES (UUID(), @t1, CURDATE(), '08:00:00', 20, 0, 'SCHEDULED');
+
+UPDATE lich_khoi_hanh_tour 
+SET guide_id = (SELECT id FROM nguoi_dung WHERE email = 'guide@phucnguyen.vn' LIMIT 1)
+WHERE tour_id = @t1 AND departure_date = CURDATE() AND departure_time = '08:00:00' LIMIT 1;
+
+-- 2. Tạo vài Booking (đã CONFIRMED) cho chuyến đi này để test điểm danh
+INSERT IGNORE INTO dat_tour (id, booking_code, lich_khoi_hanh_id, contact_name, contact_phone, num_participants, unit_price, status, charge_to_room, created_at)
+SELECT UUID(), 'BK-TEST-001', id, 'Nguyễn Văn A', '0911111111', 2, 950000, 'CONFIRMED', 0, NOW()
+FROM lich_khoi_hanh_tour WHERE guide_id = (SELECT id FROM nguoi_dung WHERE email = 'guide@phucnguyen.vn' LIMIT 1) LIMIT 1;
+
+INSERT IGNORE INTO dat_tour (id, booking_code, lich_khoi_hanh_id, contact_name, contact_phone, num_participants, unit_price, status, charge_to_room, created_at, special_requests)
+SELECT UUID(), 'BK-TEST-002', id, 'Trần Thị B', '0922222222', 3, 950000, 'CONFIRMED', 0, NOW(), 'Gia đình có trẻ em'
+FROM lich_khoi_hanh_tour WHERE guide_id = (SELECT id FROM nguoi_dung WHERE email = 'guide@phucnguyen.vn' LIMIT 1) LIMIT 1;
+
+-- 3. Cập nhật lại số lượng khách đã đặt (booked_seats) cho đúng
+UPDATE lich_khoi_hanh_tour l
+SET booked_seats = (SELECT COALESCE(SUM(num_participants), 0) FROM dat_tour WHERE lich_khoi_hanh_id = l.id AND status IN ('CONFIRMED', 'COMPLETED', 'NO_SHOW'))
+WHERE guide_id = (SELECT id FROM nguoi_dung WHERE email = 'guide@phucnguyen.vn' LIMIT 1);

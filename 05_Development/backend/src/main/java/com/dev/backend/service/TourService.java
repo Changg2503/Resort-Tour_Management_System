@@ -77,4 +77,11 @@ public interface TourService {
      * Chỉ cho phép với các booking thuộc lịch mà HDV được phân công.
      */
     DatTourResponse huongDanVienCapNhatTrangThai(String bookingId, BookingStatus status, String hdvEmail);
+
+    /**
+     * Hướng dẫn viên kết thúc toàn bộ chuyến đi.
+     * Cập nhật trạng thái chuyến đi thành COMPLETED,
+     * gửi email mời đánh giá cho tất cả khách hàng đã hoàn thành tour.
+     */
+    com.dev.backend.dto.response.LichKhoiHanhResponse hoanThanhChuyenDi(String departureId, String guideEmail);
 }

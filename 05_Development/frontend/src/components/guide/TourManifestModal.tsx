@@ -43,6 +43,17 @@ export default function TourManifestModal({ departureId, onClose }: Props) {
     }
   };
 
+  const handleCompleteTour = async () => {
+    try {
+      if (!departureId) return;
+      await tourGuideService.hoanThanhChuyenDi(departureId);
+      message.success('Đã hoàn tất chuyến đi, hệ thống sẽ tự động mời khách đánh giá!');
+      onClose(); // Auto close manifest on success
+    } catch (err: any) {
+      message.error('Lỗi khi hoàn tất chuyến đi: ' + (err.response?.data?.message || err.message));
+    }
+  };
+
   if (!departureId) return null;
 
   return (
@@ -83,6 +94,9 @@ export default function TourManifestModal({ departureId, onClose }: Props) {
                   <th className="px-4 py-3">Tên Khách</th>
                   <th className="px-4 py-3">SĐT</th>
                   <th className="px-4 py-3">Số người</th>
+                  <th className="px-4 py-3">Phòng</th>
+                  <th className="px-4 py-3">Trạng thái</th>
+                  <th className="px-4 py-3">Bảo hiểm</th>
                   <th className="px-4 py-3">Ghi chú</th>
                   <th className="px-4 py-3 text-center">Điểm danh</th>
                 </tr>
@@ -94,6 +108,18 @@ export default function TourManifestModal({ departureId, onClose }: Props) {
                     <td className="px-4 py-3">{item.contactName}</td>
                     <td className="px-4 py-3">{item.contactPhone}</td>
                     <td className="px-4 py-3">{item.numParticipants}</td>
+                    <td className="px-4 py-3">{item.roomNumber || '-'}</td>
+                    <td className="px-4 py-3 text-xs font-semibold">
+                      <span className={`px-2 py-1 rounded-full ${
+                        item.status === 'COMPLETED' ? 'bg-green-100 text-green-700' : 
+                        item.status === 'NO_SHOW' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'
+                      }`}>
+                        {item.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 max-w-[150px] truncate" title={item.insuranceInfo}>
+                      {item.insuranceInfo || '-'}
+                    </td>
                     <td className="px-4 py-3 max-w-[150px] truncate" title={item.specialRequests}>
                       {item.specialRequests || '-'}
                     </td>
@@ -133,6 +159,12 @@ export default function TourManifestModal({ departureId, onClose }: Props) {
             className="rounded-lg bg-gray-100 px-5 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-200"
           >
             Đóng Manifest
+          </button>
+          <button
+            onClick={handleCompleteTour}
+            className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
+          >
+            Đánh dấu hoàn tất tour
           </button>
         </div>
       </div>

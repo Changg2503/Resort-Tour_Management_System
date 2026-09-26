@@ -178,6 +178,19 @@ public class TourController {
                 tourService.huongDanVienCapNhatTrangThai(id, status, authentication.getName()));
     }
 
+    /**
+     * PUT /api/guide/departures/{id}/complete
+     * Hướng dẫn viên kết thúc toàn bộ chuyến đi, hệ thống cập nhật khách CONFIRMED thành COMPLETED và gửi email.
+     */
+    @PutMapping("/api/guide/departures/{id}/complete")
+    @PreAuthorize("hasRole('TOUR_GUIDE')")
+    @Operation(summary = "HDV kết thúc chuyến đi, trigger email đánh giá")
+    public ResponseEntity<com.dev.backend.dto.response.LichKhoiHanhResponse> hoanThanhChuyenDi(
+            @PathVariable String id,
+            Authentication authentication) {
+        return ResponseEntity.ok(tourService.hoanThanhChuyenDi(id, authentication.getName()));
+    }
+
     // Đặt sau /admin/** và các đường dẫn cố định để không bị nuốt
 
     /**

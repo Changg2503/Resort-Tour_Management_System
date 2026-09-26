@@ -83,6 +83,7 @@ export interface DatTourRequest {
   chargeToRoom: boolean;
   datPhongId?: string;
   refundPolicyAcknowledged: boolean;
+  specialRequests?: string;
 }
 
 export interface DatTourResponse {
@@ -109,6 +110,9 @@ export interface DatTourResponse {
   customerPhone?: string | null;
   contactName: string;
   contactPhone?: string | null;
+  roomNumber?: string | null;
+  specialRequests?: string | null;
+  insuranceInfo?: string | null;
   status: BookingStatus;
   qrTicketCode?: string | null;
   /** BR-BIZ-33: nội dung mã QR vé tour (có chữ ký) */

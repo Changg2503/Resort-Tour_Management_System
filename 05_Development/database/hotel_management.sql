@@ -558,6 +558,7 @@ CREATE TABLE dat_tour (
                           status             ENUM('PENDING','CONFIRMED','COMPLETED','CANCELLED','NO_SHOW')
                               NOT NULL DEFAULT 'PENDING',
                           qr_ticket_code     VARCHAR(100)      NULL,   -- gửi qua Email/SMS API
+                          special_requests   VARCHAR(500)      NULL,
                           created_at         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
                           cancelled_at       DATETIME          NULL,
                           CONSTRAINT pk_dat_tour PRIMARY KEY (id),

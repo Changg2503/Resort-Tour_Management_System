@@ -48,4 +48,7 @@ public class DatTourRequest {
      */
     @AssertTrue(message = "Bạn phải xác nhận đã đọc và đồng ý với chính sách hoàn tiền tour")
     private Boolean refundPolicyAcknowledged;
+
+    @Size(max = 500, message = "Ghi chú đặc biệt tối đa 500 ký tự")
+    private String specialRequests;
 }

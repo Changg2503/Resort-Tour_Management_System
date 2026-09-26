@@ -35,6 +35,9 @@ public class TourMapper {
     @Value("${app.jwt.secret}")
     private String qrSigningSecret;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.dev.backend.repository.DatPhongRepository datPhongRepository;
+
     public TourResponse toTourResponse(Tour tour, List<LichKhoiHanhTour> departures) {
         return TourResponse.builder()
                 .id(tour.getId())
@@ -83,6 +86,11 @@ public class TourMapper {
                 : dt.getUnitPrice().multiply(BigDecimal.valueOf(dt.getNumParticipants()));
         boolean hasTicket = dt.getStatus() == BookingStatus.CONFIRMED || dt.getStatus() == BookingStatus.COMPLETED;
 
+        String roomNumber = null;
+        if (datPhong != null) {
+            roomNumber = datPhongRepository.findModule3RoomNumberByBookingId(datPhong.getId()).orElse(null);
+        }
+
         return DatTourResponse.builder()
                 .id(dt.getId())
                 .bookingCode(dt.getBookingCode())
@@ -106,6 +114,9 @@ public class TourMapper {
                 .customerPhone(customer != null ? customer.getPhone() : null)
                 .contactName(dt.getContactName())
                 .contactPhone(dt.getContactPhone())
+                .roomNumber(roomNumber)
+                .specialRequests(dt.getSpecialRequests())
+                .insuranceInfo(tour.getInsuranceInfo())
                 .status(dt.getStatus())
                 .qrTicketCode(hasTicket ? dt.getQrTicketCode() : null)
                 .qrPayload(hasTicket && dt.getQrTicketCode() != null ? buildQrPayload(dt) : null)
