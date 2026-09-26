@@ -12,4 +12,4 @@ export function formatDuration(hours?: number | null): string {
 }
 
 export const TOUR_FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1200&q=70';
+  'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=1200&q=70';

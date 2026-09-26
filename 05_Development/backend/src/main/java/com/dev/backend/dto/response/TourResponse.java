@@ -41,6 +41,12 @@ public class TourResponse {
     /** Danh sách lịch khởi hành còn chỗ (BR-LEGAL-17: kèm thông tin HDV) */
     private List<LichKhoiHanhResponse> departures;
 
+    /** UC18: điểm trung bình các đánh giá đã duyệt (null nếu chưa có). */
+    private Double averageRating;
+
+    /** UC18: số đánh giá đã duyệt. */
+    private Long reviewCount;
+
     /** Chỉ trả cho Admin: số booking PENDING/CONFIRMED của tour. */
     private Long activeBookings;
 

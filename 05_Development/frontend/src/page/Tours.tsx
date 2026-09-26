@@ -62,15 +62,15 @@ export default function Tours() {
     <>
       <section className="relative isolate overflow-hidden bg-navy-900 py-20">
         <img
-          src="https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1600&q=70"
-          alt=""
-          className="absolute inset-0 -z-10 h-full w-full object-cover opacity-25"
+          src="https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1600&q=70"
+          alt="Đà Nẵng"
+          className="absolute inset-0 -z-10 h-full w-full object-cover opacity-30"
         />
         <div className="container-page text-center">
           <p className="eyebrow text-gold-500">Tour &amp; Trải nghiệm</p>
-          <h1 className="mt-3 text-4xl font-black text-white sm:text-5xl">Khám Phá Địa Danh Nổi Tiếng</h1>
+          <h1 className="mt-3 text-4xl font-black text-white sm:text-5xl">Khám Phá Đà Nẵng &amp; Vùng Phụ Cận</h1>
           <p className="mx-auto mt-4 max-w-xl text-cream-200/70">
-            Tour do hướng dẫn viên chuyên nghiệp dẫn đoàn, kèm dự báo thời tiết và bản đồ điểm hẹn.
+            Bà Nà Hills, phố cổ Hội An, Cù Lao Chàm — xe đón tận sảnh resort, hướng dẫn viên chuyên nghiệp dẫn đoàn, kèm dự báo thời tiết và bản đồ điểm hẹn.
           </p>
         </div>
       </section>
@@ -87,7 +87,7 @@ export default function Tours() {
             <input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Hạ Long, Sapa, chợ nổi…"
+              placeholder="Bà Nà Hills, Hội An, Cù Lao Chàm…"
               className="w-full rounded-xl border border-cream-300 px-4 py-2.5 text-sm focus:border-gold-500 focus:outline-none focus:ring-4 focus:ring-gold-500/15"
             />
           </div>

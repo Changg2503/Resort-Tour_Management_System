@@ -9,7 +9,7 @@ const REVIEWS = [
     date: 'Tháng 8/2026',
   },
   {
-    text: 'Hệ thống đặt chỗ liền mạch — phòng, nhà hàng và tour Hạ Long đều trong một ứng dụng.',
+    text: 'Hệ thống đặt chỗ liền mạch — phòng, nhà hàng và tour Bà Nà Hills đều trong một ứng dụng.',
     name: 'Khách quốc tế',
     date: 'Tháng 7/2026',
   },

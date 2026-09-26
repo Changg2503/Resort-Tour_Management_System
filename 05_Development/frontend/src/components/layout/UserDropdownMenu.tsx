@@ -5,7 +5,7 @@ import { useAuth } from '../../context/useAuth';
 import PATH from '../../configs/path';
 
 export default function UserDropdownMenu() {
-  const { user, isStaff, logout } = useAuth();
+  const { user, isStaff, hasRole, logout } = useAuth();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -57,6 +57,11 @@ export default function UserDropdownMenu() {
                 Nhân viên hệ thống
               </span>
             )}
+            {hasRole('TOUR_GUIDE') && !isStaff && (
+              <span className="mt-1 inline-block rounded bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold text-orange-800 uppercase tracking-wider">
+                Hướng dẫn viên
+              </span>
+            )}
           </div>
 
           {/* Menu Items */}
@@ -81,7 +86,19 @@ export default function UserDropdownMenu() {
               <span>Dịch vụ đã đặt</span>
             </Link>
 
-            {/* 3. Quản trị (nếu là staff) */}
+            {/* 3. Lịch dẫn tour (nếu là Tour Guide) */}
+            {hasRole('TOUR_GUIDE') && (
+              <Link
+                to={PATH.GUIDE_MY_TOURS}
+                onClick={() => setIsOpen(false)}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-600 hover:bg-cream-100 hover:text-navy-900 transition-colors"
+              >
+                <CalendarCheck size={18} className="text-orange-500" />
+                <span>Lịch dẫn tour (Manifest)</span>
+              </Link>
+            )}
+
+            {/* 4. Quản trị (nếu là staff khác) */}
             {isStaff && (
               <Link
                 to={PATH.ADMIN}

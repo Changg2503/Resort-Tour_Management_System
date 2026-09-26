@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { BedDouble, Compass, Utensils, ChevronLeft, ChevronRight } from 'lucide-react';
 import Button from '../components/ui/Button';
 import { Loading } from '../components/ui/Feedback';
@@ -17,7 +18,12 @@ import { RESORT_NAME } from '@/constants/system.constant';
 type ServiceTab = 'ROOMS' | 'TOURS' | 'DINING';
 
 export const MyBookings: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<ServiceTab>('ROOMS');
+  // ?tab=tour — link mời đánh giá sau khi tour hoàn thành (UC18-EX2) mở thẳng tab Tour
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab')?.toUpperCase();
+  const [activeTab, setActiveTab] = useState<ServiceTab>(
+    initialTab === 'TOUR' || initialTab === 'TOURS' ? 'TOURS' : initialTab === 'DINING' ? 'DINING' : 'ROOMS'
+  );
   const [roomBookings, setRoomBookings] = useState<DatPhongResponse[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 

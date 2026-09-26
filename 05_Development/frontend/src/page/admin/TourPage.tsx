@@ -129,7 +129,7 @@ export default function TourPage() {
           <input
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
-            placeholder="TOUR-HALONG, Sapa…"
+            placeholder="TOUR-BANA, Hội An…"
             className="w-full rounded-xl border border-cream-300 px-4 py-2.5 text-sm focus:border-gold-500 focus:outline-none focus:ring-4 focus:ring-gold-500/15"
           />
         </div>

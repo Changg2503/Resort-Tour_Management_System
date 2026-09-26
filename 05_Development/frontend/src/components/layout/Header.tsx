@@ -11,7 +11,7 @@ import { HOTLINE } from '@/constants/system.constant';
 const NAV_LEFT = [
   { to: PATH.ROOMS, label: 'Phòng & Villa' },
   { to: '/#dining', label: 'Ẩm thực' },
-  { to: '/#tours', label: 'Trải nghiệm' },
+  { to: PATH.TOURS, label: 'Trải nghiệm' },
 ];
 const NAV_RIGHT = [
   { to: PATH.RESTAURANT_MENU, label: 'Thực đơn' },
@@ -26,7 +26,7 @@ const NAV_ALL = [...NAV_LEFT, ...NAV_RIGHT];
  * nút "Đặt ngay" màu cam bên phải, hàng tiện ích nhỏ (hotline, đăng nhập, ngôn ngữ) phía trên.
  */
 export default function Header() {
-  const { isAuthenticated, isStaff, logout } = useAuth();
+  const { isAuthenticated, isStaff, hasRole, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -158,6 +158,11 @@ export default function Header() {
                   {isStaff && (
                     <Link to={PATH.ADMIN} className="text-sm font-medium hover:text-gold-600">
                       Bảng điều khiển quản trị
+                    </Link>
+                  )}
+                  {hasRole('TOUR_GUIDE') && (
+                    <Link to={PATH.GUIDE_MY_TOURS} className="text-sm font-medium hover:text-gold-600">
+                      Lịch dẫn tour (Manifest)
                     </Link>
                   )}
                   <Link to={PATH.PROFILE} className="text-sm font-medium hover:text-gold-600">

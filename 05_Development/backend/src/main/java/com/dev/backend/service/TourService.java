@@ -48,9 +48,33 @@ public interface TourService {
     /** Hủy booking tour (chỉ khi status = PENDING hoặc CONFIRMED và chưa khởi hành). */
     DatTourResponse huyDatTour(String bookingCode, String username);
 
-    // ── Admin / Staff ──────────────────────────────────────────────────────
+    // ── Admin / Manager ────────────────────────────────────────────────────
 
     BaseResponsePaging<DatTourResponse> getAllBookings(int page, int size);
 
+    /**
+     * Admin/Manager xác nhận (CONFIRMED) hoặc hủy (CANCELLED) booking.
+     * KHÔNG được phép đặt COMPLETED / NO_SHOW — đó là quyền của Hướng dẫn viên.
+     */
     DatTourResponse adminCapNhatTrangThai(String id, BookingStatus status);
+
+    // ── Hướng dẫn viên (TOUR_GUIDE) ───────────────────────────────────────
+
+    /**
+     * Lấy danh sách lịch khởi hành được phân công cho hướng dẫn viên trong ngày.
+     */
+    List<com.dev.backend.dto.response.LichKhoiHanhResponse> getMyAssignedTours(String guideEmail, java.time.LocalDate date);
+
+    /**
+     * Lấy manifest (danh sách khách) của 1 lịch khởi hành (chỉ Tour Guide được phân công mới xem được).
+     */
+    List<DatTourResponse> getTourManifest(String departureId, String guideEmail);
+
+    /**
+     * Hướng dẫn viên cập nhật kết quả sau chuyến đi:
+     *   CONFIRMED → COMPLETED (tour kết thúc tốt)
+     *   CONFIRMED → NO_SHOW   (khách vắng mặt)
+     * Chỉ cho phép với các booking thuộc lịch mà HDV được phân công.
+     */
+    DatTourResponse huongDanVienCapNhatTrangThai(String bookingId, BookingStatus status, String hdvEmail);
 }

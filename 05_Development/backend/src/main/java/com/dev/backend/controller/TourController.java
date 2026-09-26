@@ -75,6 +75,7 @@ public class TourController {
      * - Kiểm tra refundPolicyAcknowledged = true (BR-LEGAL-18)
      * - Trừ chỗ nguyên tử chống over-booking (BR-BIZ-31)
      * - Kiểm tra capacity (BR-LEGAL-19), thời điểm khởi hành (BR-BIZ-32)
+     * - Ngăn đặt trùng lịch khởi hành đã có booking PENDING/CONFIRMED
      * - Hỗ trợ Charge to Room nếu đang CHECKED_IN (BR16-2)
      */
     @PostMapping("/api/dat-tour")
@@ -108,7 +109,7 @@ public class TourController {
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    // Admin / Staff endpoints
+    // Admin / Manager endpoints
     // ─────────────────────────────────────────────────────────────────────
 
     /**
@@ -123,7 +124,9 @@ public class TourController {
     }
 
     /**
-     * PUT /api/dat-tour/admin/{id}/status — Admin cập nhật trạng thái booking.
+     * PUT /api/dat-tour/admin/{id}/status
+     * Admin/Manager xác nhận (CONFIRMED) hoặc hủy (CANCELLED) booking.
+     * KHÔNG thể đặt COMPLETED / NO_SHOW — đó là quyền của Hướng dẫn viên.
      */
     @PutMapping("/api/dat-tour/admin/{id}/status")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
@@ -133,7 +136,49 @@ public class TourController {
         return ResponseEntity.ok(tourService.adminCapNhatTrangThai(id, status));
     }
 
-    // Đặt sau /admin/** và /my-bookings để không nuốt các đường dẫn cố định
+    // ─────────────────────────────────────────────────────────────────────
+    // Hướng dẫn viên (TOUR_GUIDE) endpoints
+    // ─────────────────────────────────────────────────────────────────────
+
+    @GetMapping("/api/guide/my-departures")
+    @PreAuthorize("hasRole('TOUR_GUIDE')")
+    @Operation(summary = "Lấy danh sách chuyến đi được phân công trong ngày cho HDV")
+    public ResponseEntity<List<com.dev.backend.dto.response.LichKhoiHanhResponse>> getMyDepartures(
+            @RequestParam(required = false) java.time.LocalDate date,
+            Authentication authentication) {
+        if (date == null) {
+            date = java.time.LocalDate.now();
+        }
+        return ResponseEntity.ok(tourService.getMyAssignedTours(authentication.getName(), date));
+    }
+
+    @GetMapping("/api/guide/departures/{id}/manifest")
+    @PreAuthorize("hasRole('TOUR_GUIDE')")
+    @Operation(summary = "Lấy danh sách khách (Manifest) của 1 chuyến đi (chỉ HDV được phân công mới xem được)")
+    public ResponseEntity<List<DatTourResponse>> getTourManifest(
+            @PathVariable String id,
+            Authentication authentication) {
+        return ResponseEntity.ok(tourService.getTourManifest(id, authentication.getName()));
+    }
+
+    /**
+     * PUT /api/dat-tour/{id}/guide-update
+     * Hướng dẫn viên cập nhật kết quả sau chuyến đi: COMPLETED hoặc NO_SHOW.
+     * Chỉ áp dụng cho booking thuộc lịch khởi hành mà HDV được phân công.
+     * Admin/Manager cũng được dùng để hỗ trợ khi HDV không có thiết bị.
+     */
+    @PutMapping("/api/dat-tour/{id}/guide-update")
+    @PreAuthorize("hasAnyRole('TOUR_GUIDE', 'ADMIN', 'MANAGER')")
+    @Operation(summary = "HDV cap nhat ket qua tour: COMPLETED hoac NO_SHOW")
+    public ResponseEntity<DatTourResponse> guideCapNhatKetQua(
+            @PathVariable String id,
+            @RequestParam BookingStatus status,
+            Authentication authentication) {
+        return ResponseEntity.ok(
+                tourService.huongDanVienCapNhatTrangThai(id, status, authentication.getName()));
+    }
+
+    // Đặt sau /admin/** và các đường dẫn cố định để không bị nuốt
 
     /**
      * GET /api/dat-tour/{code} — Chi tiết một booking tour theo mã (chủ booking hoặc nhân viên).

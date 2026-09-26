@@ -10,13 +10,15 @@ import { Loading } from '../components/ui/Feedback';
 import WeatherWidget from '../components/tour/WeatherWidget';
 import TourMap from '../components/tour/TourMap';
 import TourBookingModal from '../components/tour/TourBookingModal';
+import ReviewSection from '../components/tour/ReviewSection';
+import { StarDisplay } from '../components/tour/StarRating';
 import { TOUR_FALLBACK_IMAGE, formatDuration, formatTime } from '../components/tour/tourFormat';
 import { useAuth } from '../context/useAuth';
 import { tourService } from '../services/tourService';
 import { getErrorMessage } from '../services/http';
 import { formatDate, formatVnd } from '../lib/format';
 import PATH from '../configs/path';
-import type { TourResponse } from '../types';
+import type { DatTourResponse, TourResponse } from '../types';
 
 /** UC15 — Chi tiết tour: mô tả, lịch trình, giá, số chỗ, cảnh báo an toàn, hoàn tiền, thời tiết, bản đồ. */
 export default function TourDetail() {
@@ -26,6 +28,7 @@ export default function TourDetail() {
   const location = useLocation();
 
   const [tour, setTour] = useState<TourResponse | null>(null);
+  const [myBookings, setMyBookings] = useState<DatTourResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeImage, setActiveImage] = useState(0);
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -36,7 +39,12 @@ export default function TourDetail() {
     async (silent = false) => {
       if (!silent) setLoading(true);
       try {
-        setTour(await tourService.getChiTiet(id));
+        const [tourData, bookingsData] = await Promise.all([
+          tourService.getChiTiet(id),
+          isAuthenticated ? tourService.getBookingCuaToi() : Promise.resolve([])
+        ]);
+        setTour(tourData);
+        setMyBookings(bookingsData);
       } catch (err) {
         toast.error(getErrorMessage(err));
         if (!silent) setTour(null);
@@ -44,7 +52,7 @@ export default function TourDetail() {
         if (!silent) setLoading(false);
       }
     },
-    [id]
+    [id, isAuthenticated]
   );
 
   useEffect(() => {
@@ -132,6 +140,13 @@ export default function TourDetail() {
 
           <h1 className="mt-8 text-3xl font-black text-navy-900 sm:text-4xl">{tour.name}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">
+            {tour.averageRating != null && (
+              <a href="#danh-gia" className="mr-1 inline-flex items-center gap-1.5 text-sm font-bold text-navy-900">
+                <StarDisplay value={tour.averageRating} size={14} />
+                {tour.averageRating.toFixed(1)}
+                <span className="font-normal text-ink-400">({tour.reviewCount ?? 0} đánh giá)</span>
+              </a>
+            )}
             <Badge tone="gold">{tour.code}</Badge>
             <Badge tone="blue">
               <Clock size={11} className="mr-1" /> {formatDuration(tour.durationHours)}
@@ -182,6 +197,10 @@ export default function TourDetail() {
           <Section title="Bản đồ điểm hẹn">
             <TourMap latitude={tour.latitude} longitude={tour.longitude} label={tour.meetingPoint} />
           </Section>
+
+          <Section title="Đánh giá từ khách" id="danh-gia">
+            <ReviewSection tourId={tour.id} averageRating={tour.averageRating} reviewCount={tour.reviewCount} />
+          </Section>
         </div>
 
         <aside className="lg:sticky lg:top-24 lg:self-start">
@@ -193,29 +212,37 @@ export default function TourDetail() {
             </p>
 
             <h3 className="mt-6 border-t border-cream-200 pt-5 text-xs font-bold uppercase tracking-wider text-ink-400">
-              Lịch khởi hành còn chỗ
+              Lịch khởi hành đang mở
             </h3>
             {tour.departures.length === 0 ? (
               <p className="mt-3 text-sm text-ink-400">Hiện chưa có lịch khởi hành còn nhận khách.</p>
             ) : (
               <ul className="mt-3 max-h-80 space-y-2 overflow-y-auto scroll-thin pr-1">
-                {tour.departures.map((d) => (
-                  <li key={d.id}>
-                    <button
-                      onClick={() => openBooking(d.id)}
-                      className="flex w-full items-center justify-between gap-3 rounded-xl bg-cream-50 p-3 text-left ring-1 ring-cream-200 transition hover:ring-gold-500"
-                    >
-                      <div>
-                        <p className="flex items-center gap-1.5 text-sm font-bold text-navy-900">
-                          <CalendarDays size={14} /> {formatDate(d.departureDate)} {formatTime(d.departureTime)}
-                        </p>
-                        {/* BR-LEGAL-17: khách biết HDV trước khi khởi hành */}
-                        <p className="mt-0.5 text-xs text-ink-400">HDV: {d.guideName ?? 'Đang phân công'}</p>
-                      </div>
-                      <Badge tone={d.availableSlots <= 3 ? 'amber' : 'green'}>còn {d.availableSlots} chỗ</Badge>
-                    </button>
-                  </li>
-                ))}
+                {tour.departures.map((d) => {
+                  const myBooking = myBookings.find((b) => b.lichKhoiHanhId === d.id && b.status !== 'CANCELLED');
+                  return (
+                    <li key={d.id}>
+                      <button
+                        onClick={() => openBooking(d.id)}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl bg-cream-50 p-3 text-left ring-1 ring-cream-200 transition hover:ring-gold-500"
+                      >
+                        <div>
+                          <p className="flex items-center gap-1.5 text-sm font-bold text-navy-900">
+                            <CalendarDays size={14} /> {formatDate(d.departureDate)} {formatTime(d.departureTime)}
+                          </p>
+                          {/* BR-LEGAL-17: khách biết HDV trước khi khởi hành */}
+                          <p className="mt-0.5 text-xs text-ink-400">HDV: {d.guideName ?? 'Đang phân công'}</p>
+                          {myBooking && (
+                            <div className="mt-1.5">
+                              <Badge tone="blue">Đã đặt ({myBooking.status})</Badge>
+                            </div>
+                          )}
+                        </div>
+                        <Badge tone={d.availableSlots <= 3 ? 'amber' : 'green'}>còn {d.availableSlots} chỗ</Badge>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
 
@@ -237,9 +264,9 @@ export default function TourDetail() {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <section className="mt-10">
+    <section id={id} className="mt-10 scroll-mt-32">
       <h2 className="mb-4 text-sm font-bold uppercase tracking-wider text-ink-400">{title}</h2>
       {children}
     </section>

@@ -54,6 +54,10 @@ public class DatTourResponse {
     /** Nội dung mã QR: TourBookingID | TourDate | ParticipantCount | chữ ký HMAC (BR-BIZ-33). */
     private String qrPayload;
 
+    // UC18: khách đã gửi đánh giá cho booking này chưa
+    private Boolean reviewed;
+    private Integer myRating;
+
     private LocalDateTime createdAt;
     private LocalDateTime cancelledAt;
 }

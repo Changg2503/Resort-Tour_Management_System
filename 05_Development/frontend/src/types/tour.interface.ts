@@ -38,6 +38,9 @@ export interface TourResponse {
   isActive: boolean;
   images: string[];
   departures: LichKhoiHanhResponse[];
+  /** UC18: điểm trung bình đánh giá đã duyệt */
+  averageRating?: number | null;
+  reviewCount?: number;
   /** Chỉ API admin trả về: số booking PENDING/CONFIRMED */
   activeBookings?: number;
   createdAt?: string;
@@ -110,6 +113,9 @@ export interface DatTourResponse {
   qrTicketCode?: string | null;
   /** BR-BIZ-33: nội dung mã QR vé tour (có chữ ký) */
   qrPayload?: string | null;
+  /** UC18: khách đã đánh giá booking này chưa */
+  reviewed?: boolean;
+  myRating?: number | null;
   createdAt?: string;
   cancelledAt?: string | null;
 }
@@ -164,4 +170,34 @@ export interface AdminTourBookingParams {
   keyword?: string;
   page?: number;
   size?: number;
+}
+
+/* ------------------------ Đánh giá tour (UC18, UC19) ------------------------ */
+
+export type ReviewStatus = 'PENDING_MODERATION' | 'APPROVED' | 'HIDDEN';
+
+export interface DanhGiaRequest {
+  datTourId: string;
+  rating: number;
+  comment?: string;
+}
+
+export interface DanhGiaResponse {
+  id: string;
+  datTourId: string;
+  bookingCode?: string | null;
+  tourId?: string | null;
+  tourName?: string | null;
+  tourCode?: string | null;
+  departureDate?: string | null;
+  reviewerName: string;
+  /** Chỉ API admin trả về */
+  reviewerEmail?: string | null;
+  rating: number;
+  comment?: string | null;
+  status: ReviewStatus;
+  isVisible: boolean;
+  moderatedByName?: string | null;
+  moderatedAt?: string | null;
+  createdAt: string;
 }

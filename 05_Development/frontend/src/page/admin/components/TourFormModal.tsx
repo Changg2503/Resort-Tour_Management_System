@@ -180,7 +180,7 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
       <div className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-[1fr_2fr]">
           <Input label="Mã tour" required value={form.code} maxLength={20}
-            onChange={(e) => set('code', e.target.value.toUpperCase())} error={errors.code} placeholder="TOUR-HALONG" />
+            onChange={(e) => set('code', e.target.value.toUpperCase())} error={errors.code} placeholder="TOUR-BANA" />
           <Input label="Tên tour" required value={form.name} maxLength={180}
             onChange={(e) => set('name', e.target.value)} error={errors.name} />
         </div>
@@ -202,9 +202,9 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
           <Input label="Điểm hẹn" value={form.meetingPoint} maxLength={255}
             onChange={(e) => set('meetingPoint', e.target.value)} />
           <Input label="Vĩ độ" type="number" step="any" value={form.latitude}
-            onChange={(e) => set('latitude', e.target.value)} error={errors.latitude} placeholder="20.9519" />
+            onChange={(e) => set('latitude', e.target.value)} error={errors.latitude} placeholder="15.9990" />
           <Input label="Kinh độ" type="number" step="any" value={form.longitude}
-            onChange={(e) => set('longitude', e.target.value)} error={errors.longitude} placeholder="107.0463" />
+            onChange={(e) => set('longitude', e.target.value)} error={errors.longitude} placeholder="107.9889" />
         </div>
 
         <div className="rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">

@@ -112,7 +112,8 @@ export default function TourBookingPage() {
     if (!ok) return;
     setUpdating(b.id);
     try {
-      const updated = await adminTourService.capNhatTrangThaiBooking(b.id, next);
+      // Admin chỉ được đặt CONFIRMED hoặc CANCELLED — COMPLETED/NO_SHOW do HDV update
+      const updated = await adminTourService.adminCapNhatTrangThai(b.id, next);
       toast.success('Đã cập nhật trạng thái booking');
       if (detail?.id === b.id) setDetail(updated);
       void load();
@@ -123,9 +124,13 @@ export default function TourBookingPage() {
     }
   };
 
+  /**
+   * Admin chỉ thấy: PENDING → Xác nhận | PENDING/CONFIRMED → Hủy.
+   * COMPLETED và NO_SHOW do Hướng dẫn viên cập nhật sau chuyến đi.
+   */
   const actionsFor = (b: DatTourResponse) => {
     if (b.status === 'PENDING') return [['CONFIRMED', 'Xác nhận'], ['CANCELLED', 'Hủy']] as const;
-    if (b.status === 'CONFIRMED') return [['COMPLETED', 'Hoàn thành'], ['NO_SHOW', 'Vắng mặt'], ['CANCELLED', 'Hủy']] as const;
+    if (b.status === 'CONFIRMED') return [['CANCELLED', 'Hủy']] as const;
     return [] as const;
   };
 
@@ -258,6 +263,12 @@ export default function TourBookingPage() {
                               {label}
                             </SmallBtn>
                           ))}
+                          {/* CONFIRMED: nhắc admin rằng HDV sẽ update kết quả sau chuyến đi */}
+                          {b.status === 'CONFIRMED' && (
+                            <span className="text-[10px] text-ink-400 italic w-full text-right mt-0.5">
+                              HDV cập nhật sau chuyến đi
+                            </span>
+                          )}
                         </div>
                       </Td>
                     </tr>

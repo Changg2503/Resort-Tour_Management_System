@@ -4,6 +4,7 @@ import com.dev.backend.constant.enums.BookingStatus;
 import com.dev.backend.constant.enums.DepartureStatus;
 import com.dev.backend.constant.enums.Direction;
 import com.dev.backend.constant.enums.OpenClosedStatus;
+import com.dev.backend.constant.enums.ReviewTargetType;
 import com.dev.backend.constant.enums.SourceRefType;
 import com.dev.backend.constant.enums.TransactionType;
 import com.dev.backend.constant.enums.UserStatus;
@@ -47,6 +48,12 @@ public class TourServiceImpl implements TourService {
     private static final List<BookingStatus> TOUR_STATUSES = List.of(
             BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.COMPLETED,
             BookingStatus.CANCELLED, BookingStatus.NO_SHOW);
+    /** Admin/Manager chỉ được xác nhận hoặc hủy — KHÔNG được đặt COMPLETED/NO_SHOW. */
+    private static final List<BookingStatus> ADMIN_ALLOWED_STATUSES = List.of(
+            BookingStatus.CONFIRMED, BookingStatus.CANCELLED);
+    /** Hướng dẫn viên chỉ được cập nhật kết quả sau chuyến đi. */
+    private static final List<BookingStatus> HDV_ALLOWED_STATUSES = List.of(
+            BookingStatus.COMPLETED, BookingStatus.NO_SHOW);
 
     private final TourRepository tourRepository;
     private final LichKhoiHanhTourRepository lichKhoiHanhRepository;
@@ -56,6 +63,7 @@ public class TourServiceImpl implements TourService {
     private final SoKhachRepository soKhachRepository;
     private final GiaoDichSoKhachRepository giaoDichSoKhachRepository;
     private final NhatKyThongBaoRepository nhatKyThongBaoRepository;
+    private final DanhGiaRepository danhGiaRepository;
     private final RestTemplate restTemplate;
     private final TourMapper tourMapper;
 
@@ -64,6 +72,13 @@ public class TourServiceImpl implements TourService {
 
     @Value("${app.weather.base-url:https://api.openweathermap.org/data/2.5}")
     private String weatherBaseUrl;
+
+    /** Tọa độ mặc định: PhucNguyen Resort, Đà Nẵng (16.0544°N, 108.2022°E). */
+    @Value("${app.weather.default-lat:16.0544}")
+    private double defaultLat;
+
+    @Value("${app.weather.default-lon:108.2022}")
+    private double defaultLon;
 
     // ─────────────────────────────────────────────────────────────────────
     // UC15: Duyệt Tour & Xem Thời tiết/Bản đồ
@@ -104,20 +119,23 @@ public class TourServiceImpl implements TourService {
     public WeatherResponse getWeatherForTour(String tourId) {
         Tour tour = findActiveTour(tourId);
 
-        if (tour.getLatitude() == null || tour.getLongitude() == null) {
-            return weatherError(tour, "Tour này chưa có tọa độ địa lý, không thể tải thời tiết.");
-        }
         if (weatherApiKey == null || weatherApiKey.isBlank()) {
             return weatherError(tour, "Dữ liệu thời tiết tạm thời không khả dụng.");
         }
 
-        String query = String.format("lat=%s&lon=%s&units=metric&lang=vi&appid=%s",
-                tour.getLatitude().toPlainString(), tour.getLongitude().toPlainString(), weatherApiKey);
+        // Fallback về tọa độ resort Đà Nẵng khi tour chưa có GPS
+        double lat = (tour.getLatitude() != null) ? tour.getLatitude().doubleValue() : defaultLat;
+        double lon = (tour.getLongitude() != null) ? tour.getLongitude().doubleValue() : defaultLon;
+        boolean usingFallback = tour.getLatitude() == null;
+
+        String query = String.format("lat=%.6f&lon=%.6f&units=metric&lang=vi&appid=%s", lat, lon, weatherApiKey);
         try {
             @SuppressWarnings("unchecked")
             Map<String, Object> raw = restTemplate.getForObject(
                     weatherBaseUrl + "/forecast/daily?cnt=7&" + query, Map.class);
-            return buildWeather(tour, parseDailyForecast(raw));
+            WeatherResponse resp = buildWeather(tour, parseDailyForecast(raw));
+            if (usingFallback) resp.setErrorMessage(null); // ẩn lỗi, dùng fallback trong im lặng
+            return resp;
         } catch (Exception dailyEx) {
             log.debug("Daily forecast không khả dụng cho tour {}: {}", tourId, dailyEx.getMessage());
         }
@@ -163,6 +181,16 @@ public class TourServiceImpl implements TourService {
             throw error(HttpStatus.BAD_REQUEST,
                     "Không thể đặt tour đã qua hoặc khởi hành trong vòng " + MIN_HOURS_BEFORE_DEPARTURE + " giờ tới");
         }
+
+        // Kiểm tra đặt trùng: khách đã có booking PENDING/CONFIRMED cho cùng lịch này chưa?
+        boolean daoDatTruoc = datTourRepository.existsByNguoiDung_EmailAndLichKhoiHanh_IdAndStatusIn(
+                username, lich.getId(), List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED));
+        if (daoDatTruoc) {
+            throw error(HttpStatus.CONFLICT,
+                    "Bạn đã đặt tour này cho lịch khởi hành ngày " + lich.getDepartureDate()
+                    + ". Vui lòng kiểm tra danh sách booking của bạn hoặc chọn lịch khởi hành khác.");
+        }
+
         if (tour.getMinParticipants() != null && participants < tour.getMinParticipants()) {
             throw error(HttpStatus.BAD_REQUEST,
                     "Tour yêu cầu tối thiểu " + tour.getMinParticipants() + " người tham gia");
@@ -244,9 +272,23 @@ public class TourServiceImpl implements TourService {
     @Override
     @Transactional(readOnly = true)
     public List<DatTourResponse> getBookingCuaToi(String username) {
-        return datTourRepository.findByNguoiDungEmailOrderByCreatedAtDesc(username)
-                .stream()
-                .map(this::toDatTourResponse)
+        NguoiDung nguoiDung = findUser(username);
+        List<DatTour> bookings = datTourRepository.findByNguoiDungEmailOrderByCreatedAtDesc(username);
+        if (bookings.isEmpty()) return List.of();
+
+        // UC18: đánh dấu booking đã được khách đánh giá (BR-BIZ-36 — 1 review/booking)
+        Map<String, Integer> ratings = new HashMap<>();
+        danhGiaRepository.findByTargetTypeAndNguoiDung_IdAndTargetIdIn(
+                        ReviewTargetType.TOUR, nguoiDung.getId(), bookings.stream().map(DatTour::getId).toList())
+                .forEach(dg -> ratings.put(dg.getTargetId(), dg.getRating()));
+
+        return bookings.stream()
+                .map(dt -> {
+                    DatTourResponse r = toDatTourResponse(dt);
+                    r.setReviewed(ratings.containsKey(dt.getId()));
+                    r.setMyRating(ratings.get(dt.getId()));
+                    return r;
+                })
                 .toList();
     }
 
@@ -293,8 +335,10 @@ public class TourServiceImpl implements TourService {
     @Override
     @Transactional
     public DatTourResponse adminCapNhatTrangThai(String id, BookingStatus status) {
-        if (status == null || !TOUR_STATUSES.contains(status)) {
-            throw error(HttpStatus.BAD_REQUEST, "Trạng thái không hợp lệ cho booking tour: " + status);
+        if (status == null || !ADMIN_ALLOWED_STATUSES.contains(status)) {
+            throw error(HttpStatus.BAD_REQUEST,
+                    "Admin/Manager chỉ được đặt trạng thái: XÁC NHẬN (CONFIRMED) hoặc HỦY (CANCELLED). "
+                    + "Việc xác nhận COMPLETED / NO_SHOW do Hướng dẫn viên thực hiện sau chuyến đi.");
         }
         DatTour datTour = datTourRepository.findById(id)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy booking tour"));
@@ -304,12 +348,54 @@ public class TourServiceImpl implements TourService {
         if (datTour.getStatus() == BookingStatus.CANCELLED) {
             throw error(HttpStatus.BAD_REQUEST, "Booking đã hủy, không thể đổi trạng thái");
         }
+        if (datTour.getStatus() == BookingStatus.COMPLETED || datTour.getStatus() == BookingStatus.NO_SHOW) {
+            throw error(HttpStatus.BAD_REQUEST,
+                    "Booking đã hoàn thành/vắng mặt, không thể đổi trạng thái");
+        }
         if (status == BookingStatus.CANCELLED) {
             cancelBooking(datTour, null);
         } else {
+            // status == CONFIRMED
             datTour.setStatus(status);
             datTourRepository.save(datTour);
         }
+        return toDatTourResponse(datTour);
+    }
+
+    @Override
+    @Transactional
+    public DatTourResponse huongDanVienCapNhatTrangThai(String bookingId, BookingStatus status, String hdvEmail) {
+        if (status == null || !HDV_ALLOWED_STATUSES.contains(status)) {
+            throw error(HttpStatus.BAD_REQUEST,
+                    "Hướng dẫn viên chỉ được cập nhật: HOÀN THÀNH (COMPLETED) hoặc VẮNG MẶT (NO_SHOW).");
+        }
+        DatTour datTour = datTourRepository.findById(bookingId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy booking tour"));
+
+        // Kiểm tra HDV có được phân công lịch này không
+        LichKhoiHanhTour lich = datTour.getLichKhoiHanh();
+        boolean laHdvDuocPhanCong = lich.getGuide() != null
+                && lich.getGuide().getEmail().equalsIgnoreCase(hdvEmail);
+        if (!laHdvDuocPhanCong) {
+            throw error(HttpStatus.FORBIDDEN,
+                    "Bạn không được phân công hướng dẫn lịch khởi hành này");
+        }
+
+        if (datTour.getStatus() != BookingStatus.CONFIRMED) {
+            throw error(HttpStatus.BAD_REQUEST,
+                    "Chỉ có thể cập nhật kết quả cho booking đang ở trạng thái XÁC NHẬN (CONFIRMED). "
+                    + "Trạng thái hiện tại: " + datTour.getStatus());
+        }
+
+        datTour.setStatus(status);
+        datTourRepository.save(datTour);
+
+        // Gửi thông báo mời đánh giá nếu tour hoàn thành tốt
+        if (status == BookingStatus.COMPLETED) {
+            queueReviewInvitation(datTour);
+        }
+
+        log.info("HDV {} cập nhật booking {} → {}", hdvEmail, bookingId, status);
         return toDatTourResponse(datTour);
     }
 
@@ -381,6 +467,27 @@ public class TourServiceImpl implements TourService {
                 .build());
     }
 
+    /** UC18-EX2: ghi nhận email mời khách đánh giá sau khi tour hoàn thành. */
+    private void queueReviewInvitation(DatTour datTour) {
+        NguoiDung customer = datTour.getNguoiDung();
+        if (customer == null || customer.getEmail() == null) return;
+        Tour tour = datTour.getLichKhoiHanh().getTour();
+        String payload = "{"
+                + "\"bookingCode\":\"" + json(datTour.getBookingCode()) + "\","
+                + "\"datTourId\":\"" + datTour.getId() + "\","
+                + "\"tourName\":\"" + json(tour.getName()) + "\","
+                + "\"reviewUrl\":\"/my-bookings?tab=tour\""
+                + "}";
+        nhatKyThongBaoRepository.save(NhatKyThongBao.builder()
+                .channel("EMAIL")
+                .templateCode("TOUR_REVIEW_INVITE")
+                .recipient(customer.getEmail())
+                .subject(truncate("Mời bạn đánh giá tour " + tour.getName(), 200))
+                .payload(payload)
+                .status("QUEUED")
+                .build());
+    }
+
     private boolean isOwner(DatTour datTour, String username) {
         return datTour.getNguoiDung() != null && datTour.getNguoiDung().getEmail().equalsIgnoreCase(username);
     }
@@ -407,7 +514,12 @@ public class TourServiceImpl implements TourService {
                 .stream()
                 .filter(tourMapper::isBookable)
                 .toList();
-        return tourMapper.toTourResponse(tour, departures);
+        TourResponse response = tourMapper.toTourResponse(tour, departures);
+        // UC18: điểm đánh giá tổng hợp hiển thị ở danh sách/chi tiết tour
+        Double avg = danhGiaRepository.avgTourRating(tour.getId());
+        response.setAverageRating(avg != null ? Math.round(avg * 10) / 10.0 : null);
+        response.setReviewCount(danhGiaRepository.countTourReviews(tour.getId()));
+        return response;
     }
 
     private DatTourResponse toDatTourResponse(DatTour dt) {
@@ -545,5 +657,30 @@ public class TourServiceImpl implements TourService {
 
     private static double number(Object value, double fallback) {
         return value instanceof Number n ? n.doubleValue() : fallback;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<com.dev.backend.dto.response.LichKhoiHanhResponse> getMyAssignedTours(String guideEmail, LocalDate date) {
+        NguoiDung guide = nguoiDungRepository.findByEmail(guideEmail)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy hướng dẫn viên"));
+        List<LichKhoiHanhTour> ds = lichKhoiHanhRepository.findByGuideAndDate(guide.getId(), date);
+        return ds.stream().map(tourMapper::toLichKhoiHanhResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DatTourResponse> getTourManifest(String departureId, String guideEmail) {
+        LichKhoiHanhTour lich = lichKhoiHanhRepository.findById(departureId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy lịch khởi hành"));
+        if (lich.getGuide() == null || !lich.getGuide().getEmail().equals(guideEmail)) {
+            throw error(HttpStatus.FORBIDDEN, "Bạn không được phân công cho chuyến đi này (BR-BIZ-34).");
+        }
+        
+        List<DatTour> dsKhach = datTourRepository.findByLichKhoiHanhExcludingStatuses(
+                departureId, 
+                List.of(BookingStatus.PENDING, BookingStatus.CANCELLED) // Only show CONFIRMED, COMPLETED, NO_SHOW
+        );
+        return dsKhach.stream().map(this::toDatTourResponse).toList();
     }
 }
