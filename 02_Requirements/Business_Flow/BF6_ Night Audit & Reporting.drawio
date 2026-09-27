@@ -1,0 +1,214 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="jA80DJjbYXwS7Mc7uGd5" name="Page-3">
+    <mxGraphModel dx="2575" dy="1318" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="4681" pageHeight="3300" background="light-dark(#FFFFFF,#FFFFFF)" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="ZX9ATRjOkVwntPxB5rHf-1" parent="1" style="swimlane;html=1;childLayout=stackLayout;resizeParent=1;resizeParentMax=0;startSize=20;whiteSpace=wrap;strokeColor=#36393d;fillColor=#cce5ff;" value="Night Audit &amp;amp; Reporting" vertex="1">
+          <mxGeometry height="1047" width="1385" x="589" y="159" as="geometry" />
+        </mxCell>
+        <mxCell id="ZX9ATRjOkVwntPxB5rHf-2" parent="ZX9ATRjOkVwntPxB5rHf-1" style="swimlane;html=1;startSize=20;strokeColor=#36393d;fillColor=#cce5ff;" value="Admin" vertex="1">
+          <mxGeometry height="1027" width="699" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="ZX9ATRjOkVwntPxB5rHf-3" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-2" source="ZX9ATRjOkVwntPxB5rHf-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=light-dark(#000000,#000000);fillColor=light-dark(#000000,#000000);" target="ZX9ATRjOkVwntPxB5rHf-5" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ZX9ATRjOkVwntPxB5rHf-4" parent="ZX9ATRjOkVwntPxB5rHf-2" style="ellipse;shape=doubleEllipse;html=1;dashed=0;whiteSpace=wrap;aspect=fixed;" value="" vertex="1">
+          <mxGeometry height="22.5" width="22.5" x="338.25" y="42" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-2" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-2" source="ZX9ATRjOkVwntPxB5rHf-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=light-dark(#000000,#000000);" target="ZX9ATRjOkVwntPxB5rHf-65">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ZX9ATRjOkVwntPxB5rHf-5" parent="ZX9ATRjOkVwntPxB5rHf-2" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#36393d;fillColor=#cce5ff;" value="Click &quot;Daily Closing&quot;" vertex="1">
+          <mxGeometry height="40" width="159.5" x="269.75" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ZX9ATRjOkVwntPxB5rHf-6" parent="ZX9ATRjOkVwntPxB5rHf-2" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#36393d;fillColor=#cce5ff;" value="Show &quot;Already closed&quot;" vertex="1">
+          <mxGeometry height="40" width="178" x="264" y="321" as="geometry" />
+        </mxCell>
+        <mxCell id="ZX9ATRjOkVwntPxB5rHf-65" parent="ZX9ATRjOkVwntPxB5rHf-2" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#36393d;fillColor=#cce5ff;" value="Select business date" vertex="1">
+          <mxGeometry height="40" width="159.5" x="269.75" y="156" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-4" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=light-dark(#121212,#000000);entryX=0.482;entryY=0.026;entryDx=0;entryDy=0;entryPerimeter=0;" target="ZX9ATRjOkVwntPxB5rHf-6">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="889.33" y="300.67" />
+              <mxPoint x="349.83" y="300.67" />
+            </Array>
+            <mxPoint x="889.3181818181818" y="274.49529484029483" as="sourcePoint" />
+            <mxPoint x="350" y="308" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-26" parent="ZX9ATRjOkVwntPxB5rHf-2" style="ellipse;html=1;shape=endState;fillColor=#bac8d3;strokeColor=#23445d;" value="" vertex="1">
+          <mxGeometry height="26" width="26" x="340" y="389" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-27" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-2" source="ZX9ATRjOkVwntPxB5rHf-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.507;entryY=0.155;entryDx=0;entryDy=0;entryPerimeter=0;strokeColor=light-dark(#121212,#000000);" target="KxUMvbv6S74RGTi2-txF-26">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-33" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-2" style="endArrow=none;html=1;rounded=0;strokeColor=light-dark(#000000,#000000);" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="88.57000000000005" y="750" as="sourcePoint" />
+            <mxPoint x="595.27" y="750" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-36" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-2" style="endArrow=classic;html=1;rounded=0;strokeColor=light-dark(#000000,#000000);" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="594.63" y="749.44" as="sourcePoint" />
+            <mxPoint x="594.63" y="776" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-37" parent="ZX9ATRjOkVwntPxB5rHf-2" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#36393d;fillColor=#cce5ff;align=left;" value="Export Residence Report" vertex="1">
+          <mxGeometry height="40" width="141.53" x="524" y="776" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-35" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-2" style="endArrow=classic;html=1;rounded=0;strokeColor=light-dark(#000000,#000000);" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="89" y="749" as="sourcePoint" />
+            <mxPoint x="89" y="809.92" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-48" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-2" source="KxUMvbv6S74RGTi2-txF-39" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=light-dark(#000000,#000000);">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="92.77" y="908.15" />
+              <mxPoint x="1107.08" y="908.15" />
+            </Array>
+            <mxPoint x="1107.12" y="948.6800000000001" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-39" parent="ZX9ATRjOkVwntPxB5rHf-2" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#36393d;fillColor=#cce5ff;align=center;" value="View Occupancy Dashboard" vertex="1">
+          <mxGeometry height="40" width="141.53" x="22" y="810" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-49" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-2" source="KxUMvbv6S74RGTi2-txF-38" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=light-dark(#000000,#000000);">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="261.78" y="908.48" />
+              <mxPoint x="1139.19" y="908.48" />
+            </Array>
+            <mxPoint x="1139.23" y="949.1600000000001" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-38" parent="ZX9ATRjOkVwntPxB5rHf-2" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#36393d;fillColor=#cce5ff;align=center;" value="View Revenue Dashboard" vertex="1">
+          <mxGeometry height="40" width="141.53" x="191" y="810" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-50" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-2" source="KxUMvbv6S74RGTi2-txF-40" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=light-dark(#000000,#000000);">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="432.77" y="907.85" />
+              <mxPoint x="1171" y="907.85" />
+            </Array>
+            <mxPoint x="1171" y="948.8800000000001" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-40" parent="ZX9ATRjOkVwntPxB5rHf-2" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#36393d;fillColor=#cce5ff;align=center;" value="Export Excel / PDF&amp;nbsp;" vertex="1">
+          <mxGeometry height="40" width="141.53" x="362" y="810" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-45" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-2" style="endArrow=classic;html=1;rounded=0;strokeColor=light-dark(#000000,#000000);" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="264" y="749.08" as="sourcePoint" />
+            <mxPoint x="264" y="810" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-46" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-2" style="endArrow=classic;html=1;rounded=0;strokeColor=light-dark(#000000,#000000);" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="432.38" y="751" as="sourcePoint" />
+            <mxPoint x="432.38" y="811.92" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ZX9ATRjOkVwntPxB5rHf-11" parent="ZX9ATRjOkVwntPxB5rHf-1" style="swimlane;html=1;startSize=20;strokeColor=#36393d;fillColor=#cce5ff;" value="System" vertex="1">
+          <mxGeometry height="1027" width="368" x="699" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-28" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-11" source="ZX9ATRjOkVwntPxB5rHf-17" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=light-dark(#121212,#000000);" target="ZX9ATRjOkVwntPxB5rHf-19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ZX9ATRjOkVwntPxB5rHf-17" parent="ZX9ATRjOkVwntPxB5rHf-11" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#36393d;fillColor=#cce5ff;align=center;" value="&lt;div style=&quot;&quot;&gt;For each CHECKED_IN booking:&lt;/div&gt;&lt;div style=&quot;&quot;&gt;Post FolioCharge (ROOMS)&lt;/div&gt;&lt;div style=&quot;&quot;&gt;for that business date&lt;/div&gt;" vertex="1">
+          <mxGeometry height="47" width="182.22" x="92.78" y="434" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-29" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-11" source="ZX9ATRjOkVwntPxB5rHf-19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=light-dark(#000000,#000000);" target="ZX9ATRjOkVwntPxB5rHf-21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ZX9ATRjOkVwntPxB5rHf-19" parent="ZX9ATRjOkVwntPxB5rHf-11" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#36393d;fillColor=#cce5ff;" value="Occupancy = rooms sold / rooms available" vertex="1">
+          <mxGeometry height="40" width="178" x="94.89" y="512" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-31" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-11" source="ZX9ATRjOkVwntPxB5rHf-21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=light-dark(#000000,#000000);" target="ZX9ATRjOkVwntPxB5rHf-22">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ZX9ATRjOkVwntPxB5rHf-21" parent="ZX9ATRjOkVwntPxB5rHf-11" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#36393d;fillColor=#cce5ff;align=center;" value="Sum revenue by USALI department&lt;div&gt;ROOMS / F&amp;amp;B / MINOR_OPERATED&lt;/div&gt;" vertex="1">
+          <mxGeometry height="51" width="214.72" x="76.53" y="581" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-32" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-11" source="ZX9ATRjOkVwntPxB5rHf-22" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=light-dark(#000000,#000000);">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="183.8" y="714.6" />
+              <mxPoint x="-327.2" y="714.6" />
+            </Array>
+            <mxPoint x="-327.20000000000005" y="750.62" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ZX9ATRjOkVwntPxB5rHf-22" parent="ZX9ATRjOkVwntPxB5rHf-11" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#36393d;fillColor=#cce5ff;align=center;" value="Create NightAudit record&lt;div&gt;Lock businessDate&lt;/div&gt;" vertex="1">
+          <mxGeometry height="40" width="141.53" x="113.13" y="663" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-5" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-11" source="KxUMvbv6S74RGTi2-txF-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=light-dark(#121212,#000000);" target="ZX9ATRjOkVwntPxB5rHf-17">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="303" y="250.5" />
+              <mxPoint x="303" y="412.5" />
+              <mxPoint x="188.67" y="412.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-1" parent="ZX9ATRjOkVwntPxB5rHf-11" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;strokeColor=#36393d;fillColor=#cce5ff;" value="Date already closed" vertex="1">
+          <mxGeometry height="57" width="148" x="115.77999999999997" y="222" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-47" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-11" style="endArrow=none;html=1;rounded=0;strokeColor=light-dark(#000000,#000000);" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="406.97" y="949" as="sourcePoint" />
+            <mxPoint x="589.95" y="949" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="MZF7BkKBYqmWPGGxf0dh-1" parent="ZX9ATRjOkVwntPxB5rHf-11" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontColor=light-dark(#000000,#000000);" value="Yes" vertex="1">
+          <mxGeometry height="30" width="60" x="144" y="276" as="geometry" />
+        </mxCell>
+        <mxCell id="MZF7BkKBYqmWPGGxf0dh-2" parent="ZX9ATRjOkVwntPxB5rHf-11" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontColor=light-dark(#000000,#000000);" value="No" vertex="1">
+          <mxGeometry height="30" width="60" x="256" y="228" as="geometry" />
+        </mxCell>
+        <mxCell id="ZX9ATRjOkVwntPxB5rHf-48" parent="ZX9ATRjOkVwntPxB5rHf-1" style="swimlane;html=1;startSize=20;strokeColor=#36393d;fillColor=#cce5ff;" value="Local Police" vertex="1">
+          <mxGeometry height="1027" width="318" x="1067" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-44" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-48" source="KxUMvbv6S74RGTi2-txF-42" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=light-dark(#000000,#000000);">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="221.76999999999998" y="949.1600000000001" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-42" parent="ZX9ATRjOkVwntPxB5rHf-48" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#36393d;fillColor=#cce5ff;align=left;" value="Export Residence Report" vertex="1">
+          <mxGeometry height="40" width="141.53" x="151" y="879" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-51" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-48" style="endArrow=classic;html=1;rounded=0;strokeColor=light-dark(#000000,#000000);" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="118" y="949" as="sourcePoint" />
+            <mxPoint x="118" y="975.56" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-53" parent="ZX9ATRjOkVwntPxB5rHf-48" style="ellipse;html=1;shape=endState;fillColor=#bac8d3;strokeColor=#23445d;" value="" vertex="1">
+          <mxGeometry height="26" width="26" x="105" y="975" as="geometry" />
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-3" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-1" source="ZX9ATRjOkVwntPxB5rHf-65" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=light-dark(#121212,#000000);" target="KxUMvbv6S74RGTi2-txF-1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="349.56" y="224.24" />
+              <mxPoint x="888.84" y="224.24" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="KxUMvbv6S74RGTi2-txF-43" edge="1" parent="ZX9ATRjOkVwntPxB5rHf-1" source="KxUMvbv6S74RGTi2-txF-37" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=light-dark(#000000,#000000);exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="KxUMvbv6S74RGTi2-txF-42">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="594.73" y="865.91" />
+              <mxPoint x="1289.45" y="865.91" />
+            </Array>
+            <mxPoint x="589.01" y="835.63" as="sourcePoint" />
+            <mxPoint x="1315.0249999999999" y="893" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

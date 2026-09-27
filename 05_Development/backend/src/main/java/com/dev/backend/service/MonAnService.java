@@ -5,11 +5,13 @@ import com.dev.backend.dto.response.MonAnResponse;
 import com.dev.backend.dto.response.NhomMonAnResponse;
 
 import java.util.List;
+import org.springframework.data.domain.Page;
 
 public interface MonAnService {
+
     BaseResponse<List<NhomMonAnResponse>> getActiveCategories();
 
-    BaseResponse<List<MonAnResponse>> getAvailableItems(String nhomMonAnId);
+    BaseResponse<Page<MonAnResponse>> getAvailableItems(String nhomMonAnId, int page);
 
     BaseResponse<MonAnResponse> getAvailableItemDetail(String id);
 }

@@ -1,48 +1,38 @@
+import { Quote } from 'lucide-react';
 import SectionHeading from './SectionHeading';
 
+/** Nhận xét minh họa (dữ liệu mẫu — thay bằng API đánh giá khi backend hỗ trợ). */
 const REVIEWS = [
   {
-    text: 'Resort cực kỳ đẳng cấp! Đặt phòng online rất tiện, hệ thống giao đồ ăn tận phòng nhanh chóng. Sẽ quay lại!',
-    name: 'Nguyễn Minh Tuấn',
-    date: 'Aug 2026',
+    text: 'Resort rất đẳng cấp! Đặt phòng online tiện lợi, giao đồ ăn tận phòng nhanh chóng. Sẽ quay lại!',
+    name: 'Khách lưu trú',
+    date: 'Tháng 8/2026',
   },
   {
-    text: 'Absolutely stunning! The integrated booking system made everything seamless — room, dining, and the Ha Long tour all in one app.',
-    name: 'Sarah Johnson',
-    date: 'Jul 2026',
+    text: 'Hệ thống đặt chỗ liền mạch — phòng, nhà hàng và tour Hạ Long đều trong một ứng dụng.',
+    name: 'Khách quốc tế',
+    date: 'Tháng 7/2026',
   },
   {
-    text: 'Hóa đơn tổng hợp khi check-out rất rõ ràng, không lo bị tính nhầm. Nhân viên nhiệt tình, sẽ giới thiệu cho bạn bè.',
-    name: 'Trần Thị Lan',
-    date: 'Jun 2026',
+    text: 'Hóa đơn tổng hợp khi check-out rất rõ ràng. Nhân viên nhiệt tình, sẽ giới thiệu cho bạn bè.',
+    name: 'Khách gia đình',
+    date: 'Tháng 6/2026',
   },
 ];
 
 export default function TestimonialsSection() {
   return (
-    <section className="bg-cream-100 py-20">
+    <section className="py-20">
       <div className="container-page">
-        <SectionHeading
-          eyebrow="Đánh giá khách hàng"
-          title="Khách Hàng Nói Gì?"
-          description="Hơn 5.000 lượt khách đã tin tưởng trải nghiệm"
-        />
+        <SectionHeading title="Cảm nhận của khách hàng" />
 
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
+        <div className="mt-10 grid gap-8 md:grid-cols-3">
           {REVIEWS.map((r) => (
-            <figure key={r.name} className="rounded-2xl bg-cream-50 p-6 ring-1 ring-cream-300">
-              <div className="text-sm tracking-widest text-gold-500">★★★★★</div>
-              <blockquote className="mt-4 text-sm italic leading-relaxed text-ink-600">
-                “{r.text}”
-              </blockquote>
-              <figcaption className="mt-6 flex items-center gap-3 border-t border-cream-300 pt-4">
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-navy-900 text-xs font-bold text-gold-500">
-                  {r.name.charAt(0)}
-                </span>
-                <div className="leading-tight">
-                  <p className="text-sm font-bold text-navy-900">{r.name}</p>
-                  <p className="text-xs text-ink-400">{r.date}</p>
-                </div>
+            <figure key={r.text} className="border-t-2 border-gold-500 bg-cream-50 p-7">
+              <Quote size={28} strokeWidth={1.25} className="text-gold-500" />
+              <blockquote className="mt-4 font-serif text-xl leading-relaxed text-ink-800">{r.text}</blockquote>
+              <figcaption className="mt-6 text-sm text-ink-600">
+                <span className="font-medium text-ink-800">{r.name}</span> · {r.date}
               </figcaption>
             </figure>
           ))}

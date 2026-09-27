@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -79,22 +80,23 @@ export default function Rooms() {
   return (
     <>
       {/* Banner đầu trang */}
-      <section className="relative isolate overflow-hidden bg-navy-900 py-20">
+      <section className="relative isolate overflow-hidden">
         <img
-          src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1600&q=70"
+          src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=2000&q=70"
           alt=""
-          className="absolute inset-0 -z-10 h-full w-full object-cover opacity-25"
+          className="absolute inset-0 -z-20 h-full w-full object-cover"
         />
-        <div className="container-page text-center">
-          <p className="eyebrow text-gold-500">Lưu trú</p>
-          <h1 className="mt-3 text-4xl font-black text-white sm:text-5xl">Phòng &amp; Villa Cao Cấp</h1>
-          <p className="mx-auto mt-4 max-w-xl text-cream-200/70">
+        <div className="absolute inset-0 -z-10 bg-linear-to-r from-black/65 to-black/15" />
+        <div className="container-page py-20 lg:py-28">
+          <p className="text-sm text-white/75">Trang chủ / Lưu trú</p>
+          <h1 className="mt-3 text-[40px] leading-tight text-white sm:text-[52px]">Phòng &amp; Villa cao cấp</h1>
+          <p className="mt-3 max-w-xl text-white/85">
             {guests > 0
               ? `Hạng phòng phù hợp cho ${guests} khách`
               : `Toàn bộ hạng phòng đang kinh doanh tại ${RESORT_NAME}`}
           </p>
           {checkIn && checkOut && (
-            <p className="mt-2 text-sm font-semibold text-gold-400">
+            <p className="mt-2 text-sm font-medium text-gold-300">
               {checkIn} → {checkOut}
             </p>
           )}
@@ -105,7 +107,7 @@ export default function Rooms() {
         {/* Thanh lọc */}
         <form
           onSubmit={applySearch}
-          className="mb-8 flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow-soft ring-1 ring-cream-200"
+          className="relative z-10 -mt-20 mb-12 flex flex-wrap items-end gap-3 bg-white p-5 shadow-card"
         >
           <div className="min-w-56 flex-1">
             <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.18em] text-ink-400">
@@ -150,7 +152,7 @@ export default function Rooms() {
 
         {!loading && rooms.length > 0 && (
           <>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
               {rooms.map((r, i) => (
                 <RoomCard key={r.id} room={r} index={i} />
               ))}

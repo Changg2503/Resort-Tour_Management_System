@@ -2,12 +2,17 @@ import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Header from './Header';
 import Footer from './Footer';
+import PATH from '../../configs/path';
 
 export default function PublicLayout() {
   const location = useLocation();
+  const isHome = location.pathname === PATH.HOME;
 
   useEffect(() => {
-    if (!location.hash) return;
+    if (!location.hash) {
+      window.scrollTo({ top: 0 });
+      return;
+    }
 
     const targetId = location.hash.slice(1);
     window.setTimeout(() => {
@@ -16,8 +21,10 @@ export default function PublicLayout() {
   }, [location.pathname, location.hash]);
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="site-public flex min-h-screen flex-col">
       <Header />
+      {/* Trang chủ: header nằm đè lên hero. Trang khác: chừa khoảng trống bằng chiều cao header */}
+      {!isHome && <div className="h-16 shrink-0 lg:h-[116px]" aria-hidden="true" />}
       <main className="flex-1">
         <Outlet />
       </main>

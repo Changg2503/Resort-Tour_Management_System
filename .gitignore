@@ -1,35 +1,78 @@
-# Dependencies & Build
-node_modules/
-**/node_modules/
+# IDE & Editor
+.idea/
+.vscode/
+*.suo
+*.user
+*.swp
+*.DS_Store
+*.iml
+
+# Build output
+bin/
+obj/
 target/
 **/target/
 dist/
 **/dist/
 build/
+<<<<<<< HEAD
 **/build/
 out/
 **/out/
+=======
+out/
+>>>>>>> origin/main
 
-# IDE & OS
-.idea/
-.vscode/
-*.iml
-.DS_Store
-Thumbs.db
+# Node
+node_modules/
+**/node_modules/
+npm-debug.log*
 
+<<<<<<< HEAD
 # Agent & Logs
 .agents/
 *.log
 *.tmp
 *.swp
 *.crswap
+=======
+# Java
+*.class
+*.jar
+*.war
+>>>>>>> origin/main
 
-# Env & Secrets
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Environment files (chứa secret)
 .env
 .env.local
+<<<<<<< HEAD
 .env.*
 !.env.example
 
 # Local Git backups
 .git_backup*/
 .git.nested-backup/
+=======
+.env.*.local
+
+# Logs
+logs/
+*.log
+
+# OS files
+Thumbs.db
+Desktop.ini
+
+# Agent
+.agents/
+
+# Temporary
+*.tmp
+*.temp
+~$*
+>>>>>>> origin/main

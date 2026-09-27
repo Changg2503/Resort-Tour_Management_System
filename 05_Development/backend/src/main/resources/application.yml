@@ -7,8 +7,8 @@ spring:
 
   datasource:
     url: jdbc:mysql://localhost:3306/hotel_management?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8
-    username: root
-    password: 123456
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:123456}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 10
@@ -44,6 +44,13 @@ app:
     refresh-expiration-ms: 604800000
   cors:
     allowed-origins: "*"
+
+openweather:
+  api-key: ${OPEN_WEATHER_API_KEY:686532ef23ceaa6fd15f7a3911538668}
+  url: https://api.openweathermap.org/data/2.5/weather
+  lat: 16.0544
+  lon: 108.2022
+  city-name: "Đà Nẵng"
 
 springdoc:
   api-docs:

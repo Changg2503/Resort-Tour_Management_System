@@ -1,135 +1,174 @@
-import { useEffect, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Menu, Phone, Search, X, Globe } from 'lucide-react';
 import UserDropdownMenu from './UserDropdownMenu';
-import Logo from './Logo';
-import Button from '../ui/Button';
+import WeatherWidget from './WeatherWidget';
+import MobileHeaderMenu from './MobileHeaderMenu';
 import { useAuth } from '../../context/useAuth';
 import { classNames } from '../../lib/format';
 import PATH from '../../configs/path';
+import { HOTLINE } from '@/constants/system.constant';
+import Logo from './Logo';
 
-const NAV = [
-  { to: PATH.ROOMS, label: 'Phòng' },
-  { to: '/#dining', label: 'Nhà hàng' },
-  { to: '/#tours', label: 'Tour' },
+const NAV_LEFT = [
+  { to: PATH.ROOMS, label: 'Phòng & Villa' },
+  { to: '/#dining', label: 'Ẩm thực' },
+  { to: '/#tours', label: 'Trải nghiệm' },
+];
+const NAV_RIGHT = [
+  { to: PATH.RESTAURANT_MENU, label: 'Thực đơn' },
+  { to: PATH.RESTAURANT_RESERVATION, label: 'Đặt bàn' },
   { to: PATH.ABOUT_ME, label: 'Về chúng tôi' },
 ];
+const NAV_ALL = [...NAV_LEFT, ...NAV_RIGHT];
 
 export default function Header() {
-  const { isAuthenticated, isStaff, logout } = useAuth();
+  const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
+  const scrollFrame = useRef<number | null>(null);
+  // Menu tự đóng khi đổi trang: chỉ "mở" nếu được mở ở đúng URL hiện tại
+  const here = location.pathname + location.hash;
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === here;
+
+  const isHome = location.pathname === PATH.HOME;
+  const transparent = isHome && !scrolled && !open;
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
+    const onScroll = () => {
+      if (scrollFrame.current !== null) return;
+      scrollFrame.current = window.requestAnimationFrame(() => {
+        setScrolled(window.scrollY > 56);
+        scrollFrame.current = null;
+      });
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (scrollFrame.current !== null) window.cancelAnimationFrame(scrollFrame.current);
+    };
   }, []);
 
-  const handleLogout = async () => {
-    await logout();
-    navigate('/');
-  };
+  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+    classNames(
+      'font-serif text-[17px] font-medium transition-colors',
+      transparent
+        ? 'text-white hover:text-gold-300'
+        : isActive
+          ? 'text-gold-600'
+          : 'text-ink-800 hover:text-gold-600'
+    );
 
   return (
     <header
       className={classNames(
-        'sticky top-0 z-40 border-b transition-all duration-300',
-        scrolled
-          ? 'border-cream-200 bg-cream-50/95 backdrop-blur-md shadow-soft'
-          : 'border-transparent bg-cream-50'
+        'fixed inset-x-0 top-0 z-40 transition-all duration-300',
+        transparent
+          ? 'bg-linear-to-b from-black/55 to-transparent'
+          : 'bg-white shadow-[0_1px_0_rgba(0,0,0,0.06),0_6px_20px_-12px_rgba(21,27,64,0.25)]'
       )}
     >
-      <div className="container-page flex h-16 items-center justify-between gap-4">
-        <Logo />
-
-        <nav className="hidden items-center gap-8 md:flex">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                classNames(
-                  'text-sm font-semibold transition-colors',
-                  isActive ? 'text-gold-700' : 'text-ink-600 hover:text-navy-900'
-                )
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="hidden items-center gap-3 md:flex">
-          {isAuthenticated ? (
-            <UserDropdownMenu />
-          ) : (
-            <>
-              <Link to="/login" className="text-sm font-bold text-navy-900 transition hover:text-gold-700">
-                Đăng nhập
-              </Link>
-              <Button variant="dark" size="sm" onClick={() => navigate('/rooms')}>
-                Đặt ngay
-              </Button>
-            </>
+      {/* Hàng tiện ích */}
+      <div
+        className={classNames(
+          'relative z-50 hidden transition-[max-height,opacity,transform] duration-300 ease-out lg:block',
+          scrolled
+            ? 'pointer-events-none max-h-0 -translate-y-2 overflow-hidden opacity-0'
+            : 'mt-1 max-h-10 translate-y-0 overflow-visible opacity-100'
+        )}
+      >
+        <div
+          className={classNames(
+            'container-page flex h-9 items-center justify-between text-[13px]',
+            transparent ? 'text-white/90' : 'text-ink-600'
           )}
-        </div>
-
-        <button
-          className="rounded-lg p-2 text-navy-900 md:hidden"
-          aria-label="Mở menu"
-          onClick={() => setOpen((v) => !v)}
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            {open ? <path d="M18 6 6 18M6 6l12 12" /> : <path d="M3 6h18M3 12h18M3 18h18" />}
-          </svg>
-        </button>
+          {/* Widget thời tiết Đà Nẵng */}
+          <WeatherWidget transparent={transparent} />
+
+          {/* Hotline + Tìm kiếm + Ngôn ngữ + Tài khoản */}
+          <div className="flex items-center gap-5">
+            <a href={`tel:${HOTLINE.replace(/\s/g, '')}`} className="inline-flex items-center gap-1.5 hover:text-gold-500">
+              <Phone size={14} /> Hotline: {HOTLINE}
+            </a>
+
+            <span className="h-3 w-px bg-current opacity-30" />
+            <Link to={PATH.ROOMS} className="inline-flex items-center gap-1.5 hover:text-gold-500" aria-label="Tìm kiếm">
+              <Search size={14} /> Tìm kiếm
+            </Link>
+            <span className="h-3 w-px bg-current opacity-30" />
+
+            <span className="inline-flex items-center gap-1.5">
+              <Globe size={14} /> VIE
+            </span>
+
+            <span className="h-3 w-px bg-current opacity-30" />
+            {isAuthenticated ? (
+              <UserDropdownMenu transparent={transparent} />
+            ) : (
+              <span className="inline-flex items-center gap-1.5">
+                <Link to={PATH.LOGIN} className="hover:text-gold-500">Đăng nhập</Link>
+                <span className="opacity-50">/</span>
+                <Link to={PATH.REGISTER} className="hover:text-gold-500">Đăng ký</Link>
+              </span>
+            )}
+          </div>
+        </div>
       </div>
 
-      {open && (
-        <div className="border-t border-cream-200 bg-cream-50 md:hidden">
-          <div className="container-page flex flex-col gap-1 py-3">
-            {NAV.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={() => setOpen(false)}
-                className="rounded-lg px-2 py-2.5 text-sm font-semibold text-ink-600 hover:bg-white hover:text-navy-900"
-              >
+      {/* Hàng chính */}
+      <div
+        className={classNames(
+          'container-page grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 transition-[height] duration-300',
+          scrolled ? 'lg:h-16' : 'lg:h-20'
+        )}
+      >
+        <div className="flex items-center gap-8">
+
+          {/* Mobile menu */}
+          <button
+            className={`-ml-1 p-1 block xl:hidden ${transparent ? 'text-white' : 'text-navy-900'}`}
+            aria-label={open ? 'Đóng menu' : 'Mở menu'}
+            aria-expanded={open}
+            aria-controls="mobile-header-menu"
+            onClick={() => setOpenAt(open ? null : here)}
+          >
+            {open ? <X size={28} strokeWidth={1.5} /> : <Menu size={28} strokeWidth={1.5} />}
+          </button>
+
+          {/* Desktop menu */}
+          <nav className="hidden items-center gap-7 xl:flex">
+            {NAV_LEFT.map((item) => (
+              <NavLink key={item.to} to={item.to} className={navLinkClass}>
                 {item.label}
-              </Link>
+              </NavLink>
             ))}
-            <div className="mt-2 flex flex-col gap-2 border-t border-cream-200 pt-3">
-              {isAuthenticated ? (
-                <>
-                  {isStaff && (
-                    <Link to="/admin" onClick={() => setOpen(false)} className="px-2 py-2 text-sm font-semibold">
-                      Quản trị
-                    </Link>
-                  )}
-                  <Link to={PATH.PROFILE} onClick={() => setOpen(false)} className="px-2 py-2 text-sm font-semibold">
-                    Thông tin cá nhân
-                  </Link>
-                  <Link to={PATH.MY_BOOKINGS} onClick={() => setOpen(false)} className="px-2 py-2 text-sm font-semibold text-emerald-800">
-                    Dịch vụ đã đặt
-                  </Link>
-                  <Button variant="outline" onClick={handleLogout}>
-                    Đăng xuất
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button variant="outline" onClick={() => navigate('/login')}>
-                    Đăng nhập
-                  </Button>
-                  <Button variant="dark" onClick={() => navigate('/register')}>
-                    Đăng ký miễn phí
-                  </Button>
-                </>
-              )}
-            </div>
-          </div>
+          </nav>
+        </div>
+
+        <Logo light={transparent} />
+
+        <div className="flex items-center justify-end gap-7">
+          <nav className="hidden items-center gap-7 xl:flex">
+            {NAV_RIGHT.map((item) => (
+              <NavLink key={item.to} to={item.to} className={navLinkClass}>
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+          <button onClick={() => navigate(PATH.ROOMS)} className="btn-cta whitespace-nowrap px-4 py-2 text-sm sm:px-7 sm:py-2.5 sm:text-[15px]">
+            Đặt ngay
+          </button>
+        </div>
+      </div>
+
+      {/* Menu mở rộng (hamburger) */}
+      {open && (
+        <div id="mobile-header-menu">
+          <MobileHeaderMenu items={NAV_ALL} onClose={() => setOpenAt(null)} />
         </div>
       )}
     </header>

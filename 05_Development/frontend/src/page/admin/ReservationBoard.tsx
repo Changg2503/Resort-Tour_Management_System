@@ -11,23 +11,23 @@ import { restaurantService } from '../../services/restaurantService';
 import type { BanAnResponse, DatBanResponse, TableReservationStatus } from '../../types';
 
 const STATUS_OPTIONS: Array<{ value: '' | TableReservationStatus; label: string }> = [
-  { value: '', label: 'Tat ca' },
-  { value: 'CONFIRMED', label: 'Da xac nhan' },
-  { value: 'SEATED', label: 'Da vao ban' },
-  { value: 'COMPLETED', label: 'Hoan tat' },
-  { value: 'CANCELLED', label: 'Da huy' },
-  { value: 'NO_SHOW', label: 'Khong den' },
+  { value: '', label: 'Tất cả' },
+  { value: 'CONFIRMED', label: 'Đã xác nhận' },
+  { value: 'SEATED', label: 'Đã vào bàn' },
+  { value: 'COMPLETED', label: 'Hoàn tất' },
+  { value: 'CANCELLED', label: 'Đã hủy' },
+  { value: 'NO_SHOW', label: 'Không đến' },
 ];
 
 const STATUS_LABEL: Record<
   TableReservationStatus,
   { text: string; tone: 'gold' | 'green' | 'red' | 'amber' | 'slate' | 'blue' }
 > = {
-  CONFIRMED: { text: 'Da xac nhan', tone: 'amber' },
-  SEATED: { text: 'Da vao ban', tone: 'blue' },
-  COMPLETED: { text: 'Hoan tat', tone: 'green' },
-  CANCELLED: { text: 'Da huy', tone: 'red' },
-  NO_SHOW: { text: 'Khong den', tone: 'slate' },
+  CONFIRMED: { text: 'Đã xác nhận', tone: 'amber' },
+  SEATED: { text: 'Đã vào bàn', tone: 'blue' },
+  COMPLETED: { text: 'Hoàn tất', tone: 'green' },
+  CANCELLED: { text: 'Đã hủy', tone: 'red' },
+  NO_SHOW: { text: 'Không đến', tone: 'slate' },
 };
 
 function todayString() {
@@ -239,14 +239,13 @@ export default function ReservationBoard() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Restaurant POS</p>
-          <h1 className="text-2xl font-black text-navy-900">Table Reservation Board</h1>
-          <p className="mt-1 text-sm text-ink-500">Quan ly khach den, doi ban, walk-in va order tai ban.</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ Nhà hàng POS</p>
+          <h1 className="text-2xl font-black text-navy-900">Quản lý Đặt bàn Nhà hàng</h1>
         </div>
         <div className="grid gap-3 sm:grid-cols-[170px_170px_220px_auto_auto]">
-          <Input label="Date" type="date" value={reservationDate} onChange={(event) => setReservationDate(event.target.value)} />
+          <Input label="Ngày" type="date" value={reservationDate} onChange={(event) => setReservationDate(event.target.value)} />
           <label className="block">
-            <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-ink-500">Status</span>
+            <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-ink-500">Trạng thái</span>
             <select
               value={status}
               onChange={(event) => setStatus(event.target.value as '' | TableReservationStatus)}
@@ -259,14 +258,14 @@ export default function ReservationBoard() {
               ))}
             </select>
           </label>
-          <Input label="Search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Ten, SDT, ban..." />
+          <Input label="Tìm kiếm" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tên khách, SĐT, số bàn..." />
           <div className="flex items-end">
             <Button variant="dark" loading={refreshing} onClick={() => loadReservations(true)}>
-              Refresh
+              Tải lại
             </Button>
           </div>
           <div className="flex items-end">
-            <Button onClick={() => setWalkInOpen(true)}>Walk-in</Button>
+            <Button onClick={() => setWalkInOpen(true)}>Khách vãng lai</Button>
           </div>
         </div>
       </div>
@@ -274,7 +273,7 @@ export default function ReservationBoard() {
       {error && <Alert onClose={() => setError('')}>{error}</Alert>}
 
       {loading ? (
-        <Loading label="Loading reservations..." />
+        <Loading label="Đang tải danh sách đặt bàn..." />
       ) : (
         <div className="grid gap-5 xl:grid-cols-2">
           {visibleGroups.map((group) => (
@@ -282,24 +281,24 @@ export default function ReservationBoard() {
               <div className="mb-4 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Badge tone={STATUS_LABEL[group].tone}>{STATUS_LABEL[group].text}</Badge>
-                  <span className="text-xs font-bold text-ink-400">{grouped[group].length} reservations</span>
+                  <span className="text-xs font-bold text-ink-400">{grouped[group].length} lượt</span>
                 </div>
               </div>
 
               <div className="space-y-4">
                 {grouped[group].length === 0 ? (
                   <p className="rounded-xl border border-dashed border-cream-300 bg-cream-50 p-6 text-center text-sm font-semibold text-ink-400">
-                    Khong co reservation o trang thai nay.
+                    Không có lượt đặt bàn ở trạng thái này.
                   </p>
                 ) : (
                   grouped[group].map((reservation) => (
                     <article key={reservation.id} className="rounded-xl border border-cream-300 p-4">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                          <p className="font-mono text-xs font-bold text-gold-700">{reservation.id.slice(0, 8)}</p>
+                          <p className="font-mono text-xs font-bold text-gold-700">#{reservation.id.slice(0, 8)}</p>
                           <h3 className="mt-1 text-lg font-black text-navy-900">{reservation.contactName}</h3>
                           <p className="mt-1 text-xs font-semibold text-ink-400">
-                            {reservation.slotStart.slice(0, 5)} - {reservation.slotEnd.slice(0, 5)} | {reservation.partySize} khach
+                            {reservation.slotStart.slice(0, 5)} - {reservation.slotEnd.slice(0, 5)} | {reservation.partySize} khách
                           </p>
                         </div>
                         <div className="text-left sm:text-right">
@@ -307,15 +306,15 @@ export default function ReservationBoard() {
                             {STATUS_LABEL[reservation.status].text}
                           </Badge>
                           <p className="mt-2 text-sm font-black text-gold-700">
-                            Ban {reservation.tableNumber}
+                            Bàn {reservation.tableNumber}
                             {reservation.zone ? ` - ${reservation.zone}` : ''}
                           </p>
                         </div>
                       </div>
 
                       <div className="mt-3 grid gap-2 text-sm text-ink-600 sm:grid-cols-2">
-                        <p>Phone: {reservation.contactPhone || '-'}</p>
-                        <p>Created: {formatDateTime(reservation.createdAt)}</p>
+                        <p>Điện thoại: {reservation.contactPhone || '-'}</p>
+                        <p>Tạo lúc: {formatDateTime(reservation.createdAt)}</p>
                       </div>
                       {reservation.note && (
                         <p className="mt-3 rounded-lg bg-cream-100 p-3 text-sm text-ink-600">{reservation.note}</p>
@@ -325,29 +324,29 @@ export default function ReservationBoard() {
                         {reservation.status === 'CONFIRMED' && (
                           <>
                             <Button size="sm" loading={updatingId === reservation.id} onClick={() => updateStatus(reservation.id, 'SEATED')}>
-                              Seat Guest
+                              Xếp vào bàn
                             </Button>
                             <Button size="sm" variant="outline" onClick={() => openChangeTable(reservation)}>
-                              Change Table
+                              Đổi bàn
                             </Button>
                             <Button size="sm" variant="outline" loading={updatingId === reservation.id} onClick={() => updateStatus(reservation.id, 'NO_SHOW')}>
-                              No-show
+                              Vắng mặt (No-show)
                             </Button>
                             <Button size="sm" variant="danger" loading={updatingId === reservation.id} onClick={() => updateStatus(reservation.id, 'CANCELLED')}>
-                              Cancel
+                              Hủy đặt bàn
                             </Button>
                           </>
                         )}
                         {reservation.status === 'SEATED' && (
                           <>
                             <Button size="sm" onClick={() => setOrderReservation(reservation)}>
-                              Tao DINE_IN order
+                              Gọi món tại bàn
                             </Button>
                             <Button size="sm" variant="outline" onClick={() => openChangeTable(reservation)}>
-                              Change Table
+                              Đổi bàn
                             </Button>
                             <Button size="sm" loading={updatingId === reservation.id} onClick={() => updateStatus(reservation.id, 'COMPLETED')}>
-                              Complete
+                              Hoàn tất
                             </Button>
                           </>
                         )}
@@ -363,22 +362,22 @@ export default function ReservationBoard() {
 
       <Modal
         open={Boolean(tableModalReservation)}
-        title="Change Table"
-        subtitle={tableModalReservation ? `${tableModalReservation.contactName} - ${tableModalReservation.partySize} khach` : undefined}
+        title="Đổi bàn phục vụ"
+        subtitle={tableModalReservation ? `${tableModalReservation.contactName} - ${tableModalReservation.partySize} khách` : undefined}
         onClose={() => setTableModalReservation(null)}
         footer={
           <>
             <Button variant="outline" onClick={() => setTableModalReservation(null)}>
-              Huy
+              Hủy
             </Button>
             <Button loading={tableLoading} disabled={!selectedTableId} onClick={submitChangeTable}>
-              Luu ban moi
+              Lưu bàn mới
             </Button>
           </>
         }
       >
         {tableLoading ? (
-          <Loading label="Dang tai ban kha dung..." />
+          <Loading label="Đang tải danh sách bàn trống..." />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {availableTables.map((table) => (
@@ -386,13 +385,12 @@ export default function ReservationBoard() {
                 key={table.id}
                 type="button"
                 onClick={() => setSelectedTableId(table.id)}
-                className={`rounded-xl border p-4 text-left transition ${
-                  selectedTableId === table.id ? 'border-gold-500 bg-gold-500/10' : 'border-cream-300 bg-cream-50 hover:border-gold-400'
-                }`}
+                className={`rounded-xl border p-4 text-left transition ${selectedTableId === table.id ? 'border-gold-500 bg-gold-500/10' : 'border-cream-300 bg-cream-50 hover:border-gold-400'
+                  }`}
               >
-                <p className="font-black text-navy-900">Ban {table.tableNumber}</p>
+                <p className="font-black text-navy-900">Bàn {table.tableNumber}</p>
                 <p className="mt-1 text-xs font-semibold text-ink-500">
-                  {table.capacity} khach{table.zone ? ` - ${table.zone}` : ''}
+                  {table.capacity} khách{table.zone ? ` - ${table.zone}` : ''}
                 </p>
               </button>
             ))}
@@ -402,32 +400,32 @@ export default function ReservationBoard() {
 
       <Modal
         open={walkInOpen}
-        title="Tao Walk-in"
-        subtitle="Backend se tao reservation status SEATED"
+        title="Tiếp nhận khách vãng lai (Walk-in)"
+        subtitle="Hệ thống sẽ tạo đặt bàn trực tiếp với trạng thái Đang phục vụ (SEATED)"
         onClose={() => setWalkInOpen(false)}
         footer={
           <>
             <Button variant="outline" onClick={() => setWalkInOpen(false)}>
-              Huy
+              Hủy
             </Button>
             <Button variant="dark" loading={walkInLoading} onClick={loadWalkInTables}>
-              Check ban
+              Tìm bàn trống
             </Button>
             <Button loading={walkInLoading} disabled={!walkInTableId} onClick={createWalkIn}>
-              Tao walk-in
+              Tạo đặt bàn
             </Button>
           </>
         }
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input label="Ngay" type="date" value={walkIn.reservationDate} onChange={(event) => setWalkIn((v) => ({ ...v, reservationDate: event.target.value }))} />
-          <Input label="So khach" type="number" min={1} value={walkIn.partySize} onChange={(event) => setWalkIn((v) => ({ ...v, partySize: event.target.value }))} />
-          <Input label="Bat dau" type="time" value={walkIn.slotStart} onChange={(event) => setWalkIn((v) => ({ ...v, slotStart: event.target.value }))} />
-          <Input label="Ket thuc" type="time" value={walkIn.slotEnd} onChange={(event) => setWalkIn((v) => ({ ...v, slotEnd: event.target.value }))} />
-          <Input label="Ten khach" value={walkIn.contactName} onChange={(event) => setWalkIn((v) => ({ ...v, contactName: event.target.value }))} />
-          <Input label="So dien thoai" value={walkIn.contactPhone} onChange={(event) => setWalkIn((v) => ({ ...v, contactPhone: event.target.value }))} />
+          <Input label="Ngày" type="date" value={walkIn.reservationDate} onChange={(event) => setWalkIn((v) => ({ ...v, reservationDate: event.target.value }))} />
+          <Input label="Số khách" type="number" min={1} value={walkIn.partySize} onChange={(event) => setWalkIn((v) => ({ ...v, partySize: event.target.value }))} />
+          <Input label="Bắt đầu" type="time" value={walkIn.slotStart} onChange={(event) => setWalkIn((v) => ({ ...v, slotStart: event.target.value }))} />
+          <Input label="Kết thúc" type="time" value={walkIn.slotEnd} onChange={(event) => setWalkIn((v) => ({ ...v, slotEnd: event.target.value }))} />
+          <Input label="Tên khách" value={walkIn.contactName} onChange={(event) => setWalkIn((v) => ({ ...v, contactName: event.target.value }))} />
+          <Input label="Số điện thoại" value={walkIn.contactPhone} onChange={(event) => setWalkIn((v) => ({ ...v, contactPhone: event.target.value }))} />
         </div>
-        <Textarea className="mt-4" label="Ghi chu" value={walkIn.note} onChange={(event) => setWalkIn((v) => ({ ...v, note: event.target.value }))} />
+        <Textarea className="mt-4" label="Ghi chú" value={walkIn.note} onChange={(event) => setWalkIn((v) => ({ ...v, note: event.target.value }))} />
 
         {walkInTables.length > 0 && (
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -436,13 +434,12 @@ export default function ReservationBoard() {
                 key={table.id}
                 type="button"
                 onClick={() => setWalkInTableId(table.id)}
-                className={`rounded-xl border p-4 text-left transition ${
-                  walkInTableId === table.id ? 'border-gold-500 bg-gold-500/10' : 'border-cream-300 bg-cream-50 hover:border-gold-400'
-                }`}
+                className={`rounded-xl border p-4 text-left transition ${walkInTableId === table.id ? 'border-gold-500 bg-gold-500/10' : 'border-cream-300 bg-cream-50 hover:border-gold-400'
+                  }`}
               >
-                <p className="font-black text-navy-900">Ban {table.tableNumber}</p>
+                <p className="font-black text-navy-900">Bàn {table.tableNumber}</p>
                 <p className="mt-1 text-xs font-semibold text-ink-500">
-                  {table.capacity} khach{table.zone ? ` - ${table.zone}` : ''}
+                  {table.capacity} khách{table.zone ? ` - ${table.zone}` : ''}
                 </p>
               </button>
             ))}
@@ -452,8 +449,8 @@ export default function ReservationBoard() {
 
       <Modal
         open={Boolean(orderReservation)}
-        title="Tao DINE_IN order"
-        subtitle={orderReservation ? `Ban ${orderReservation.tableNumber} - ${orderReservation.contactName}` : undefined}
+        title="Gọi món tại bàn"
+        subtitle={orderReservation ? `Bàn ${orderReservation.tableNumber} - ${orderReservation.contactName}` : undefined}
         onClose={() => setOrderReservation(null)}
         size="lg"
       >
@@ -461,7 +458,7 @@ export default function ReservationBoard() {
           <MenuOrderPanel
             mode="DINE_IN"
             banAnId={orderReservation.banAnId}
-            tableLabel={`Ban ${orderReservation.tableNumber}`}
+            tableLabel={`Bàn ${orderReservation.tableNumber}`}
             onSuccess={() => setOrderReservation(null)}
           />
         )}

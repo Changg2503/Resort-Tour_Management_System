@@ -1,43 +1,60 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
-   Design tokens lấy từ template Figma (join-truce-32939589.figma.site)
-   navy  #0D1B2A / #1A1A2E   gold #C9A84C   cream #FAF7F2 / #F0EBE2
+   Design tokens theo phong cách vinpearl.com
+   navy  #151B40 (footer / nền tối)     cam  #E8952F (CTA, link "Khám phá")
+   cream #FBF8F2 (nền section)          chữ  #343A40 / #616971
+   Tiêu đề: EB Garamond (serif) — Nội dung: Google Sans Flex / Be Vietnam Pro
+   Góc bo gần như vuông, đổ bóng nhẹ.
+   (Giữ tên token cũ navy/gold/cream/ink để không phải sửa toàn bộ class.)
 ------------------------------------------------------------------- */
 @theme {
-  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Google Sans Flex", "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "EB Garamond", Georgia, "Times New Roman", serif;
 
-  --color-navy-950: #07111d;
-  --color-navy-900: #0d1b2a;
-  --color-navy-800: #14263a;
-  --color-navy-700: #1c3349;
+  --color-navy-950: #0e1230;
+  --color-navy-900: #151b40;
+  --color-navy-800: #1f2757;
+  --color-navy-700: #2b346c;
 
-  --color-ink-900: #1a1a2e;
-  --color-ink-800: #2c2c4a;
-  --color-ink-600: #4a4a6a;
-  --color-ink-400: #6b6b8a;
+  --color-ink-900: #212529;
+  --color-ink-800: #343a40;
+  --color-ink-600: #616971;
+  --color-ink-500: #6c757d;
+  --color-ink-400: #898994;
 
-  --color-gold-700: #8d7226;
-  --color-gold-600: #a8892f;
-  --color-gold-500: #c9a84c;
-  --color-gold-400: #d9bc68;
-  --color-gold-300: #e6d19a;
+  /* "gold" = màu cam nhấn của Vinpearl */
+  --color-gold-800: #8f5510;
+  --color-gold-700: #b86f16;
+  --color-gold-600: #d07f22;
+  --color-gold-500: #e8952f;
+  --color-gold-400: #eeab57;
+  --color-gold-300: #f5cb93;
+  --color-gold-100: #fdf0de;
 
-  --color-cream-50: #faf7f2;
-  --color-cream-100: #f5f2ec;
-  --color-cream-200: #f0ebe2;
-  --color-cream-300: #e2dbcd;
+  --color-cream-50: #fbf8f2;
+  --color-cream-100: #f6f1e7;
+  --color-cream-200: #efe8da;
+  --color-cream-300: #e2d9c6;
 
-  --shadow-card: 0 10px 30px -12px rgb(13 27 42 / 0.18);
-  --shadow-soft: 0 2px 10px -3px rgb(13 27 42 / 0.12);
+  /* góc bo tối giản */
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+
+  --shadow-card: 0 12px 32px -16px rgb(21 27 64 / 0.22);
+  --shadow-soft: 0 2px 12px -4px rgb(21 27 64 / 0.12);
 }
 
-/* Token nền tối thiểu cho component shadcn (sonner Toaster) khớp bảng màu navy/gold/cream sẵn có */
+/* Token nền tối thiểu cho component shadcn (sonner Toaster) */
 :root {
-  --popover: var(--color-cream-50);
-  --popover-foreground: var(--color-ink-900);
+  --popover: #ffffff;
+  --popover-foreground: var(--color-ink-800);
   --border: var(--color-cream-300);
-  --radius: 0.75rem;
+  --radius: 0;
 }
 
 @layer base {
@@ -45,35 +62,71 @@
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-cream-50 text-navy-900 font-sans antialiased;
+    @apply bg-white text-ink-800 font-sans antialiased;
   }
   button:not(:disabled) {
     cursor: pointer;
   }
 }
 
-@layer components {
-  /* nhãn nhỏ chữ vàng in hoa giãn chữ — dùng ở mọi section của template */
-  .eyebrow {
-    @apply text-gold-600 text-xs font-bold tracking-[0.25em] uppercase;
-  }
-  .container-page {
-    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+@layer utilities {
+  /*
+   * Chuẩn hoá các utility rounded còn tồn tại trong component cũ.
+   * Spinner là ngoại lệ duy nhất vì hình tròn thể hiện chuyển động loading.
+   */
+  [class~="rounded"],
+  [class*="rounded-"]:not(.animate-spin) {
+    border-radius: 0;
   }
 }
 
-/* thanh cuộn mảnh cho bảng quản trị */
+@layer components {
+  /* nhãn nhỏ in hoa giãn chữ */
+  .eyebrow {
+    @apply text-gold-600 text-xs font-semibold tracking-[0.22em] uppercase;
+  }
+  .container-page {
+    @apply mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8;
+  }
+  /* link kiểu "Khám phá →" màu cam, chữ serif */
+  .link-explore {
+    @apply inline-flex items-center gap-2 font-serif text-lg font-semibold text-gold-500 transition-all hover:gap-3 hover:text-gold-600;
+  }
+  /* nút CTA serif kiểu "Đặt Ngay" */
+  .btn-cta {
+    @apply inline-flex items-center justify-center gap-2 bg-gold-500 px-7 py-3 font-serif text-base font-semibold text-white transition hover:bg-gold-600;
+  }
+  .btn-ghost-light {
+    @apply inline-flex items-center justify-center gap-2 border border-white px-7 py-3 font-serif text-lg font-semibold text-white transition hover:bg-white hover:text-navy-900;
+  }
+}
+
+/* Tiêu đề khu vực khách dùng serif giống Vinpearl (ghi đè font-black / font-extrabold) */
+.site-public :is(h1, h2, h3),
+.font-display {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+/* thanh cuộn mảnh */
 .scroll-thin::-webkit-scrollbar {
   height: 8px;
   width: 8px;
 }
 .scroll-thin::-webkit-scrollbar-thumb {
   background: #cbd3dd;
-  border-radius: 9999px;
+  border-radius: 0;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(12px); }
+  from { opacity: 0; transform: translateY(16px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.animate-fade-up { animation: fadeUp 0.5s ease-out both; }
+.animate-fade-up { animation: fadeUp 0.7s ease-out both; }
