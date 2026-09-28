@@ -1,10 +1,10 @@
-import Badge from '../../../components/ui/Badge';
-import Pagination from '../../../components/ui/Pagination';
+import Badge from '@/components/common/Badge';
+import Pagination from '@/components/common/Pagination';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
 import { formatDate, formatDateTime, formatVnd } from '../../../lib/format';
 import type { BookingStatus, DatTourResponse } from '../../../types';
-import { formatTime } from '../../../components/tour/tourFormat';
-import { TOUR_BOOKING_STATUS, type TourBookingTone } from './tourBooking.constants';
+import { formatTime } from '@/lib/tourFormat';
+import { TOUR_BOOKING_STATUS, type TourBookingTone } from '../../../constants/datTour.constants';
 
 interface TourBookingTableProps {
   rows: DatTourResponse[];

@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react';
-import Button from '../../../components/ui/Button';
+import Button from '@/components/common/Button';
 import type { BookingStatus, TourResponse } from '../../../types';
-import { TOUR_BOOKING_STATUS } from './tourBooking.constants';
+import { TOUR_BOOKING_STATUS } from '../../../constants/datTour.constants';
 
 const INPUT =
   'w-full rounded-xl border border-cream-300 px-3 py-2.5 text-sm focus:border-gold-500 focus:outline-none focus:ring-4 focus:ring-gold-500/15';

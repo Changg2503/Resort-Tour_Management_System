@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BedDouble, Compass, Utensils, ChevronLeft, ChevronRight } from 'lucide-react';
-import Button from '../components/ui/Button';
-import { Loading } from '../components/ui/Feedback';
-import { useConfirm } from '../components/ui/ConfirmModal';
+import Button from '@/components/common/Button';
+import { Loading } from '@/components/common/Feedback';
+import { useConfirm } from '@/components/common/ConfirmModal';
 import { toast } from 'sonner';
 import { datPhongService, tourService } from '../services';
 import { getErrorMessage } from '../services/http';

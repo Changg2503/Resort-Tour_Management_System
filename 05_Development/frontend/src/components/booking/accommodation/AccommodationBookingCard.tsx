@@ -1,6 +1,6 @@
 import { Calendar, Clock, FileText, ShieldAlert, ShieldCheck } from 'lucide-react';
-import Badge from '../../ui/Badge';
-import Button from '../../ui/Button';
+import Badge from '@/components/common/Badge';
+import Button from '@/components/common/Button';
 import type { DatPhongResponse } from '../../../types';
 import { formatVnd } from '@/lib/format';
 

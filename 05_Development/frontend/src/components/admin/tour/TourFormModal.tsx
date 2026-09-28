@@ -1,14 +1,14 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import Modal from '../../../components/ui/Modal';
-import Button from '../../../components/ui/Button';
-import { Input, Textarea } from '../../../components/ui/Field';
+import Modal from '@/components/common/Modal';
+import Button from '@/components/common/Button';
+import { Input, Textarea } from '@/components/common/Field';
 import { adminTourService } from '../../../services/adminTourService';
 import { getErrorMessage, getFieldErrors } from '../../../services/http';
 import type { TourRequest, TourResponse } from '../../../types';
 import { formatDate } from '../../../lib/format';
-import { formatTime } from '../../../components/tour/tourFormat';
+import { formatTime } from '@/lib/tourFormat';
 
 interface Props {
   open: boolean;
@@ -72,22 +72,22 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
     setForm(
       editing
         ? {
-            code: editing.code,
-            name: editing.name,
-            description: editing.description ?? '',
-            itinerary: editing.itinerary ?? '',
-            durationHours: String(editing.durationHours ?? ''),
-            pricePerPerson: String(editing.pricePerPerson ?? ''),
-            minParticipants: '1',
-            meetingPoint: editing.meetingPoint ?? '',
-            latitude: editing.latitude != null ? String(editing.latitude) : '',
-            longitude: editing.longitude != null ? String(editing.longitude) : '',
-            safetyWarning: editing.safetyWarning ?? '',
-            insuranceInfo: editing.insuranceInfo ?? '',
-            refundPolicy: editing.refundPolicy ?? '',
-            isActive: editing.isActive,
-            images: editing.images ?? [],
-          }
+          code: editing.code,
+          name: editing.name,
+          description: editing.description ?? '',
+          itinerary: editing.itinerary ?? '',
+          durationHours: String(editing.durationHours ?? ''),
+          pricePerPerson: String(editing.pricePerPerson ?? ''),
+          minParticipants: '1',
+          meetingPoint: editing.meetingPoint ?? '',
+          latitude: editing.latitude != null ? String(editing.latitude) : '',
+          longitude: editing.longitude != null ? String(editing.longitude) : '',
+          safetyWarning: editing.safetyWarning ?? '',
+          insuranceInfo: editing.insuranceInfo ?? '',
+          refundPolicy: editing.refundPolicy ?? '',
+          isActive: editing.isActive,
+          images: editing.images ?? [],
+        }
         : EMPTY
     );
   }, [open, editing]);
@@ -201,21 +201,23 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
         <section className="space-y-4 rounded-2xl bg-cream-50 p-4 ring-1 ring-cream-200">
           <h3 className="text-sm font-bold uppercase tracking-wider text-navy-900">Thông tin cơ bản</h3>
           <div className="grid gap-4 sm:grid-cols-[1fr_2fr]">
-          <Input label="Mã tour" required value={form.code} maxLength={20}
-            onChange={(e) => set('code', e.target.value.toUpperCase())} error={errors.code} placeholder="TOUR-BANA" />
-          <Input label="Tên tour" required value={form.name} maxLength={180}
-            onChange={(e) => set('name', e.target.value)} error={errors.name} />
+            <Input label="Mã tour" required value={form.code} maxLength={20}
+              onChange={(e) => set('code', e.target.value.toUpperCase())} error={errors.code} placeholder="TOUR-BANA" />
+            <Input label="Tên tour" required value={form.name} maxLength={180}
+              onChange={(e) => set('name', e.target.value)} error={errors.name} />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-          <Input label="Giá / người (VNĐ)" required type="number" min={1} value={form.pricePerPerson}
-            onChange={(e) => set('pricePerPerson', e.target.value)} error={errors.pricePerPerson} />
-          <Input label="Thời lượng (giờ)" required type="number" min={0.5} step={0.5} value={form.durationHours}
-            onChange={(e) => set('durationHours', e.target.value)} error={errors.durationHours} />
-            <div className="rounded-xl bg-white px-4 py-2.5 ring-1 ring-cream-300">
+            <Input label="Giá / người (VNĐ)" required type="number" min={1} value={form.pricePerPerson}
+              onChange={(e) => set('pricePerPerson', e.target.value)} error={errors.pricePerPerson} />
+            <Input label="Thời lượng (giờ)" required type="number" min={0.5} step={0.5} value={form.durationHours}
+              onChange={(e) => set('durationHours', e.target.value)} error={errors.durationHours} />
+            {/* <div className="rounded-xl bg-white px-4 py-2.5 ring-1 ring-cream-300">
               <p className="text-xs font-bold uppercase tracking-wider text-ink-600">Số khách tối thiểu</p>
               <p className="mt-1 font-bold text-navy-900">1 người</p>
-            </div>
+            </div> */}
+            <Input label="Số khách tối thiểu" required type="number" min={0.5} step={0.5} value={form.minParticipants}
+              onChange={(e) => set('minParticipants', e.target.value)} error={errors.minParticipants} />
           </div>
 
           <Textarea label="Mô tả" className="min-h-32" value={form.description} onChange={(e) => set('description', e.target.value)} />
@@ -226,12 +228,12 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
         <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-cream-200">
           <h3 className="text-sm font-bold uppercase tracking-wider text-navy-900">Điểm hẹn và vị trí</h3>
           <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
-          <Input label="Điểm hẹn" value={form.meetingPoint} maxLength={255}
-            onChange={(e) => set('meetingPoint', e.target.value)} />
-          <Input label="Vĩ độ" type="number" step="any" value={form.latitude}
-            onChange={(e) => set('latitude', e.target.value)} error={errors.latitude} placeholder="15.9990" />
-          <Input label="Kinh độ" type="number" step="any" value={form.longitude}
-            onChange={(e) => set('longitude', e.target.value)} error={errors.longitude} placeholder="107.9889" />
+            <Input label="Điểm hẹn" value={form.meetingPoint} maxLength={255}
+              onChange={(e) => set('meetingPoint', e.target.value)} />
+            <Input label="Vĩ độ" type="number" step="any" value={form.latitude}
+              onChange={(e) => set('latitude', e.target.value)} error={errors.latitude} placeholder="15.9990" />
+            <Input label="Kinh độ" type="number" step="any" value={form.longitude}
+              onChange={(e) => set('longitude', e.target.value)} error={errors.longitude} placeholder="107.9889" />
           </div>
         </section>
 

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import Button from '../../components/ui/Button';
-import Badge from '../../components/ui/Badge';
-import Pagination from '../../components/ui/Pagination';
-import { EmptyState, Loading } from '../../components/ui/Feedback';
+import Button from '@/components/common/Button';
+import Badge from '@/components/common/Badge';
+import Pagination from '@/components/common/Pagination';
+import { EmptyState, Loading } from '@/components/common/Feedback';
 import { toast } from 'sonner';
-import HangPhongFormModal from './components/HangPhongFormModal';
-import HangPhongImageModal from './components/HangPhongImageModal';
+import HangPhongFormModal from '@/components/admin/room-type/HangPhongFormModal';
+import HangPhongImageModal from '@/components/admin/room-type/HangPhongImageModal';
 import { hangPhongService } from '../../services/hangPhongService';
 import { getErrorMessage } from '../../services/http';
 import { formatNumber, formatVnd, parseAmenities } from '../../lib/format';

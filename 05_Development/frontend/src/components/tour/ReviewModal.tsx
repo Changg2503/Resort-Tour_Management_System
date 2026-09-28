@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import Modal from '../ui/Modal';
-import Button from '../ui/Button';
-import { Label, Textarea } from '../ui/Field';
+import Modal from '@/components/common/Modal';
+import Button from '@/components/common/Button';
+import { Label, Textarea } from '@/components/common/Field';
 import { StarInput } from './StarRating';
 import { danhGiaService } from '../../services/danhGiaService';
 import { getErrorMessage } from '../../services/http';

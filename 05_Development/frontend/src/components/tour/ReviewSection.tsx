@@ -1,8 +1,8 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useState } from 'react';
 import { MessageSquareQuote } from 'lucide-react';
-import Button from '../ui/Button';
-import { Spinner } from '../ui/Feedback';
+import Button from '@/components/common/Button';
+import { Spinner } from '@/components/common/Feedback';
 import { StarDisplay } from './StarRating';
 import ReviewModal from './ReviewModal';
 import { useAuth } from '../../context/useAuth';

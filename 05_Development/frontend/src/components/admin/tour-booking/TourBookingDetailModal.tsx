@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import Badge from '../../../components/ui/Badge';
-import Button from '../../../components/ui/Button';
-import Modal from '../../../components/ui/Modal';
+import Badge from '@/components/common/Badge';
+import Button from '@/components/common/Button';
+import Modal from '@/components/common/Modal';
 import { formatDate, formatDateTime, formatVnd } from '../../../lib/format';
 import type { DatTourResponse } from '../../../types';
-import { formatTime } from '../../../components/tour/tourFormat';
-import { TOUR_BOOKING_STATUS } from './tourBooking.constants';
+import { formatTime } from '@/lib/tourFormat';
+import { TOUR_BOOKING_STATUS } from '../../../constants/datTour.constants';
 
 export default function TourBookingDetailModal({ booking, onClose }: { booking: DatTourResponse | null; onClose: () => void }) {
   if (!booking) return null;

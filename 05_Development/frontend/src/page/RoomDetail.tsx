@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import Button from '../components/ui/Button';
-import { Loading } from '../components/ui/Feedback';
+import Button from '@/components/common/Button';
+import { Loading } from '@/components/common/Feedback';
 import { hangPhongService } from '../services/hangPhongService';
 import { getErrorMessage } from '../services/http';
 import { formatVnd, parseAmenities } from '../lib/format';

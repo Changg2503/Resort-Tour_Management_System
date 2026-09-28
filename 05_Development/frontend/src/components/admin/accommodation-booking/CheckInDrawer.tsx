@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { LogIn, Shield, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import Button from '../../ui/Button';
-import { Input } from '../../ui/Field';
+import Button from '@/components/common/Button';
+import { Input } from '@/components/common/Field';
 import { datPhongService } from '../../../services';
 import type { DatPhongResponse, PhongResponse, CheckInRequest, GuestDeclarationDto } from '../../../types';
 

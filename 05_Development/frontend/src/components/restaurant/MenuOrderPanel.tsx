@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, EmptyState, Loading } from '../ui/Feedback';
-import Pagination from '../ui/Pagination';
+import { Alert, EmptyState, Loading } from '@/components/common/Feedback';
+import Pagination from '@/components/common/Pagination';
 import { formatVnd } from '../../lib/format';
 import { getErrorMessage } from '../../services/http';
 import { restaurantService } from '../../services/restaurantService';

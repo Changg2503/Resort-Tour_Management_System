@@ -8,7 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from './dialog';
+} from '@/components/ui/dialog';
 
 interface Props {
   open: boolean;

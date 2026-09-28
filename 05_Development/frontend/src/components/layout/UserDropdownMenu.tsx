@@ -18,7 +18,7 @@ export default function UserDropdownMenu({ transparent = false }: UserDropdownMe
   const handleLogout = async () => {
     setIsOpen(false);
     await logout();
-    navigate('/');
+    navigate(PATH.LOGIN);
   };
 
   // Đóng dropdown khi click ra ngoài hoặc bấm phím Escape

@@ -1,15 +1,15 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useState } from 'react';
 import { UserCheck, RefreshCw } from 'lucide-react';
-import Button from '../../components/ui/Button';
-import { Loading } from '../../components/ui/Feedback';
-import { useConfirm } from '../../components/ui/ConfirmModal';
+import Button from '@/components/common/Button';
+import { Loading } from '@/components/common/Feedback';
+import { useConfirm } from '@/components/common/ConfirmModal';
 import { toast } from 'sonner';
-import BookingFilterBar from '../../components/admin/booking/BookingFilterBar';
-import BookingTable from '../../components/admin/booking/BookingTable';
-import CheckInDrawer from '../../components/admin/booking/CheckInDrawer';
+import BookingFilterBar from '@/components/admin/accommodation-booking/BookingFilterBar';
+import BookingTable from '@/components/admin/accommodation-booking/BookingTable';
+import CheckInDrawer from '@/components/admin/accommodation-booking/CheckInDrawer';
 import BookingDetailModal from '../../components/booking/accommodation/BookingDetailModal';
-import RoomTransferModal from '../../components/admin/booking/RoomTransferModal';
+import RoomTransferModal from '@/components/admin/accommodation-booking/RoomTransferModal';
 import { datPhongService, phongService } from '../../services';
 import { getErrorMessage } from '../../services/http';
 import type { DatPhongResponse, PhongResponse } from '../../types';

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { classNames } from '../../lib/format';
-import type { HousekeepingStatus, OccupancyStatus, ServiceStatus } from '../../types';
 
 type Tone = 'gold' | 'green' | 'red' | 'amber' | 'slate' | 'blue';
 
@@ -35,20 +34,3 @@ export default function Badge({
   );
 }
 
-/* ------- Nhãn tiếng Việt + màu cho các enum trạng thái phòng ------------- */
-export const OCCUPANCY_LABEL: Record<OccupancyStatus, { text: string; tone: Tone }> = {
-  VACANT: { text: 'Phòng trống', tone: 'green' },
-  OCCUPIED: { text: 'Đang ở', tone: 'blue' },
-};
-
-export const HOUSEKEEPING_LABEL: Record<HousekeepingStatus, { text: string; tone: Tone }> = {
-  CLEAN: { text: 'Đã dọn', tone: 'green' },
-  DIRTY: { text: 'Chưa dọn', tone: 'amber' },
-  INSPECTED: { text: 'Đã kiểm tra', tone: 'gold' },
-};
-
-export const SERVICE_LABEL: Record<ServiceStatus, { text: string; tone: Tone }> = {
-  IN_SERVICE: { text: 'Đang hoạt động', tone: 'green' },
-  OUT_OF_ORDER: { text: 'Hỏng hóc', tone: 'red' },
-  OUT_OF_SERVICE: { text: 'Ngừng hoạt động', tone: 'slate' },
-};

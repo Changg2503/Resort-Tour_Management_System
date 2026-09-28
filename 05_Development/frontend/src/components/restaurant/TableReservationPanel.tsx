@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import Button from '../ui/Button';
-import { Alert } from '../ui/Feedback';
-import { Input, Textarea } from '../ui/Field';
+import Button from '@/components/common/Button';
+import { Alert } from '@/components/common/Feedback';
+import { Input, Textarea } from '@/components/common/Field';
 import { getErrorMessage, toApiError } from '../../services/http';
 import { restaurantService } from '../../services/restaurantService';
 import { useAuth } from '../../context/useAuth';

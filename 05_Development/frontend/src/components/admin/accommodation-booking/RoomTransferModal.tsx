@@ -4,7 +4,7 @@ import { X, ArrowLeftRight } from 'lucide-react';
 import type { DatPhongResponse, PhongResponse } from '../../../types';
 import phongService from '../../../services/phongService';
 import datPhongService from '../../../services/datPhongService';
-import Button from '../../ui/Button';
+import Button from '@/components/common/Button';
 import { Dialog, DialogContent } from '../../ui/dialog';
 
 interface RoomTransferModalProps {

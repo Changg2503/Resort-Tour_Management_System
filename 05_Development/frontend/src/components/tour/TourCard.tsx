@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { CalendarDays, Clock, MapPin } from 'lucide-react';
 import { formatDate, formatVnd } from '../../lib/format';
 import type { TourResponse } from '../../types';
-import { TOUR_FALLBACK_IMAGE, formatDuration } from './tourFormat';
+import { TOUR_FALLBACK_IMAGE, formatDuration } from '@/lib/tourFormat';
 
 export default function TourCard({ tour }: { tour: TourResponse }) {
   const next = tour.departures?.[0];

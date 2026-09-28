@@ -1,8 +1,8 @@
 /* eslint-disable react-hooks/purity */
 import React, { useState } from 'react';
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
-import Button from '../../ui/Button';
-import { Input } from '../../ui/Field';
+import Button from '@/components/common/Button';
+import { Input } from '@/components/common/Field';
 import { datPhongFormSchema, type DatPhongFormData } from '../../../validations/datPhongValidation';
 import type { DatPhongCreateRequest, HangPhongResponse } from '../../../types';
 

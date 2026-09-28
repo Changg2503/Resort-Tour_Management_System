@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import PublicLayout from './components/layout/PublicLayout';
 import AdminLayout from './components/layout/AdminLayout';
-import RequireAuth from './components/RequireAuth';
+import RequireAuth from '@/components/auth/RequireAuth';
 
 import Home from './page/Home';
 import Rooms from './page/Rooms';

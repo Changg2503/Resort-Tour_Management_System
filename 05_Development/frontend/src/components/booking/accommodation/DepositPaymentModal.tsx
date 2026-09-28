@@ -4,7 +4,8 @@ import { Dialog, DialogContent } from '../../ui/dialog';
 import type { DatPhongResponse } from '../../../types';
 import datPhongService from '../../../services/datPhongService';
 import { getErrorMessage } from '../../../services/http';
-import Button from '../../ui/Button';
+import Button from '@/components/common/Button';
+import BankTransferDetails from '@/components/common/BankTransferDetails';
 import { toast } from 'sonner';
 
 interface DepositPaymentModalProps {
@@ -37,7 +38,7 @@ export default function DepositPaymentModal({ booking, onClose, onSuccess }: Dep
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="relative max-w-md overflow-hidden border border-gray-100 p-0">
+      <DialogContent className="relative max-w-3xl overflow-hidden border border-gray-100 p-0">
         <div className="flex items-center justify-between px-6 py-4 bg-gray-900 text-white">
           <h3 className="text-lg font-bold flex items-center gap-2">
             <QrCode size={20} className="text-gold-400" /> Thanh toán Cọc (SePay VietQR)
@@ -52,21 +53,11 @@ export default function DepositPaymentModal({ booking, onClose, onSuccess }: Dep
             Mã đơn: <span className="font-bold font-mono">#{booking.bookingCode}</span> | Khách: <span className="font-bold">{booking.contactName}</span>
           </div>
 
-          <div className="bg-white p-4 rounded-xl border border-gray-200 inline-block shadow-soft">
-            <img
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=SEPAY_DATPHONG_${booking.bookingCode}`}
-              alt="VietQR SePay"
-              className="w-44 h-44 mx-auto"
-            />
-            <p className="text-[11px] text-gray-500 mt-2 font-mono">Cú pháp: DatPhong_{booking.bookingCode}</p>
-          </div>
-
-          <div className="space-y-1">
-            <p className="text-xs text-gray-500">Số tiền cọc cần chuyển khoản (30%):</p>
-            <p className="text-2xl font-black text-amber-600">
-              {deposit.toLocaleString('vi-VN')} VNĐ
-            </p>
-          </div>
+          <BankTransferDetails
+            amount={deposit}
+            transferContent={`DAT PHONG ${booking.bookingCode}`}
+            amountLabel="Số tiền cọc cần chuyển khoản (30%)"
+          />
 
           <p className="text-xs text-gray-500 italic">
             Quét mã QR để chuyển khoản. Sau khi nhận được tiền cọc, SePay sẽ gửi Webhook xác nhận tự động.

@@ -1,5 +1,5 @@
 import { CheckCircle2 } from 'lucide-react';
-import Button from '../../ui/Button';
+import Button from '@/components/common/Button';
 import MaskedIdNumber from './MaskedIdNumber';
 import type { DatPhongResponse } from '../../../types';
 

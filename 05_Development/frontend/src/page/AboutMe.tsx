@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ShieldCheck, Award, Sparkles, Building2, Utensils, Compass, Waves, CheckCircle2, ArrowRight, HeartHandshake, Lock, Star } from 'lucide-react';
-import Button from '../components/ui/Button';
+import Button from '@/components/common/Button';
 import PATH from '../configs/path';
 import { RESORT_NAME } from '@/constants/system.constant';
 

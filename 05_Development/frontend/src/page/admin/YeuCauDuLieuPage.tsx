@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ShieldAlert, CheckCircle, RefreshCw } from 'lucide-react';
 import yeuCauDuLieuService, { type YeuCauDuLieuResponse } from '../../services/yeuCauDuLieuService';
-import Button from '../../components/ui/Button';
+import Button from '@/components/common/Button';
 import { toast } from 'sonner';
 import { getErrorMessage } from '../../services/http';
 import { Table, TableBody, TableHeader } from '../../components/ui/table';

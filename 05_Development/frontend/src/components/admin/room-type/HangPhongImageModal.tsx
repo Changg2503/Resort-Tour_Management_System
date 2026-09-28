@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import Modal from '../../../components/ui/Modal';
-import Button from '../../../components/ui/Button';
-import { Input } from '../../../components/ui/Field';
-import { Loading } from '../../../components/ui/Feedback';
+import Modal from '@/components/common/Modal';
+import Button from '@/components/common/Button';
+import { Input } from '@/components/common/Field';
+import { Loading } from '@/components/common/Feedback';
 import { hangPhongService } from '../../../services/hangPhongService';
 import { getErrorMessage } from '../../../services/http';
 import type { AnhHangPhongResponse, HangPhongResponse } from '../../../types';

@@ -3,14 +3,13 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import Button from '../../components/ui/Button';
-import Badge from '../../components/ui/Badge';
-import Pagination from '../../components/ui/Pagination';
-import { EmptyState, Loading } from '../../components/ui/Feedback';
-import { useConfirm } from '../../components/ui/ConfirmModal';
-import { TOUR_FALLBACK_IMAGE, formatDuration } from '../../components/tour/tourFormat';
-import TourFormModal from './components/TourFormModal';
-import TourDepartureModal from './components/TourDepartureModal';
+import Button from '@/components/common/Button';
+import Badge from '@/components/common/Badge';
+import Pagination from '@/components/common/Pagination';
+import { EmptyState, Loading } from '@/components/common/Feedback';
+import { TOUR_FALLBACK_IMAGE, formatDuration } from '@/lib/tourFormat';
+import TourFormModal from '@/components/admin/tour/TourFormModal';
+import TourDepartureModal from '@/components/admin/tour/TourDepartureModal';
 import { adminTourService } from '../../services/adminTourService';
 import { getErrorMessage } from '../../services/http';
 import { formatNumber, formatVnd } from '../../lib/format';
@@ -18,6 +17,7 @@ import PATH from '../../configs/path';
 import type { TourResponse } from '../../types';
 import { Table, TableBody, TableHeader } from '../../components/ui/table';
 import { useAuth } from '../../context/useAuth';
+import { useConfirm } from '@/components/common/ConfirmModal';
 
 const PAGE_SIZE = 10;
 
@@ -184,7 +184,7 @@ export default function TourPage() {
                   ).length;
                   return (
                     <tr key={row.id} className="transition hover:bg-cream-50">
-                      <Td>
+                      <Td className='max-w-70'>
                         <div className="flex items-center gap-3">
                           <img
                             src={row.images[0] ?? TOUR_FALLBACK_IMAGE}

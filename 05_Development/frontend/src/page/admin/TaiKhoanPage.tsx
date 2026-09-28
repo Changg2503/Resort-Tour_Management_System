@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import Button from '../../components/ui/Button';
-import Badge from '../../components/ui/Badge';
-import { Input } from '../../components/ui/Field';
-import { EmptyState, Spinner } from '../../components/ui/Feedback';
+import Button from '@/components/common/Button';
+import Badge from '@/components/common/Badge';
+import { Input } from '@/components/common/Field';
+import { EmptyState, Spinner } from '@/components/common/Feedback';
 import { toast } from 'sonner';
 import { nguoiDungService } from '../../services/nguoiDungService';
 import { getErrorMessage, getFieldErrors } from '../../services/http';

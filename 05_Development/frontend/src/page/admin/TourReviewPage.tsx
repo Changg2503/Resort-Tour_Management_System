@@ -1,11 +1,11 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import Button from '../../components/ui/Button';
-import Badge from '../../components/ui/Badge';
-import Pagination from '../../components/ui/Pagination';
-import { EmptyState, Loading } from '../../components/ui/Feedback';
-import { useConfirm } from '../../components/ui/ConfirmModal';
+import Button from '@/components/common/Button';
+import Badge from '@/components/common/Badge';
+import Pagination from '@/components/common/Pagination';
+import { EmptyState, Loading } from '@/components/common/Feedback';
+import { useConfirm } from '@/components/common/ConfirmModal';
 import { StarDisplay } from '../../components/tour/StarRating';
 import { danhGiaService } from '../../services/danhGiaService';
 import { getErrorMessage } from '../../services/http';

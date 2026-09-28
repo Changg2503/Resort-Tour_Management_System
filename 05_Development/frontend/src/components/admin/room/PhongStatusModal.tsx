@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import Modal from '../../../components/ui/Modal';
-import Button from '../../../components/ui/Button';
-import { Select, Textarea } from '../../../components/ui/Field';
+import Modal from '@/components/common/Modal';
+import Button from '@/components/common/Button';
+import { Select, Textarea } from '@/components/common/Field';
 import { phongService } from '../../../services/phongService';
 import { getErrorMessage } from '../../../services/http';
-import { HOUSEKEEPING_LABEL, SERVICE_LABEL } from '../../../components/ui/Badge';
+import { HOUSEKEEPING_LABEL, SERVICE_LABEL } from '@/constants/roomStatus.constants';
 import { HOUSEKEEPING_STATUS, SERVICE_STATUS } from '../../../types';
 import type { HousekeepingStatus, PhongResponse, ServiceStatus } from '../../../types';
 

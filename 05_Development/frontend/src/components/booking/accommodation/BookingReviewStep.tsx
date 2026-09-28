@@ -1,5 +1,5 @@
 import { ArrowLeft, CreditCard } from 'lucide-react';
-import Button from '../../ui/Button';
+import Button from '@/components/common/Button';
 import { computeBookingEstimate } from '../../../utils/bookingEstimate';
 import type { DatPhongCreateRequest, HangPhongResponse } from '../../../types';
 

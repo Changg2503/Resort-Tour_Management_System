@@ -1,5 +1,5 @@
 import { LogIn, ShieldCheck, CheckCircle2, ArrowLeftRight, LogOut, UserX, FileText } from 'lucide-react';
-import Button from '../../ui/Button';
+import Button from '@/components/common/Button';
 import type { DatPhongResponse } from '../../../types';
 import { BOOKING_STATUS_CONFIG } from '../../../constants/datPhong.constant';
 import MaskedIdNumber from '../../booking/accommodation/MaskedIdNumber';

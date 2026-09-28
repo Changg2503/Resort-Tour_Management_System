@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Badge from '../../components/ui/Badge';
-import Button from '../../components/ui/Button';
-import { Alert, Loading } from '../../components/ui/Feedback';
+import Badge from '@/components/common/Badge';
+import Button from '@/components/common/Button';
+import { Alert, Loading } from '@/components/common/Feedback';
 import { formatDateTime, formatVnd } from '../../lib/format';
 import { getErrorMessage } from '../../services/http';
 import { restaurantService } from '../../services/restaurantService';

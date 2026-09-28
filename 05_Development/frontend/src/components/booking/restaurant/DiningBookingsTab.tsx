@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
-import Badge from '../../ui/Badge';
+import Badge from '@/components/common/Badge';
 
 export const DiningBookingsTab: React.FC = () => {
   return (

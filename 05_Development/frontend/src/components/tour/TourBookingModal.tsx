@@ -2,16 +2,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
-import Modal from '../ui/Modal';
-import Button from '../ui/Button';
-import { Alert } from '../ui/Feedback';
-import { Input, Select, Textarea } from '../ui/Field';
+import Modal from '@/components/common/Modal';
+import Button from '@/components/common/Button';
+import { Alert } from '@/components/common/Feedback';
+import { Input, Select, Textarea } from '@/components/common/Field';
+import BankTransferDetails from '@/components/common/BankTransferDetails';
 import { useAuth } from '../../context/useAuth';
 import { tourService } from '../../services/tourService';
 import { getErrorMessage, getFieldErrors } from '../../services/http';
 import { formatDate, formatVnd } from '../../lib/format';
 import type { DatTourResponse, PhongLuuTruResponse, TourResponse } from '../../types';
-import { formatTime } from './tourFormat';
+import { formatTime } from '@/lib/tourFormat';
 
 type Step = 'schedule' | 'contact' | 'payment' | 'review' | 'success';
 type PaymentMethod = 'ONLINE' | 'ROOM';
@@ -24,8 +25,8 @@ interface Props {
   onBooked?: (booking: DatTourResponse) => void;
 }
 
-const STEPS: Exclude<Step, 'success'>[] = ['schedule', 'contact', 'payment', 'review'];
-const STEP_LABELS = ['Lịch đi', 'Liên hệ', 'Thanh toán', 'Xác nhận'];
+const STEPS: Exclude<Step, 'success'>[] = ['schedule', 'contact', 'review', 'payment'];
+const STEP_LABELS = ['Lịch đi', 'Liên hệ', 'Xác nhận', 'Thanh toán'];
 
 export default function TourBookingModal({ open, tour, initialDepartureId, onClose, onBooked }: Props) {
   const { user, isAuthenticated } = useAuth();
@@ -104,7 +105,7 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
   };
 
   const submit = async () => {
-    if (!departure) return;
+    if (!departure || !validateStep()) return;
     setSubmitting(true);
     try {
       const result = await tourService.datTour({
@@ -136,8 +137,10 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
       <Button variant="ghost" onClick={stepIndex === 0 ? onClose : back} disabled={submitting}>
         {stepIndex === 0 ? 'Hủy' : 'Quay lại'}
       </Button>
-      {step === 'review'
-        ? <Button onClick={submit} loading={submitting}>Xác nhận đặt tour</Button>
+      {step === 'payment'
+        ? <Button onClick={submit} loading={submitting}>
+          {payment === 'ROOM' ? 'Xác nhận ghi vào phòng' : 'Tôi đã chuyển khoản'}
+        </Button>
         : <Button onClick={next}>Tiếp tục</Button>}
     </>
   );
@@ -165,13 +168,12 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
           </Select>
           <Input label="Số người tham gia" required type="number" min={tour.minParticipants ?? 1} max={departure?.availableSlots ?? 100}
             value={participants} onChange={(e) => setParticipants(Math.floor(Number(e.target.value) || 0))} error={errors.numParticipants} />
-          <Alert tone="info">Tạm tính: <strong>{formatVnd(total)}</strong></Alert>
+          <div className="flex justify-end items-center gap-2 text-sm">Tạm tính: <strong className="text-gold-500 text-lg">{formatVnd(total)}</strong></div>
         </div>
       )}
 
       {step === 'contact' && (
         <div className="space-y-4">
-          {!isAuthenticated && <Alert tone="info">Bạn có thể đặt tour không cần tài khoản. Vé và mã booking sẽ được gửi tới email bên dưới.</Alert>}
           <Input label="Họ và tên người liên hệ" required autoComplete="name" value={contactName} onChange={(e) => setContactName(e.target.value)} error={errors.contactName} />
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="Email nhận vé" required type="email" autoComplete="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} error={errors.contactEmail} />
@@ -181,23 +183,6 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
             placeholder="Ví dụ: dị ứng thực phẩm, có trẻ nhỏ, người cao tuổi hoặc cần hỗ trợ di chuyển…"
             onChange={(e) => setSpecialRequests(e.target.value)} error={errors.specialRequests} />
           <p className="text-right text-xs text-ink-400">{specialRequests.length}/500</p>
-        </div>
-      )}
-
-      {step === 'payment' && (
-        <div className="space-y-4">
-          <PaymentOption checked={payment === 'ONLINE'} onSelect={() => setPayment('ONLINE')} title="Thanh toán trực tuyến" desc="Thanh toán sau khi xác nhận thông tin đặt tour" />
-          {isAuthenticated && <PaymentOption checked={payment === 'ROOM'} disabled={!room} onSelect={() => setPayment('ROOM')} title="Ghi vào hóa đơn phòng"
-            desc={room ? `Phòng ${room.roomNumber ?? ''} — ${room.bookingCode}` : 'Chỉ áp dụng khi đang CHECKED_IN tại resort'} />}
-          <div className="rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
-            <p className="text-xs font-bold uppercase tracking-wider text-amber-800">Chính sách hoàn tiền</p>
-            <p className="mt-1 whitespace-pre-line text-sm text-amber-900">{tour.refundPolicy}</p>
-            <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm font-semibold text-navy-900">
-              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-gold-500" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} />
-              Tôi đã đọc và đồng ý với chính sách hoàn tiền.
-            </label>
-            {errors.refundPolicyAcknowledged && <p className="mt-1.5 text-xs text-red-600">{errors.refundPolicyAcknowledged}</p>}
-          </div>
         </div>
       )}
 
@@ -211,12 +196,36 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
             <ReviewRow label="Email">{contactEmail}</ReviewRow>
             <ReviewRow label="Điện thoại">{contactPhone}</ReviewRow>
             {specialRequests && <ReviewRow label="Yêu cầu đặc biệt">{specialRequests}</ReviewRow>}
-            <ReviewRow label="Thanh toán">{payment === 'ROOM' ? 'Ghi vào hóa đơn phòng' : 'Trực tuyến'}</ReviewRow>
             <div className="flex justify-between border-t border-cream-200 pt-3"><dt className="font-bold">Tổng cộng</dt><dd className="text-xl font-black text-gold-700">{formatVnd(total)}</dd></div>
           </dl>
-          <Alert tone="info">Booking sẽ ở trạng thái chờ xác nhận. Vé QR được phát hành và gửi tới {contactEmail} sau khi nhân viên xác nhận.</Alert>
+          <Alert tone="info">Vé QR được phát hành và gửi tới {contactEmail} sau khi nhân viên xác nhận.</Alert>
         </div>
       )}
+
+      {step === 'payment' && (
+        <div className="space-y-4">
+          <PaymentOption checked={payment === 'ONLINE'} onSelect={() => setPayment('ONLINE')} title="Chuyển khoản ngân hàng" desc="Quét VietQR hoặc chuyển khoản thủ công theo thông tin bên dưới" />
+          {isAuthenticated && <PaymentOption checked={payment === 'ROOM'} disabled={!room} onSelect={() => setPayment('ROOM')} title="Ghi vào hóa đơn phòng"
+            desc={room ? `Phòng ${room.roomNumber ?? ''} — ${room.bookingCode}` : 'Chỉ áp dụng khi đang CHECKED_IN tại resort'} />}
+          {payment === 'ONLINE' ? (
+            <BankTransferDetails
+              amount={total}
+              transferContent={`DAT TOUR ${contactPhone}`}
+              amountLabel="Tổng tiền tour cần chuyển khoản"
+            />
+          ) : null}
+          <div className="rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
+            <p className="text-xs font-bold uppercase tracking-wider text-amber-800">Chính sách hoàn tiền</p>
+            <p className="mt-1 whitespace-pre-line text-sm text-amber-900">{tour.refundPolicy}</p>
+          </div>
+          <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm font-semibold text-navy-900">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-gold-500" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} />
+            Tôi đã đọc và đồng ý với chính sách hoàn tiền.
+          </label>
+          {errors.refundPolicyAcknowledged && <p className="mt-1.5 text-xs text-red-600">{errors.refundPolicyAcknowledged}</p>}
+        </div>
+      )}
+
 
       {step === 'success' && booking && (
         <div className="space-y-4 text-center">

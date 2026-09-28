@@ -1,7 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/useAuth';
-import { Loading } from './ui/Feedback';
-import type { RoleCode } from '../types';
+import { useAuth } from '@/context/useAuth';
+import { Loading } from '@/components/common/Feedback';
+import type { RoleCode } from '@/types';
 
 /**
  * Chặn route theo trạng thái đăng nhập và vai trò.

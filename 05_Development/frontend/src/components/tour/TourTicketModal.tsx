@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { QRCode } from 'antd';
-import Modal from '../ui/Modal';
-import Button from '../ui/Button';
-import Badge from '../ui/Badge';
+import Modal from '@/components/common/Modal';
+import Button from '@/components/common/Button';
+import Badge from '@/components/common/Badge';
 import { formatDate, formatVnd } from '../../lib/format';
 import type { DatTourResponse } from '../../types';
-import { formatTime } from './tourFormat';
+import { formatTime } from '@/lib/tourFormat';
 
 /** BR-BIZ-33 — Vé tour dạng QR (TourBookingID, TourDate, ParticipantCount, chữ ký). */
 export default function TourTicketModal({

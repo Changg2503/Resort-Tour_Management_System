@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronLeft, ChevronRight, Clock, Star } from 'lucide-react';
 import SectionHeading from './SectionHeading';
 import { tourService } from '../../services/tourService';
-import { TOUR_FALLBACK_IMAGE, formatDuration } from '../tour/tourFormat';
+import { TOUR_FALLBACK_IMAGE, formatDuration } from '@/lib/tourFormat';
 import PATH from '../../configs/path';
 import type { TourResponse } from '../../types';
 

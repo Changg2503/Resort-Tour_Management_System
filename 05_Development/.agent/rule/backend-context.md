@@ -1,6 +1,6 @@
 # Backend context
 
-> Áp dụng cho `05_Development/backend`. Đọc file này trước khi sửa backend. Cập nhật khi API, state machine, package hoặc trách nhiệm module thay đổi.
+> Áp dụng cho`05_Development/backend`. Đọc file này trước khi sửa backend. Cập nhật khi API, state machine, package hoặc trách nhiệm module thay đổi.
 
 ## 1. Stack và cách chạy
 
@@ -49,21 +49,21 @@ Quy tắc layer:
 
 Root package: `com.dev.backend` với 193 file Java.
 
-| Package | Trách nhiệm |
-|---|---|
-| `config` | Security và Swagger. |
-| `constant/enums` | Enum bám theo giá trị DB/API. |
-| `controller` | REST endpoints. |
-| `dto/request` | Input DTO và filter/sort request. |
-| `dto/response` | Output DTO, response wrapper và paging. |
-| `entity` | JPA entities ánh xạ schema MySQL. |
-| `exception` | Global exception handling và exception tùy chỉnh. |
-| `mapper` | Entity ↔ response DTO. |
-| `repository` | Spring Data repository, JPQL/native query. |
-| `security` | JWT filter/provider, user details, token blacklist. |
-| `service` | Service contract; hiện còn một số class đặt sai package. |
-| `service/impl` | Business logic implementation. |
-| `service/entities` | Hiện chỉ có `NguoiDungService`; package này không nhất quán và cần refactor. |
+| Package              | Trách nhiệm                                                                          |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `config`           | Security và Swagger.                                                                  |
+| `constant/enums`   | Enum bám theo giá trị DB/API.                                                       |
+| `controller`       | REST endpoints.                                                                        |
+| `dto/request`      | Input DTO và filter/sort request.                                                     |
+| `dto/response`     | Output DTO, response wrapper và paging.                                               |
+| `entity`           | JPA entities ánh xạ schema MySQL.                                                    |
+| `exception`        | Global exception handling và exception tùy chỉnh.                                   |
+| `mapper`           | Entity ↔ response DTO.                                                                |
+| `repository`       | Spring Data repository, JPQL/native query.                                             |
+| `security`         | JWT filter/provider, user details, token blacklist.                                    |
+| `service`          | Service contract; hiện còn một số class đặt sai package.                         |
+| `service/impl`     | Business logic implementation.                                                         |
+| `service/entities` | Hiện chỉ có`NguoiDungService`; package này không nhất quán và cần refactor. |
 
 ### Config và security
 

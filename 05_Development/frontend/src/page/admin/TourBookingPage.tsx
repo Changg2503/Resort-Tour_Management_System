@@ -2,19 +2,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import Badge from '../../components/ui/Badge';
-import { EmptyState, Loading } from '../../components/ui/Feedback';
-import { useConfirm } from '../../components/ui/ConfirmModal';
-import { formatTime } from '../../components/tour/tourFormat';
+import Badge from '@/components/common/Badge';
+import { EmptyState, Loading } from '@/components/common/Feedback';
+import { formatTime } from '@/lib/tourFormat';
 import { useAuth } from '../../context/useAuth';
 import { formatDate, formatNumber } from '../../lib/format';
 import { adminTourService } from '../../services/adminTourService';
 import { getErrorMessage } from '../../services/http';
 import type { BookingStatus, DatTourResponse, TourResponse } from '../../types';
-import TourBookingDetailModal from './components/TourBookingDetailModal';
-import TourBookingFilters from './components/TourBookingFilters';
-import TourBookingTable from './components/TourBookingTable';
-import { TOUR_BOOKING_STATUS } from './components/tourBooking.constants';
+import TourBookingDetailModal from '@/components/admin/tour-booking/TourBookingDetailModal';
+import TourBookingFilters from '@/components/admin/tour-booking/TourBookingFilters';
+import TourBookingTable from '@/components/admin/tour-booking/TourBookingTable';
+import { TOUR_BOOKING_STATUS } from '../../constants/datTour.constants';
+import { useConfirm } from '@/components/common/ConfirmModal';
 
 const PAGE_SIZE = 20;
 
