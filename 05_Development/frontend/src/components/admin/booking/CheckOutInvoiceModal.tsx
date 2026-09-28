@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Receipt, LogOut, X, BedDouble, Compass, UtensilsCrossed } from 'lucide-react';
 import Button from '../../ui/Button';
 import type { DatPhongResponse } from '../../../types';
+import { Dialog, DialogContent } from '../../ui/dialog';
 
 interface CheckOutInvoiceModalProps {
   booking: DatPhongResponse;
@@ -24,8 +25,8 @@ export default function CheckOutInvoiceModal({ booking, onClose, onConfirm, load
   const [paymentConfirmed, setPaymentConfirmed] = useState(remaining <= 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl overflow-hidden border border-gray-100">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-lg overflow-hidden border border-gray-100 p-0">
         <div className="flex items-center justify-between px-6 py-4 bg-gray-900 text-white">
           <h3 className="text-lg font-bold flex items-center gap-2">
             <Receipt size={20} className="text-gold-400" /> Hóa đơn tổng kết Check-out
@@ -108,7 +109,7 @@ export default function CheckOutInvoiceModal({ booking, onClose, onConfirm, load
             </Button>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

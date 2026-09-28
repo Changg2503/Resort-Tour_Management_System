@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ArrowLeft, CheckCircle2, Copy, Check, QrCode, Landmark } from 'lucide-react';
-import Button from '../ui/Button';
-import { computeBookingEstimate } from '../../utils/bookingEstimate';
-import type { DatPhongCreateRequest, HangPhongResponse } from '../../types';
+import Button from '../../ui/Button';
+import { computeBookingEstimate } from '../../../utils/bookingEstimate';
+import type { DatPhongCreateRequest, HangPhongResponse } from '../../../types';
 
 interface BookingDepositStepProps {
   payload: DatPhongCreateRequest;

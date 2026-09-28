@@ -44,9 +44,8 @@ app:
     refresh-expiration-ms: 604800000
   cors:
     allowed-origins: "*"
-
 openweather:
-  api-key: ${OPEN_WEATHER_API_KEY:686532ef23ceaa6fd15f7a3911538668}
+  api-key: ${OPEN_WEATHER_API_KEY:}
   url: https://api.openweathermap.org/data/2.5/weather
   lat: 16.0544
   lon: 108.2022

@@ -11,12 +11,12 @@ import {
   UsersRound,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { BOOKING_STATUS_CONFIG } from '../../constants/datPhong.constant';
-import { formatDate, formatDateTime, formatVnd } from '../../lib/format';
-import type { BookingStatus, DatPhongResponse } from '../../types';
-import Badge from '../ui/Badge';
-import Button from '../ui/Button';
-import Modal from '../ui/Modal';
+import { BOOKING_STATUS_CONFIG } from '../../../constants/datPhong.constant';
+import { formatDate, formatDateTime, formatVnd } from '../../../lib/format';
+import type { BookingStatus, DatPhongResponse } from '../../../types';
+import Badge from '../../ui/Badge';
+import Button from '../../ui/Button';
+import Modal from '../../ui/Modal';
 import MaskedIdNumber from './MaskedIdNumber';
 
 interface BookingDetailModalProps {

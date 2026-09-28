@@ -1,7 +1,7 @@
 import { CheckCircle2 } from 'lucide-react';
-import Button from '../ui/Button';
+import Button from '../../ui/Button';
 import MaskedIdNumber from './MaskedIdNumber';
-import type { DatPhongResponse } from '../../types';
+import type { DatPhongResponse } from '../../../types';
 
 interface BookingSuccessViewProps {
   booking: DatPhongResponse;

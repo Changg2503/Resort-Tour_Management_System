@@ -7,7 +7,7 @@ import { Loading } from '../components/ui/Feedback';
 import { hangPhongService } from '../services/hangPhongService';
 import { getErrorMessage } from '../services/http';
 import { formatVnd, parseAmenities } from '../lib/format';
-import BookingModal from '../components/booking/BookingModal';
+import BookingModal from '../components/booking/accommodation/BookingModal';
 import type { HangPhongResponse } from '../types';
 
 const FALLBACK = 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1400&q=75';

@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { Dialog, DialogContent } from '../../ui/dialog';
 import BookingForm from './BookingForm';
 import BookingReviewStep from './BookingReviewStep';
 import BookingDepositStep from './BookingDepositStep';
 import BookingSuccessView from './BookingSuccessView';
 import { toast } from 'sonner';
-import { datPhongService } from '../../services';
-import { getErrorMessage } from '../../services/http';
-import type { DatPhongFormData } from '../../validations/datPhongValidation';
-import type { DatPhongCreateRequest, DatPhongResponse, HangPhongResponse } from '../../types';
+import { datPhongService } from '../../../services';
+import { getErrorMessage } from '../../../services/http';
+import type { DatPhongFormData } from '../../../validations/datPhongValidation';
+import type { DatPhongCreateRequest, DatPhongResponse, HangPhongResponse } from '../../../types';
 
 interface BookingModalProps {
   isOpen: boolean;
@@ -53,8 +54,8 @@ export default function BookingModal({ isOpen, onClose, hangPhong }: BookingModa
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl transition-all">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+      <DialogContent className="relative max-w-2xl p-6 transition-all">
         {/* Nút đóng */}
         <button
           onClick={handleClose}
@@ -105,7 +106,7 @@ export default function BookingModal({ isOpen, onClose, hangPhong }: BookingModa
         {step === 'success' && successBooking && (
           <BookingSuccessView booking={successBooking} onClose={handleClose} />
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

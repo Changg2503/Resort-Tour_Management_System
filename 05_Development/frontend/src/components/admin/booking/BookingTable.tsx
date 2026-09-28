@@ -2,7 +2,8 @@ import { LogIn, ShieldCheck, CheckCircle2, ArrowLeftRight, LogOut, UserX, FileTe
 import Button from '../../ui/Button';
 import type { DatPhongResponse } from '../../../types';
 import { BOOKING_STATUS_CONFIG } from '../../../constants/datPhong.constant';
-import MaskedIdNumber from '../../booking/MaskedIdNumber';
+import MaskedIdNumber from '../../booking/accommodation/MaskedIdNumber';
+import { Table, TableBody, TableHeader } from '../../ui/table';
 
 interface BookingTableProps {
   bookings: DatPhongResponse[];
@@ -39,9 +40,9 @@ export default function BookingTable({
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-gray-50 text-gray-600 font-semibold border-b border-gray-100 text-xs uppercase tracking-wider">
+      <div>
+        <Table className="text-left">
+          <TableHeader className="bg-gray-50 text-gray-600 font-semibold border-b border-gray-100 text-xs uppercase tracking-wider">
             <tr>
               <th className="px-3 py-2.5">Mã Đơn</th>
               <th className="px-3 py-2.5">Khách hàng</th>
@@ -51,8 +52,8 @@ export default function BookingTable({
               <th className="px-3 py-2.5">Trạng thái</th>
               <th className="px-3 py-2.5 text-right">Thao tác Lễ tân</th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100 text-gray-700">
+          </TableHeader>
+          <TableBody className="divide-y divide-gray-100 text-gray-700">
             {bookings.length === 0 ? (
               <tr>
                 <td colSpan={7} className="p-8 text-center text-gray-400">
@@ -167,8 +168,8 @@ export default function BookingTable({
                 );
               })
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   );

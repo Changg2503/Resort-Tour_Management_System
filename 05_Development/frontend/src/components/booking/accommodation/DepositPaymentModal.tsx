@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { X, QrCode, CheckCircle2 } from 'lucide-react';
-import type { DatPhongResponse } from '../../types';
-import datPhongService from '../../services/datPhongService';
-import { getErrorMessage } from '../../services/http';
-import Button from '../ui/Button';
+import { Dialog, DialogContent } from '../../ui/dialog';
+import type { DatPhongResponse } from '../../../types';
+import datPhongService from '../../../services/datPhongService';
+import { getErrorMessage } from '../../../services/http';
+import Button from '../../ui/Button';
 import { toast } from 'sonner';
 
 interface DepositPaymentModalProps {
@@ -35,8 +36,8 @@ export default function DepositPaymentModal({ booking, onClose, onSuccess }: Dep
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-gray-100">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="relative max-w-md overflow-hidden border border-gray-100 p-0">
         <div className="flex items-center justify-between px-6 py-4 bg-gray-900 text-white">
           <h3 className="text-lg font-bold flex items-center gap-2">
             <QrCode size={20} className="text-gold-400" /> Thanh toán Cọc (SePay VietQR)
@@ -82,7 +83,7 @@ export default function DepositPaymentModal({ booking, onClose, onSuccess }: Dep
             </Button>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

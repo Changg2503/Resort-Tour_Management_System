@@ -3,17 +3,19 @@ import { useEffect, useState } from 'react';
 import { UserCheck, RefreshCw } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { Loading } from '../../components/ui/Feedback';
+import { useConfirm } from '../../components/ui/ConfirmModal';
 import { toast } from 'sonner';
 import BookingFilterBar from '../../components/admin/booking/BookingFilterBar';
 import BookingTable from '../../components/admin/booking/BookingTable';
 import CheckInDrawer from '../../components/admin/booking/CheckInDrawer';
-import BookingDetailModal from '../../components/booking/BookingDetailModal';
+import BookingDetailModal from '../../components/booking/accommodation/BookingDetailModal';
 import RoomTransferModal from '../../components/admin/booking/RoomTransferModal';
 import { datPhongService, phongService } from '../../services';
 import { getErrorMessage } from '../../services/http';
 import type { DatPhongResponse, PhongResponse } from '../../types';
 
 export default function DatPhongPage() {
+  const { confirm, confirmModal } = useConfirm();
   const [bookings, setBookings] = useState<DatPhongResponse[]>([]);
   const [rooms, setRooms] = useState<PhongResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,7 +83,13 @@ export default function DatPhongPage() {
   };
 
   const handleCancelBooking = async (id: string) => {
-    if (!window.confirm('Bạn có chắc chắn muốn hủy đơn đặt phòng này? (Áp dụng chính sách hủy 48h)')) return;
+    const ok = await confirm({
+      title: 'Hủy đơn đặt phòng?',
+      description: 'Đơn đặt phòng sẽ bị hủy và chính sách hoàn tiền trước 48 giờ sẽ được áp dụng.',
+      confirmLabel: 'Hủy đơn',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await datPhongService.huyDatPhong(id);
       toast.success('Đã hủy đơn đặt phòng');
@@ -106,6 +114,7 @@ export default function DatPhongPage() {
 
   return (
     <div className="space-y-6">
+      {confirmModal}
       {/* Header & Title */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

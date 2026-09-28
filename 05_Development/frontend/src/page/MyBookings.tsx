@@ -1,24 +1,34 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { BedDouble, Compass, Utensils, ChevronLeft, ChevronRight } from 'lucide-react';
 import Button from '../components/ui/Button';
 import { Loading } from '../components/ui/Feedback';
+import { useConfirm } from '../components/ui/ConfirmModal';
 import { toast } from 'sonner';
-import { datPhongService } from '../services';
+import { datPhongService, tourService } from '../services';
 import { getErrorMessage } from '../services/http';
 import yeuCauDuLieuService from '../services/yeuCauDuLieuService';
-import type { DatPhongResponse } from '../types';
-import BookingDetailModal from '../components/booking/BookingDetailModal';
-import DepositPaymentModal from '../components/booking/DepositPaymentModal';
-import MyBookingCard from '../components/booking/MyBookingCard';
-import TourBookingsTab from '../components/booking/TourBookingsTab';
-import DiningBookingsTab from '../components/booking/DiningBookingsTab';
+import type { DatPhongResponse, DatTourResponse } from '../types';
+import BookingDetailModal from '../components/booking/accommodation/BookingDetailModal';
+import DepositPaymentModal from '../components/booking/accommodation/DepositPaymentModal';
+import AccommodationBookingCard from '../components/booking/accommodation/AccommodationBookingCard';
+import TourBookingsTab from '../components/booking/tour/TourBookingsTab';
+import DiningBookingsTab from '../components/booking/restaurant/DiningBookingsTab';
 import { RESORT_NAME } from '@/constants/system.constant';
 
 type ServiceTab = 'ROOMS' | 'TOURS' | 'DINING';
 
 export const MyBookings: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<ServiceTab>('ROOMS');
+  const { confirm, confirmModal } = useConfirm();
+  // ?tab=tour — link mời đánh giá sau khi tour hoàn thành (UC18-EX2) mở thẳng tab Tour
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab')?.toUpperCase();
+  const [activeTab, setActiveTab] = useState<ServiceTab>(
+    initialTab === 'TOUR' || initialTab === 'TOURS' ? 'TOURS' : initialTab === 'DINING' ? 'DINING' : 'ROOMS'
+  );
   const [roomBookings, setRoomBookings] = useState<DatPhongResponse[]>([]);
+  const [tourBookings, setTourBookings] = useState<DatTourResponse[]>([]);
+  // const [diningBookings, setDiningBookings] = useState<DatPhongResponse[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
   // Pagination state
@@ -43,21 +53,23 @@ export const MyBookings: React.FC = () => {
     }
   };
 
+  const fetchMyTourBookings = async () => {
+    try {
+      setLoading(true);
+      const res = await tourService.getBookingCuaToi();
+      setTourBookings(res);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchMyBookings();
+    fetchMyTourBookings();
   }, []);
-
-  const handleGuestCheckOut = async (id: string) => {
-    if (!window.confirm('Xác nhận trả phòng (Check-out)?')) return;
-    try {
-      await datPhongService.checkOutGuest(id);
-      toast.success('Đã trả phòng thành công');
-      await fetchMyBookings();
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err));
-    }
-  };
 
   const handleRequestErasure = async (bookingId: string) => {
     if (!window.confirm('Bạn có chắc chắn muốn gửi Yêu cầu Xóa Dữ liệu Cá nhân theo Nghị định 356/2025/NĐ-CP?')) {
@@ -76,12 +88,13 @@ export const MyBookings: React.FC = () => {
   };
 
   const handleCancel = async (id: string) => {
-    if (
-      !window.confirm(
-        'Bạn có chắc chắn muốn hủy đơn đặt phòng này? (Áp dụng chính sách hủy 48h: >48h hoàn 100% cọc, <=48h phạt 100% cọc)'
-      )
-    )
-      return;
+    const ok = await confirm({
+      title: 'Hủy đơn đặt phòng?',
+      description: 'Hủy trước hơn 48 giờ được hoàn 100% tiền cọc; trong vòng 48 giờ tiền cọc sẽ không được hoàn.',
+      confirmLabel: 'Hủy đơn',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await datPhongService.huyDatPhong(id);
       toast.success('Đã hủy đơn đặt phòng');
@@ -97,6 +110,7 @@ export const MyBookings: React.FC = () => {
 
   return (
     <div className="container-page py-10 min-h-screen">
+      {confirmModal}
       {/* Page Title */}
       <div className="mb-8">
         <h1 className="text-3xl font-black text-navy-900 sm:text-4xl">Dịch vụ đã đặt của tôi</h1>
@@ -135,6 +149,11 @@ export const MyBookings: React.FC = () => {
             }`}
         >
           <Compass size={18} /> Tour du lịch
+          {tourBookings.length > 0 && (
+            <span className="ml-1 rounded-full bg-gold-200 px-2 py-0.5 text-xs text-gold-800">
+              {tourBookings.length}
+            </span>
+          )}
         </button>
 
         <button
@@ -167,15 +186,13 @@ export const MyBookings: React.FC = () => {
               {/* 2 Booking / hàng */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {paginatedBookings.map((booking) => (
-                  <MyBookingCard
+                  <AccommodationBookingCard
                     key={booking.id}
                     booking={booking}
                     isRequestedErasure={requestedErasureIds.includes(booking.id)}
                     isRequestingErasure={requestingErasureId === booking.id}
                     onOpenDetail={(b) => setDetailBooking(b)}
-                    onOpenDeposit={(b) => setDepositBooking(b)}
                     onCancel={handleCancel}
-                    onCheckOut={handleGuestCheckOut}
                     onRequestErasure={handleRequestErasure}
                   />
                 ))}

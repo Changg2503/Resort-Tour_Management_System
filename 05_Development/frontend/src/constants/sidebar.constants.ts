@@ -45,5 +45,20 @@ export const ADMIN_SIDE_BAR: SidebarItem[] = [
     label: "Thanh toán F&B",
     roles: ["FNB_STAFF", "MANAGER", "ADMIN"],
   },
+  {
+    to: PATH.ADMIN_TOURS,
+    label: "Quản lý Tour",
+    roles: ["MANAGER", "ADMIN", "TOUR_GUIDE", "RECEPTIONIST"],
+  },
+  {
+    to: PATH.ADMIN_TOUR_BOOKINGS,
+    label: "Khách đặt Tour",
+    roles: ["MANAGER", "ADMIN", "TOUR_GUIDE", "RECEPTIONIST"],
+  },
+  {
+    to: PATH.ADMIN_TOUR_REVIEWS,
+    label: "Đánh giá Tour",
+    roles: ["MANAGER", "ADMIN", "TOUR_GUIDE", "RECEPTIONIST"],
+  },
   { to: PATH.ADMIN_ACCOUNTS, label: "Tài khoản", roles: ["ADMIN"] },
 ];

@@ -1,6 +1,14 @@
-import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { classNames } from '../../lib/format';
+import {
+  Dialog,
+  DialogCloseButton,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './dialog';
 
 interface Props {
   open: boolean;
@@ -15,53 +23,19 @@ interface Props {
 const SIZES = { sm: 'max-w-md', md: 'max-w-2xl', lg: 'max-w-4xl' };
 
 export default function Modal({ open, title, subtitle, onClose, children, footer, size = 'md' }: Props) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy-950/60 p-4 backdrop-blur-sm sm:p-8">
-      <div
-        className={classNames(
-          'animate-fade-up my-auto w-full rounded-2xl bg-white shadow-2xl',
-          SIZES[size]
-        )}
-      >
-        <div className="flex items-start justify-between gap-4 border-b border-cream-200 px-6 py-4">
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className={classNames(SIZES[size], 'max-h-[calc(100dvh-2rem)] overflow-hidden')}>
+        <DialogHeader>
           <div>
-            <h3 className="text-lg font-extrabold text-navy-900">{title}</h3>
-            {subtitle && <p className="mt-0.5 text-sm text-ink-400">{subtitle}</p>}
+            <DialogTitle>{title}</DialogTitle>
+            {subtitle ? <DialogDescription>{subtitle}</DialogDescription> : null}
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Đóng"
-            className="rounded-lg p-1.5 text-ink-400 transition hover:bg-cream-100 hover:text-navy-900"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div className="px-6 py-5">{children}</div>
-
-        {footer && (
-          <div className="flex justify-end gap-3 border-t border-cream-200 bg-cream-50 px-6 py-4 rounded-b-2xl">
-            {footer}
-          </div>
-        )}
-      </div>
-    </div>
+          <DialogCloseButton />
+        </DialogHeader>
+        <div className="max-h-[calc(100dvh-12rem)] overflow-y-auto px-6 py-5">{children}</div>
+        {footer ? <DialogFooter>{footer}</DialogFooter> : null}
+      </DialogContent>
+    </Dialog>
   );
 }

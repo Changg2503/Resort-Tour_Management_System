@@ -107,7 +107,8 @@ public class SecurityConfig {
                         // Khach vang lai (khong dang nhap) van dat phong va thanh toan coc duoc
                         .requestMatchers(HttpMethod.POST,
                                 "/api/dat-phong",
-                                "/api/dat-phong/*/thanh-toan-coc").permitAll()
+                                "/api/dat-phong/*/thanh-toan-coc",
+                                "/api/dat-tour").permitAll()
                         .anyRequest().authenticated()
                 );
 

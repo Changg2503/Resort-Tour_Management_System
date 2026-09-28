@@ -1,24 +1,22 @@
-import React from 'react';
-import { Calendar, Clock, FileText, QrCode, LogOut, ShieldAlert, ShieldCheck } from 'lucide-react';
-import Badge from '../ui/Badge';
-import Button from '../ui/Button';
-import type { DatPhongResponse } from '../../types';
+import { Calendar, Clock, FileText, ShieldAlert, ShieldCheck } from 'lucide-react';
+import Badge from '../../ui/Badge';
+import Button from '../../ui/Button';
+import type { DatPhongResponse } from '../../../types';
+import { formatVnd } from '@/lib/format';
 
-export interface MyBookingCardProps {
+export interface AccommodationBookingCardProps {
   booking: DatPhongResponse;
   isRequestedErasure: boolean;
   isRequestingErasure: boolean;
   onOpenDetail: (booking: DatPhongResponse) => void;
-  onOpenDeposit: (booking: DatPhongResponse) => void;
   onCancel: (id: string) => void;
-  onCheckOut: (id: string) => void;
   onRequestErasure: (id: string) => void;
 }
 
 const getBookingStatusBadge = (status: string) => {
   switch (status) {
     case 'PENDING':
-      return <Badge tone="gold">Chờ cọc / xác nhận</Badge>;
+      return <Badge tone="gold">Chờ xác nhận</Badge>;
     case 'CONFIRMED':
       return <Badge tone="blue">Đã xác nhận</Badge>;
     case 'CHECKED_IN':
@@ -32,14 +30,12 @@ const getBookingStatusBadge = (status: string) => {
   }
 };
 
-export const MyBookingCard: React.FC<MyBookingCardProps> = ({
+export const AccommodationBookingCard: React.FC<AccommodationBookingCardProps> = ({
   booking,
   isRequestedErasure,
   isRequestingErasure,
   onOpenDetail,
-  onOpenDeposit,
   onCancel,
-  onCheckOut,
   onRequestErasure,
 }) => {
   const isAnonymized =
@@ -62,9 +58,7 @@ export const MyBookingCard: React.FC<MyBookingCardProps> = ({
             <p className="text-[12px] text-ink-400 block">
               Tổng tiền: {" "}
               <span className="text-base font-black text-gold-700">
-                {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(
-                  booking.estimatedTotal
-                )}
+                {formatVnd(booking.estimatedTotal)}
               </span>
             </p>
           </div>
@@ -118,13 +112,6 @@ export const MyBookingCard: React.FC<MyBookingCardProps> = ({
             <>
               <Button
                 size="sm"
-                onClick={() => onOpenDeposit(booking)}
-                className="bg-amber-600 hover:bg-amber-700 text-white flex items-center gap-1 text-xs"
-              >
-                <QrCode size={13} /> Thanh toán cọc
-              </Button>
-              <Button
-                size="sm"
                 variant="outline"
                 onClick={() => onCancel(booking.id)}
                 className="text-red-600 border-red-200 hover:bg-red-50 text-xs"
@@ -137,21 +124,11 @@ export const MyBookingCard: React.FC<MyBookingCardProps> = ({
           {booking.status === 'CONFIRMED' && (
             <Button
               size="sm"
-              variant="outline"
+              variant="danger"
               onClick={() => onCancel(booking.id)}
-              className="text-red-600 border-red-200 hover:bg-red-50 text-xs"
+              className="text-xs"
             >
               Hủy đơn
-            </Button>
-          )}
-
-          {booking.status === 'CHECKED_IN' && (
-            <Button
-              size="sm"
-              onClick={() => onCheckOut(booking.id)}
-              className="bg-purple-600 hover:bg-purple-700 text-white flex items-center gap-1 text-xs"
-            >
-              <LogOut size={13} /> Check-out ngay
             </Button>
           )}
 
@@ -177,4 +154,4 @@ export const MyBookingCard: React.FC<MyBookingCardProps> = ({
   );
 };
 
-export default MyBookingCard;
+export default AccommodationBookingCard;

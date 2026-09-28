@@ -13,7 +13,7 @@ import Logo from './Logo';
 const NAV_LEFT = [
   { to: PATH.ROOMS, label: 'Phòng & Villa' },
   { to: '/#dining', label: 'Ẩm thực' },
-  { to: '/#tours', label: 'Trải nghiệm' },
+  { to: PATH.TOURS, label: 'Trải nghiệm' },
 ];
 const NAV_RIGHT = [
   { to: PATH.RESTAURANT_MENU, label: 'Thực đơn' },
@@ -22,6 +22,11 @@ const NAV_RIGHT = [
 ];
 const NAV_ALL = [...NAV_LEFT, ...NAV_RIGHT];
 
+/**
+ * Header kiểu Vinpearl: trong suốt nằm đè lên hero ở trang chủ,
+ * chuyển nền trắng khi cuộn / ở các trang khác. Logo ở giữa, menu chia 2 bên,
+ * nút "Đặt ngay" màu cam bên phải, hàng tiện ích nhỏ (hotline, đăng nhập, ngôn ngữ) phía trên.
+ */
 export default function Header() {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();

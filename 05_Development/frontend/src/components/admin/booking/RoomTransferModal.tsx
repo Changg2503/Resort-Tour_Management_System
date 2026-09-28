@@ -5,6 +5,7 @@ import type { DatPhongResponse, PhongResponse } from '../../../types';
 import phongService from '../../../services/phongService';
 import datPhongService from '../../../services/datPhongService';
 import Button from '../../ui/Button';
+import { Dialog, DialogContent } from '../../ui/dialog';
 
 interface RoomTransferModalProps {
   booking: DatPhongResponse | null;
@@ -25,8 +26,10 @@ export default function RoomTransferModal({ booking, onClose, onSuccess }: RoomT
     setLoading(true);
     phongService
       .filter({
-        hangPhongId: booking.hangPhongId,
-        occupancyStatus: 'VACANT',
+        filters: [
+          { fieldName: 'hangPhong', operation: 'EQUALS', value: booking.hangPhongId },
+          { fieldName: 'occupancyStatus', operation: 'EQUALS', value: 'VACANT' },
+        ],
       })
       .then((res) => {
         setVacantRooms(res.data || []);
@@ -62,8 +65,8 @@ export default function RoomTransferModal({ booking, onClose, onSuccess }: RoomT
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-gray-100">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="relative max-w-md overflow-hidden border border-gray-100 p-0">
         <div className="flex items-center justify-between px-6 py-4 bg-gray-900 text-white">
           <h3 className="text-lg font-bold flex items-center gap-2">
             <ArrowLeftRight size={18} className="text-amber-400" /> Đổi phòng cho khách
@@ -126,7 +129,7 @@ export default function RoomTransferModal({ booking, onClose, onSuccess }: RoomT
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
