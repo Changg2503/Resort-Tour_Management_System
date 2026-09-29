@@ -45,9 +45,6 @@ logs/
 Thumbs.db
 Desktop.ini
 
-# Agent
-.agents/
-
 # Temporary
 *.tmp
 *.temp

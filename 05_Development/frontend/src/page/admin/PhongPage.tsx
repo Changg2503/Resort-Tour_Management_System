@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import Button from '../../components/ui/Button';
-import Badge, { HOUSEKEEPING_LABEL, OCCUPANCY_LABEL, SERVICE_LABEL } from '../../components/ui/Badge';
-import Pagination from '../../components/ui/Pagination';
-import Modal from '../../components/ui/Modal';
-import { EmptyState, Loading } from '../../components/ui/Feedback';
+import Button from '@/components/common/Button';
+import Badge from '@/components/common/Badge';
+import { HOUSEKEEPING_LABEL, OCCUPANCY_LABEL, SERVICE_LABEL } from '@/constants/roomStatus.constants';
+import Pagination from '@/components/common/Pagination';
+import Modal from '@/components/common/Modal';
+import { EmptyState, Loading } from '@/components/common/Feedback';
 import { toast } from 'sonner';
-import PhongFormModal from './components/PhongFormModal';
-import PhongStatusModal from './components/PhongStatusModal';
+import PhongFormModal from '@/components/admin/room/PhongFormModal';
+import PhongStatusModal from '@/components/admin/room/PhongStatusModal';
 import { phongService } from '../../services/phongService';
 import { hangPhongService } from '../../services/hangPhongService';
 import { getErrorMessage } from '../../services/http';
@@ -14,6 +15,7 @@ import { formatDateTime, formatNumber } from '../../lib/format';
 import { useAuth } from '../../context/useAuth';
 import { HOUSEKEEPING_STATUS, OCCUPANCY_STATUS, SERVICE_STATUS } from '../../types';
 import type { FilterCriteria, HangPhongResponse, PhongResponse } from '../../types';
+import { Table, TableBody, TableHeader } from '../../components/ui/table';
 
 const PAGE_SIZE = 10;
 
@@ -233,9 +235,9 @@ export default function PhongPage() {
         <EmptyState title="Không có phòng nào" description="Thử bỏ bớt bộ lọc hoặc thêm phòng mới." />
       ) : (
         <div className="overflow-hidden rounded-2xl bg-white shadow-soft ring-1 ring-cream-200">
-          <div className="scroll-thin overflow-x-auto">
-            <table className="w-full min-w-4xl text-left text-sm">
-              <thead className="bg-cream-100 text-[11px] uppercase tracking-wider text-ink-400">
+          <div>
+            <Table className="min-w-4xl text-left">
+              <TableHeader className="text-[11px] uppercase tracking-wider text-ink-400">
                 <tr>
                   <th className="px-4 py-3 font-bold">Phòng</th>
                   <th className="px-4 py-3 font-bold">Hạng phòng</th>
@@ -246,12 +248,15 @@ export default function PhongPage() {
                   <th className="px-4 py-3 font-bold">Cập nhật</th>
                   <th className="px-4 py-3 text-right font-bold">Thao tác</th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-cream-200">
+              </TableHeader>
+              <TableBody className="divide-y divide-cream-200">
                 {rows.map((row) => (
                   <tr key={row.id} className="transition hover:bg-cream-50">
                     <td className="px-4 py-3">
-                      <p className="font-black text-navy-900">{row.roomNumber}</p>
+                      <button type="button" disabled={!canEdit}
+                        onClick={() => { setEditing(row); setFormOpen(true); }}
+                        className="font-black text-navy-900 underline-offset-2 enabled:hover:text-gold-700 enabled:hover:underline disabled:cursor-default"
+                        title={canEdit ? 'Bấm để sửa phòng' : undefined}>{row.roomNumber}</button>
                       {row.note && (
                         <p className="max-w-40 truncate text-xs text-ink-400" title={row.note}>
                           {row.note}
@@ -292,15 +297,6 @@ export default function PhongPage() {
                         {canEdit && (
                           <>
                             <button
-                              onClick={() => {
-                                setEditing(row);
-                                setFormOpen(true);
-                              }}
-                              className="rounded-lg border border-cream-300 px-2.5 py-1.5 text-xs font-bold text-ink-600 transition hover:border-gold-400 hover:text-navy-900"
-                            >
-                              Sửa
-                            </button>
-                            <button
                               onClick={() => setDeleteTarget(row)}
                               className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-50"
                             >
@@ -312,8 +308,8 @@ export default function PhongPage() {
                     </td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
 
           <div className="px-4 pb-4">

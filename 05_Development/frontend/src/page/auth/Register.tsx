@@ -3,8 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/useAuth';
 import { getErrorMessage, getFieldErrors } from '../../services/http';
-import Button from '../../components/ui/Button';
-import { Input } from '../../components/ui/Field';
+import Button from '@/components/common/Button';
+import { Input } from '@/components/common/Field';
 import AuthShell from '../../components/layout/AuthShell';
 
 interface FormValues {

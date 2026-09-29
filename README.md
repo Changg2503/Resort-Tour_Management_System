@@ -1,6 +1,6 @@
 # PhucNguyen Resort & Tour Hub — ISP392 FA26 (IS2005 EIS G2)
 
-> **Hệ thống Quản lý Khách sạn, Nghỉ dưỡng & Tour Du lịch Sinh thái**  
+> **Hệ thống Quản lý Khách sạn, Nghỉ dưỡng & Tour Du lịch Sinh thái**
 > Đồ án môn học ISP392 — Học kỳ Fall 2026 — Nhóm IS2005 EIS G2.
 
 ---
@@ -10,6 +10,7 @@
 Hệ thống được thiết kế và xây dựng nhằm số hóa toàn diện quy trình vận hành của khu nghỉ dưỡng & du lịch sinh thái cao cấp PhucNguyen Resort, đồng thời tích hợp chặt chẽ việc tuân thủ pháp lý theo **Luật Bảo vệ Dữ liệu Cá nhân**, **Luật Cư trú** và **Luật Du lịch** Việt Nam.
 
 ### 📚 Tài liệu quan trọng
+
 - **Bối cảnh & Kiến trúc chi tiết**: [.agents/rule/project-context.md](file:///.agents/rule/project-context.md)
 - **Quy tắc lập trình Backend & Frontend**: [.agents/rule/coding-rule.md](file:///.agents/rule/coding-rule.md)
 - **Thiết kế giao diện UI & Design Tokens (EN)**: [DESIGN.md](file:///DESIGN.md) hoặc [03_Design/DESIGN.md](file:///03_Design/DESIGN.md)
@@ -35,7 +36,7 @@ FA26_ISP392_IS2005-EIS_G2/
 │   └── database/                          # Script MySQL DDL & Initial Data (33 bảng)
 ├── 06_Manual-Guide/                       # Tài liệu hướng dẫn sử dụng & vận hành
 ├── 07_Reports/                            # Báo cáo tiến độ, Meeting Minutes
-├── 08_Document-References/                # Tài liệu tham khảo, Slide thuyết trình
+├── 08_Documents-References/               # Tài liệu tham khảo, Slide thuyết trình
 ├── DESIGN.md                              # Bản sao Design Spec tiếng Anh tại root
 └── README.md                              # Tổng quan dự án (file này)
 ```
@@ -45,11 +46,13 @@ FA26_ISP392_IS2005-EIS_G2/
 ## 🚀 Hướng dẫn chạy nhanh
 
 ### 1. Database
+
 - Bật MySQL Server (port `3306`).
 - Tạo database `hotel_management` với charset `utf8mb4`.
 - Import file: `05_Development/database/hotel_management.sql`.
 
 ### 2. Backend (Spring Boot)
+
 ```bash
 cd 05_Development/backend
 ./mvnw spring-boot:run
@@ -57,6 +60,7 @@ cd 05_Development/backend
 ```
 
 ### 3. Frontend (React Vite)
+
 ```bash
 cd 05_Development/frontend
 npm install

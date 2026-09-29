@@ -2,13 +2,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import Button from '../components/ui/Button';
-import Badge from '../components/ui/Badge';
-import { Loading } from '../components/ui/Feedback';
+import Button from '@/components/common/Button';
+import { Loading } from '@/components/common/Feedback';
 import { hangPhongService } from '../services/hangPhongService';
 import { getErrorMessage } from '../services/http';
 import { formatVnd, parseAmenities } from '../lib/format';
-import BookingModal from '../components/booking/BookingModal';
+import BookingModal from '../components/booking/accommodation/BookingModal';
 import type { HangPhongResponse } from '../types';
 
 const FALLBACK = 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1400&q=75';
@@ -99,15 +98,6 @@ export default function RoomDetail() {
 
           <div className="mt-8">
             <h1 className="text-3xl font-black text-navy-900 sm:text-4xl">{room.name}</h1>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Badge tone="gold">{room.code}</Badge>
-              {room.isActive ? (
-                <Badge tone="green">Đang kinh doanh</Badge>
-              ) : (
-                <Badge tone="slate">Ngừng kinh doanh</Badge>
-              )}
-              {room.soPhong != null && <Badge tone="blue">{room.soPhong} phòng vật lý</Badge>}
-            </div>
 
             {room.description && (
               <p className="mt-6 whitespace-pre-line text-base leading-relaxed text-ink-600">
@@ -134,7 +124,7 @@ export default function RoomDetail() {
         </div>
 
         {/* Thẻ đặt phòng */}
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+        <aside className="scroll-mt-24 lg:sticky lg:top-20 lg:self-start">
           <div className="rounded-2xl bg-white p-6 shadow-card ring-1 ring-cream-200">
             <p className="text-sm text-ink-400">Giá từ</p>
             <p className="text-3xl font-black text-gold-700">{formatVnd(room.basePrice)}</p>

@@ -5,6 +5,7 @@ import { classNames } from '../../lib/format';
 export default function Logo({ light = false, className }: { light?: boolean; className?: string }) {
   return (
     <Link to="/" className={classNames('flex flex-col items-center leading-none', className)} aria-label="Trang chủ">
+      {/* Logo */}
       <svg width="30" height="22" viewBox="0 0 30 22" fill="none" aria-hidden="true">
         <circle cx="15" cy="8" r="6" className="fill-gold-500" />
         <path
@@ -14,9 +15,10 @@ export default function Logo({ light = false, className }: { light?: boolean; cl
           strokeLinecap="round"
         />
       </svg>
+      {/* Tên resort */}
       <span
         className={classNames(
-          'mt-1 font-serif text-[19px] font-medium tracking-[0.08em] transition-colors',
+          'mt-1 font-serif text-[15px] font-medium tracking-[0.08em] transition-colors',
           light ? 'text-white' : 'text-navy-900'
         )}
       >

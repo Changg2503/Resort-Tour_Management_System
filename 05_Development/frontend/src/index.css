@@ -38,12 +38,12 @@
   --color-cream-300: #e2d9c6;
 
   /* góc bo tối giản */
-  --radius-sm: 2px;
-  --radius-md: 2px;
-  --radius-lg: 3px;
-  --radius-xl: 4px;
-  --radius-2xl: 4px;
-  --radius-3xl: 6px;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
 
   --shadow-card: 0 12px 32px -16px rgb(21 27 64 / 0.22);
   --shadow-soft: 0 2px 12px -4px rgb(21 27 64 / 0.12);
@@ -54,7 +54,7 @@
   --popover: #ffffff;
   --popover-foreground: var(--color-ink-800);
   --border: var(--color-cream-300);
-  --radius: 0.25rem;
+  --radius: 0;
 }
 
 @layer base {
@@ -66,6 +66,17 @@
   }
   button:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+@layer utilities {
+  /*
+   * Chuẩn hoá các utility rounded còn tồn tại trong component cũ.
+   * Spinner là ngoại lệ duy nhất vì hình tròn thể hiện chuyển động loading.
+   */
+  [class~="rounded"],
+  [class*="rounded-"]:not(.animate-spin) {
+    border-radius: 0;
   }
 }
 
@@ -100,12 +111,16 @@
 
 /* thanh cuộn mảnh */
 .scroll-thin::-webkit-scrollbar {
-  height: 8px;
-  width: 8px;
+  height: 5px;
+  width: 5px;
+}
+.scroll-thin {
+  scrollbar-color: #cbd3dd transparent;
+  scrollbar-width: thin;
 }
 .scroll-thin::-webkit-scrollbar-thumb {
   background: #cbd3dd;
-  border-radius: 9999px;
+  border-radius: 0;
 }
 .no-scrollbar {
   scrollbar-width: none;

@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/purity */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BedDouble, CalendarDays, Compass, Search, Users, UtensilsCrossed } from 'lucide-react';
@@ -9,7 +10,7 @@ type Tab = 'room' | 'dining' | 'tour';
 const TABS: { id: Tab; label: string; icon: typeof BedDouble }[] = [
   { id: 'room', label: 'Khách sạn', icon: BedDouble },
   { id: 'dining', label: 'Nhà hàng', icon: UtensilsCrossed },
-  { id: 'tour', label: 'Tour & Trải nghiệm', icon: Compass },
+  { id: 'tour', label: 'Trải nghiệm', icon: Compass },
 ];
 
 function FieldBox({
@@ -55,7 +56,7 @@ export default function SearchBar() {
     } else if (tab === 'dining') {
       navigate(PATH.RESTAURANT_RESERVATION);
     } else {
-      document.getElementById('tours')?.scrollIntoView({ behavior: 'smooth' });
+      navigate(keyword.trim() ? `${PATH.TOURS}?q=${encodeURIComponent(keyword.trim())}` : PATH.TOURS);
     }
   };
 
@@ -134,9 +135,19 @@ export default function SearchBar() {
           )}
 
           {tab === 'tour' && (
-            <p className="flex items-center text-sm text-ink-600 lg:col-span-3">
-              Khám phá các tour nổi bật do đội ngũ hướng dẫn viên của resort thiết kế.
-            </p>
+            <>
+              <FieldBox icon={Search} label="Điểm đến">
+                <input
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  placeholder="Bà Nà Hills, Hội An, Cù Lao Chàm…"
+                  className={inputCls}
+                />
+              </FieldBox>
+              <p className="flex items-center text-sm text-ink-600 lg:col-span-2">
+                Tour khởi hành ngay tại sảnh resort Đà Nẵng, do đội ngũ hướng dẫn viên của resort dẫn đoàn.
+              </p>
+            </>
           )}
 
           <button type="submit" className="btn-cta min-h-[52px] md:col-span-2 lg:col-span-1">

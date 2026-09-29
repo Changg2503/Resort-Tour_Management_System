@@ -21,8 +21,8 @@ const ITEMS = [
   {
     title: 'Tour & Trải nghiệm',
     desc: 'Hạ Long, Sapa, miền Tây sông nước — hành trình được thiết kế riêng cùng hướng dẫn viên.',
-    to: '/#tours',
-    image: 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=900&q=70',
+    to: PATH.TOURS,
+    image: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=900&q=70',
   },
   {
     title: 'Hội họp và sự kiện',

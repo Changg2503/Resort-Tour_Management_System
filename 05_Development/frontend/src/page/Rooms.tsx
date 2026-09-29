@@ -1,10 +1,11 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import RoomCard from '../components/room/RoomCard';
-import Pagination from '../components/ui/Pagination';
-import { EmptyState, Loading } from '../components/ui/Feedback';
-import Button from '../components/ui/Button';
+import Pagination from '@/components/common/Pagination';
+import { EmptyState, Loading } from '@/components/common/Feedback';
+import Button from '@/components/common/Button';
 import { hangPhongService } from '../services/hangPhongService';
 import { getErrorMessage } from '../services/http';
 import type { FilterCriteria, HangPhongResponse, SortDirection } from '../types';
@@ -85,7 +86,7 @@ export default function Rooms() {
           alt=""
           className="absolute inset-0 -z-20 h-full w-full object-cover"
         />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black/65 to-black/15" />
+        <div className="absolute inset-0 -z-10 bg-linear-to-r from-black/65 to-black/15" />
         <div className="container-page py-20 lg:py-28">
           <p className="text-sm text-white/75">Trang chủ / Lưu trú</p>
           <h1 className="mt-3 text-[40px] leading-tight text-white sm:text-[52px]">Phòng &amp; Villa cao cấp</h1>

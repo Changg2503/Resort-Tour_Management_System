@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Badge from '../../components/ui/Badge';
-import Button from '../../components/ui/Button';
-import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
+import Badge from '@/components/common/Badge';
+import Button from '@/components/common/Button';
+import { Alert, EmptyState, Loading } from '@/components/common/Feedback';
 import { formatDateTime, formatVnd } from '../../lib/format';
 import { getErrorMessage } from '../../services/http';
 import { restaurantService } from '../../services/restaurantService';
@@ -9,9 +9,9 @@ import type { DonMonResponse } from '../../types';
 
 function locationLabel(order: DonMonResponse) {
   if (order.orderType === 'ROOM_SERVICE') {
-    return order.roomNumber ? `Phong ${order.roomNumber}` : order.bookingCode ? `Booking ${order.bookingCode}` : 'Room Service';
+    return order.roomNumber ? `Phòng ${order.roomNumber}` : order.bookingCode ? `Mã đặt ${order.bookingCode}` : 'Dịch vụ phòng';
   }
-  return order.tableNumber ? `Ban ${order.tableNumber}` : 'Dine-in';
+  return order.tableNumber ? `Bàn ${order.tableNumber}` : 'Ăn tại bàn';
 }
 
 export default function RestaurantBillingPage() {
@@ -63,19 +63,19 @@ export default function RestaurantBillingPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Restaurant POS</p>
-          <h1 className="text-2xl font-black text-navy-900">Restaurant Billing</h1>
+          <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ Nhà hàng POS</p>
+          <h1 className="text-2xl font-black text-navy-900">Thanh toán Nhà hàng & F&B</h1>
           <p className="mt-1 text-sm text-ink-500">
-            Don da phuc vu cho Charge to Room hoac theo doi thanh toan truc tiep.
+            Các đơn món đã phục vụ chờ ghi nợ vào hóa đơn phòng (Charge to Room) hoặc theo dõi thanh toán trực tiếp.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="rounded-2xl bg-white px-4 py-3 shadow-soft ring-1 ring-cream-200">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-400">Chua post folio</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-400">Chưa ghi nợ folio</p>
             <p className="text-lg font-black text-gold-700">{formatVnd(pendingTotal)}</p>
           </div>
           <Button variant="dark" loading={refreshing} onClick={() => loadOrders(true)}>
-            Refresh
+            Làm mới
           </Button>
         </div>
       </div>
@@ -83,9 +83,9 @@ export default function RestaurantBillingPage() {
       {error && <Alert onClose={() => setError('')}>{error}</Alert>}
 
       {loading ? (
-        <Loading label="Dang tai don can thanh toan..." />
+        <Loading label="Đang tải danh sách đơn cần thanh toán..." />
       ) : orders.length === 0 ? (
-        <EmptyState title="Chua co don da phuc vu" description="Don SERVED se xuat hien tai day de xu ly billing." />
+        <EmptyState title="Chưa có đơn đã phục vụ" description="Các đơn món đã phục vụ sẽ xuất hiện tại đây để xử lý thanh toán / ghi nợ." />
       ) : (
         <div className="grid gap-5 xl:grid-cols-2">
           {orders.map((order) => (
@@ -95,12 +95,12 @@ export default function RestaurantBillingPage() {
                   <p className="font-mono text-xs font-bold text-gold-700">{order.orderCode}</p>
                   <h2 className="mt-1 text-lg font-black text-navy-900">{locationLabel(order)}</h2>
                   <p className="mt-1 text-xs font-semibold text-ink-400">
-                    {order.orderType} - {formatDateTime(order.orderedAt)}
+                    {order.orderType === 'ROOM_SERVICE' ? 'Dịch vụ phòng' : 'Ăn tại bàn'} - {formatDateTime(order.orderedAt)}
                   </p>
                 </div>
                 <div className="text-left sm:text-right">
                   <Badge tone={order.folioCharged ? 'green' : 'amber'}>
-                    {order.folioCharged ? 'Da tinh vao phong' : 'Cho thanh toan'}
+                    {order.folioCharged ? 'Đã ghi nợ vào phòng' : 'Chờ thanh toán'}
                   </Badge>
                   <p className="mt-2 text-xl font-black text-gold-700">{formatVnd(order.totalAmount)}</p>
                 </div>
@@ -122,15 +122,15 @@ export default function RestaurantBillingPage() {
               <div className="mt-4 flex flex-wrap gap-2">
                 {order.orderType === 'ROOM_SERVICE' && order.chargeToRoom ? (
                   order.folioCharged ? (
-                    <Badge tone="green">Charge to Room done</Badge>
+                    <Badge tone="green">Đã ghi nợ phòng thành công</Badge>
                   ) : (
                     <Button size="sm" loading={chargingId === order.id} onClick={() => chargeToRoom(order.id)}>
-                      Charge to Room
+                      Ghi nợ phòng
                     </Button>
                   )
                 ) : (
                   <Button size="sm" variant="outline" disabled>
-                    Pay Now chua tich hop
+                    Thanh toán ngay (Chưa khả dụng)
                   </Button>
                 )}
               </div>

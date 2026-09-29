@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import SectionHeading from './SectionHeading';
 import RoomCard from '../room/RoomCard';
-import { Loading } from '../ui/Feedback';
+import { Loading } from '@/components/common/Feedback';
 import type { HangPhongResponse } from '../../types';
 
 interface Props {
