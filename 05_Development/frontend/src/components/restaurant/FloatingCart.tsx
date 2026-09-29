@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { MessageSquareText, Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
-import Button from '../ui/Button';
-import { Input } from '../ui/Field';
+import Button from '@/components/common/Button';
+import { Input } from '@/components/common/Field';
 import { formatVnd } from '../../lib/format';
 import type { OrderType, RestaurantCartItem } from '../../types';
 

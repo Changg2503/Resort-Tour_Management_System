@@ -20,7 +20,7 @@ const COLUMNS = [
       { label: 'Đặt phòng', to: PATH.ROOMS },
       { label: 'Thực đơn & Room Service', to: PATH.RESTAURANT_MENU },
       { label: 'Đặt bàn nhà hàng', to: PATH.RESTAURANT_RESERVATION },
-      { label: 'Tour & Trải nghiệm', to: '/#tours' },
+      { label: 'Tour & Trải nghiệm', to: PATH.TOURS },
     ],
   },
   {
@@ -35,7 +35,7 @@ const COLUMNS = [
   },
 ];
 
-const TAGS = ['Nghỉ dưỡng biển', 'Villa', 'Ẩm thực', 'Tour Hạ Long', 'Sapa', 'Mekong'];
+const TAGS = ['Nghỉ dưỡng biển Mỹ Khê', 'Villa', 'Ẩm thực', 'Bà Nà Hills', 'Phố cổ Hội An', 'Cù Lao Chàm'];
 
 export default function Footer() {
   return (
@@ -46,7 +46,7 @@ export default function Footer() {
           <ul className="mt-8 space-y-4 text-sm">
             <li className="flex gap-3">
               <MapPin size={18} className="mt-0.5 shrink-0 text-gold-500" />
-              Khu Công nghệ cao Hòa Lạc, Thạch Thất, Hà Nội, Việt Nam
+              Đường Võ Nguyên Giáp, P. Mỹ An, Q. Ngũ Hành Sơn, TP. Đà Nẵng, Việt Nam
             </li>
             <li className="flex gap-3">
               <Mail size={18} className="mt-0.5 shrink-0 text-gold-500" />

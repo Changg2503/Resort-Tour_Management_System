@@ -1,9 +1,11 @@
-export enum ROOM_STATUS {
-  VACANT = 'VACANT',
-  OCCUPIED = 'OCCUPIED',
-  DIRTY = 'DIRTY',
-  MAINTENANCE = 'MAINTENANCE',
-}
+export const ROOM_STATUS = {
+  VACANT: 'VACANT',
+  OCCUPIED: 'OCCUPIED',
+  DIRTY: 'DIRTY',
+  MAINTENANCE: 'MAINTENANCE',
+} as const;
+
+export type RoomStatus = (typeof ROOM_STATUS)[keyof typeof ROOM_STATUS];
 
 export const ROOM_STATUS_CONFIG: Record<
   string,

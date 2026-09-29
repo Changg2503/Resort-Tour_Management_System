@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import MenuOrderPanel from '../../components/restaurant/MenuOrderPanel';
-import Badge from '../../components/ui/Badge';
-import Button from '../../components/ui/Button';
-import { Alert, Loading } from '../../components/ui/Feedback';
-import { Input, Textarea } from '../../components/ui/Field';
-import Modal from '../../components/ui/Modal';
+import Badge from '@/components/common/Badge';
+import Button from '@/components/common/Button';
+import { Alert, Loading } from '@/components/common/Feedback';
+import { Input, Textarea } from '@/components/common/Field';
+import Modal from '@/components/common/Modal';
 import { formatDateTime } from '../../lib/format';
 import { getErrorMessage } from '../../services/http';
 import { restaurantService } from '../../services/restaurantService';

@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/useAuth';
 import { getErrorMessage, getFieldErrors } from '../../services/http';
-import Button from '../../components/ui/Button';
-import { Input } from '../../components/ui/Field';
+import Button from '@/components/common/Button';
+import { Input } from '@/components/common/Field';
 import AuthShell from '../../components/layout/AuthShell';
 import type { LoginRequest } from '../../types';
 import { Eye, EyeOff } from 'lucide-react';
@@ -35,12 +35,12 @@ const DEMO_ACCOUNTS = [
   },
   {
     label: "Khách 1",
-    username: "guest.giahan@demo.phucnguyen.vn",
+    username: "giahan@phucnguyen.vn",
     matKhau: "123456",
   },
   {
     label: "Khách 2",
-    username: "guest.david@demo.phucnguyen.vn",
+    username: "david@phucnguyen.vn",
     matKhau: "123456",
   },
 ];

@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { ShieldAlert, CheckCircle, RefreshCw } from 'lucide-react';
 import yeuCauDuLieuService, { type YeuCauDuLieuResponse } from '../../services/yeuCauDuLieuService';
-import Button from '../../components/ui/Button';
+import Button from '@/components/common/Button';
 import { toast } from 'sonner';
 import { getErrorMessage } from '../../services/http';
+import { Table, TableBody, TableHeader } from '../../components/ui/table';
 
 export default function YeuCauDuLieuPage() {
   const [requests, setRequests] = useState<YeuCauDuLieuResponse[]>([]);
@@ -67,9 +68,9 @@ export default function YeuCauDuLieuPage() {
         <p className="text-sm text-gray-500 py-8 text-center">Đang tải danh sách yêu cầu...</p>
       ) : (
         <div className="bg-white rounded-xl shadow-soft border border-gray-100 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 text-gray-600 font-semibold border-b border-gray-100">
+          <div>
+            <Table className="text-left">
+              <TableHeader className="bg-gray-50 text-gray-600 font-semibold border-b border-gray-100">
                 <tr>
                   <th className="p-4">Khách hàng</th>
                   <th className="p-4">Loại yêu cầu</th>
@@ -78,8 +79,8 @@ export default function YeuCauDuLieuPage() {
                   <th className="p-4">Trạng thái</th>
                   <th className="p-4 text-right">Thao tác Admin</th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 text-gray-700">
+              </TableHeader>
+              <TableBody className="divide-y divide-gray-100 text-gray-700">
                 {requests.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="p-8 text-center text-gray-400">
@@ -128,8 +129,8 @@ export default function YeuCauDuLieuPage() {
                     </tr>
                   ))
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}

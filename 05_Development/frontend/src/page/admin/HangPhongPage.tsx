@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import Button from '../../components/ui/Button';
-import Badge from '../../components/ui/Badge';
-import Pagination from '../../components/ui/Pagination';
-import { EmptyState, Loading } from '../../components/ui/Feedback';
+import Button from '@/components/common/Button';
+import Badge from '@/components/common/Badge';
+import Pagination from '@/components/common/Pagination';
+import { EmptyState, Loading } from '@/components/common/Feedback';
 import { toast } from 'sonner';
-import HangPhongFormModal from './components/HangPhongFormModal';
-import HangPhongImageModal from './components/HangPhongImageModal';
+import HangPhongFormModal from '@/components/admin/room-type/HangPhongFormModal';
+import HangPhongImageModal from '@/components/admin/room-type/HangPhongImageModal';
 import { hangPhongService } from '../../services/hangPhongService';
 import { getErrorMessage } from '../../services/http';
 import { formatNumber, formatVnd, parseAmenities } from '../../lib/format';
 import { useAuth } from '../../context/useAuth';
 import type { FilterCriteria, HangPhongResponse } from '../../types';
+import { Table, TableBody, TableHeader } from '../../components/ui/table';
 
 const PAGE_SIZE = 10;
 
@@ -152,9 +153,9 @@ export default function HangPhongPage() {
         <EmptyState title="Chưa có hạng phòng nào" description="Nhấn “Thêm hạng phòng” để tạo mới." />
       ) : (
         <div className="overflow-hidden rounded-2xl bg-white shadow-soft ring-1 ring-cream-200">
-          <div className="scroll-thin overflow-x-auto">
-            <table className="w-full min-w-4xl text-left text-sm">
-              <thead className="bg-cream-100 text-[11px] uppercase tracking-wider text-ink-400">
+          <div>
+            <Table className="min-w-4xl text-left">
+              <TableHeader className="text-[11px] uppercase tracking-wider text-ink-400">
                 <tr>
                   <Th>Mã</Th>
                   <Th>Tên hạng phòng</Th>
@@ -165,12 +166,15 @@ export default function HangPhongPage() {
                   <Th>Trạng thái</Th>
                   <Th className="text-right">Thao tác</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-cream-200">
+              </TableHeader>
+              <TableBody className="divide-y divide-cream-200">
                 {rows.map((row) => (
                   <tr key={row.id} className="transition hover:bg-cream-50">
                     <Td>
-                      <span className="font-black text-navy-900">{row.code}</span>
+                      <button type="button" disabled={!canEdit}
+                        onClick={() => { setEditing(row); setFormOpen(true); }}
+                        className="font-black text-navy-900 underline-offset-2 enabled:hover:text-gold-700 enabled:hover:underline disabled:cursor-default"
+                        title={canEdit ? 'Bấm để sửa hạng phòng' : undefined}>{row.code}</button>
                     </Td>
                     <Td>
                       <p className="font-bold text-navy-900">{row.name}</p>
@@ -200,14 +204,6 @@ export default function HangPhongPage() {
                         <TableBtn onClick={() => setImageTarget(row)}>Ảnh</TableBtn>
                         {canEdit && (
                           <>
-                            <TableBtn
-                              onClick={() => {
-                                setEditing(row);
-                                setFormOpen(true);
-                              }}
-                            >
-                              Sửa
-                            </TableBtn>
                             <TableBtn tone={row.isActive ? 'danger' : 'success'} onClick={() => toggleActive(row)}>
                               {row.isActive ? 'Ngừng' : 'Bật'}
                             </TableBtn>
@@ -217,8 +213,8 @@ export default function HangPhongPage() {
                     </Td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
 
           <div className="px-4 pb-4">
