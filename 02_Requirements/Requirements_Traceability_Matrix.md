@@ -107,14 +107,14 @@ _(Ghi chú: **In đậm** = Quy tắc cốt lõi mang tính chất Chốt chặn
 
 | Mã BR       | Ưu tiên | Nội dung Yêu cầu Nghiệp vụ                                                                        | Mã Test Case (TC) | Trạng thái  |
 | :---------- | :-----: | :------------------------------------------------------------------------------------------------ | :---------------- | :---------: |
-| BR-BIZ-01   |   🔴    | Mật khẩu$\ge$ 8 ký tự, băm BCrypt cost $\ge$ 12, tuyệt đối không lưu plaintext                    | TC-UC01-01        | ⬜ Chờ test |
-| BR-BIZ-02   |   🟠    | Khóa tài khoản tạm thời 15 phút sau 5 lần đăng nhập sai; sai 10 lần khóa vĩnh viễn cần Admin mở   | TC-UC01-02        | ⬜ Chờ test |
-| BR-BIZ-03   |   🔴    | JWT: Access Token sống 15 phút, Refresh Token sống 7 ngày lưu HttpOnly Cookie, thu hồi khi logout | TC-UC01-03        | ⬜ Chờ test |
-| BR-BIZ-04   |   🟠    | Tài khoản chưa xác thực Email/OTP không được phép thực hiện giao dịch tài chính (đặt phòng/tour)  | TC-UC01-04        | ⬜ Chờ test |
-| BR-DATA-05  |   🔴    | Khóa chính ID người dùng bắt buộc dùng UUID v4                                                    | TC-UC01-05        | ⬜ Chờ test |
-| BR-DATA-07  |   🟠    | Email phải đánh UNIQUE INDEX — mỗi địa chỉ email chỉ thuộc về 1 tài khoản duy nhất                | TC-UC01-06        | ⬜ Chờ test |
-| BR-LEGAL-07 |   🔴    | Bắt buộc kết nối an toàn HTTPS/TLS 1.3, nghiêm cấm fallback về HTTP thường                        | TC-UC01-07        | ⬜ Chờ test |
-| BR-TECH-01  |   🟠    | Giới hạn tần suất gọi API (Rate Limiting): tối đa 100 req/phút/IP trên endpoint đăng nhập         | TC-UC01-08        | ⬜ Chờ test |
+| BR-BIZ-01   |   🔴    | Mật khẩu$\ge$ 8 ký tự, băm BCrypt cost $\ge$ 12, tuyệt đối không lưu plaintext                    | TC-UC01-01        | 🟢 Passed |
+| BR-BIZ-02   |   🟠    | Khóa tài khoản tạm thời 15 phút sau 5 lần đăng nhập sai; sai 10 lần khóa vĩnh viễn cần Admin mở   | TC-UC01-02        | 🟢 Passed |
+| BR-BIZ-03   |   🔴    | JWT: Access Token sống 15 phút, Refresh Token sống 7 ngày lưu HttpOnly Cookie, thu hồi khi logout | TC-UC01-03        | 🟢 Passed |
+| BR-BIZ-04   |   🟠    | Tài khoản chưa xác thực Email/OTP không được phép thực hiện giao dịch tài chính (đặt phòng/tour)  | TC-UC01-04        | 🟡 Passed một phần |
+| BR-DATA-05  |   🔴    | Khóa chính ID người dùng bắt buộc dùng UUID v4                                                    | TC-UC01-05        | 🟢 Passed |
+| BR-DATA-07  |   🟠    | Email phải đánh UNIQUE INDEX — mỗi địa chỉ email chỉ thuộc về 1 tài khoản duy nhất                | TC-UC01-06        | 🟢 Passed |
+| BR-LEGAL-07 |   🔴    | Bắt buộc kết nối an toàn HTTPS/TLS 1.3, nghiêm cấm fallback về HTTP thường                        | TC-UC01-07        | 🟡 Passed một phần |
+| BR-TECH-01  |   🟠    | Giới hạn tần suất gọi API (Rate Limiting): tối đa 100 req/phút/IP trên endpoint đăng nhập         | TC-UC01-08        | 🟢 Passed |
 
 ---
 
@@ -125,12 +125,12 @@ _(Ghi chú: **In đậm** = Quy tắc cốt lõi mang tính chất Chốt chặn
 
 | Mã BR       | Ưu tiên | Nội dung Yêu cầu Nghiệp vụ                                                                              | Mã Test Case (TC) | Trạng thái  |
 | :---------- | :-----: | :------------------------------------------------------------------------------------------------------ | :---------------- | :---------: |
-| BR-LEGAL-01 |   🔴    | Mã hóa AES-256-GCM đối với số CCCD/Hộ chiếu và file ảnh định danh trước khi lưu DB                      | TC-UC02-01        | ⬜ Chờ test |
-| BR-LEGAL-02 |   🔴    | Thu thập Đồng ý Tường minh (Explicit Consent), ghi vết log Timestamp + IP trước khi lưu dữ liệu cá nhân | TC-UC02-02        | ⬜ Chờ test |
-| BR-LEGAL-05 |   🔴    | Ghi vết Kiểm toán (Audit Log) toàn bộ thao tác CRUD trên dữ liệu định danh, thời gian lưu$\ge$ 5 năm    | TC-UC02-03        | ⬜ Chờ test |
-| BR-LEGAL-06 |   🔴    | Áp dụng Nguyên tắc Đặc quyền Tối thiểu: Chỉ Lễ tân/Admin được xem CCCD dạng che mờ (`****1234`)         | TC-UC02-04        | ⬜ Chờ test |
-| BR-LEGAL-07 |   🔴    | Toàn bộ đường truyền tải ảnh CCCD/Passport phải qua giao thức HTTPS/TLS 1.3                             | TC-UC02-05        | ⬜ Chờ test |
-| BR-TECH-07  |   🟠    | Xác thực định dạng file upload: Kiểm tra MIME type thực tế (JPG, PNG, WEBP, PDF), dung lượng$\le$ 5MB   | TC-UC02-06        | ⬜ Chờ test |
+| BR-LEGAL-01 |   🔴    | Mã hóa AES-256-GCM đối với số CCCD/Hộ chiếu và file ảnh định danh trước khi lưu DB                      | TC-UC02-01        | 🟢 Passed |
+| BR-LEGAL-02 |   🔴    | Thu thập Đồng ý Tường minh (Explicit Consent), ghi vết log Timestamp + IP trước khi lưu dữ liệu cá nhân | TC-UC02-02        | 🟢 Passed |
+| BR-LEGAL-05 |   🔴    | Ghi vết Kiểm toán (Audit Log) toàn bộ thao tác CRUD trên dữ liệu định danh, thời gian lưu$\ge$ 5 năm    | TC-UC02-03        | 🟢 Passed |
+| BR-LEGAL-06 |   🔴    | Áp dụng Nguyên tắc Đặc quyền Tối thiểu: Chỉ Lễ tân/Admin được xem CCCD dạng che mờ (`****1234`)         | TC-UC02-04        | 🟢 Passed |
+| BR-LEGAL-07 |   🔴    | Toàn bộ đường truyền tải ảnh CCCD/Passport phải qua giao thức HTTPS/TLS 1.3                             | TC-UC02-05        | 🔵 Test thủ công |
+| BR-TECH-07  |   🟠    | Xác thực định dạng file upload: Kiểm tra MIME type thực tế (JPG, PNG, WEBP, PDF), dung lượng$\le$ 5MB   | TC-UC02-06        | 🟢 Passed |
 
 ---
 
@@ -140,12 +140,12 @@ _(Ghi chú: **In đậm** = Quy tắc cốt lõi mang tính chất Chốt chặn
 
 | Mã BR       | Ưu tiên | Nội dung Yêu cầu Nghiệp vụ                                                                                          | Mã Test Case (TC) | Trạng thái  |
 | :---------- | :-----: | :------------------------------------------------------------------------------------------------------------------ | :---------------- | :---------: |
-| BR-BIZ-05   |   🟠    | Một tài khoản nhân viên chỉ được gán đúng 1 vai trò (Role) tại một thời điểm                                        | TC-UC03-01        | ⬜ Chờ test |
-| BR-BIZ-06   |   🟡    | Quản trị viên (Admin) không được tự vô hiệu hóa tài khoản của chính mình; hệ thống phải duy trì$\ge$ 2 Admin active | TC-UC03-02        | ⬜ Chờ test |
-| BR-LEGAL-05 |   🔴    | Ghi Audit Log toàn bộ thao tác thêm mới, đổi quyền hoặc vô hiệu hóa tài khoản nhân sự                               | TC-UC03-03        | ⬜ Chờ test |
-| BR-LEGAL-06 |   🔴    | Kiểm soát quyền hạn (RBAC) chặt chẽ tại tầng Backend API, không phụ thuộc ẩn/hiện trên giao diện UI                 | TC-UC03-04        | ⬜ Chờ test |
-| BR-DATA-07  |   🟠    | Ràng buộc duy nhất trên trường Email nội bộ nhân viên                                                               | TC-UC03-05        | ⬜ Chờ test |
-| BR-BIZ-01   |   🔴    | Mật khẩu cấp phát lần đầu cho nhân viên phải được băm an toàn theo chuẩn BCrypt                                     | TC-UC03-06        | ⬜ Chờ test |
+| BR-BIZ-05   |   🟠    | Một tài khoản nhân viên chỉ được gán đúng 1 vai trò (Role) tại một thời điểm                                        | TC-UC03-01        | 🟢 Passed |
+| BR-BIZ-06   |   🟡    | Quản trị viên (Admin) không được tự vô hiệu hóa tài khoản của chính mình; hệ thống phải duy trì$\ge$ 2 Admin active | TC-UC03-02        | 🟢 Passed |
+| BR-LEGAL-05 |   🔴    | Ghi Audit Log toàn bộ thao tác thêm mới, đổi quyền hoặc vô hiệu hóa tài khoản nhân sự                               | TC-UC03-03        | 🟢 Passed |
+| BR-LEGAL-06 |   🔴    | Kiểm soát quyền hạn (RBAC) chặt chẽ tại tầng Backend API, không phụ thuộc ẩn/hiện trên giao diện UI                 | TC-UC03-04        | 🟢 Passed |
+| BR-DATA-07  |   🟠    | Ràng buộc duy nhất trên trường Email nội bộ nhân viên                                                               | TC-UC03-05        | 🟢 Passed |
+| BR-BIZ-01   |   🔴    | Mật khẩu cấp phát lần đầu cho nhân viên phải được băm an toàn theo chuẩn BCrypt                                     | TC-UC03-06        | 🟢 Passed |
 
 ---
 
@@ -169,12 +169,12 @@ _(Ghi chú: **In đậm** = Quy tắc cốt lõi mang tính chất Chốt chặn
 
 | Mã BR       | Ưu tiên | Nội dung Yêu cầu Nghiệp vụ                                                                                                            | Mã Test Case (TC) | Trạng thái  |
 | :---------- | :-----: | :------------------------------------------------------------------------------------------------------------------------------------ | :---------------- | :---------: |
-| BR-LEGAL-03 |   🔴    | Xử lý yêu cầu xóa dữ liệu cá nhân trong vòng tối đa**72 giờ** kể từ khi Admin phê duyệt hợp lệ                                        | TC-UC05-01        | ⬜ Chờ test |
-| BR-LEGAL-04 |   🔴    | **Ẩn danh hóa (Anonymization):** Tên $\to$ `Anonymous_ID`, Email $\to$ Hash SHA-256, SĐT $\to$ NULL. Giữ lại chứng từ hóa đơn kế toán | TC-UC05-02        | ⬜ Chờ test |
-| BR-LEGAL-05 |   🔴    | Ghi vết toàn bộ vòng đời của yêu cầu xóa dữ liệu (Tạo đơn$\to$ Duyệt $\to$ Thực thi $\to$ Báo cáo)                                    | TC-UC05-03        | ⬜ Chờ test |
-| BR-LEGAL-08 |   🟠    | File scan hộ chiếu/CCCD tự động xóa vĩnh viễn sau 30 ngày kể từ lúc check-out; hồ sơ hóa đơn giữ$\ge$ 5 năm                           | TC-UC05-04        | ⬜ Chờ test |
-| BR-BIZ-10   |   🔴    | Chỉ cho phép kích hoạt xóa dữ liệu khi khách không còn bất kỳ booking nào ở trạng thái`CONFIRMED`/`CHECKED_IN`                        | TC-UC05-05        | ⬜ Chờ test |
-| BR-DATA-04  |   🟠    | Áp dụng cơ chế Soft Delete (`deleted_at IS NOT NULL`) cho dữ liệu hồ sơ để bảo toàn toàn vẹn tham chiếu                               | TC-UC05-06        | ⬜ Chờ test |
+| BR-LEGAL-03 |   🔴    | Xử lý yêu cầu xóa dữ liệu cá nhân trong vòng tối đa**72 giờ** kể từ khi Admin phê duyệt hợp lệ                                        | TC-UC05-01        | 🟢 Passed |
+| BR-LEGAL-04 |   🔴    | **Ẩn danh hóa (Anonymization):** Tên $\to$ `Anonymous_ID`, Email $\to$ Hash SHA-256, SĐT $\to$ NULL. Giữ lại chứng từ hóa đơn kế toán | TC-UC05-02        | 🟢 Passed |
+| BR-LEGAL-05 |   🔴    | Ghi vết toàn bộ vòng đời của yêu cầu xóa dữ liệu (Tạo đơn$\to$ Duyệt $\to$ Thực thi $\to$ Báo cáo)                                    | TC-UC05-03        | 🟢 Passed |
+| BR-LEGAL-08 |   🟠    | File scan hộ chiếu/CCCD tự động xóa vĩnh viễn sau 30 ngày kể từ lúc check-out; hồ sơ hóa đơn giữ$\ge$ 5 năm                           | TC-UC05-04        | 🟢 Passed |
+| BR-BIZ-10   |   🔴    | Chỉ cho phép kích hoạt xóa dữ liệu khi khách không còn bất kỳ booking nào ở trạng thái`CONFIRMED`/`CHECKED_IN`                        | TC-UC05-05        | 🟢 Passed |
+| BR-DATA-04  |   🟠    | Áp dụng cơ chế Soft Delete (`deleted_at IS NOT NULL`) cho dữ liệu hồ sơ để bảo toàn toàn vẹn tham chiếu                               | TC-UC05-06        | 🟢 Passed |
 
 ---
 
@@ -651,9 +651,9 @@ XUYÊN SUỐT TOÀN BỘ CÁC GIAI ĐOẠN:
 | :------------- | :--- | :---------- | :------------------------------------------------------- | :-------------------------------------------------------------------- | :---------: |
 | **TC-UC07-01** | UC07 | BR-BIZ-12   | 2 khách cùng đặt 1 phòng vào cùng 1 miligiây             | 1 giao dịch thành công (200 OK), 1 giao dịch nhận 409 Conflict        | ⬜ Chờ test |
 | **TC-UC09-08** | UC09 | BR-BIZ-19   | Cố tình làm thủ tục check-out khi Folio còn dư nợ        | Chặn trả phòng, trả mã HTTP 422 Unprocessable kèm số dư nợ            | ⬜ Chờ test |
-| **TC-UC02-01** | UC02 | BR-LEGAL-01 | Kiểm tra dữ liệu CCCD/Hộ chiếu lưu trong DB              | Cột DB chứa chuỗi mã hóa ciphertext AES-256-GCM, không có plaintext   | ⬜ Chờ test |
-| **TC-UC02-02** | UC02 | BR-LEGAL-02 | Khách đăng ký không tích chọn đồng ý Explicit Consent    | Chặn đăng ký, trả mã HTTP 422 Consent required                        | ⬜ Chờ test |
-| **TC-UC05-01** | UC05 | BR-LEGAL-03 | Thực thi quyền xóa dữ liệu sau khi Admin phê duyệt       | Hệ thống cập nhật`deleted_at` và ẩn danh hóa trước mốc $T+72\text{h}$ | ⬜ Chờ test |
+| **TC-UC02-01** | UC02 | BR-LEGAL-01 | Kiểm tra dữ liệu CCCD/Hộ chiếu lưu trong DB              | Cột DB chứa chuỗi mã hóa ciphertext AES-256-GCM, không có plaintext   | 🟢 Passed |
+| **TC-UC02-02** | UC02 | BR-LEGAL-02 | Khách đăng ký không tích chọn đồng ý Explicit Consent    | Chặn đăng ký, trả mã HTTP 422 Consent required                        | 🟢 Passed |
+| **TC-UC05-01** | UC05 | BR-LEGAL-03 | Thực thi quyền xóa dữ liệu sau khi Admin phê duyệt       | Hệ thống cập nhật`deleted_at` và ẩn danh hóa trước mốc $T+72\text{h}$ | 🟢 Passed |
 | **TC-UC16-01** | UC16 | BR-BIZ-31   | 2 khách cùng bấm đặt chỗ cuối cùng của tour              | 1 khách thành công, 1 khách nhận lỗi 409 Hết chỗ khả dụng             | ⬜ Chờ test |
 | **TC-UC14-01** | UC14 | BR-BIZ-27   | Khách chưa Check-in hoặc vãng lai gọi món ghi nợ phòng   | Trả mã HTTP 403 Forbidden, từ chối ghi nợ                             | ⬜ Chờ test |
 | **TC-UC21-05** | UC21 | BR-TECH-02  | Gửi 2 request thanh toán cùng`Idempotency-Key`           | Hệ thống trả về cùng 1 kết quả, tuyệt đối không trừ tiền 2 lần        | ⬜ Chờ test |
@@ -669,6 +669,7 @@ XUYÊN SUỐT TOÀN BỘ CÁC GIAI ĐOẠN:
 | **1.0**   | 16/09/2026    | BA Agent + SA Team             | Khởi tạo ma trận RTM tổng thể: 65 Business Rules x 24 Use Cases                                                           |
 | **2.0**   | 21/09/2026    | Senior BA & Solution Architect | Chuẩn hóa 100% tiếng Việt có dấu, đồng bộ hóa với 5 Main Business Flows tại thư mục`02_Requirements/Business_Flow/`       |
 | **2.1**   | 22/09/2026    | Senior BA & Solution Architect | Đồng bộ hóa toàn diện 6 Human Actors (Customer extends Guest), 3 External Systems, và 6 Main Business Flows (BF01 - BF06) |
+| **2.2**   | 01/10/2026    | Nhóm Module 1 (Dev A/B/C, Tester, Reviewer) | Cập nhật trạng thái TC Module 1 (UC01–UC03, UC05) sau đợt sửa bảo mật: 389 test tự động PASS — chi tiết `05_Development/docs/TEST_REPORT_Module1.md`, `MODULE1_FIX_REPORT.md`. UC04 chưa kiểm thử. |
 
 ---
 

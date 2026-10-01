@@ -7,6 +7,8 @@ const PATH = {
   TOURS: "/tours",
   TOUR_DETAIL: "/tours/:id",
   PROFILE: "/profile",
+  CHANGE_PASSWORD: "/change-password",
+  VERIFY_EMAIL: "/verify-email",
   MY_BOOKINGS: "/my-bookings",
   FORBIDDEN: "/403",
   NOT_FOUND: "/404",

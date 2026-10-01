@@ -35,6 +35,7 @@ public class DatPhongController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")   // W1-C1/W1-M4: chủ đơn hoặc nhân viên — kiểm tra ở service
     public ResponseEntity<DatPhongResponse> layChiTiet(@PathVariable String id) {
         return ResponseEntity.ok(datPhongService.layChiTietDatPhong(id));
     }
@@ -60,6 +61,7 @@ public class DatPhongController {
     }
 
     @PostMapping("/{id}/thanh-toan-coc")
+    @PreAuthorize("isAuthenticated()")   // W1-C1/W1-M4: chủ đơn hoặc nhân viên — kiểm tra ở service
     public ResponseEntity<DatPhongResponse> thanhToanCoc(@PathVariable String id) {
         return ResponseEntity.ok(datPhongService.thanhToanCoc(id));
     }
@@ -79,6 +81,7 @@ public class DatPhongController {
     }
 
     @PostMapping("/{id}/check-out-guest")
+    @PreAuthorize("isAuthenticated()")   // W1-C1/W1-M4: chủ đơn hoặc nhân viên — kiểm tra ở service
     public ResponseEntity<DatPhongResponse> checkOutGuest(@PathVariable String id) {
         return ResponseEntity.ok(datPhongService.checkOutLuuTru(id));
     }
@@ -90,6 +93,7 @@ public class DatPhongController {
     }
 
     @PutMapping("/{id}/sua-pending")
+    @PreAuthorize("isAuthenticated()")   // W1-C1/W1-M4: chủ đơn hoặc nhân viên — kiểm tra ở service
     public ResponseEntity<DatPhongResponse> suaDatPhongPending(
             @PathVariable String id,
             @Valid @RequestBody DatPhongCreateRequest request) {
@@ -97,6 +101,7 @@ public class DatPhongController {
     }
 
     @PutMapping("/{id}/cancel")
+    @PreAuthorize("isAuthenticated()")   // W1-C1/W1-M4: chủ đơn hoặc nhân viên — kiểm tra ở service
     public ResponseEntity<DatPhongResponse> huyDatPhong(@PathVariable String id) {
         return ResponseEntity.ok(datPhongService.huyDatPhongWithPolicy(id));
     }
