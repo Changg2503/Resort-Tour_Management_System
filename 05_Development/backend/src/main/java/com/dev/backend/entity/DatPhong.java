@@ -33,8 +33,21 @@ public class DatPhong extends BaseEntity {
     @Column(name = "contact_phone", length = 20)
     private String contactPhone;
 
+    /**
+     * @deprecated V2: KHÔNG ghi vào cột này nữa (vi phạm BR-LEGAL-01). Chỉ đọc để migrate dữ liệu cũ,
+     * dùng idNumberEncrypted + idNumberHash.
+     */
+    @Deprecated
     @Column(name = "id_number_raw", length = 50)
     private String idNumberRaw;
+
+    /** BR-LEGAL-01: số CCCD/Passport mã hóa AES-256-GCM (CryptoService). */
+    @Column(name = "id_number_encrypted", columnDefinition = "VARBINARY(512)")
+    private byte[] idNumberEncrypted;
+
+    /** HMAC-SHA256 (CryptoService.idNumberHash) của số giấy tờ đã chuẩn hóa — tra cứu không cần giải mã. */
+    @Column(name = "id_number_hash", length = 64)
+    private String idNumberHash;
 
     @Column(name = "check_in_date", nullable = false)
     private LocalDate checkInDate;

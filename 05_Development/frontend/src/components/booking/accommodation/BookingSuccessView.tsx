@@ -6,9 +6,11 @@ import type { DatPhongResponse } from '../../../types';
 interface BookingSuccessViewProps {
   booking: DatPhongResponse;
   onClose: () => void;
+  /** W2-m3: khách vãng lai — nhắc thanh toán cọc tại quầy / đăng nhập. */
+  guestCheckout?: boolean;
 }
 
-export default function BookingSuccessView({ booking, onClose }: BookingSuccessViewProps) {
+export default function BookingSuccessView({ booking, onClose, guestCheckout = false }: BookingSuccessViewProps) {
   return (
     <div className="py-6 text-center">
       <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
@@ -49,6 +51,13 @@ export default function BookingSuccessView({ booking, onClose }: BookingSuccessV
           </span>
         </div>
       </div>
+
+      {guestCheckout && (
+        <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-left text-sm text-amber-800">
+          Đơn đang <b>chờ xác nhận</b>. Đăng nhập để thanh toán cọc online hoặc thanh toán tại quầy — lễ tân sẽ liên
+          hệ qua số điện thoại của bạn. Vui lòng lưu lại mã đơn <b>{booking.bookingCode}</b>.
+        </p>
+      )}
 
       <Button onClick={onClose} size="lg" className="w-full">
         Hoàn tất & Đóng

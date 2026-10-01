@@ -5,6 +5,7 @@ import Button from '@/components/common/Button';
 import { Input } from '@/components/common/Field';
 import { datPhongFormSchema, type DatPhongFormData } from '../../../validations/datPhongValidation';
 import type { DatPhongCreateRequest, HangPhongResponse } from '../../../types';
+import { useAuth } from '../../../context/useAuth';
 
 interface BookingFormProps {
   hangPhong: HangPhongResponse;
@@ -36,6 +37,11 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
 
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof DatPhongFormData, string>>>({});
   const [showIdNumber, setShowIdNumber] = useState(false);
+
+  // BR-LEGAL-02 (review W1-M6): chỉ khách đã đăng nhập (GUEST) mới được nhập CCCD khi đặt online —
+  // consent cần gắn với tài khoản (timestamp + IP). Khách vãng lai / nhân viên: xuất trình tại quầy khi nhận phòng.
+  const { isAuthenticated, hasRole } = useAuth();
+  const canEnterIdNumber = isAuthenticated && hasRole('GUEST');
 
   const handleChange = (field: keyof DatPhongFormData) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -73,7 +79,7 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
       contactName: validData.contactName,
       contactEmail: validData.contactEmail || '',
       contactPhone: validData.contactPhone,
-      idNumber: validData.idNumber,
+      idNumber: canEnterIdNumber && validData.idNumber ? validData.idNumber : undefined,
       checkInDate: validData.checkInDate,
       checkOutDate: validData.checkOutDate,
       numAdults: parseInt(validData.numAdults, 10),
@@ -114,25 +120,37 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
           error={fieldErrors.contactEmail}
         />
 
-        {/* Ô nhập số CCCD tích hợp nút Toggle Eye/EyeOff ẩn hiện riêng tư - không bắt buộc */}
-        <div className="relative">
-          <Input
-            label="Số CCCD / Hộ chiếu"
-            type={showIdNumber ? 'text' : 'password'}
-            placeholder="Lễ tân sẽ xác minh khi check-in"
-            value={formData.idNumber}
-            onChange={handleChange('idNumber')}
-            error={fieldErrors.idNumber}
-          />
-          <button
-            type="button"
-            onClick={() => setShowIdNumber(!showIdNumber)}
-            className="absolute right-3 top-9 text-gray-400 hover:text-gray-600"
-            title={showIdNumber ? 'Ẩn số CCCD' : 'Hiện số CCCD'}
-          >
-            {showIdNumber ? <EyeOff size={18} /> : <Eye size={18} />}
-          </button>
-        </div>
+        {canEnterIdNumber ? (
+          /* Ô nhập số CCCD tích hợp nút Toggle Eye/EyeOff ẩn hiện riêng tư - không bắt buộc */
+          <div className="relative">
+            <Input
+              label="Số CCCD / Hộ chiếu"
+              type={showIdNumber ? 'text' : 'password'}
+              placeholder="Lễ tân sẽ xác minh khi check-in"
+              value={formData.idNumber}
+              onChange={handleChange('idNumber')}
+              error={fieldErrors.idNumber}
+              autoComplete="off"
+            />
+            <button
+              type="button"
+              onClick={() => setShowIdNumber(!showIdNumber)}
+              className="absolute right-3 top-9 text-gray-400 hover:text-gray-600"
+              title={showIdNumber ? 'Ẩn số CCCD' : 'Hiện số CCCD'}
+            >
+              {showIdNumber ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-cream-300 bg-cream-50 p-3 text-xs text-ink-600">
+            <p className="font-bold text-navy-900">CCCD / Hộ chiếu</p>
+            <p className="mt-1">
+              {isAuthenticated
+                ? 'Số giấy tờ của khách được nhập khi làm thủ tục nhận phòng (khai báo lưu trú).'
+                : 'Vui lòng đăng nhập để lưu giấy tờ, hoặc xuất trình CCCD/Hộ chiếu tại quầy khi nhận phòng.'}
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

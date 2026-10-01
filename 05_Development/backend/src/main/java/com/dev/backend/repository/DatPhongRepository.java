@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,6 +33,12 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
             BookingStatus status);
 
     List<DatPhong> findAllByOrderByCreatedAtDesc();
+
+    /** UC05 / BR-BIZ-10: còn booking CONFIRMED/CHECKED_IN thì không được xóa dữ liệu. */
+    boolean existsByNguoiDung_IdAndStatusIn(String nguoiDungId, Collection<BookingStatus> statuses);
+
+    /** BR-LEGAL-08 (kiểm tra lại trước khi xóa ảnh): còn lần check-out sau mốc cutoff không. */
+    boolean existsByNguoiDung_IdAndStatusAndCheckOutDateAfter(String nguoiDungId, BookingStatus status, LocalDate date);
 
     @Query(value = """
             select dp.id as id,

@@ -1,0 +1,45 @@
+package com.dev.backend.constant.enums;
+
+/**
+ * Hành động được ghi vào nhat_ky_kiem_toan (BR-LEGAL-05).
+ * Thêm hằng mới ở cuối nhóm tương ứng, KHÔNG đổi tên hằng đã có (dữ liệu lưu dạng chuỗi).
+ */
+public enum AuditAction {
+    // UC01 — xác thực
+    REGISTER,
+    EMAIL_VERIFIED,
+    LOGIN_SUCCESS,
+    LOGIN_FAILED,
+    ACCOUNT_TEMP_LOCKED,
+    ACCOUNT_LOCKED,
+    LOGOUT,
+    TOKEN_REFRESH_REUSE_DETECTED,
+    PASSWORD_CHANGED,
+
+    // UC02 — hồ sơ & giấy tờ định danh
+    PROFILE_UPDATE,
+    IDENTITY_UPDATE,
+    ID_DOCUMENT_UPLOAD,
+    ID_DOCUMENT_VIEW,
+    ID_DOCUMENT_DELETE,
+    IDENTITY_VIEW,
+    CONSENT_GRANTED,
+    CONSENT_REVOKED,
+
+    // UC03 — quản lý nhân viên
+    STAFF_CREATE,
+    STAFF_UPDATE,
+    STAFF_ROLE_CHANGE,
+    STAFF_STATUS_CHANGE,
+    STAFF_PASSWORD_RESET,
+
+    // UC05 — quyền xóa dữ liệu
+    DATA_ERASURE_REQUESTED,
+    DATA_ERASURE_APPROVED,
+    DATA_ERASURE_REJECTED,
+    DATA_ERASURE_EXECUTED,
+    DATA_ERASURE_ESCALATED,
+    ID_DOCUMENT_RETENTION_PURGE,
+    /** Thực thi ẩn danh hóa thất bại (giữ PROCESSING, job thử lại — BR-LEGAL-03). */
+    DATA_ERASURE_EXECUTION_FAILED
+}

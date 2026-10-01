@@ -3,6 +3,7 @@ package com.dev.backend.dto.request;
 import com.dev.backend.constant.enums.IdType;
 import jakarta.validation.constraints.*;
 import lombok.Data;
+import lombok.ToString;
 
 import java.time.LocalDate;
 
@@ -27,6 +28,7 @@ public class DatPhongCreateRequest {
      * KHÔNG bắt buộc khi đặt phòng online (lễ tân sẽ xác minh & bổ sung khi check-in đối chiếu giấy tờ thật).
      */
     @Size(max = 30)
+    @ToString.Exclude   // review s3: không lộ số giấy tờ khi log request (BR-LEGAL-01)
     private String idNumber;
 
     private IdType idType = IdType.CCCD;

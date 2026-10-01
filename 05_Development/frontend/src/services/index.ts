@@ -8,3 +8,6 @@ export { restaurantService } from './restaurantService';
 export { tourService } from './tourService';
 export { adminTourService } from './adminTourService';
 export { danhGiaService } from './danhGiaService';
+export { staffService } from './staffService';
+export { hoSoService } from './hoSoService';
+export { yeuCauDuLieuService } from './yeuCauDuLieuService';

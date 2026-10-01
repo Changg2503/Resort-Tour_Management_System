@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
+import { MailCheck } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
+import { authService } from '../../services/authService';
 import { getErrorMessage, getFieldErrors } from '../../services/http';
 import Button from '@/components/common/Button';
 import { Input } from '@/components/common/Field';
 import AuthShell from '../../components/layout/AuthShell';
+import type { RegisterResponse } from '../../types';
 
 interface FormValues {
   fullName: string;
@@ -17,13 +20,22 @@ interface FormValues {
 
 const EMPTY: FormValues = { fullName: '', email: '', phone: '', password: '', confirmPassword: '' };
 
+/** BR-BIZ-01 / BR01-1 — khớp @StrongPassword ở backend: 8–64 ký tự, có chữ hoa, chữ thường, chữ số. */
+const PASSWORD_RULES: { label: string; test: (p: string) => boolean }[] = [
+  { label: '8–64 ký tự', test: (p) => p.length >= 8 && p.length <= 64 },
+  { label: 'Có chữ hoa (A–Z)', test: (p) => /\p{Lu}/u.test(p) },
+  { label: 'Có chữ thường (a–z)', test: (p) => /\p{Ll}/u.test(p) },
+  { label: 'Có chữ số (0–9)', test: (p) => /\d/.test(p) },
+];
+
 export default function Register() {
   const { register } = useAuth();
-  const navigate = useNavigate();
 
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<{ email: string; data: RegisterResponse } | null>(null);
+  const [resending, setResending] = useState(false);
 
   const onChange = (key: keyof FormValues) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setValues((v) => ({ ...v, [key]: e.target.value }));
@@ -35,13 +47,12 @@ export default function Register() {
     const e: Record<string, string> = {};
     if (!values.fullName.trim()) e.fullName = 'Họ tên không được để trống';
     if (!values.email.trim()) e.email = 'Email không được để trống';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) e.email = 'Email không đúng định dạng';
-    if (values.phone && !/^(0|\+84)\d{9,10}$/.test(values.phone)) e.phone = 'Số điện thoại không hợp lệ';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) e.email = 'Email không đúng định dạng';
+    if (values.phone && !/^(0|\+84)\d{9,10}$/.test(values.phone.trim())) e.phone = 'Số điện thoại không hợp lệ';
     if (!values.password) e.password = 'Mật khẩu không được để trống';
-    else if (values.password.length < 6 || values.password.length > 64)
-      e.password = 'Mật khẩu phải từ 6 đến 64 ký tự';
-    if (values.confirmPassword !== values.password)
-      e.confirmPassword = 'Mật khẩu xác nhận không khớp';
+    else if (!PASSWORD_RULES.every((r) => r.test(values.password)))
+      e.password = 'Mật khẩu phải từ 8–64 ký tự, gồm chữ hoa, chữ thường và chữ số';
+    if (values.confirmPassword !== values.password) e.confirmPassword = 'Mật khẩu xác nhận không khớp';
     return e;
   };
 
@@ -56,13 +67,16 @@ export default function Register() {
 
     setLoading(true);
     try {
-      await register({
-        email: values.email.trim(),
+      const email = values.email.trim();
+      const data = await register({
+        email,
         password: values.password,
         fullName: values.fullName.trim(),
         phone: values.phone.trim() || undefined,
       });
-      navigate('/', { replace: true });
+      // BR-BIZ-04: không đăng nhập luôn — hiển thị màn hình "kiểm tra email"
+      setResult({ email, data });
+      setValues(EMPTY);
     } catch (err) {
       const fieldErrors = getFieldErrors(err);
       if (Object.keys(fieldErrors).length) setErrors(fieldErrors);
@@ -71,6 +85,66 @@ export default function Register() {
       setLoading(false);
     }
   };
+
+  const onResend = async () => {
+    if (!result) return;
+    setResending(true);
+    try {
+      const res = await authService.resendVerification(result.email);
+      toast.success(res.message);
+      if (res.devVerificationLink) {
+        setResult({ ...result, data: { ...result.data, devVerificationLink: res.devVerificationLink } });
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setResending(false);
+    }
+  };
+
+  if (result) {
+    return (
+      <AuthShell
+        title="Kiểm tra email của bạn"
+        subtitle="Còn một bước nữa để kích hoạt tài khoản"
+        footer={
+          <>
+            Đã xác thực?{' '}
+            <Link to="/login" className="font-bold text-gold-700 hover:underline">
+              Đăng nhập
+            </Link>
+          </>
+        }
+      >
+        <div className="space-y-4 text-sm text-ink-600">
+          <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">
+            <MailCheck className="mt-0.5 shrink-0" size={20} />
+            <p>
+              {result.data.message ||
+                'Đăng ký thành công. Vui lòng kiểm tra email để kích hoạt tài khoản.'}
+              <br />
+              Email kích hoạt đã được gửi tới <strong className="break-all">{result.email}</strong>. Link có hiệu
+              lực trong 24 giờ.
+            </p>
+          </div>
+
+          {result.data.devVerificationLink && (
+            <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sky-800">
+              <p className="font-semibold">[Chế độ dev] Email chỉ được ghi ra log — dùng link sau để kích hoạt:</p>
+              <a href={result.data.devVerificationLink} className="mt-1 block break-all underline">
+                {result.data.devVerificationLink}
+              </a>
+            </div>
+          )}
+
+          <p>Không nhận được email? Kiểm tra thư mục Spam hoặc yêu cầu gửi lại.</p>
+          <Button type="button" variant="outline" className="w-full" loading={resending} onClick={onResend}>
+            Gửi lại email xác thực
+          </Button>
+        </div>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell
@@ -111,16 +185,28 @@ export default function Register() {
           onChange={onChange('phone')}
           error={errors.phone}
         />
-        <Input
-          label="Mật khẩu"
-          type="password"
-          autoComplete="new-password"
-          placeholder="Tối thiểu 6 ký tự"
-          value={values.password}
-          onChange={onChange('password')}
-          error={errors.password}
-          required
-        />
+        <div>
+          <Input
+            label="Mật khẩu"
+            type="password"
+            autoComplete="new-password"
+            placeholder="Tối thiểu 8 ký tự, có chữ hoa, chữ thường và số"
+            value={values.password}
+            onChange={onChange('password')}
+            error={errors.password}
+            required
+          />
+          <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs" aria-label="Yêu cầu mật khẩu">
+            {PASSWORD_RULES.map((r) => {
+              const ok = r.test(values.password);
+              return (
+                <li key={r.label} className={ok ? 'text-emerald-700' : 'text-ink-400'}>
+                  {ok ? '✓' : '•'} {r.label}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
         <Input
           label="Xác nhận mật khẩu"
           type="password"

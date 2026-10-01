@@ -1,0 +1,54 @@
+# Profile production — bật bằng: SPRING_PROFILES_ACTIVE=prod
+# BR-LEGAL-07: bắt buộc HTTPS/TLS 1.3, không fallback HTTP thường (HTTP chỉ để redirect + HSTS).
+# Mọi bí mật lấy từ biến môi trường, KHÔNG có giá trị mặc định.
+
+server:
+  port: ${SERVER_PORT:8443}
+  ssl:
+    enabled: true
+    key-store: ${SSL_KEYSTORE_PATH}                # vd file:/etc/ssl/phucnguyen.p12
+    key-store-password: ${SSL_KEYSTORE_PASSWORD}
+    key-store-type: ${SSL_KEYSTORE_TYPE:PKCS12}
+    key-alias: ${SSL_KEY_ALIAS:phucnguyen}
+    protocol: TLS
+    enabled-protocols: TLSv1.3                     # BR-LEGAL-07: chỉ TLS 1.3
+  # Nếu đặt sau reverse proxy (nginx) terminate TLS: đổi sang "native" và bật app.security.trust-forwarded-headers
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    show-sql: false
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS}   # domain FE thật; chứa "*" -> ứng dụng từ chối khởi động (W1-m3)
+  frontend-url: ${APP_FRONTEND_URL}
+  crypto:
+    aes-key: ${APP_CRYPTO_AES_KEY}
+    # Khóa HMAC riêng cho hash tra cứu số giấy tờ (Base64 >= 32 byte) — bắt buộc ở prod, không dẫn xuất từ aes-key
+    hmac-key: ${APP_CRYPTO_HMAC_KEY}
+  mail:
+    # Khác "log" -> không trả devVerificationLink / mật khẩu tạm trong response
+    mode: ${APP_MAIL_MODE:smtp}
+  security:
+    trust-forwarded-headers: ${APP_TRUST_FORWARDED_HEADERS:false}
+    require-https: true                            # SecurityConfig: redirect HTTPS + HSTS
+    # Cổng HTTP phụ chỉ để redirect sang HTTPS (đặt 0 để tắt, vd khi TLS terminate ở reverse proxy)
+    http-redirect-port: ${APP_HTTP_REDIRECT_PORT:8080}
+    refresh-cookie:
+      secure: true                                 # cookie refresh_token chỉ gửi qua HTTPS
+      # SameSite=Strict yêu cầu FE và API cùng "site" (cùng tên miền đăng ký, vd app.x.vn + api.x.vn).
+      # Nếu khác site (vd x.vercel.app + api.x.vn) cookie không được gửi -> refresh hỏng: khi đó đặt None (bắt buộc Secure)
+      # và giữ CORS chỉ cho domain FE.
+      same-site: ${APP_REFRESH_COOKIE_SAME_SITE:Strict}
+
+logging:
+  level:
+    com.dev.backend: INFO
+    org.hibernate.SQL: WARN

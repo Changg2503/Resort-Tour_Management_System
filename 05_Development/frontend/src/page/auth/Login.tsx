@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/useAuth';
-import { getErrorMessage, getFieldErrors } from '../../services/http';
+import { authService } from '../../services/authService';
+import { getErrorMessage, getFieldErrors, toApiError } from '../../services/http';
 import Button from '@/components/common/Button';
 import { Input } from '@/components/common/Field';
 import AuthShell from '../../components/layout/AuthShell';
@@ -45,19 +46,32 @@ const DEMO_ACCOUNTS = [
   },
 ];
 
+/** Thông báo nổi bật khi đăng nhập bị chặn (khóa / chưa xác thực email). */
+interface LoginNotice {
+  tone: 'warning' | 'danger';
+  message: string;
+  /** true -> hiện nút "Gửi lại email xác thực" (BR-BIZ-04) */
+  canResend?: boolean;
+}
+
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const expired = new URLSearchParams(location.search).get('expired') === '1';
+  const params = new URLSearchParams(location.search);
+  const expired = params.get('expired') === '1';
+  const verified = params.get('verified') === '1';
 
   const [values, setValues] = useState<LoginRequest>({ email: '', password: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [notice, setNotice] = useState<LoginNotice | null>(null);
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     if (expired) toast.warning('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+    if (verified) toast.success('Email đã được xác thực, bạn có thể đăng nhập.');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -82,23 +96,64 @@ export default function Login() {
     }
 
     setLoading(true);
+    setNotice(null);
     try {
       const user = await login(values);
+      // UC03: tài khoản dùng mật khẩu tạm -> bắt buộc đổi trước khi dùng hệ thống
+      if (user.mustChangePassword) {
+        navigate('/change-password', { replace: true });
+        return;
+      }
       const from = (location.state as { from?: string } | null)?.from;
       const isStaff = STAFF.some((r) => user.roles.includes(r));
       navigate(from ?? (isStaff ? '/admin' : '/'), { replace: true });
     } catch (err) {
-      const fieldErrors = getFieldErrors(err);
-      if (Object.keys(fieldErrors).length) setErrors(fieldErrors);
-      else toast.error(getErrorMessage(err));
+      const apiErr = toApiError(err);
+      const fieldErrors = getFieldErrors(apiErr);
+      if (Object.keys(fieldErrors).length) {
+        setErrors(fieldErrors);
+      } else if (apiErr.code === 423) {
+        // BR-BIZ-02: khóa tạm 15 phút / khóa vĩnh viễn
+        setNotice({ tone: 'danger', message: apiErr.message });
+      } else if (apiErr.code === 403 && apiErr.data === 'EMAIL_NOT_VERIFIED') {
+        setNotice({
+          tone: 'warning',
+          message: 'Tài khoản chưa xác thực email. Vui lòng mở link kích hoạt trong email đã gửi cho bạn.',
+          canResend: true,
+        });
+      } else if (apiErr.code === 401 && apiErr.data === 'ACCOUNT_TEMP_LOCKED') {
+        setNotice({
+          tone: 'danger',
+          message: 'Bạn đã nhập sai mật khẩu 5 lần. Tài khoản tạm khóa 15 phút, email cảnh báo đã được gửi.',
+        });
+      } else if (apiErr.code === 401 && apiErr.data === 'ACCOUNT_LOCKED') {
+        setNotice({ tone: 'danger', message: 'Tài khoản đã bị khóa, vui lòng liên hệ quản trị viên.' });
+      } else {
+        toast.error(apiErr.message);
+      }
     } finally {
       setLoading(false);
     }
   };
 
+  const onResend = async () => {
+    setResending(true);
+    try {
+      const res = await authService.resendVerification(values.email);
+      toast.success(res.message);
+      if (res.devVerificationLink) {
+        setNotice({ tone: 'warning', message: `[DEV] Link xác thực: ${res.devVerificationLink}` });
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setResending(false);
+    }
+  };
+
   const onShowPassword = () => {
     setShowPassword((s) => !s);
-  }
+  };
 
   return (
     <AuthShell
@@ -113,6 +168,31 @@ export default function Login() {
         </>
       }
     >
+      {notice && (
+        <div
+          role="alert"
+          className={`mb-4 rounded-lg border px-4 py-3 text-sm break-words ${
+            notice.tone === 'danger'
+              ? 'border-red-200 bg-red-50 text-red-700'
+              : 'border-amber-200 bg-amber-50 text-amber-800'
+          }`}
+        >
+          <p>{notice.message}</p>
+          {notice.canResend && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              loading={resending}
+              onClick={onResend}
+            >
+              Gửi lại email xác thực
+            </Button>
+          )}
+        </div>
+      )}
+
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <Input
           label="Email"
@@ -124,7 +204,7 @@ export default function Login() {
           error={errors.email}
           required
         />
-        <div className='relative'>
+        <div className="relative">
           <Input
             label="Mật khẩu"
             type={showPassword ? 'text' : 'password'}
@@ -135,7 +215,12 @@ export default function Login() {
             error={errors.password}
             required
           />
-          <button type="button" onClick={onShowPassword} className='absolute right-3 top-1/2'>
+          <button
+            type="button"
+            onClick={onShowPassword}
+            className="absolute right-3 top-1/2"
+            aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+          >
             {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
           </button>
         </div>

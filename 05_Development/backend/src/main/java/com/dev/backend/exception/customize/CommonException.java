@@ -19,6 +19,12 @@ public class CommonException extends RuntimeException {
         this.httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
     }
 
+    /** Lỗi nghiệp vụ kèm HTTP status. */
+    public CommonException(HttpStatus httpStatus, String message) {
+        super(message);
+        this.httpStatus = httpStatus;
+    }
+
     public CommonException(String message) {
         super(message);
         this.httpStatus = HttpStatus.BAD_REQUEST;

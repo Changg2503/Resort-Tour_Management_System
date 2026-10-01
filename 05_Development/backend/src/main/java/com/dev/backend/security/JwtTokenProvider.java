@@ -17,14 +17,20 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 
 /**
- * Sinh va xac thuc JWT. Viet theo API jjwt 0.12.x
- * (0.11.x dung setSubject / parserBuilder / signWith(key, alg) — da bo).
+ * Sinh va xac thuc JWT access token (HS256, jjwt 0.12.x).
+ * BR-BIZ-03: access token song 15 phut (app.jwt.expiration-ms), mang claim typ=access.
+ * Refresh token KHONG con la JWT: la chuoi ngau nhien luu SHA-256 trong DB (RefreshTokenServiceImpl),
+ * nen moi JWT khong co typ=access (vd refresh JWT cu typ=refresh) deu bi tu choi khi dung lam access.
  */
 @Component
 @Slf4j
 public class JwtTokenProvider {
+
+    public static final String CLAIM_TYPE = "typ";
+    public static final String TYPE_ACCESS = "access";
 
     private final SecretKey secretKey;
     private final long accessTokenMs;
@@ -55,22 +61,22 @@ public class JwtTokenProvider {
                 .subject(user.getUsername())
                 .claim("uid", user.getId())
                 .claim("roles", roles)
+                .claim(CLAIM_TYPE, TYPE_ACCESS)
+                .id(UUID.randomUUID().toString())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + accessTokenMs))
                 .signWith(secretKey)
                 .compact();
     }
 
-    public String generateRefreshToken(CustomUserDetails user) {
-        Date now = new Date();
-        return Jwts.builder()
-                .subject(user.getUsername())
-                .claim("uid", user.getId())
-                .claim("typ", "refresh")
-                .issuedAt(now)
-                .expiration(new Date(now.getTime() + refreshTokenMs))
-                .signWith(secretKey)
-                .compact();
+    /** Thoi gian song cua access token (giay) — tra ve client trong LoginResponse.expiresIn. */
+    public long getAccessTokenValiditySeconds() {
+        return accessTokenMs / 1000;
+    }
+
+    /** Thoi gian song cua refresh token (ms) — BR-BIZ-03: 7 ngay. */
+    public long getRefreshTokenValidityMs() {
+        return refreshTokenMs;
     }
 
     public String getEmailFromJWT(String token) {
@@ -105,6 +111,19 @@ public class JwtTokenProvider {
             log.warn("JWT rong hoac khong doc duoc");
         }
         return false;
+    }
+
+    /**
+     * Hop le ve chu ky/han VA dung loai access token (BR-BIZ-03).
+     * Dung o JwtAuthenticationFilter va logout — refresh JWT cu (typ=refresh) bi tu choi.
+     */
+    public boolean validateAccessToken(String token) {
+        if (!validateToken(token)) return false;
+        try {
+            return TYPE_ACCESS.equals(parseClaims(token).get(CLAIM_TYPE, String.class));
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
     }
 
     public Date getExpirationFromJWT(String token) {

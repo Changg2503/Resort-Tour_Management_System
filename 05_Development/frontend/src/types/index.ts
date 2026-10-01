@@ -11,3 +11,5 @@ export * from "./booking.interface";
 export * from "./restaurant.interface";
 export * from "./weather.interface";
 export * from "./tour.interface";
+export * from "./staff.interface";
+export * from "./profile.interface";

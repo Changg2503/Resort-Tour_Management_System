@@ -23,6 +23,8 @@ public class CustomUserDetails implements UserDetails {
     private final String password;
     private final UserStatus status;
     private final Collection<? extends GrantedAuthority> authorities;
+    /** UC03: true -> chỉ được gọi API đổi mật khẩu / logout / xem chính mình. */
+    private final boolean mustChangePassword;
 
     /**
      * Chuyen NguoiDung -> UserDetails.
@@ -40,7 +42,8 @@ public class CustomUserDetails implements UserDetails {
                 nguoiDung.getEmail(),
                 nguoiDung.getPasswordHash(),
                 nguoiDung.getStatus(),
-                authorities
+                authorities,
+                Boolean.TRUE.equals(nguoiDung.getMustChangePassword())
         );
     }
 

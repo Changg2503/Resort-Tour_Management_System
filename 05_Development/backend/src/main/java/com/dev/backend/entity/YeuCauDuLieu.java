@@ -32,6 +32,21 @@ public class YeuCauDuLieu extends BaseEntity {
     @Column(name = "requested_at", nullable = false, updatable = false)
     private LocalDateTime requestedAt;
 
+    /** Thời điểm Admin phê duyệt. */
+    @Column(name = "approved_at")
+    private LocalDateTime approvedAt;
+
+    /** BR-LEGAL-03: hạn thực thi = approvedAt + 72h. */
+    @Column(name = "due_at")
+    private LocalDateTime dueAt;
+
+    /** EF05-B: đã cảnh báo vì quá 72h chưa xét duyệt. */
+    @Column(name = "escalated_at")
+    private LocalDateTime escalatedAt;
+
+    @Column(name = "reject_reason", length = 500)
+    private String rejectReason;
+
     @Column(name = "processed_at")
     private LocalDateTime processedAt;
 
