@@ -1,4 +1,4 @@
-import TableReservationPanel from '../components/home/TableReservationPanel';
+import TableReservationPanel from '@/components/restaurant/TableReservationPanel';
 
 export default function RestaurantReservationPage() {
   return (

@@ -25,4 +25,6 @@ public class NguoiDungResponse {
     UserStatus status;
     List<String> roles;      // ["GUEST"]
     LocalDateTime createdAt;
+    /** UC03: true -> FE bắt buộc chuyển tới trang đổi mật khẩu tạm. */
+    Boolean mustChangePassword;
 }

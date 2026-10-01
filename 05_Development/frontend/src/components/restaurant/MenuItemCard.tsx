@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import type { MonAnResponse } from '../../types';
 import { formatVnd } from '../../lib/format';
-import Button from '../ui/Button';
+import Button from '@/components/common/Button';
 import MenuItemDetailModal from './MenuItemDetailModal';
 
 type Props = {

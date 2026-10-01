@@ -18,7 +18,7 @@ export const ADMIN_SIDE_BAR: SidebarItem[] = [
   {
     to: PATH.ADMIN_DATA_REQUESTS,
     label: "Yêu cầu Xóa Dữ liệu (NĐ 356)",
-    roles: ["ADMIN"],
+    roles: ["ADMIN", "MANAGER"], // UC05: MANAGER xem danh sách, chỉ ADMIN duyệt/từ chối
   },
   {
     to: PATH.ADMIN_ROOM_TYPES,
@@ -45,5 +45,21 @@ export const ADMIN_SIDE_BAR: SidebarItem[] = [
     label: "Thanh toán F&B",
     roles: ["FNB_STAFF", "MANAGER", "ADMIN"],
   },
-  { to: PATH.ADMIN_ACCOUNTS, label: "Tài khoản", roles: ["ADMIN"] },
+  {
+    to: PATH.ADMIN_TOURS,
+    label: "Quản lý Tour",
+    roles: ["MANAGER", "ADMIN", "TOUR_GUIDE", "RECEPTIONIST"],
+  },
+  {
+    to: PATH.ADMIN_TOUR_BOOKINGS,
+    label: "Khách đặt Tour",
+    roles: ["MANAGER", "ADMIN", "TOUR_GUIDE", "RECEPTIONIST"],
+  },
+  {
+    to: PATH.ADMIN_TOUR_REVIEWS,
+    label: "Đánh giá Tour",
+    roles: ["MANAGER", "ADMIN", "TOUR_GUIDE", "RECEPTIONIST"],
+  },
+  // UC03: MANAGER quản lý nhân viên cấp dưới (RECEPTIONIST, FNB_STAFF, TOUR_GUIDE)
+  { to: PATH.ADMIN_ACCOUNTS, label: "Tài khoản", roles: ["ADMIN", "MANAGER"] },
 ];

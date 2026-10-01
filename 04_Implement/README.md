@@ -34,6 +34,28 @@ Thư mục này đóng vai trò là **"Cẩm nang kỹ thuật thực thi"** c�
 
 ---
 
+## 🧭 2.1. BỘ ĐẶC TẢ SPEC-DRIVEN & TEST-DRIVEN THEO MODULE
+
+Mỗi thư mục mang **mã tài liệu** làm tên, chứa 2 file:
+
+- **TDS** (`*-IMP-*`) — đặc tả kỹ thuật theo mẫu [`00_Policy/PHASE-3_TDS.md`](../00_Policy/PHASE-3_TDS.md): truy vết UC/BR → code, gap hiện trạng, ADR, API, phân quyền, ràng buộc cho AI.
+- **TDD** (`*-TDD-*`) — đặc tả kiểm thử theo mẫu [`00_Policy/PHASE-4_Test-Spec.md`](../00_Policy/PHASE-4_Test-Spec.md): test case viết trước code, Red Gate, tracker.
+
+Tất cả tuân thủ [`03_Design/ADR-001_MVC_Architecture.md`](../03_Design/ADR-001_MVC_Architecture.md) và [`03_Design/Coding_Convention.md`](../03_Design/Coding_Convention.md).
+
+| Thư mục | Phạm vi | TDS | TDD |
+|---|---|---|---|
+| [`EIS-G2-CORE-IMP-000/`](./EIS-G2-CORE-IMP-000/) | Hạ tầng dùng chung: bảo mật, xử lý lỗi, mã hóa CCCD, audit log, rate limit, **khung kiểm thử** | [TDS](./EIS-G2-CORE-IMP-000/EIS-G2-CORE-IMP-000_TDS_Cross-Cutting.md) | [TDD](./EIS-G2-CORE-IMP-000/EIS-G2-CORE-TDD-000_TestSpec_Test-Harness.md) |
+| [`EIS-G2-AUTH-IMP-001/`](./EIS-G2-AUTH-IMP-001/) | M1 — UC01–UC05: Đăng nhập, hồ sơ CCCD, tài khoản nhân viên, Master Data, quyền xóa dữ liệu | [TDS](./EIS-G2-AUTH-IMP-001/EIS-G2-AUTH-IMP-001_TDS_Auth-Profile-MasterData.md) | [TDD](./EIS-G2-AUTH-IMP-001/EIS-G2-AUTH-TDD-001_TestSpec_Auth-Profile-MasterData.md) |
+| [`EIS-G2-ROOM-IMP-001/`](./EIS-G2-ROOM-IMP-001/) | M2 — UC06–UC10: Tìm phòng, đặt phòng & cọc, dashboard lễ tân, check-in/out, buồng phòng | [TDS](./EIS-G2-ROOM-IMP-001/EIS-G2-ROOM-IMP-001_TDS_Room-FrontDesk.md) | [TDD](./EIS-G2-ROOM-IMP-001/EIS-G2-ROOM-TDD-001_TestSpec_Room-FrontDesk.md) |
+| [`EIS-G2-POS-IMP-001/`](./EIS-G2-POS-IMP-001/) | M3 — UC11–UC14: Room Service, đặt bàn, bếp KOT, Charge to Room | [TDS](./EIS-G2-POS-IMP-001/EIS-G2-POS-IMP-001_TDS_Restaurant-POS.md) | [TDD](./EIS-G2-POS-IMP-001/EIS-G2-POS-TDD-001_TestSpec_Restaurant-POS.md) |
+| [`EIS-G2-TOUR-IMP-001/`](./EIS-G2-TOUR-IMP-001/) | M4 — UC15–UC19: Tour, đặt tour, manifest HDV, đánh giá | [TDS](./EIS-G2-TOUR-IMP-001/EIS-G2-TOUR-IMP-001_TDS_Tour-Feedback.md) | [TDD](./EIS-G2-TOUR-IMP-001/EIS-G2-TOUR-TDD-001_TestSpec_Tour-Feedback.md) |
+| [`EIS-G2-BILL-IMP-001/`](./EIS-G2-BILL-IMP-001/) | M5 — UC20–UC24: Hóa đơn tổng hợp, thanh toán, Night Audit, báo cáo | [TDS](./EIS-G2-BILL-IMP-001/EIS-G2-BILL-IMP-001_TDS_Billing-Dashboard.md) | [TDD](./EIS-G2-BILL-IMP-001/EIS-G2-BILL-TDD-001_TestSpec_Billing-Dashboard.md) |
+
+**Thứ tự thực hiện khuyến nghị:** CORE → M1 (vá IDOR) → M2 (mở Folio, chống đặt trùng) → M3, M4 → M5. Module 3 và 5 phụ thuộc việc M2 mở Folio khi check-in.
+
+---
+
 ## ⚡ 3. SƠ ĐỒ KIẾN TRÚC TỔNG THỂ (SYSTEM ARCHITECTURE OVERVIEW)
 
 ```mermaid

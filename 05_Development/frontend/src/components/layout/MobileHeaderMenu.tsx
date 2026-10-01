@@ -34,7 +34,7 @@ export default function MobileHeaderMenu({ items, onClose }: MobileHeaderMenuPro
   const handleLogout = async () => {
     onClose();
     await logout();
-    navigate(PATH.HOME);
+    navigate(PATH.LOGIN);
   };
 
   return (

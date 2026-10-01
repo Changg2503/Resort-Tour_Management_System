@@ -13,7 +13,7 @@ export default function Forbidden() {
         to="/"
         className="mt-8 rounded-xl bg-navy-900 px-7 py-3 text-sm font-bold text-white transition hover:bg-gold-500 hover:text-navy-900"
       >
-        Ve trang chu
+        Về trang chủ
       </Link>
     </div>
   );

@@ -74,8 +74,8 @@ export default function AdminLayout() {
 
       {open && <div className="fixed inset-0 z-30 bg-navy-950/50 lg:hidden" onClick={() => setOpen(false)} />}
 
-      <div className="flex min-w-0 flex-1 flex-col lg:ml-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-cream-300 bg-white px-4 sm:px-6">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:ml-64">
+        <header className="z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-cream-300 bg-white px-4 sm:px-6">
           <button
             className="rounded-lg p-2 text-navy-900 lg:hidden"
             aria-label="Mo menu"
@@ -106,7 +106,9 @@ export default function AdminLayout() {
         </header>
 
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-          <Outlet />
+          <div className="admin-content h-full min-h-0">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

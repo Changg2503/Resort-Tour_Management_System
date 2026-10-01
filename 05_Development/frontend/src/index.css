@@ -111,8 +111,12 @@
 
 /* thanh cuộn mảnh */
 .scroll-thin::-webkit-scrollbar {
-  height: 8px;
-  width: 8px;
+  height: 5px;
+  width: 5px;
+}
+.scroll-thin {
+  scrollbar-color: #cbd3dd transparent;
+  scrollbar-width: thin;
 }
 .scroll-thin::-webkit-scrollbar-thumb {
   background: #cbd3dd;

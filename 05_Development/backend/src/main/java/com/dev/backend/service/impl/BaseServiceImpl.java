@@ -394,6 +394,7 @@ public abstract class BaseServiceImpl<T, ID> implements BaseService<T, ID> {
 
 
     protected Pageable createPageable(List<SortCriteria> sorts, Integer page, Integer size) {
+        if (sorts == null) sorts = List.of();   // body không gửi "sorts" -> không sắp xếp (trước đây NPE -> 500)
         for (SortCriteria sort : sorts) {
             validateFieldName(sort.getFieldName());
         }

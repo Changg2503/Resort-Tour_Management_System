@@ -2,8 +2,14 @@ package com.dev.backend.exception;
 
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.exception.customize.CommonException;
-import org.springframework.dao.DataIntegrityViolationException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
@@ -18,11 +24,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
-
-    private static final String DAT_BAN_SLOT_CONSTRAINT = "uq_dat_ban_slot";
-    private static final String DAT_BAN_SLOT_CONFLICT_MESSAGE =
-            "Bàn này vừa được đặt trong khung giờ đã chọn. Vui lòng chọn bàn hoặc thời gian khác.";
 
     /** Loi validation tu @Valid: tra ve map ten truong -> thong bao. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -47,8 +50,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalState(IllegalStateException ex) {
+        // BUG-P0-02: không trả thông điệp nội bộ (vd lỗi giải mã) cho client
+        log.error("IllegalStateException", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(body(500, ex.getMessage(), null));
+                .body(body(500, "Lỗi hệ thống, vui lòng thử lại sau", null));
     }
 
     private Map<String, Object> body(int status, String message, Object details) {
@@ -73,40 +78,60 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(status).body(body);
     }
 
-    /** Lỗi không lường trước -> 500, không lộ stack trace cho client. */
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<BaseResponse<Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
-        if (containsMessage(ex, DAT_BAN_SLOT_CONSTRAINT)) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(BaseResponse.error(HttpStatus.CONFLICT.value(), DAT_BAN_SLOT_CONFLICT_MESSAGE));
-        }
-
-        BaseResponse<Object> body = BaseResponse.builder()
-                .code(500)
-                .msg("Loi rang buoc du lieu. Vui long kiem tra lai thong tin.")
-                .build();
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
+    /** @PreAuthorize từ chối -> 403 (trước đây rơi vào handler Exception và trả 500). */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<BaseResponse<Object>> handleAccessDenied(AccessDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(BaseResponse.error(403, "Bạn không có quyền thực hiện thao tác này"));
     }
 
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<BaseResponse<Object>> handleAuthentication(AuthenticationException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(BaseResponse.error(401, "Bạn chưa đăng nhập hoặc phiên đã hết hạn"));
+    }
+
+    /** EF02-A: file upload vượt giới hạn multipart. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<BaseResponse<Object>> handleMaxUpload(MaxUploadSizeExceededException ex) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(BaseResponse.error(413, "File quá lớn, tối đa 5MB"));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<BaseResponse<Object>> handleNotReadable(HttpMessageNotReadableException ex) {
+        return ResponseEntity.badRequest().body(BaseResponse.error(400, "Dữ liệu gửi lên không đúng định dạng"));
+    }
+
+    /** Sai kiểu tham số path/query (vd page=abc) -> 400 thay vì 500. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<BaseResponse<Object>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return ResponseEntity.badRequest()
+                .body(BaseResponse.error(400, "Tham số '" + ex.getName() + "' không hợp lệ"));
+    }
+
+    /** Lỗi không lường trước -> 500, không lộ stack trace cho client. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<BaseResponse<Object>> handleOther(Exception ex) {
+        // BUG-P0-01 / M2: lỗi chuẩn của Spring MVC (404 NoResourceFound, 405, 415, 400 thiếu tham số...)
+        // tự mang HTTP status -> giữ nguyên status thay vì biến thành 500.
+        if (ex instanceof ErrorResponse er) {
+            int status = er.getStatusCode().value();
+            String msg = switch (status) {
+                case 404 -> "Không tìm thấy tài nguyên";
+                case 405 -> "Phương thức không được hỗ trợ";
+                case 415 -> "Định dạng dữ liệu không được hỗ trợ";
+                case 406 -> "Không hỗ trợ định dạng phản hồi yêu cầu";
+                default -> status < 500 ? "Yêu cầu không hợp lệ" : "Lỗi hệ thống, vui lòng thử lại sau";
+            };
+            if (status >= 500) log.error("Lỗi hệ thống", ex);
+            return ResponseEntity.status(status).body(BaseResponse.error(status, msg));
+        }
+        log.error("Lỗi không lường trước", ex);
         BaseResponse<Object> body = BaseResponse.builder()
                 .code(500)
-                .msg("Lỗi hệ thống: " + ex.getMessage())
+                .msg("Lỗi hệ thống, vui lòng thử lại sau")
                 .build();
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
-    }
-
-    private boolean containsMessage(Throwable throwable, String needle) {
-        Throwable current = throwable;
-        String lowerNeedle = needle.toLowerCase();
-        while (current != null) {
-            String message = current.getMessage();
-            if (message != null && message.toLowerCase().contains(lowerNeedle)) {
-                return true;
-            }
-            current = current.getCause();
-        }
-        return false;
     }
 }

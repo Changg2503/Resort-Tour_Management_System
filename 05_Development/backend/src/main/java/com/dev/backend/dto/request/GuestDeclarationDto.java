@@ -5,6 +5,7 @@ import com.dev.backend.constant.enums.IdType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import lombok.ToString;
 
 import java.time.LocalDate;
 
@@ -22,6 +23,7 @@ public class GuestDeclarationDto {
     private IdType idType = IdType.CCCD;
 
     @NotBlank(message = "Số CCCD/Hộ chiếu không được để trống")
+    @ToString.Exclude   // review s3: không lộ số giấy tờ khi log request (BR-LEGAL-01)
     private String idNumber;
 
     @NotBlank(message = "Quốc tịch không được để trống")

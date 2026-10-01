@@ -32,6 +32,9 @@ public class DatTour extends BaseEntity {
     @Column(name = "contact_name", nullable = false, length = 150)
     private String contactName;
 
+    @Column(name = "contact_email", nullable = false, length = 190)
+    private String contactEmail;
+
     @Column(name = "contact_phone", length = 20)
     private String contactPhone;
 
@@ -58,6 +61,9 @@ public class DatTour extends BaseEntity {
 
     @Column(name = "qr_ticket_code", length = 100)
     private String qrTicketCode;
+
+    @Column(name = "special_requests", length = 500)
+    private String specialRequests;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

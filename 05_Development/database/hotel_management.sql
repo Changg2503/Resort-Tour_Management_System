@@ -37,12 +37,17 @@ CREATE TABLE nguoi_dung (
                             password_hash       VARCHAR(255) NOT NULL,
                             full_name           VARCHAR(150) NOT NULL,
                             phone               VARCHAR(20)      NULL,
-                            status              ENUM('PENDING_VERIFICATION','ACTIVE','LOCKED','ANONYMIZED')
+                            status              ENUM('PENDING_VERIFICATION','ACTIVE','LOCKED','DISABLED','ANONYMIZED')
                                 NOT NULL DEFAULT 'PENDING_VERIFICATION',
                             email_verified_at   DATETIME         NULL,
-                            verification_token  VARCHAR(100)     NULL,
+                            verification_token  VARCHAR(100)     NULL,   -- SHA-256 của token xác thực email
+                            verification_expires_at DATETIME     NULL,   -- BR-BIZ-04: token sống 24h
                             last_login_at       DATETIME         NULL,
+                            failed_login_count  INT          NOT NULL DEFAULT 0,   -- BR-BIZ-02
+                            locked_until        DATETIME         NULL,             -- BR-BIZ-02: khóa tạm 15 phút
+                            must_change_password TINYINT(1)  NOT NULL DEFAULT 0,   -- UC03: mật khẩu tạm
                             anonymized_at       DATETIME         NULL,   -- UC05: quyền xóa dữ liệu
+                            deleted_at          DATETIME         NULL,   -- BR-DATA-04: soft delete
                             created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
                             updated_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
                                 ON UPDATE CURRENT_TIMESTAMP,
@@ -64,6 +69,7 @@ CREATE TABLE nguoi_dung_vai_tro (
                                     vai_tro_id    CHAR(36) NOT NULL,
                                     assigned_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                                     CONSTRAINT pk_nguoi_dung_vai_tro PRIMARY KEY (nguoi_dung_id, vai_tro_id),
+                                    CONSTRAINT uq_ndvt_one_role UNIQUE (nguoi_dung_id),   -- BR-BIZ-05: 1 vai trò
                                     CONSTRAINT fk_ndvt_nguoi_dung FOREIGN KEY (nguoi_dung_id)
                                         REFERENCES nguoi_dung (id) ON DELETE CASCADE,
                                     CONSTRAINT fk_ndvt_vai_tro FOREIGN KEY (vai_tro_id)
@@ -88,7 +94,9 @@ CREATE TABLE ho_so_khach (
                              gender                ENUM('MALE','FEMALE','OTHER') NULL,
                              nationality           VARCHAR(80)      NULL,
                              permanent_address     VARCHAR(255)     NULL,
-                             id_document_image_url VARCHAR(500)     NULL,
+                             id_document_image_url VARCHAR(500)     NULL,   -- khóa lưu trữ file đã mã hóa AES-256-GCM
+                             id_document_mime      VARCHAR(50)      NULL,
+                             id_document_uploaded_at DATETIME       NULL,
                              created_at            DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
                              updated_at            DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
                                  ON UPDATE CURRENT_TIMESTAMP,
@@ -132,6 +140,10 @@ CREATE TABLE yeu_cau_du_lieu (
                                      NOT NULL DEFAULT 'RECEIVED',
                                  reason         VARCHAR(500)  NULL,
                                  requested_at   DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                 approved_at    DATETIME      NULL,
+                                 due_at         DATETIME      NULL,   -- BR-LEGAL-03: approved_at + 72h
+                                 escalated_at   DATETIME      NULL,   -- EF05-B: quá 72h chưa xét duyệt
+                                 reject_reason  VARCHAR(500)  NULL,
                                  processed_at   DATETIME      NULL,
                                  processed_by   CHAR(36)      NULL,
                                  CONSTRAINT pk_yeu_cau_du_lieu PRIMARY KEY (id),
@@ -140,6 +152,45 @@ CREATE TABLE yeu_cau_du_lieu (
                                  CONSTRAINT fk_ycdl_processed_by FOREIGN KEY (processed_by)
                                      REFERENCES nguoi_dung (id) ON DELETE SET NULL
 ) ENGINE = InnoDB;
+
+
+-- ---------- refresh_token (BR-BIZ-03) ----------
+CREATE TABLE refresh_token (
+    id            CHAR(36)    NOT NULL DEFAULT (UUID()),
+    nguoi_dung_id CHAR(36)    NOT NULL,
+    token_hash    CHAR(64)    NOT NULL,           -- SHA-256 của token, không lưu token gốc
+    expires_at    DATETIME    NOT NULL,
+    revoked_at    DATETIME        NULL,
+    created_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_ip    VARCHAR(45)     NULL,
+    CONSTRAINT pk_refresh_token PRIMARY KEY (id),
+    CONSTRAINT uq_refresh_token_hash UNIQUE (token_hash),
+    CONSTRAINT fk_rt_nguoi_dung FOREIGN KEY (nguoi_dung_id)
+        REFERENCES nguoi_dung (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+CREATE INDEX ix_refresh_token_user ON refresh_token (nguoi_dung_id, revoked_at);
+
+-- ---------- nhat_ky_kiem_toan (BR-LEGAL-05) ----------
+-- Append-only. KHÔNG có FK tới nguoi_dung để bản ghi tồn tại đủ 5 năm kể cả
+-- khi tài khoản bị ẩn danh hóa. Cột detail KHÔNG được chứa dữ liệu cá nhân.
+CREATE TABLE nhat_ky_kiem_toan (
+    id          CHAR(36)      NOT NULL DEFAULT (UUID()),
+    actor_id    CHAR(36)          NULL,           -- NULL = hệ thống / khách chưa đăng nhập
+    actor_role  VARCHAR(30)       NULL,
+    action      VARCHAR(50)   NOT NULL,
+    target_type VARCHAR(50)       NULL,
+    target_id   VARCHAR(36)       NULL,
+    detail      VARCHAR(1000)     NULL,
+    ip_address  VARCHAR(45)       NULL,
+    user_agent  VARCHAR(255)      NULL,
+    created_at  DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    CONSTRAINT pk_nhat_ky_kiem_toan PRIMARY KEY (id)
+) ENGINE = InnoDB;
+
+CREATE INDEX ix_nkkt_target ON nhat_ky_kiem_toan (target_type, target_id, created_at);
+CREATE INDEX ix_nkkt_actor ON nhat_ky_kiem_toan (actor_id, created_at);
+CREATE INDEX ix_nkkt_action ON nhat_ky_kiem_toan (action, created_at);
 
 
 -- =====================================================================
@@ -245,10 +296,12 @@ CREATE TABLE dat_phong (
                            id                  CHAR(36)      NOT NULL DEFAULT (UUID()),
                            booking_code        VARCHAR(20)   NOT NULL,
                            nguoi_dung_id       CHAR(36)          NULL,   -- NULL = đặt tại quầy cho khách vãng lai
-                           contact_name        VARCHAR(150)  NOT NULL,   -- snapshot, không đổi khi hồ sơ bị ẩn danh
+                           contact_name        VARCHAR(150)  NOT NULL,   -- snapshot; UC05 thay bằng Anonymous_<id> khi ẩn danh
                            contact_email       VARCHAR(190)      NULL,
                            contact_phone       VARCHAR(20)       NULL,
-                           id_number_raw       VARCHAR(50)       NULL,
+                           id_number_raw       VARCHAR(50)       NULL,   -- DEPRECATED (V2): luôn NULL, chỉ giữ để migrate dữ liệu cũ
+                           id_number_encrypted VARBINARY(512)    NULL,   -- BR-LEGAL-01: AES-256-GCM
+                           id_number_hash      CHAR(64)          NULL,   -- SHA-256 để tra cứu
                            check_in_date       DATE          NOT NULL,
                            check_out_date      DATE          NOT NULL,
                            num_adults          TINYINT       NOT NULL DEFAULT 1,
@@ -550,6 +603,7 @@ CREATE TABLE dat_tour (
                           nguoi_dung_id      CHAR(36)          NULL,
                           dat_phong_id       CHAR(36)          NULL,   -- bắt buộc khi charge_to_room = 1
                           contact_name       VARCHAR(150)  NOT NULL,
+                          contact_email      VARCHAR(190)  NOT NULL,
                           contact_phone      VARCHAR(20)       NULL,
                           num_participants   SMALLINT      NOT NULL,
                           unit_price         DECIMAL(15,2) NOT NULL,
@@ -558,6 +612,7 @@ CREATE TABLE dat_tour (
                           status             ENUM('PENDING','CONFIRMED','COMPLETED','CANCELLED','NO_SHOW')
                               NOT NULL DEFAULT 'PENDING',
                           qr_ticket_code     VARCHAR(100)      NULL,   -- gửi qua Email/SMS API
+                          special_requests   VARCHAR(500)      NULL,
                           created_at         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
                           cancelled_at       DATETIME          NULL,
                           CONSTRAINT pk_dat_tour PRIMARY KEY (id),
@@ -1071,8 +1126,10 @@ BEGIN
 END$$
 
 -- ---------------------------------------------------------------------
--- Ẩn danh hóa khách (UC05) — xóa dữ liệu định danh nhưng giữ nguyên
--- bản ghi tài chính để tuân thủ nghĩa vụ lưu chứng từ kế toán.
+-- Ẩn danh hóa khách (UC05) — công cụ DBA, cùng quy tắc với
+-- DataAnonymizationService (Java, luồng chính). BR-LEGAL-04:
+--   Tên -> Anonymous_<8 ký tự đầu id>, Email -> SHA-256(email)@anonymized.local,
+--   SĐT -> NULL. Giữ nguyên bản ghi tài chính (hóa đơn, thanh toán) — BR05-2.
 -- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_an_danh_hoa_khach(
     IN p_nguoi_dung_id CHAR(36)
@@ -1090,15 +1147,73 @@ BEGIN
             SET MESSAGE_TEXT = 'Khong the an danh hoa khi con folio chua tat toan.';
     END IF;
 
-    DELETE FROM ho_so_khach WHERE nguoi_dung_id = p_nguoi_dung_id;
+    DELETE FROM ho_so_khach WHERE nguoi_dung_id = p_nguoi_dung_id;   -- file ảnh .enc do ứng dụng xóa
+
+    UPDATE dong_y_du_lieu
+    SET granted = 0, revoked_at = NOW()
+    WHERE nguoi_dung_id = p_nguoi_dung_id AND revoked_at IS NULL;
+
+    UPDATE refresh_token
+    SET revoked_at = NOW()
+    WHERE nguoi_dung_id = p_nguoi_dung_id AND revoked_at IS NULL;
+
+    UPDATE dat_phong
+    SET contact_name        = CONCAT('Anonymous_', LEFT(p_nguoi_dung_id, 8)),
+        contact_email       = NULL,
+        contact_phone       = NULL,
+        id_number_raw       = NULL,
+        id_number_encrypted = NULL,
+        id_number_hash      = NULL,
+        special_request     = NULL                       -- m7: ghi chú tự do có thể chứa PII
+    WHERE nguoi_dung_id = p_nguoi_dung_id;
+
+    -- Đơn PENDING không còn liên lạc được khách -> hủy (giữ số tiền)
+    UPDATE dat_phong SET status = 'CANCELLED', cancelled_at = NOW()
+    WHERE nguoi_dung_id = p_nguoi_dung_id AND status = 'PENDING';
+
+    -- UC05 bước 7: JSON cổng thanh toán có thể chứa thông tin thẻ -> xóa; GIỮ số tiền / mã giao dịch
+    UPDATE thanh_toan t
+    SET t.gateway_response = NULL
+    WHERE t.gateway_response IS NOT NULL
+      AND (t.dat_phong_id IN (SELECT id FROM dat_phong WHERE nguoi_dung_id = p_nguoi_dung_id)
+        OR t.don_mon_id   IN (SELECT id FROM don_mon   WHERE nguoi_dung_id = p_nguoi_dung_id)
+        OR t.dat_tour_id  IN (SELECT id FROM dat_tour  WHERE nguoi_dung_id = p_nguoi_dung_id));
+
+    -- W2-M1: đặt tour / đặt bàn / đơn món
+    UPDATE dat_tour
+    SET contact_name  = CONCAT('Anonymous_', LEFT(p_nguoi_dung_id, 8)),
+        contact_phone = NULL
+    WHERE nguoi_dung_id = p_nguoi_dung_id;
+
+    UPDATE dat_ban
+    SET contact_name  = CONCAT('Anonymous_', LEFT(p_nguoi_dung_id, 8)),
+        contact_phone = NULL,
+        note          = NULL
+    WHERE nguoi_dung_id = p_nguoi_dung_id;
+
+    UPDATE don_mon d
+    SET d.note = NULL
+    WHERE d.nguoi_dung_id = p_nguoi_dung_id
+       OR d.dat_phong_id IN (SELECT id FROM dat_phong WHERE nguoi_dung_id = p_nguoi_dung_id);
+
+    -- W2-M2: khai báo lưu trú đã gửi công an của booking đã trả phòng -> xóa;
+    -- chưa gửi (exported_at NULL) -> giữ theo nghĩa vụ Luật Cư trú.
+    DELETE k FROM khai_bao_luu_tru k
+        JOIN chi_tiet_dat_phong ct ON ct.id = k.chi_tiet_dat_phong_id
+        JOIN dat_phong dp ON dp.id = ct.dat_phong_id
+    WHERE dp.nguoi_dung_id = p_nguoi_dung_id
+      AND dp.status = 'CHECKED_OUT'
+      AND k.exported_at IS NOT NULL;
 
     UPDATE nguoi_dung
-    SET email          = CONCAT('anonymized+', id, '@invalid.local'),
-        password_hash  = '!',
-        full_name      = 'Khach da an danh',
-        phone          = NULL,
-        status         = 'ANONYMIZED',
-        anonymized_at  = NOW()
+    SET email              = CONCAT(SHA2(LOWER(email), 256), '@anonymized.local'),
+        password_hash      = '!',
+        full_name          = CONCAT('Anonymous_', LEFT(id, 8)),
+        phone              = NULL,
+        verification_token = NULL,
+        status             = 'ANONYMIZED',
+        anonymized_at      = NOW(),
+        deleted_at         = NOW()
     WHERE id = p_nguoi_dung_id;
 END$$
 
@@ -1120,9 +1235,13 @@ INSERT INTO vai_tro (code, name, description) VALUES
 INSERT INTO nhom_mon_an (name, sort_order) VALUES
                                                ('Khai vị', 1), ('Món chính', 2), ('Tráng miệng', 3), ('Đồ uống', 4);
 
+-- Ví dụ khởi tạo tồn kho 90 ngày kể từ hôm nay:
+-- CALL sp_khoi_tao_ton_kho(CURDATE(), CURDATE() + INTERVAL 90 DAY);
+
 -- =====================================================================
 -- GOLDEN DEMO DATASET
--- Tài khoản demo dùng chung mật khẩu: 123456
+-- Tài khoản demo dùng chung mật khẩu: 123456 — CHỈ DÙNG CHO DEV/DEMO, production phải xóa bộ dữ liệu này.
+-- (Mật khẩu demo không đạt chính sách mới BR-BIZ-01 nhưng vẫn đăng nhập được; hash cost 10 tự nâng lên 12 khi đăng nhập.)
 -- Ngày nghiệp vụ được neo theo CURDATE() để bộ dữ liệu luôn dùng được.
 -- =====================================================================
 
@@ -1134,9 +1253,11 @@ INSERT INTO nguoi_dung (id, email, password_hash, full_name, phone, status, emai
 ('10000000-0000-0000-0000-000000000003', 'reception@phucnguyenresort.vn',  @demo_password, 'Lê Thu Hà',        '0901000003', 'ACTIVE', NOW()),
 ('10000000-0000-0000-0000-000000000004', 'restaurant@phucnguyenresort.vn', @demo_password, 'Phạm Quốc Bảo',    '0901000004', 'ACTIVE', NOW()),
 ('10000000-0000-0000-0000-000000000005', 'tourguide@phucnguyenresort.vn',  @demo_password, 'Võ Minh Khôi',      '0901000005', 'ACTIVE', NOW()),
-('10000000-0000-0000-0000-000000000006', 'guest.giahan@demo.phucnguyen.vn',@demo_password, 'Nguyễn Gia Hân',    '0912000001', 'ACTIVE', NOW()),
-('10000000-0000-0000-0000-000000000007', 'guest.david@demo.phucnguyen.vn', @demo_password, 'David Wilson',      '0912000002', 'ACTIVE', NOW()),
-('10000000-0000-0000-0000-000000000008', 'operations@phucnguyenresort.vn', @demo_password, 'Đặng Anh Tuấn',     '0901000008', 'ACTIVE', NOW());
+('10000000-0000-0000-0000-000000000006', 'giahan@phucnguyen.vn',@demo_password, 'Nguyễn Gia Hân',    '0912000001', 'ACTIVE', NOW()),
+('10000000-0000-0000-0000-000000000007', 'david@phucnguyen.vn', @demo_password, 'David Wilson',      '0912000002', 'ACTIVE', NOW()),
+('10000000-0000-0000-0000-000000000008', 'operations@phucnguyenresort.vn', @demo_password, 'Đặng Anh Tuấn',     '0901000008', 'ACTIVE', NOW()),
+-- BR-BIZ-06: luôn duy trì >= 2 ADMIN ACTIVE -> thêm ADMIN thứ hai cho bộ dữ liệu demo
+('10000000-0000-0000-0000-000000000009', 'admin2@phucnguyenresort.vn',     @demo_password, 'Hoàng Gia Bảo',     '0901000009', 'ACTIVE', NOW());
 
 INSERT INTO nguoi_dung_vai_tro (nguoi_dung_id, vai_tro_id)
 SELECT '10000000-0000-0000-0000-000000000001', id FROM vai_tro WHERE code = 'ADMIN'
@@ -1147,7 +1268,8 @@ UNION ALL SELECT '10000000-0000-0000-0000-000000000005', id FROM vai_tro WHERE c
 UNION ALL SELECT '10000000-0000-0000-0000-000000000006', id FROM vai_tro WHERE code = 'GUEST'
 UNION ALL SELECT '10000000-0000-0000-0000-000000000007', id FROM vai_tro WHERE code = 'GUEST'
 UNION ALL SELECT '10000000-0000-0000-0000-000000000008', id FROM vai_tro WHERE code = 'RECEPTIONIST'
-UNION ALL SELECT '10000000-0000-0000-0000-000000000008', id FROM vai_tro WHERE code = 'FNB_STAFF';
+-- BR-BIZ-05: mỗi tài khoản đúng 1 vai trò (UNIQUE uq_ndvt_one_role) — operations@ chỉ giữ RECEPTIONIST
+UNION ALL SELECT '10000000-0000-0000-0000-000000000009', id FROM vai_tro WHERE code = 'ADMIN';
 
 INSERT INTO hang_phong (id, code, name, description, base_price, max_adults, max_children, bed_type, area_sqm, amenities) VALUES
 ('20000000-0000-0000-0000-000000000001', 'DLX-GDN', 'Deluxe Garden', 'Deluxe Garden mang đến không gian nghỉ dưỡng thư thái nhìn ra khu vườn nhiệt đới xanh mát của resort. Căn phòng rộng 38 m² được hoàn thiện bằng gỗ tự nhiên, gam màu trung tính và hệ cửa kính lớn giúp tận dụng ánh sáng ban ngày nhưng vẫn giữ được sự riêng tư. Ban công riêng có bàn ghế nhỏ để khách dùng trà, đọc sách hoặc tận hưởng không khí buổi sáng. Bên trong bố trí giường King, khu vực làm việc, ghế thư giãn, minibar, Smart TV và Wi-Fi tốc độ cao. Phòng tắm có bồn tắm, vòi sen tách biệt, áo choàng và bộ tiện nghi chăm sóc cá nhân. Đây là lựa chọn phù hợp cho cặp đôi hoặc gia đình nhỏ muốn nghỉ ngơi trong không gian yên tĩnh, thuận tiện di chuyển đến hồ bơi, nhà hàng và khu vui chơi trung tâm.', 1800000, 2, 1, '1 King', 38, JSON_ARRAY('Wi-Fi', 'Smart TV', 'Ban công', 'Minibar', 'Bồn tắm')),
@@ -1301,18 +1423,64 @@ INSERT INTO lich_su_trang_thai_don (don_mon_id, from_status, to_status, changed_
 ('43000000-0000-0000-0000-000000000003','PREPARING','SERVED','10000000-0000-0000-0000-000000000004',NOW()-INTERVAL 1 DAY);
 
 INSERT INTO tour (id, code, name, description, itinerary, duration_hours, price_per_person, min_participants, meeting_point, latitude, longitude, safety_warning, insurance_info, refund_policy) VALUES
-('50000000-0000-0000-0000-000000000001','HOIAN-NIGHT','Hội An về đêm','Hành trình Hội An về đêm đưa khách khám phá vẻ đẹp chuyển mình từ chiều muộn đến khi phố cổ lên đèn. Xe đón tại sảnh resort, dừng tham quan ngắn tại Ngũ Hành Sơn trước khi tiếp tục đến trung tâm Hội An. Hướng dẫn viên giới thiệu lịch sử thương cảng, kiến trúc nhà cổ, Chùa Cầu và các hội quán tiêu biểu, đồng thời dành thời gian để khách tự do chụp ảnh, mua sắm hoặc thưởng thức đặc sản địa phương. Trải nghiệm kết thúc bằng hoạt động thả hoa đăng trên sông Hoài trong điều kiện thời tiết cho phép. Tour phù hợp cho gia đình, cặp đôi và khách quốc tế muốn tìm hiểu văn hóa miền Trung với nhịp độ thoải mái. Giá bao gồm xe đưa đón, hướng dẫn viên, vé tham quan theo lịch trình và nước uống; chi phí ăn tối, mua sắm cá nhân không nằm trong giá niêm yết.','Resort → Ngũ Hành Sơn → Phố cổ Hội An → Resort',6,890000,2,'Sảnh chính resort',15.880058,108.338047,'Mang giày thoải mái; trẻ em phải đi cùng người lớn.','Bảo hiểm du lịch nội địa tối đa 100.000.000 VNĐ/người.','Hoàn 100% trước 48 giờ; 50% trước 24 giờ.'),
-('50000000-0000-0000-0000-000000000002','BANA-DAY','Bà Nà Hills trọn ngày','Tour Bà Nà Hills trọn ngày mang đến trải nghiệm kết hợp cảnh quan núi cao, kiến trúc giải trí và hệ thống cáp treo nổi tiếng. Khách khởi hành từ resort vào buổi sáng, làm thủ tục cáp treo và tham quan Cầu Vàng trước thời điểm đông khách nhất có thể. Lịch trình tiếp tục qua vườn hoa, hầm rượu, khu làng Pháp và các điểm ngắm cảnh theo điều kiện vận hành thực tế. Bữa trưa buffet được bố trí tại nhà hàng trong khu du lịch, sau đó khách có thời gian tự do trải nghiệm trò chơi hoặc chụp ảnh. Hướng dẫn viên sẽ thông báo rõ điểm tập trung và giờ quay lại để bảo đảm đoàn khởi hành đúng kế hoạch. Giá tour bao gồm xe đưa đón, vé cáp treo, buffet trưa, hướng dẫn viên và nước uống. Một số trò chơi đặc biệt, bảo tàng sáp và chi phí cá nhân có thể không nằm trong gói.','Resort → Bà Nà Hills → Cầu Vàng → Resort',9,1650000,2,'Sảnh chính resort',15.995300,107.996200,'Chuẩn bị áo khoác nhẹ và thuốc cá nhân.','Bảo hiểm tour theo quy định của nhà tổ chức.','Không hoàn trong vòng 24 giờ trước khởi hành.'),
-('50000000-0000-0000-0000-000000000003','SONTRA','Bình minh Sơn Trà','Chuyến Bình minh Sơn Trà khởi hành sớm để khách đón những tia nắng đầu ngày trên bán đảo và quan sát thành phố từ độ cao thoáng đãng. Xe đưa đoàn từ resort đến khu vực Đỉnh Bàn Cờ hoặc điểm ngắm cảnh thay thế tùy tình hình thời tiết và quy định giao thông. Sau thời gian chụp ảnh, hướng dẫn viên dẫn đoàn tham quan chùa Linh Ứng, giới thiệu cảnh quan tự nhiên, đời sống văn hóa địa phương và những nguyên tắc bảo vệ hệ sinh thái Sơn Trà. Khách được phục vụ bữa sáng nhẹ và nước uống trước khi trở về resort. Tour có thời lượng vừa phải nhưng đi qua đường dốc và một số khu vực nhiều gió, phù hợp với khách có sức khỏe ổn định. Giá gồm xe đưa đón, hướng dẫn viên, bữa sáng nhẹ và bảo hiểm. Lịch trình có thể thay đổi để bảo đảm an toàn khi mưa lớn, sương mù hoặc có cảnh báo từ cơ quan chức năng.','Resort → Đỉnh Bàn Cờ → Chùa Linh Ứng → Resort',5,650000,2,'Sảnh chính resort',16.106000,108.277000,'Tuân thủ hướng dẫn tại khu vực có động vật hoang dã.','Bảo hiểm tai nạn du lịch cơ bản.','Hoàn 100% trước 24 giờ.');
+('50000000-0000-0000-0000-000000000001','HOIAN-NIGHT','Hội An về đêm','Hành trình Hội An về đêm đưa khách khám phá vẻ đẹp chuyển mình từ chiều muộn đến khi phố cổ lên đèn. Xe đón tại sảnh resort, dừng tham quan ngắn tại Ngũ Hành Sơn trước khi tiếp tục đến trung tâm Hội An. Hướng dẫn viên giới thiệu lịch sử thương cảng, kiến trúc nhà cổ, Chùa Cầu và các hội quán tiêu biểu, đồng thời dành thời gian để khách tự do chụp ảnh, mua sắm hoặc thưởng thức đặc sản địa phương. Trải nghiệm kết thúc bằng hoạt động thả hoa đăng trên sông Hoài trong điều kiện thời tiết cho phép. Tour phù hợp cho gia đình, cặp đôi và khách quốc tế muốn tìm hiểu văn hóa miền Trung với nhịp độ thoải mái. Giá bao gồm xe đưa đón, hướng dẫn viên, vé tham quan theo lịch trình và nước uống; chi phí ăn tối, mua sắm cá nhân không nằm trong giá niêm yết.','15:00 Đón tại resort\n15:30 Tham quan Ngũ Hành Sơn\n17:00 Đến phố cổ Hội An\n18:00 Dùng bữa tối tự túc\n19:00 Dạo phố và thả hoa đăng\n21:00 Khởi hành về resort',6,890000,1,'Sảnh chính resort',15.880058,108.338047,'Mang giày thoải mái; trẻ em phải đi cùng người lớn.','Bảo hiểm du lịch nội địa tối đa 100.000.000 VNĐ/người.','Hoàn 100% trước 48 giờ; 50% trước 24 giờ.'),
+('50000000-0000-0000-0000-000000000002','BANA-DAY','Bà Nà Hills trọn ngày','Tour Bà Nà Hills trọn ngày mang đến trải nghiệm kết hợp cảnh quan núi cao, kiến trúc giải trí và hệ thống cáp treo nổi tiếng. Khách khởi hành từ resort vào buổi sáng, làm thủ tục cáp treo và tham quan Cầu Vàng trước thời điểm đông khách nhất có thể. Lịch trình tiếp tục qua vườn hoa, hầm rượu, khu làng Pháp và các điểm ngắm cảnh theo điều kiện vận hành thực tế. Bữa trưa buffet được bố trí tại nhà hàng trong khu du lịch, sau đó khách có thời gian tự do trải nghiệm trò chơi hoặc chụp ảnh. Hướng dẫn viên sẽ thông báo rõ điểm tập trung và giờ quay lại để bảo đảm đoàn khởi hành đúng kế hoạch. Giá tour bao gồm xe đưa đón, vé cáp treo, buffet trưa, hướng dẫn viên và nước uống. Một số trò chơi đặc biệt, bảo tàng sáp và chi phí cá nhân có thể không nằm trong gói.','07:30 Đón tại resort\n08:45 Đi cáp treo lên Bà Nà\n09:30 Tham quan Cầu Vàng\n11:00 Khám phá vườn hoa và làng Pháp\n12:30 Ăn buffet trưa\n14:00 Vui chơi tại Fantasy Park\n16:30 Khởi hành về resort',9,1650000,1,'Sảnh chính resort',15.995300,107.996200,'Chuẩn bị áo khoác nhẹ và thuốc cá nhân.','Bảo hiểm tour theo quy định của nhà tổ chức.','Không hoàn trong vòng 24 giờ trước khởi hành.'),
+('50000000-0000-0000-0000-000000000003','SONTRA','Bình minh Sơn Trà','Chuyến Bình minh Sơn Trà khởi hành sớm để khách đón những tia nắng đầu ngày trên bán đảo và quan sát thành phố từ độ cao thoáng đãng. Xe đưa đoàn từ resort đến khu vực Đỉnh Bàn Cờ hoặc điểm ngắm cảnh thay thế tùy tình hình thời tiết và quy định giao thông. Sau thời gian chụp ảnh, hướng dẫn viên dẫn đoàn tham quan chùa Linh Ứng, giới thiệu cảnh quan tự nhiên, đời sống văn hóa địa phương và những nguyên tắc bảo vệ hệ sinh thái Sơn Trà. Khách được phục vụ bữa sáng nhẹ và nước uống trước khi trở về resort. Tour có thời lượng vừa phải nhưng đi qua đường dốc và một số khu vực nhiều gió, phù hợp với khách có sức khỏe ổn định. Giá gồm xe đưa đón, hướng dẫn viên, bữa sáng nhẹ và bảo hiểm. Lịch trình có thể thay đổi để bảo đảm an toàn khi mưa lớn, sương mù hoặc có cảnh báo từ cơ quan chức năng.','04:45 Đón tại resort\n05:30 Đón bình minh tại Đỉnh Bàn Cờ\n06:30 Dùng bữa sáng nhẹ\n07:30 Tham quan chùa Linh Ứng\n09:00 Ngắm cảnh bán đảo Sơn Trà\n10:00 Về resort',5,650000,1,'Sảnh chính resort',16.106000,108.277000,'Tuân thủ hướng dẫn tại khu vực có động vật hoang dã.','Bảo hiểm tai nạn du lịch cơ bản.','Hoàn 100% trước 24 giờ.');
+
+INSERT INTO anh_tour (tour_id, image_url, caption, sort_order) VALUES
+('50000000-0000-0000-0000-000000000001','https://images.unsplash.com/photo-1540611025311-01df3cef54b5?auto=format&fit=crop&w=1200&q=80','Phố cổ Hội An về đêm',0),
+('50000000-0000-0000-0000-000000000001','https://images.unsplash.com/photo-1602526212974-0a85a0c1ca9c?auto=format&fit=crop&w=1200&q=80','Đèn lồng bên sông Hoài',1),
+('50000000-0000-0000-0000-000000000002','https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=1200&q=80','Cầu Vàng Bà Nà Hills',0),
+('50000000-0000-0000-0000-000000000002','https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=1200&q=80','Làng Pháp trên đỉnh Bà Nà',1),
+('50000000-0000-0000-0000-000000000003','https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1200&q=80','Bình minh trên bán đảo Sơn Trà',0),
+('50000000-0000-0000-0000-000000000003','https://images.unsplash.com/photo-1569511166187-97eb6e387e19?auto=format&fit=crop&w=1200&q=80','Chùa Linh Ứng Sơn Trà',1);
 
 INSERT INTO lich_khoi_hanh_tour (id, tour_id, departure_date, departure_time, capacity, booked_seats, guide_id, status) VALUES
 ('51000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',CURDATE()+INTERVAL 2 DAY,'15:00',18,2,'10000000-0000-0000-0000-000000000005','SCHEDULED'),
 ('51000000-0000-0000-0000-000000000002','50000000-0000-0000-0000-000000000002',CURDATE()+INTERVAL 4 DAY,'07:30',24,0,'10000000-0000-0000-0000-000000000005','SCHEDULED'),
 ('51000000-0000-0000-0000-000000000003','50000000-0000-0000-0000-000000000003',CURDATE()+INTERVAL 1 DAY,'04:45',12,2,'10000000-0000-0000-0000-000000000005','SCHEDULED');
 
-INSERT INTO dat_tour (id, booking_code, lich_khoi_hanh_id, nguoi_dung_id, dat_phong_id, contact_name, contact_phone, num_participants, unit_price, charge_to_room, status, qr_ticket_code) VALUES
-('52000000-0000-0000-0000-000000000001','TOUR-DEMO-001','51000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000006','30000000-0000-0000-0000-000000000003','Nguyễn Gia Hân','0912000001',2,890000,1,'CONFIRMED','QR-TOUR-DEMO-001'),
-('52000000-0000-0000-0000-000000000002','TOUR-DEMO-002','51000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000007',NULL,'David Wilson','0912000002',2,650000,0,'CONFIRMED','QR-TOUR-DEMO-002');
+INSERT INTO tour (id, code, name, description, itinerary, duration_hours, price_per_person, min_participants, meeting_point, latitude, longitude, safety_warning, insurance_info, refund_policy) VALUES
+('50000000-0000-0000-0000-000000000004','CULAOCHAM-DAY','Cù Lao Chàm và trải nghiệm lặn ngắm san hô','Hành trình Cù Lao Chàm đưa du khách rời phố biển để khám phá khu dự trữ sinh quyển thế giới với làn nước trong, bãi cát yên bình và hệ sinh thái biển phong phú. Xe đón đoàn tại resort, di chuyển đến bến Cửa Đại rồi đi ca nô cao tốc ra đảo. Sau phần hướng dẫn an toàn, khách được trang bị áo phao, kính lặn và tham gia ngắm san hô tại khu vực được cấp phép. Buổi trưa phục vụ thực đơn hải sản địa phương, có lựa chọn món chay khi đăng ký trước. Buổi chiều, đoàn tham quan làng chài, giếng cổ và chùa Hải Tạng trước khi trở về đất liền. Giá đã gồm xe, ca nô, vé tham quan, thiết bị lặn, bữa trưa, nước uống, hướng dẫn viên và bảo hiểm; không gồm chi phí cá nhân.','06:30 Đón tại resort\n08:00 Ca nô ra đảo\n09:30 Lặn ngắm san hô\n12:00 Ăn trưa\n13:30 Tham quan làng chài\n16:30 Về resort',10,1350000,1,'Sảnh chính resort',15.970000,108.517500,'Bắt buộc mặc áo phao, không chạm hoặc giẫm lên san hô; tour có thể đổi lịch khi biển động.','Bảo hiểm du lịch và hoạt động trên biển tối đa 150.000.000 VNĐ/người/vụ.','Hoàn 100% trước 48 giờ; 30% trong khoảng 24–48 giờ; dưới 24 giờ không hoàn tiền.'),
+('50000000-0000-0000-0000-000000000005','MYSON-HERITAGE','Thánh địa Mỹ Sơn và văn hóa Chăm Pa','Tour Thánh địa Mỹ Sơn là chuyến đi dành cho du khách muốn tìm hiểu chiều sâu lịch sử và nghệ thuật kiến trúc Chăm Pa tại miền Trung. Từ resort, đoàn di chuyển qua vùng quê Quảng Nam, nghe hướng dẫn viên giới thiệu về vương quốc Chăm Pa, tín ngưỡng Ấn Độ giáo và kỹ thuật xây tháp bằng gạch nung. Tại khu di sản, khách tham quan các nhóm đền tháp tiêu biểu, bảo tàng trưng bày hiện vật và xem chương trình múa Chăm theo lịch biểu diễn. Bữa trưa được phục vụ tại nhà hàng địa phương với món ăn đặc trưng xứ Quảng. Trên đường về, đoàn dừng tại làng nghề truyền thống để tìm hiểu đời sống cư dân. Giá gồm xe, vé vào cổng, xe điện nội khu, bữa trưa, nước uống, hướng dẫn viên và bảo hiểm; không gồm mua sắm cá nhân.','07:00 Đón tại resort → 08:45 Đến Mỹ Sơn → 09:00 Tham quan đền tháp → 11:00 Xem múa Chăm → 12:00 Ăn trưa → 15:00 Về resort',8,780000,2,'Sảnh chính resort',15.776400,108.124200,'Khu di tích nắng và ít bóng râm; mang mũ, nước uống, giày mềm và không trèo lên công trình cổ.','Bảo hiểm du lịch nội địa tối đa 70.000.000 VNĐ/người/vụ.','Hoàn 100% trước 48 giờ; 50% trong khoảng 24–48 giờ; dưới 24 giờ không hoàn tiền.'),
+('50000000-0000-0000-0000-000000000006','HUE-IMPERIAL','Cố đô Huế và di sản bên sông Hương','Chuyến tham quan Cố đô Huế đưa khách đi qua đèo Hải Vân để cảm nhận sự chuyển tiếp giữa Đà Nẵng và vùng đất kinh kỳ. Điểm dừng đầu tiên là Đại Nội, nơi hướng dẫn viên kể câu chuyện triều Nguyễn qua Ngọ Môn, điện Thái Hòa và các công trình còn được bảo tồn. Sau bữa trưa với thực đơn món Huế, đoàn ghé chùa Thiên Mụ bên sông Hương, tiếp tục tham quan lăng Khải Định với nghệ thuật khảm sành đặc sắc. Lịch trình được bố trí cân bằng giữa thuyết minh và thời gian chụp ảnh, phù hợp với gia đình và khách yêu lịch sử. Giá gồm xe máy lạnh, vé tham quan theo chương trình, bữa trưa, nước uống, hướng dẫn viên và bảo hiểm; không gồm đồ uống riêng, trang phục cung đình và chi phí cá nhân.','06:30 Đón tại resort → 08:30 Qua đèo Hải Vân → 10:00 Đại Nội → 12:30 Ăn trưa → 14:00 Chùa Thiên Mụ → 15:30 Lăng Khải Định → 19:00 Về resort',12,1450000,2,'Sảnh chính resort',16.463700,107.590900,'Mặc trang phục lịch sự tại di tích và nơi thờ tự; chuẩn bị thuốc chống say xe nếu cần.','Bảo hiểm du lịch nội địa tối đa 100.000.000 VNĐ/người/vụ.','Hoàn 100% trước 72 giờ; 50% trước 48 giờ; dưới 48 giờ không hoàn tiền.'),
+('50000000-0000-0000-0000-000000000007','CAMTHANH-ECO','Rừng dừa Cẩm Thanh và làng quê Hội An','Tour sinh thái Cẩm Thanh mang đến một ngày nhẹ nhàng giữa miền sông nước, phù hợp cho gia đình có trẻ nhỏ và nhóm bạn muốn trải nghiệm văn hóa địa phương. Sau khi rời resort, đoàn đến làng dừa ven Hội An, nghe giới thiệu về lịch sử vùng đất và cách người dân sử dụng cây dừa nước trong đời sống. Khách lên thuyền thúng cùng người chèo bản địa, len qua những lạch dừa xanh, xem biểu diễn quay thúng ở khu vực an toàn và thử giăng lưới bắt cá. Tiếp đó, đoàn tham gia lớp nấu ăn ngắn với các món Quảng Nam, dùng bữa trưa từ thành phẩm và nghỉ ngơi trong khu vườn. Giá bao gồm xe đưa đón, thuyền thúng, lớp nấu ăn, bữa trưa, nước uống, hướng dẫn viên và bảo hiểm; không gồm tiền thưởng tự nguyện.','08:00 Đón tại resort → 09:00 Đến Cẩm Thanh → 09:30 Đi thuyền thúng → 11:00 Lớp nấu ăn → 12:30 Ăn trưa → 14:30 Về resort',7,720000,2,'Sảnh chính resort',15.880100,108.367500,'Luôn mặc áo phao trên thuyền thúng; trẻ em phải ngồi cùng người lớn và không đứng lên khi thuyền di chuyển.','Bảo hiểm du lịch nội địa tối đa 50.000.000 VNĐ/người/vụ.','Hoàn 100% trước 24 giờ; dưới 24 giờ hoàn 50%; vắng mặt không hoàn tiền.'),
+('50000000-0000-0000-0000-000000000008','THANTAI-SPRING','Công viên suối khoáng nóng Núi Thần Tài','Hành trình Núi Thần Tài dành cho du khách muốn thư giãn giữa không gian núi rừng Bà Nà mà vẫn có nhiều hoạt động phù hợp cho mọi lứa tuổi. Xe đón tại resort vào buổi sáng và đưa đoàn đến khu công viên suối khoáng. Khách được hướng dẫn thay trang phục, bảo quản tư trang rồi trải nghiệm hồ khoáng nóng tự nhiên, dòng sông lười và khu vui chơi dưới nước. Sau bữa trưa buffet, đoàn có thời gian tham quan đền Thần Tài, vườn cây nhiệt đới hoặc đăng ký thêm dịch vụ tắm bùn tại chỗ. Hướng dẫn viên bố trí giờ tập trung rõ ràng để cả đoàn trở về đúng kế hoạch. Giá gồm xe, vé vào cổng tiêu chuẩn, buffet trưa, nước uống, hướng dẫn viên và bảo hiểm; các gói spa, tắm bùn riêng và thuê đồ không nằm trong giá.','08:00 Đón tại resort → 09:15 Đến Núi Thần Tài → 09:30 Tắm khoáng và vui chơi → 12:00 Buffet → 14:00 Tham quan tự do → 16:30 Về resort',9,980000,2,'Sảnh chính resort',15.967800,107.998700,'Tuân thủ quy định hồ bơi; người có bệnh tim mạch hoặc huyết áp cần hỏi ý kiến bác sĩ trước khi tắm nóng.','Bảo hiểm du lịch nội địa tối đa 70.000.000 VNĐ/người/vụ.','Hoàn 100% trước 48 giờ; 50% trước 24 giờ; dưới 24 giờ không hoàn tiền.');
+
+-- Mọi tour đều nhận khách đi một mình. Lịch trình lưu mỗi chặng trên một dòng.
+UPDATE tour
+SET min_participants = 1,
+    itinerary = CASE id
+        WHEN '50000000-0000-0000-0000-000000000004' THEN '06:30 Đón tại resort\n08:00 Ca nô ra đảo\n09:30 Lặn ngắm san hô\n12:00 Ăn trưa\n13:30 Tham quan làng chài\n16:30 Về resort'
+        WHEN '50000000-0000-0000-0000-000000000005' THEN '07:00 Đón tại resort\n08:45 Đến Mỹ Sơn\n09:00 Tham quan đền tháp\n11:00 Xem múa Chăm\n12:00 Ăn trưa\n15:00 Về resort'
+        WHEN '50000000-0000-0000-0000-000000000006' THEN '06:30 Đón tại resort\n08:30 Qua đèo Hải Vân\n10:00 Tham quan Đại Nội\n12:30 Ăn trưa\n14:00 Tham quan chùa Thiên Mụ\n15:30 Tham quan lăng Khải Định\n19:00 Về resort'
+        WHEN '50000000-0000-0000-0000-000000000007' THEN '08:00 Đón tại resort\n09:00 Đến Cẩm Thanh\n09:30 Đi thuyền thúng\n11:00 Tham gia lớp nấu ăn\n12:30 Ăn trưa\n14:30 Về resort'
+        WHEN '50000000-0000-0000-0000-000000000008' THEN '08:00 Đón tại resort\n09:15 Đến Núi Thần Tài\n09:30 Tắm khoáng và vui chơi\n12:00 Ăn buffet trưa\n14:00 Tham quan tự do\n16:30 Về resort'
+        ELSE itinerary
+    END;
+
+INSERT INTO anh_tour (tour_id, image_url, caption, sort_order) VALUES
+('50000000-0000-0000-0000-000000000004','https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=1200&q=80','Lặn ngắm san hô tại Cù Lao Chàm',0),
+('50000000-0000-0000-0000-000000000004','https://images.unsplash.com/photo-1530053969600-caed2596d242?auto=format&fit=crop&w=1200&q=80','Biển xanh Cù Lao Chàm',1),
+('50000000-0000-0000-0000-000000000005','https://images.unsplash.com/photo-1528181304800-259b08848526?auto=format&fit=crop&w=1200&q=80','Không gian di sản Mỹ Sơn',0),
+('50000000-0000-0000-0000-000000000005','https://images.unsplash.com/photo-1563492065599-3520f775eeed?auto=format&fit=crop&w=1200&q=80','Kiến trúc Chăm Pa cổ',1),
+('50000000-0000-0000-0000-000000000006','https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1200&q=80','Di sản kiến trúc Cố đô Huế',0),
+('50000000-0000-0000-0000-000000000006','https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=1200&q=80','Cảnh quan bên sông Hương',1),
+('50000000-0000-0000-0000-000000000007','https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?auto=format&fit=crop&w=1200&q=80','Rừng dừa nước Cẩm Thanh',0),
+('50000000-0000-0000-0000-000000000007','https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=80','Trải nghiệm thuyền thúng',1),
+('50000000-0000-0000-0000-000000000008','https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80','Không gian nghỉ dưỡng suối khoáng',0),
+('50000000-0000-0000-0000-000000000008','https://images.unsplash.com/photo-1560750588-73207b1ef5b8?auto=format&fit=crop&w=1200&q=80','Hồ khoáng nóng giữa thiên nhiên',1);
+
+INSERT INTO lich_khoi_hanh_tour (id, tour_id, departure_date, departure_time, capacity, booked_seats, guide_id, status) VALUES
+('51000000-0000-0000-0000-000000000004','50000000-0000-0000-0000-000000000004',CURDATE()+INTERVAL 3 DAY,'06:30',16,0,'10000000-0000-0000-0000-000000000005','SCHEDULED'),
+('51000000-0000-0000-0000-000000000005','50000000-0000-0000-0000-000000000005',CURDATE()+INTERVAL 5 DAY,'07:00',20,0,'10000000-0000-0000-0000-000000000005','SCHEDULED'),
+('51000000-0000-0000-0000-000000000006','50000000-0000-0000-0000-000000000006',CURDATE()+INTERVAL 6 DAY,'06:30',24,0,'10000000-0000-0000-0000-000000000005','SCHEDULED'),
+('51000000-0000-0000-0000-000000000007','50000000-0000-0000-0000-000000000007',CURDATE()+INTERVAL 2 DAY,'08:00',18,0,'10000000-0000-0000-0000-000000000005','SCHEDULED'),
+('51000000-0000-0000-0000-000000000008','50000000-0000-0000-0000-000000000008',CURDATE()+INTERVAL 4 DAY,'08:00',22,0,'10000000-0000-0000-0000-000000000005','SCHEDULED');
+
+INSERT INTO dat_tour (id, booking_code, lich_khoi_hanh_id, nguoi_dung_id, dat_phong_id, contact_name, contact_email, contact_phone, num_participants, unit_price, charge_to_room, status, qr_ticket_code, special_requests) VALUES
+('52000000-0000-0000-0000-000000000001','TOUR-DEMO-001','51000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000006','30000000-0000-0000-0000-000000000003','Nguyễn Gia Hân','giahann@example.test','0912000001',2,890000,1,'PENDING',NULL,'Có một khách ăn chay và cần suất ăn không có hải sản.'),
+('52000000-0000-0000-0000-000000000002','TOUR-DEMO-002','51000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000007',NULL,'David Wilson','david.wilson@example.test','0912000002',2,650000,0,'CONFIRMED','QR-TOUR-DEMO-002','Cần hướng dẫn viên hỗ trợ giao tiếp bằng tiếng Anh.');
 
 INSERT INTO so_khach (id, folio_number, dat_phong_id, status, opened_at, closed_at) VALUES
 ('60000000-0000-0000-0000-000000000001','FOLIO-DEMO-001','30000000-0000-0000-0000-000000000003','OPEN',NOW()-INTERVAL 1 DAY,NULL),

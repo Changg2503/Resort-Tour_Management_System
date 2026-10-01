@@ -1,8 +1,8 @@
 import { Clock3, UtensilsCrossed } from 'lucide-react';
 import type { MonAnResponse } from '../../types';
 import { formatVnd } from '../../lib/format';
-import Button from '../ui/Button';
-import Modal from '../ui/Modal';
+import Button from '@/components/common/Button';
+import Modal from '@/components/common/Modal';
 
 type Props = {
   item: MonAnResponse | null;

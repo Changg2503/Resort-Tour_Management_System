@@ -4,7 +4,11 @@ const PATH = {
   HOME: "/",
   ROOMS: "/rooms",
   ROOM_DETAIL: "/rooms/:id",
+  TOURS: "/tours",
+  TOUR_DETAIL: "/tours/:id",
   PROFILE: "/profile",
+  CHANGE_PASSWORD: "/change-password",
+  VERIFY_EMAIL: "/verify-email",
   MY_BOOKINGS: "/my-bookings",
   FORBIDDEN: "/403",
   NOT_FOUND: "/404",
@@ -22,6 +26,10 @@ const PATH = {
   ADMIN_RESTAURANT_BILLING: "/admin/restaurant-billing",
   ADMIN_TRANSACTIONS: "/admin/thanh-toan",
   ADMIN_DATA_REQUESTS: "/admin/yeu-cau-du-lieu",
+  ADMIN_TOURS: "/admin/tours",
+  ADMIN_TOUR_BOOKINGS: "/admin/tour-bookings",
+  ADMIN_TOUR_REVIEWS: "/admin/tour-reviews",
+  GUIDE_MY_TOURS: "/guide/my-tours",
 } as const;
 
 export default PATH;

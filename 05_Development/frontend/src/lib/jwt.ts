@@ -3,6 +3,9 @@ export interface JwtPayload {
   sub?: string;
   uid?: string;
   roles?: string[];
+  /** BR-BIZ-03: 'access' */
+  typ?: string;
+  jti?: string;
   exp?: number;
   iat?: number;
 }
