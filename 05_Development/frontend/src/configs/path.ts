@@ -19,6 +19,7 @@ const PATH = {
   ADMIN_DASHBOARD: "/admin/dashboard",
   ADMIN_ACCOUNTS: "/admin/tai-khoan",
   ADMIN_RESERVATIONS: "/admin/dat-phong",
+  ADMIN_WALK_IN_BOOKING: "/admin/dat-phong-tai-quay",
   ADMIN_KITCHEN: "/admin/kitchen",
   ADMIN_TABLE_RESERVATIONS: "/admin/table-reservations",
   ADMIN_RESTAURANT_BILLING: "/admin/restaurant-billing",

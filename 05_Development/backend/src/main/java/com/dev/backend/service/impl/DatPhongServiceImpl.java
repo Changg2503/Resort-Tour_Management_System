@@ -353,6 +353,33 @@ public class DatPhongServiceImpl implements DatPhongService {
 
     @Override
     @Transactional
+    public DatPhongResponse capNhatDatPhongAdmin(String datPhongId, DatPhongCreateRequest request) {
+        DatPhong datPhong = datPhongRepository.findById(datPhongId)
+                .orElseThrow(() -> new CommonException("Không tìm thấy đơn đặt phòng: " + datPhongId));
+
+        if (datPhong.getStatus() == BookingStatus.CANCELLED || datPhong.getStatus() == BookingStatus.CHECKED_OUT || datPhong.getStatus() == BookingStatus.NO_SHOW) {
+            throw new CommonException("Không thể chỉnh sửa đơn đã hủy, đã check-out hoặc no-show");
+        }
+
+        datPhong.setContactName(request.getContactName());
+        datPhong.setContactEmail(request.getContactEmail());
+        datPhong.setContactPhone(request.getContactPhone());
+        if (request.getIdNumber() != null && !request.getIdNumber().isBlank()) {
+            datPhong.setIdNumberRaw(request.getIdNumber());
+        }
+        datPhong.setCheckInDate(request.getCheckInDate());
+        datPhong.setCheckOutDate(request.getCheckOutDate());
+        datPhong.setNumAdults(request.getNumAdults());
+        datPhong.setNumChildren(request.getNumChildren());
+        datPhong.setSpecialRequest(request.getSpecialRequest());
+
+        DatPhong updated = datPhongRepository.save(datPhong);
+        ChiTietDatPhong ct = updated.getDetails().isEmpty() ? null : updated.getDetails().get(0);
+        return toDatPhongResponse(updated, ct, null);
+    }
+
+    @Override
+    @Transactional
     public DatPhongResponse huyDatPhongWithPolicy(String datPhongId) {
         return huyDatPhong(datPhongId);
     }

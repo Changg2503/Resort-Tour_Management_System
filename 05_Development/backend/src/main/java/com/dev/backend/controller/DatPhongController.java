@@ -96,6 +96,14 @@ public class DatPhongController {
         return ResponseEntity.ok(datPhongService.suaDatPhongPending(id, request));
     }
 
+    @PutMapping("/admin/{id}")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN')")
+    public ResponseEntity<DatPhongResponse> capNhatDatPhongAdmin(
+            @PathVariable String id,
+            @Valid @RequestBody DatPhongCreateRequest request) {
+        return ResponseEntity.ok(datPhongService.capNhatDatPhongAdmin(id, request));
+    }
+
     @PutMapping("/{id}/cancel")
     public ResponseEntity<DatPhongResponse> huyDatPhong(@PathVariable String id) {
         return ResponseEntity.ok(datPhongService.huyDatPhongWithPolicy(id));

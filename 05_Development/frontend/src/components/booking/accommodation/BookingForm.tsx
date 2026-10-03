@@ -1,8 +1,9 @@
 /* eslint-disable react-hooks/purity */
 import React, { useState } from 'react';
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { Input } from '@/components/common/Field';
+import { useAuth } from '../../../context/useAuth';
 import { datPhongFormSchema, type DatPhongFormData } from '../../../validations/datPhongValidation';
 import type { DatPhongCreateRequest, HangPhongResponse } from '../../../types';
 
@@ -14,6 +15,7 @@ interface BookingFormProps {
 }
 
 export default function BookingForm({ hangPhong, initialValues, onSubmit, onCancel }: BookingFormProps) {
+  const { user } = useAuth();
   const todayStr = new Date().toISOString().split('T')[0];
   const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split('T')[0];
 
@@ -21,9 +23,9 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
   const [formData, setFormData] = useState<DatPhongFormData>(
     () =>
       initialValues ?? {
-        contactName: '',
-        contactPhone: '',
-        contactEmail: '',
+        contactName: user?.fullName ?? '',
+        contactPhone: user?.phone ?? '',
+        contactEmail: user?.email ?? '',
         idNumber: '',
         checkInDate: todayStr,
         checkOutDate: tomorrowStr,
@@ -35,7 +37,6 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
   );
 
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof DatPhongFormData, string>>>({});
-  const [showIdNumber, setShowIdNumber] = useState(false);
 
   const handleChange = (field: keyof DatPhongFormData) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -104,7 +105,7 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
         <Input
           label="Email nhận xác nhận"
           type="email"
@@ -113,26 +114,6 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
           onChange={handleChange('contactEmail')}
           error={fieldErrors.contactEmail}
         />
-
-        {/* Ô nhập số CCCD tích hợp nút Toggle Eye/EyeOff ẩn hiện riêng tư - không bắt buộc */}
-        <div className="relative">
-          <Input
-            label="Số CCCD / Hộ chiếu"
-            type={showIdNumber ? 'text' : 'password'}
-            placeholder="Lễ tân sẽ xác minh khi check-in"
-            value={formData.idNumber}
-            onChange={handleChange('idNumber')}
-            error={fieldErrors.idNumber}
-          />
-          <button
-            type="button"
-            onClick={() => setShowIdNumber(!showIdNumber)}
-            className="absolute right-3 top-9 text-gray-400 hover:text-gray-600"
-            title={showIdNumber ? 'Ẩn số CCCD' : 'Hiện số CCCD'}
-          >
-            {showIdNumber ? <EyeOff size={18} /> : <Eye size={18} />}
-          </button>
-        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

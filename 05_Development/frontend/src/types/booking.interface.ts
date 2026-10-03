@@ -68,3 +68,32 @@ export interface DatPhongResponse {
   phongId: string | null;
   roomNumber: string | null;
 }
+
+export interface SelectedRoomItem {
+  cartItemId: string;
+  hangPhongId: string;
+  hangPhongName: string;
+  basePrice: number;
+  numAdults: number;
+  numChildren: number;
+  assignedRoomId?: string;
+  assignedRoomNumber?: string;
+}
+
+export interface AccompanyingGuestItem {
+  id: string;
+  fullName: string;
+  idNumber: string;
+  dateOfBirth: string;
+  gender: 'MALE' | 'FEMALE' | 'OTHER';
+  nationality: string;
+}
+
+export interface UpsellPackage {
+  id: string;
+  name: string;
+  price: number;
+  iconName: string;
+  desc: string;
+}
+

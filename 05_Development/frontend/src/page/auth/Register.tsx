@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/useAuth';
 import { getErrorMessage, getFieldErrors } from '../../services/http';
@@ -20,6 +20,7 @@ const EMPTY: FormValues = { fullName: '', email: '', phone: '', password: '', co
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -62,7 +63,8 @@ export default function Register() {
         fullName: values.fullName.trim(),
         phone: values.phone.trim() || undefined,
       });
-      navigate('/', { replace: true });
+      const from = (location.state as { from?: string } | null)?.from;
+      navigate(from ?? '/', { replace: true });
     } catch (err) {
       const fieldErrors = getFieldErrors(err);
       if (Object.keys(fieldErrors).length) setErrors(fieldErrors);
@@ -79,7 +81,7 @@ export default function Register() {
       footer={
         <>
           Đã có tài khoản?{' '}
-          <Link to="/login" className="font-bold text-gold-700 hover:underline">
+          <Link to="/login" state={location.state} className="font-bold text-gold-700 hover:underline">
             Đăng nhập
           </Link>
         </>
