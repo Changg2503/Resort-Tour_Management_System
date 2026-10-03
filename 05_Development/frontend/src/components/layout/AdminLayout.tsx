@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import PATH from '../../configs/path';
 import { useAuth } from '../../context/useAuth';
 import { classNames } from '../../lib/format';
 import { ADMIN_SIDE_BAR } from '@/constants/sidebar.constants';
@@ -78,7 +77,7 @@ export default function AdminLayout() {
         <header className="z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-cream-300 bg-white px-4 sm:px-6">
           <button
             className="rounded-lg p-2 text-navy-900 lg:hidden"
-            aria-label="Mo menu"
+            aria-label="Mở menu"
             onClick={() => setOpen(true)}
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -100,7 +99,7 @@ export default function AdminLayout() {
               onClick={handleLogout}
               className="rounded-lg border border-cream-300 px-3 py-1.5 text-xs font-bold text-ink-600 transition hover:border-red-300 hover:text-red-600 cursor-pointer"
             >
-              Dang xuat
+              Đăng xuất
             </button>
           </div>
         </header>

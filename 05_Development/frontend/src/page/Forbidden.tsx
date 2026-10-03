@@ -4,7 +4,7 @@ export default function Forbidden() {
   return (
     <div className="container-page flex min-h-[60vh] flex-col items-center justify-center text-center">
       <p className="text-6xl font-black text-gold-500">403</p>
-      <h1 className="mt-4 text-2xl font-extrabold text-navy-900">Ban khong co quyen truy cap</h1>
+      <h1 className="mt-4 text-2xl font-extrabold text-navy-900">Bạn không có quyền truy cập</h1>
       <p className="mt-2 max-w-md text-sm text-ink-400">
         Khu vực này chỉ dành cho nhân viên. Hãy liên hệ quản trị
         viên nếu bạn cần quyền truy cập.

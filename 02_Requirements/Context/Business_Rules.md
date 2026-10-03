@@ -119,16 +119,6 @@ Business Rules được phân loại theo **4 nhóm chính** theo chuẩn phân 
 | **BR-BIZ-29** | Ghi nhận thời gian KOT | Hệ thống phải ghi timestamp cho mỗi transition của KOT: `created_at`, `cooking_started_at`, `delivered_at`. Dùng để phân tích KPI bếp. | UC13 | 🟡 Medium |
 | **BR-BIZ-30** | Menu SOLD_OUT tự động ẩn | Món ăn có `status = SOLD_OUT` tự động ẩn khỏi menu hiển thị cho Guest. Staff mới được thấy trong kitchen view. | UC11 | 🟡 Medium |
 
-### BR-BIZ-26A đến BR-BIZ-26E: Bổ sung UC25 — Manage Table Reservations & Seating
-
-| ID | Tên Rule | Nội dung chi tiết | UC Liên quan | Mức độ |
-| :--- | :--- | :--- | :--- | :---: |
-| **BR-BIZ-26A** | Hostess Board mặc định theo ngày hiện tại | Khi F&B Staff mở `Table Reservation & Hostess Board`, hệ thống phải mặc định lọc theo `reservation_date = today` và sắp xếp theo `slot_start` để phục vụ tiếp đón trong ngày. | UC25 | 🟠 High |
-| **BR-BIZ-26B** | Table Reservation State Machine | Vòng đời đặt bàn phải đi theo luồng hợp lệ: `CONFIRMED` → `SEATED` → `COMPLETED`; hoặc `CONFIRMED` → `CANCELLED` / `NO_SHOW`. Không được chuyển trạng thái nhảy cóc nếu không có quyền quản lý. | UC25 | 🔴 Critical |
-| **BR-BIZ-26C** | No-Show Policy 30 phút | Bàn đặt trước chỉ được giữ tối đa 30 phút sau `slot_start`. Sau thời điểm này, F&B Staff được phép đánh dấu `NO_SHOW` và hệ thống phải giải phóng slot để nhận khách khác. | UC25 | 🟠 High |
-| **BR-BIZ-26D** | Đổi bàn phải kiểm tra sức chứa và slot trống | Khi đổi bàn, hệ thống phải chỉ cho phép chọn bàn mới còn trống trong cùng `slot_start` - `slot_end` và có `capacity >= party_size`. | UC25 | 🟠 High |
-| **BR-BIZ-26E** | Walk-in phải tạo reservation record | Với khách vãng lai không đặt trước, F&B Staff phải tạo nhanh một bản ghi đặt bàn trước khi chuyển bàn sang `SEATED`, để dữ liệu vận hành và báo cáo không bị mất dấu. | UC25 | 🟡 Medium |
-
 ---
 
 ### BR-BIZ-31 đến BR-BIZ-38: Module 4 — Tour Booking & Feedback
@@ -175,7 +165,6 @@ Business Rules được phân loại theo **4 nhóm chính** theo chuẩn phân 
 | **BR-DATA-06** | Guest_Folio phải linked với Booking | Mỗi bản ghi trong `Guest_Folio` BẮT BUỘC có `booking_id` hợp lệ. Không cho phép Folio item "mồ côi" (orphan records). | DB Schema |
 | **BR-DATA-07** | Unique constraint Email | `users.email` phải có `UNIQUE INDEX`. Một email chỉ được đăng ký 1 tài khoản. | DB Schema |
 | **BR-DATA-08** | Booking status transitions hợp lệ | `Booking.status` chỉ được chuyển theo luồng: `PENDING_PAYMENT` → `CONFIRMED` → `CHECKED_IN` → `CHECKED_OUT`. Hoặc `CONFIRMED` → `CANCELLED`. Không được nhảy cóc (VD: `PENDING` → `CHECKED_OUT`). | Business Logic |
-| **BR-DATA-05A** | Unique active table slot | Bảng đặt bàn phải có ràng buộc tương đương `uq_dat_ban_slot UNIQUE (ban_an_id, reservation_date, slot_start, active_slot)` để đảm bảo không có 2 lượt đặt hoạt động (`active_slot = 'Y'`) trùng bàn và trùng khung giờ. Khi `CANCELLED`, `NO_SHOW`, `COMPLETED`, `active_slot` phải được giải phóng. | UC12, UC25 |
 
 ---
 
@@ -219,19 +208,17 @@ Business Rules được phân loại theo **4 nhóm chính** theo chuẩn phân 
 | 17 | BR-BIZ-23 | Room Service chỉ cho Guest đang CHECKED_IN |
 | 18 | BR-BIZ-26 | **Strict Concurrency — Chống Double-Booking Bàn ăn** |
 | 19 | BR-BIZ-27 | Charge to Room chỉ cho Guest CHECKED_IN |
-| 20 | BR-BIZ-26B | Table Reservation State Machine cho UC25 |
-| 21 | BR-DATA-05A | Unique active table slot cho UC12/UC25 |
-| 22 | BR-BIZ-31 | **Strict Concurrency — Chống Over-booking Tour** |
-| 23 | BR-BIZ-34 | Tour Guide chỉ xem manifest tour của mình |
-| 24 | BR-BIZ-39 | Consolidated Invoice phải gộp 100% khoản phát sinh |
-| 25 | BR-BIZ-40 | Tính thuế VAT đúng quy định |
-| 26 | BR-BIZ-41 | Khấu trừ tiền cọc tự động vào Invoice |
-| 27 | BR-BIZ-42 | Invoice Immutable sau khi Paid |
-| 28 | BR-BIZ-09 | Không xóa Master Data đang active |
-| 29 | BR-BIZ-10 | Right to Deletion chỉ sau khi không còn booking active |
-| 30 | BR-DATA-05 | UUID cho PK — bảo mật enumeration |
-| 31 | BR-TECH-02 | Idempotent Payment (tránh charge double) |
-| 32 | BR-TECH-03 | Webhook HMAC-SHA256 validation |
+| 20 | BR-BIZ-31 | **Strict Concurrency — Chống Over-booking Tour** |
+| 21 | BR-BIZ-34 | Tour Guide chỉ xem manifest tour của mình |
+| 22 | BR-BIZ-39 | Consolidated Invoice phải gộp 100% khoản phát sinh |
+| 23 | BR-BIZ-40 | Tính thuế VAT đúng quy định |
+| 24 | BR-BIZ-41 | Khấu trừ tiền cọc tự động vào Invoice |
+| 25 | BR-BIZ-42 | Invoice Immutable sau khi Paid |
+| 26 | BR-BIZ-09 | Không xóa Master Data đang active |
+| 27 | BR-BIZ-10 | Right to Deletion chỉ sau khi không còn booking active |
+| 28 | BR-DATA-05 | UUID cho PK — bảo mật enumeration |
+| 29 | BR-TECH-02 | Idempotent Payment (tránh charge double) |
+| 30 | BR-TECH-03 | Webhook HMAC-SHA256 validation |
 
 ---
 
@@ -242,7 +229,6 @@ Business Rules được phân loại theo **4 nhóm chính** theo chuẩn phân 
 | BR-BIZ-12 (Double-Booking Phòng) | Cao | Nghiêm trọng (mất uy tín, bồi thường) | 🔴 **CRITICAL** |
 | BR-BIZ-19 (Check-out Gate) | Trung bình | Nghiêm trọng (thất thoát doanh thu) | 🔴 **CRITICAL** |
 | BR-LEGAL-02 (Explicit Consent) | Cao | Nghiêm trọng (phạt pháp lý NĐ 356) | 🔴 **CRITICAL** |
-| BR-BIZ-26B (Table Seating State Machine) | Trung bình | Cao (sai trạng thái bàn, mất slot, phục vụ nhầm khách) | 🔴 **CRITICAL** |
 | BR-BIZ-31 (Tour Over-booking) | Trung bình | Cao (khách không có chỗ, refund) | 🟠 **HIGH** |
 | BR-LEGAL-03 (Right to Deletion 72h) | Thấp | Nghiêm trọng (vi phạm pháp lý) | 🟠 **HIGH** |
 | BR-TECH-02 (Idempotent Payment) | Thấp | Nghiêm trọng (charge double) | 🟠 **HIGH** |
@@ -270,18 +256,6 @@ Business Rules được phân loại theo **4 nhóm chính** theo chuẩn phân 
 | BR-BIZ-42 | | | | | | | | | | | | | | | | | | | | | ✅ | | | |
 | BR-BIZ-44 | | | | | | | | | | | | | | | | | | | | | | | ✅ | |
 
-### 6.1 Bổ sung Traceability cho UC25
-
-| Business Rule | UC25 | Ghi chú |
-| :--- | :---: | :--- |
-| BR-BIZ-26 | ✅ | Kế thừa rule chống double-booking bàn từ UC12 |
-| BR-BIZ-26A | ✅ | Hostess Board mặc định lọc theo ngày hiện tại |
-| BR-BIZ-26B | ✅ | State machine `CONFIRMED` → `SEATED` → `COMPLETED` / `CANCELLED` / `NO_SHOW` |
-| BR-BIZ-26C | ✅ | No-show sau 30 phút và giải phóng slot |
-| BR-BIZ-26D | ✅ | Đổi bàn phải kiểm tra slot trống và sức chứa |
-| BR-BIZ-26E | ✅ | Walk-in phải có reservation record |
-| BR-DATA-05A | ✅ | Unique active slot ở DB để bảo vệ concurrency |
-
 ---
 
 ## PHỤ LỤC — THUẬT NGỮ NGHIỆP VỤ (GLOSSARY)
@@ -308,4 +282,4 @@ Business Rules được phân loại theo **4 nhóm chính** theo chuẩn phân 
 
 *Tài liệu Business Rules Register này được tạo bởi **BA Agent** theo phương pháp Use Case Modeling, song song với quá trình vẽ Use Case Diagram. Mọi Business Rules phải được review và sign-off bởi Tech Lead và Product Owner trước khi triển khai.*
 
-**Tổng số Business Rules đã xác định: 65 rules nền + 6 UC25 supplemental rules (bao gồm 2 supplemental Critical, 3 High, 1 Medium)**
+**Tổng số Business Rules đã xác định: 65 rules (30 Critical + 19 High + 16 Medium)**

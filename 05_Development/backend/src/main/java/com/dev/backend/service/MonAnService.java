@@ -8,7 +8,6 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 
 public interface MonAnService {
-
     BaseResponse<List<NhomMonAnResponse>> getActiveCategories();
 
     BaseResponse<Page<MonAnResponse>> getAvailableItems(String nhomMonAnId, int page);

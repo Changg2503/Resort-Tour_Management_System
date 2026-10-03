@@ -11,7 +11,6 @@ import java.util.Optional;
 
 @Repository
 public interface MonAnRepository extends JpaRepository<MonAn, String> {
-
     List<MonAn> findByIsAvailableTrueAndNhomMonAn_IsActiveTrueOrderByNhomMonAn_SortOrderAscNameAsc();
 
     Page<MonAn> findByIsAvailableTrueAndNhomMonAn_IsActiveTrue(Pageable pageable);
