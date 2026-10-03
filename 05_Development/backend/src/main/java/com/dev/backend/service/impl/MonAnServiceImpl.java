@@ -135,10 +135,10 @@ public class MonAnServiceImpl implements MonAnService {
 
     @Override
     @Transactional(readOnly = true)
-    public BaseResponse<Page<MonAnResponse>> getAdminItems(int page) {
-        Pageable pageable = PageRequest.of(page, MENU_PAGE_SIZE,
-                Sort.by("nhomMonAn.sortOrder").ascending().and(Sort.by("name").ascending()));
-        return BaseResponse.success(monAnRepository.findAllBy(pageable).map(monAnMapper::toResponse));
+    public BaseResponse<Page<MonAnResponse>> getAdminItems(String keyword, String groupId, int page, int size) {
+        Pageable pageable = PageRequest.of(page, sanitizePageSize(size));
+        Page<MonAn> items = monAnRepository.searchAdminItems(trimToNull(keyword), trimToNull(groupId), pageable);
+        return BaseResponse.success(items.map(monAnMapper::toResponse));
     }
 
     @Override
@@ -234,5 +234,12 @@ public class MonAnServiceImpl implements MonAnService {
             return null;
         }
         return value.trim();
+    }
+
+    private int sanitizePageSize(int size) {
+        if (size <= 0) {
+            return MENU_PAGE_SIZE;
+        }
+        return Math.min(size, 100);
     }
 }

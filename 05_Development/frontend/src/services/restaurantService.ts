@@ -34,6 +34,13 @@ type KitchenOrderParams = {
   size?: number;
 };
 
+type AdminMenuItemParams = {
+  keyword?: string;
+  groupId?: string;
+  page?: number;
+  size?: number;
+};
+
 function readSseBlock(block: string) {
   return block.split('\n').reduce(
     (event, line) => {
@@ -81,11 +88,17 @@ export const restaurantService = {
     });
   },
 
-  listAdminMenuItems(page = 0) {
+  listAdminMenuItems(params: AdminMenuItemParams = {}) {
+    const keyword = params.keyword?.trim();
     return request<PageResponse<MonAnResponse>>({
       url: '/mon-an/admin',
       method: 'GET',
-      params: { page },
+      params: {
+        ...(keyword ? { keyword } : {}),
+        ...(params.groupId ? { groupId: params.groupId } : {}),
+        page: params.page ?? 0,
+        size: params.size ?? 9,
+      },
     });
   },
 

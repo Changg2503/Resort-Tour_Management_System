@@ -77,8 +77,11 @@ public class MonAnController {
     @PreAuthorize("hasAnyRole('MANAGER','ADMIN')")
     @Operation(summary = "Danh sach mon cho quan tri, bao gom unavailable")
     public ResponseEntity<BaseResponse<Page<MonAnResponse>>> getAdminItems(
-            @RequestParam(defaultValue = "0") int page) {
-        return ResponseEntity.ok(monAnService.getAdminItems(Math.max(page, 0)));
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String groupId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "9") int size) {
+        return ResponseEntity.ok(monAnService.getAdminItems(keyword, groupId, Math.max(page, 0), size));
     }
 
     @PostMapping("/admin")

@@ -66,6 +66,7 @@ export default function RestaurantManagementPage() {
   const [menuLoading, setMenuLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [menuSearch, setMenuSearch] = useState('');
+  const [debouncedMenuSearch, setDebouncedMenuSearch] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
 
   const [tableFormOpen, setTableFormOpen] = useState(false);
@@ -100,25 +101,32 @@ export default function RestaurantManagementPage() {
     }
   }, []);
 
-  const loadMenu = useCallback(async () => {
+  const loadMenu = useCallback(async (page = itemsPage) => {
     setMenuLoading(true);
     try {
       const [categoryData, itemData] = await Promise.all([
         restaurantService.listAdminCategories(),
-        restaurantService.listAdminMenuItems(itemsPage),
+        restaurantService.listAdminMenuItems({
+          keyword: debouncedMenuSearch,
+          groupId: selectedCategoryId,
+          page,
+          size: MENU_PAGE_SIZE,
+        }),
       ]);
       setCategories(categoryData ?? []);
       setItems(itemData.content ?? []);
       setItemsTotal(itemData.totalElements ?? 0);
+      return itemData;
     } catch (err) {
       toast.error(getErrorMessage(err));
       setCategories([]);
       setItems([]);
       setItemsTotal(0);
+      return null;
     } finally {
       setMenuLoading(false);
     }
-  }, [itemsPage]);
+  }, [debouncedMenuSearch, itemsPage, selectedCategoryId]);
 
   useEffect(() => {
     void loadTables();
@@ -129,10 +137,27 @@ export default function RestaurantManagementPage() {
   }, [loadMenu]);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedMenuSearch(menuSearch.trim());
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [menuSearch]);
+
+  useEffect(() => {
     if (selectedCategoryId && !categories.some((category) => category.id === selectedCategoryId && category.isActive)) {
       setSelectedCategoryId('');
+      if (itemsPage !== 0) setItemsPage(0);
     }
-  }, [categories, selectedCategoryId]);
+  }, [categories, itemsPage, selectedCategoryId]);
+
+  const refreshMenuAfterMutation = async () => {
+    const pageData = await loadMenu();
+    if (!pageData || pageData.totalPages === 0) return;
+    const lastPage = pageData.totalPages - 1;
+    if (itemsPage > lastPage) {
+      setItemsPage(lastPage);
+    }
+  };
 
   const handleMenuSearchChange = (value: string) => {
     setMenuSearch(value);
@@ -208,7 +233,7 @@ export default function RestaurantManagementPage() {
         toast.success('Đã thêm nhóm món');
       }
       setCategoryFormOpen(false);
-      await loadMenu();
+      await refreshMenuAfterMutation();
     } catch (err) {
       setCategoryErrors(getFieldErrors(err));
       toast.error(getErrorMessage(err));
@@ -234,7 +259,7 @@ export default function RestaurantManagementPage() {
         toast.success('Đã thêm món ăn');
       }
       setItemFormOpen(false);
-      await loadMenu();
+      await refreshMenuAfterMutation();
     } catch (err) {
       setItemErrors(getFieldErrors(err));
       toast.error(getErrorMessage(err));
@@ -266,7 +291,7 @@ export default function RestaurantManagementPage() {
         isActive: !row.isActive,
       });
       toast.success(row.isActive ? 'Đã ẩn nhóm món' : 'Đã kích hoạt nhóm món');
-      await loadMenu();
+      await refreshMenuAfterMutation();
     } catch (err) {
       toast.error(getErrorMessage(err));
     }
@@ -285,7 +310,7 @@ export default function RestaurantManagementPage() {
         isAvailable: !row.isAvailable,
       });
       toast.success(row.isAvailable ? 'Đã chuyển món sang hết/không bán' : 'Đã mở bán món');
-      await loadMenu();
+      await refreshMenuAfterMutation();
     } catch (err) {
       toast.error(getErrorMessage(err));
     }
@@ -319,7 +344,7 @@ export default function RestaurantManagementPage() {
     try {
       await restaurantService.deleteCategory(row.id);
       toast.success('Đã xóa nhóm món');
-      await loadMenu();
+      await refreshMenuAfterMutation();
     } catch (err) {
       toast.error(getErrorMessage(err));
     }
@@ -337,7 +362,7 @@ export default function RestaurantManagementPage() {
     try {
       await restaurantService.deleteMenuItem(row.id);
       toast.success('Đã xóa món ăn');
-      await loadMenu();
+      await refreshMenuAfterMutation();
     } catch (err) {
       toast.error(getErrorMessage(err));
     }
@@ -685,8 +710,8 @@ function MenuPanel({
 }) {
   if (loading) return <Loading />;
 
-  const visibleItems = filterMenuItems(items, selectedCategoryId, menuSearch);
   const activeCategories = categories.filter((category) => category.isActive);
+  const hasMenuFilters = Boolean(menuSearch.trim() || selectedCategoryId);
 
   return (
     <div className="space-y-4">
@@ -717,9 +742,9 @@ function MenuPanel({
 
       <section className="space-y-3">
         <SectionTitle title="Món ăn" count={itemsTotal} />
-        {items.length === 0 ? (
+        {items.length === 0 && !hasMenuFilters ? (
           <EmptyState title="Chưa có món ăn" description="Thêm món ăn để hiển thị trên thực đơn khách hàng." />
-        ) : visibleItems.length === 0 ? (
+        ) : items.length === 0 ? (
           <EmptyState title="Không tìm thấy món ăn" description="Thử đổi từ khóa tìm kiếm hoặc chọn nhóm món khác." />
         ) : (
           <Panel>
@@ -737,7 +762,7 @@ function MenuPanel({
                 </tr>
               </TableHeader>
               <TableBody className="divide-y divide-cream-200">
-                {visibleItems.map((item, index) => (
+                {items.map((item, index) => (
                   <tr key={item.id} className="transition hover:bg-cream-50">
                     <Td className="font-semibold text-ink-400">{itemsPage * MENU_PAGE_SIZE + index + 1}</Td>
                     <Td>
@@ -964,20 +989,6 @@ function toItemPayload(form: ItemFormState): MonAnRequest {
     prepMinutes: form.prepMinutes === '' ? null : Number(form.prepMinutes),
     isAvailable: form.isAvailable,
   };
-}
-
-function filterMenuItems(items: MonAnResponse[], selectedCategoryId: string, keyword: string) {
-  const normalizedKeyword = normalizeSearch(keyword);
-  return items
-    .filter((item) => !selectedCategoryId || item.nhomMonAnId === selectedCategoryId)
-    .filter((item) => {
-      if (!normalizedKeyword) return true;
-      return [item.name, item.code, item.nhomMonAnName].some((value) => normalizeSearch(value).includes(normalizedKeyword));
-    });
-}
-
-function normalizeSearch(value: string | null | undefined) {
-  return (value ?? '').trim().toLocaleLowerCase('vi-VN');
 }
 
 function formatPrepMinutes(value: number | null) {

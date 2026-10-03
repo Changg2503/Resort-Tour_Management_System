@@ -24,7 +24,7 @@ public interface MonAnService {
 
     BaseResponse<MonAnResponse> getAvailableItemDetail(String id);
 
-    BaseResponse<Page<MonAnResponse>> getAdminItems(int page);
+    BaseResponse<Page<MonAnResponse>> getAdminItems(String keyword, String groupId, int page, int size);
 
     BaseResponse<MonAnResponse> createItem(MonAnRequest request);
 
