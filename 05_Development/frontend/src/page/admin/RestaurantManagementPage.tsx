@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import { Clock, Edit3, FolderCog, Plus, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import Button from '@/components/common/Button';
 import Badge from '@/components/common/Badge';
@@ -64,10 +65,13 @@ export default function RestaurantManagementPage() {
   const [tablesLoading, setTablesLoading] = useState(true);
   const [menuLoading, setMenuLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [menuSearch, setMenuSearch] = useState('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState('');
 
   const [tableFormOpen, setTableFormOpen] = useState(false);
   const [categoryFormOpen, setCategoryFormOpen] = useState(false);
   const [itemFormOpen, setItemFormOpen] = useState(false);
+  const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
   const [editingTable, setEditingTable] = useState<BanAnResponse | null>(null);
   const [editingCategory, setEditingCategory] = useState<NhomMonAnResponse | null>(null);
   const [editingItem, setEditingItem] = useState<MonAnResponse | null>(null);
@@ -123,6 +127,22 @@ export default function RestaurantManagementPage() {
   useEffect(() => {
     void loadMenu();
   }, [loadMenu]);
+
+  useEffect(() => {
+    if (selectedCategoryId && !categories.some((category) => category.id === selectedCategoryId && category.isActive)) {
+      setSelectedCategoryId('');
+    }
+  }, [categories, selectedCategoryId]);
+
+  const handleMenuSearchChange = (value: string) => {
+    setMenuSearch(value);
+    if (itemsPage !== 0) setItemsPage(0);
+  };
+
+  const handleCategoryFilterChange = (categoryId: string) => {
+    setSelectedCategoryId(categoryId);
+    if (itemsPage !== 0) setItemsPage(0);
+  };
 
   const openTableForm = (row: BanAnResponse | null) => {
     setEditingTable(row);
@@ -331,18 +351,7 @@ export default function RestaurantManagementPage() {
           <h1 className="text-2xl font-black text-navy-900">Quản lý nhà hàng</h1>
           <p className="mt-1 text-sm text-ink-400">Bàn ăn và thực đơn · {formatNumber(totalRecords)} bản ghi</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {activeTab === 'tables' ? (
-            <Button onClick={() => openTableForm(null)}>+ Thêm bàn</Button>
-          ) : (
-            <>
-              <Button variant="outline" onClick={() => openCategoryForm(null)}>
-                + Thêm nhóm
-              </Button>
-              <Button onClick={() => openItemForm(null)}>+ Thêm món</Button>
-            </>
-          )}
-        </div>
+        <div className="flex flex-wrap gap-2">{activeTab === 'tables' ? <Button onClick={() => openTableForm(null)}>+ Thêm bàn</Button> : null}</div>
       </div>
 
       <div className="inline-flex rounded-xl bg-white p-1 shadow-soft ring-1 ring-cream-200">
@@ -363,10 +372,14 @@ export default function RestaurantManagementPage() {
           itemsTotal={itemsTotal}
           itemsPage={itemsPage}
           loading={menuLoading}
+          menuSearch={menuSearch}
+          selectedCategoryId={selectedCategoryId}
+          onMenuSearchChange={handleMenuSearchChange}
+          onCategoryFilterChange={handleCategoryFilterChange}
+          onOpenCategoryManager={() => setCategoryManagerOpen(true)}
+          onCreateCategory={() => openCategoryForm(null)}
+          onCreateItem={() => openItemForm(null)}
           onItemsPageChange={setItemsPage}
-          onEditCategory={openCategoryForm}
-          onToggleCategory={toggleCategory}
-          onDeleteCategory={deleteCategory}
           onEditItem={openItemForm}
           onToggleItem={toggleItem}
           onDeleteItem={deleteItem}
@@ -546,6 +559,31 @@ export default function RestaurantManagementPage() {
           </div>
         </form>
       </Modal>
+
+      <Modal
+        open={categoryManagerOpen}
+        title="Quản lý nhóm món"
+        onClose={() => setCategoryManagerOpen(false)}
+        size="lg"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setCategoryManagerOpen(false)}>
+              Đóng
+            </Button>
+            <Button onClick={() => openCategoryForm(null)}>
+              <Plus size={16} aria-hidden="true" />
+              Thêm nhóm món
+            </Button>
+          </>
+        }
+      >
+        <CategoryManager
+          categories={categories}
+          onEditCategory={openCategoryForm}
+          onToggleCategory={toggleCategory}
+          onDeleteCategory={deleteCategory}
+        />
+      </Modal>
     </div>
   );
 }
@@ -616,10 +654,14 @@ function MenuPanel({
   itemsTotal,
   itemsPage,
   loading,
+  menuSearch,
+  selectedCategoryId,
+  onMenuSearchChange,
+  onCategoryFilterChange,
+  onOpenCategoryManager,
+  onCreateCategory,
+  onCreateItem,
   onItemsPageChange,
-  onEditCategory,
-  onToggleCategory,
-  onDeleteCategory,
   onEditItem,
   onToggleItem,
   onDeleteItem,
@@ -629,87 +671,83 @@ function MenuPanel({
   itemsTotal: number;
   itemsPage: number;
   loading: boolean;
+  menuSearch: string;
+  selectedCategoryId: string;
+  onMenuSearchChange: (value: string) => void;
+  onCategoryFilterChange: (categoryId: string) => void;
+  onOpenCategoryManager: () => void;
+  onCreateCategory: () => void;
+  onCreateItem: () => void;
   onItemsPageChange: (page: number) => void;
-  onEditCategory: (row: NhomMonAnResponse) => void;
-  onToggleCategory: (row: NhomMonAnResponse) => void;
-  onDeleteCategory: (row: NhomMonAnResponse) => void;
   onEditItem: (row: MonAnResponse) => void;
   onToggleItem: (row: MonAnResponse) => void;
   onDeleteItem: (row: MonAnResponse) => void;
 }) {
   if (loading) return <Loading />;
 
+  const visibleItems = filterMenuItems(items, selectedCategoryId, menuSearch);
+  const activeCategories = categories.filter((category) => category.isActive);
+
   return (
-    <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
-      <section className="space-y-3">
-        <SectionTitle title="Nhóm món" count={categories.length} />
-        {categories.length === 0 ? (
-          <EmptyState title="Chưa có nhóm món" description="Cần có nhóm món trước khi thêm món ăn." />
-        ) : (
-          <Panel>
-            <Table className="min-w-md text-left">
-              <TableHeader className="text-[11px] uppercase tracking-wider text-ink-400">
-                <tr>
-                  <Th>Nhóm</Th>
-                  <Th>Thứ tự</Th>
-                  <Th className="text-right">Thao tác</Th>
-                </tr>
-              </TableHeader>
-              <TableBody className="divide-y divide-cream-200">
-                {categories.map((category) => (
-                  <tr key={category.id} className="transition hover:bg-cream-50">
-                    <Td>
-                      <button className="font-bold text-navy-900 underline-offset-2 hover:text-gold-700 hover:underline" onClick={() => onEditCategory(category)}>
-                        {category.name}
-                      </button>
-                      <div className="mt-1">{category.isActive ? <Badge tone="green">Đang dùng</Badge> : <Badge tone="slate">Tạm tắt</Badge>}</div>
-                    </Td>
-                    <Td>{category.sortOrder}</Td>
-                    <Td className="text-right">
-                      <ActionGroup>
-                        <TableBtn tone={category.isActive ? 'danger' : 'success'} onClick={() => onToggleCategory(category)}>
-                          {category.isActive ? 'Tắt' : 'Bật'}
-                        </TableBtn>
-                        <TableBtn tone="danger" onClick={() => onDeleteCategory(category)}>
-                          Xóa
-                        </TableBtn>
-                      </ActionGroup>
-                    </Td>
-                  </tr>
-                ))}
-              </TableBody>
-            </Table>
-          </Panel>
-        )}
-      </section>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-soft ring-1 ring-cream-200">
+        <div className="min-w-64 flex-1 md:max-w-md">
+          <Input
+            aria-label="Tìm kiếm món ăn"
+            placeholder="Tìm kiếm món ăn..."
+            value={menuSearch}
+            icon={<Search size={16} aria-hidden="true" />}
+            onChange={(event) => onMenuSearchChange(event.target.value)}
+          />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={onOpenCategoryManager}>
+            <FolderCog size={16} aria-hidden="true" />
+            Quản lý nhóm
+          </Button>
+          <Button variant="outline" onClick={onCreateCategory}>
+            <Plus size={16} aria-hidden="true" />
+            Thêm nhóm món
+          </Button>
+          <Button onClick={onCreateItem}>+ Thêm món ăn</Button>
+        </div>
+      </div>
+
+      <CategoryTabs categories={activeCategories} selectedCategoryId={selectedCategoryId} onChange={onCategoryFilterChange} />
 
       <section className="space-y-3">
         <SectionTitle title="Món ăn" count={itemsTotal} />
         {items.length === 0 ? (
           <EmptyState title="Chưa có món ăn" description="Thêm món ăn để hiển thị trên thực đơn khách hàng." />
+        ) : visibleItems.length === 0 ? (
+          <EmptyState title="Không tìm thấy món ăn" description="Thử đổi từ khóa tìm kiếm hoặc chọn nhóm món khác." />
         ) : (
           <Panel>
             <Table className="min-w-5xl text-left">
               <TableHeader className="text-[11px] uppercase tracking-wider text-ink-400">
                 <tr>
-                  <Th>Món</Th>
-                  <Th>Nhóm</Th>
-                  <Th>Giá</Th>
+                  <Th>#</Th>
+                  <Th>Hình ảnh</Th>
+                  <Th>Tên món ăn</Th>
+                  <Th>Nhóm món</Th>
+                  <Th>Giá (VNĐ)</Th>
                   <Th>Chuẩn bị</Th>
                   <Th>Trạng thái</Th>
                   <Th className="text-right">Thao tác</Th>
                 </tr>
               </TableHeader>
               <TableBody className="divide-y divide-cream-200">
-                {items.map((item) => (
+                {visibleItems.map((item, index) => (
                   <tr key={item.id} className="transition hover:bg-cream-50">
+                    <Td className="font-semibold text-ink-400">{itemsPage * MENU_PAGE_SIZE + index + 1}</Td>
+                    <Td>
+                      <img
+                        src={item.imageUrl || '/favicon.svg'}
+                        alt=""
+                        className="h-12 w-16 shrink-0 rounded-lg bg-cream-100 object-cover"
+                      />
+                    </Td>
                     <Td className="max-w-80">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={item.imageUrl || '/favicon.svg'}
-                          alt=""
-                          className="h-12 w-16 shrink-0 rounded-lg bg-cream-100 object-cover"
-                        />
                         <div className="min-w-0">
                           <button className="truncate text-left font-bold text-navy-900 underline-offset-2 hover:text-gold-700 hover:underline" onClick={() => onEditItem(item)}>
                             {item.name}
@@ -717,23 +755,31 @@ function MenuPanel({
                           <p className="text-xs font-black text-gold-700">{item.code}</p>
                           {item.description && <p className="max-w-64 truncate text-xs text-ink-400">{item.description}</p>}
                         </div>
-                      </div>
                     </Td>
-                    <Td>{item.nhomMonAnName}</Td>
+                    <Td>
+                      <Badge tone="slate">{item.nhomMonAnName}</Badge>
+                    </Td>
                     <Td>
                       <span className="font-bold text-gold-700">{formatVnd(item.price)}</span>
                     </Td>
-                    <Td>{item.prepMinutes != null ? `${item.prepMinutes} phút` : '-'}</Td>
-                    <Td>{item.isAvailable ? <Badge tone="green">Đang bán</Badge> : <Badge tone="slate">Hết/không bán</Badge>}</Td>
+                    <Td>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock size={15} aria-hidden="true" className="text-ink-400" />
+                        {formatPrepMinutes(item.prepMinutes)}
+                      </span>
+                    </Td>
+                    <Td>{item.isAvailable ? <Badge tone="green">Đang bán</Badge> : <Badge tone="slate">Tạm ngưng</Badge>}</Td>
                     <Td className="text-right">
                       <ActionGroup>
-                        <TableBtn onClick={() => onEditItem(item)}>Sửa</TableBtn>
+                        <IconTableBtn title="Sửa món ăn" ariaLabel="Sửa món ăn" onClick={() => onEditItem(item)}>
+                          <Edit3 size={15} aria-hidden="true" />
+                        </IconTableBtn>
                         <TableBtn tone={item.isAvailable ? 'danger' : 'success'} onClick={() => onToggleItem(item)}>
                           {item.isAvailable ? 'Tắt' : 'Mở bán'}
                         </TableBtn>
-                        <TableBtn tone="danger" onClick={() => onDeleteItem(item)}>
-                          Xóa
-                        </TableBtn>
+                        <IconTableBtn title="Xóa món ăn" ariaLabel="Xóa món ăn" tone="danger" onClick={() => onDeleteItem(item)}>
+                          <Trash2 size={15} aria-hidden="true" />
+                        </IconTableBtn>
                       </ActionGroup>
                     </Td>
                   </tr>
@@ -747,6 +793,100 @@ function MenuPanel({
         )}
       </section>
     </div>
+  );
+}
+
+function CategoryManager({
+  categories,
+  onEditCategory,
+  onToggleCategory,
+  onDeleteCategory,
+}: {
+  categories: NhomMonAnResponse[];
+  onEditCategory: (row: NhomMonAnResponse) => void;
+  onToggleCategory: (row: NhomMonAnResponse) => void;
+  onDeleteCategory: (row: NhomMonAnResponse) => void;
+}) {
+  if (categories.length === 0) {
+    return <EmptyState title="Chưa có nhóm món" description="Cần có nhóm món trước khi thêm món ăn." />;
+  }
+
+  return (
+    <Panel>
+      <Table className="min-w-2xl text-left">
+        <TableHeader className="text-[11px] uppercase tracking-wider text-ink-400">
+          <tr>
+            <Th>Nhóm món</Th>
+            <Th>Thứ tự</Th>
+            <Th>Trạng thái</Th>
+            <Th className="text-right">Thao tác</Th>
+          </tr>
+        </TableHeader>
+        <TableBody className="divide-y divide-cream-200">
+          {categories.map((category) => (
+            <tr key={category.id} className="transition hover:bg-cream-50">
+              <Td>
+                <button className="font-bold text-navy-900 underline-offset-2 hover:text-gold-700 hover:underline" onClick={() => onEditCategory(category)}>
+                  {category.name}
+                </button>
+              </Td>
+              <Td>{category.sortOrder}</Td>
+              <Td>{category.isActive ? <Badge tone="green">Đang dùng</Badge> : <Badge tone="slate">Tạm tắt</Badge>}</Td>
+              <Td className="text-right">
+                <ActionGroup>
+                  <TableBtn onClick={() => onEditCategory(category)}>Sửa</TableBtn>
+                  <TableBtn tone={category.isActive ? 'danger' : 'success'} onClick={() => onToggleCategory(category)}>
+                    {category.isActive ? 'Tắt' : 'Bật'}
+                  </TableBtn>
+                  <TableBtn tone="danger" onClick={() => onDeleteCategory(category)}>
+                    Xóa
+                  </TableBtn>
+                </ActionGroup>
+              </Td>
+            </tr>
+          ))}
+        </TableBody>
+      </Table>
+    </Panel>
+  );
+}
+
+function CategoryTabs({
+  categories,
+  selectedCategoryId,
+  onChange,
+}: {
+  categories: NhomMonAnResponse[];
+  selectedCategoryId: string;
+  onChange: (categoryId: string) => void;
+}) {
+  return (
+    <div className="overflow-x-auto rounded-2xl bg-white p-2 shadow-soft ring-1 ring-cream-200">
+      <div className="flex min-w-max gap-2">
+        <CategoryTab active={!selectedCategoryId} onClick={() => onChange('')}>
+          Tất cả
+        </CategoryTab>
+        {categories.map((category) => (
+          <CategoryTab key={category.id} active={selectedCategoryId === category.id} onClick={() => onChange(category.id)}>
+            {category.name}
+          </CategoryTab>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CategoryTab({ active, children, onClick }: { active: boolean; children: ReactNode; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold transition ${
+        active ? 'bg-navy-900 text-white shadow-sm' : 'text-ink-500 hover:bg-cream-100 hover:text-navy-900'
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -824,6 +964,24 @@ function toItemPayload(form: ItemFormState): MonAnRequest {
     prepMinutes: form.prepMinutes === '' ? null : Number(form.prepMinutes),
     isAvailable: form.isAvailable,
   };
+}
+
+function filterMenuItems(items: MonAnResponse[], selectedCategoryId: string, keyword: string) {
+  const normalizedKeyword = normalizeSearch(keyword);
+  return items
+    .filter((item) => !selectedCategoryId || item.nhomMonAnId === selectedCategoryId)
+    .filter((item) => {
+      if (!normalizedKeyword) return true;
+      return [item.name, item.code, item.nhomMonAnName].some((value) => normalizeSearch(value).includes(normalizedKeyword));
+    });
+}
+
+function normalizeSearch(value: string | null | undefined) {
+  return (value ?? '').trim().toLocaleLowerCase('vi-VN');
+}
+
+function formatPrepMinutes(value: number | null) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? `${value} phút` : '-';
 }
 
 function validateTable(form: TableFormState): FieldErrors<TableField> {
@@ -950,6 +1108,37 @@ function TableBtn({
       type="button"
       onClick={onClick}
       className={`whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${tones[tone]}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function IconTableBtn({
+  children,
+  onClick,
+  title,
+  ariaLabel,
+  tone = 'default',
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  title: string;
+  ariaLabel: string;
+  tone?: 'default' | 'danger';
+}) {
+  const tones = {
+    default: 'border-cream-300 text-ink-600 hover:border-gold-400 hover:text-navy-900',
+    danger: 'border-red-200 text-red-600 hover:bg-red-50',
+  };
+
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={ariaLabel}
+      onClick={onClick}
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${tones[tone]}`}
     >
       {children}
     </button>
