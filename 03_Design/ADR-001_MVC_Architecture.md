@@ -45,7 +45,7 @@
 
 | Quy tắc        | Yêu cầu tác động tới kiến trúc                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `BR-LEGAL-01` | CCCD/Passport phải mã hóa AES-256-GCM trước khi lưu DB → cần**một chỗ duy nhất** xử lý mã hóa       |
+| `BR-LEGAL-01` | CCCD/Passport phải mã hóa AES-256-GCM trước khi lưu DB → cần **một chỗ duy nhất** xử lý mã hóa     |
 | `BR-LEGAL-05` | Mọi thao tác trên dữ liệu nhạy cảm phải ghi Audit Log → cần tầng trung gian bắt buộc mọi truy cập đi qua |
 | `BR-LEGAL-06` | Chặn quyền xem CCCD ở**tầng API, không chỉ UI** → phân quyền phải nằm ở backend                        |
 | `BR-BIZ-19`   | Chặn Check-out khi còn nợ, validate ở**cả UI và API** → logic gốc ở backend, UI chỉ hiển thị           |
@@ -95,7 +95,8 @@ Kèm theo quyết định: **mọi code mới phải gắn mã truy vết** (`UC
 ## Rationale — Lý do
 
 1. **Khớp với thực tế.** Code hiện tại đã theo đúng Option B. Ví dụ `DatPhongController` → `DatPhongService` → `DatPhongRepository`. Chọn A hoặc D đồng nghĩa với viết lại, không khả thi trong 1 học kỳ.
-2. **Truy vết theo tầng rõ ràng.** Mỗi loại mã yêu cầu có một "địa chỉ nhà" cố định:| Loại yêu cầu                         | Tầng chịu trách nhiệm            | Vị trí phải đặt code (file thật)                                                        | Đã hiện thực?                 |
+2. **Truy vết theo tầng rõ ràng.** Mỗi loại mã yêu cầu có một "địa chỉ nhà" cố định:
+   | Loại yêu cầu                         | Tầng chịu trách nhiệm            | Vị trí phải đặt code (file thật)                                                        | Đã hiện thực?                 |
    | --------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------- | --------------------------------- |
    | Use Case`UCxx` (luồng người dùng) | Controller (endpoint) + View (page)  | `UC09` → `DatPhongController`, `POST /api/dat-phong/admin/{id}/check-in`               | ✅ Có endpoint                   |
    | Business Rule`BR-BIZ-xx`              | Service                              | `BR-BIZ-19` → `DatPhongServiceImpl.checkOutLuuTru()`                                     | ❌ Chưa, xem R7                  |
