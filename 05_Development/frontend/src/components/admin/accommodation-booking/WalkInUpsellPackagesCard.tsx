@@ -16,7 +16,7 @@ const ICON_MAP = {
   Car,
 };
 
-export function WalkInUpsellPackagesCard({
+export default function WalkInUpsellPackagesCard({
   selectedAddons,
   onToggleAddon,
 }: WalkInUpsellPackagesCardProps) {
@@ -35,16 +35,14 @@ export function WalkInUpsellPackagesCard({
             <div
               key={pkg.id}
               onClick={() => onToggleAddon(pkg.id)}
-              className={`cursor-pointer rounded-xl border p-3.5 transition-all flex items-start gap-3 ${
-                isSelected
+              className={`cursor-pointer rounded-xl border p-3.5 transition-all flex items-start gap-3 ${isSelected
                   ? 'border-emerald-500 bg-emerald-50/50 ring-1 ring-emerald-500'
                   : 'border-cream-200 bg-white hover:border-gold-300'
-              }`}
+                }`}
             >
               <div
-                className={`p-2 rounded-lg ${
-                  isSelected ? 'bg-emerald-600 text-white' : 'bg-cream-100 text-ink-600'
-                }`}
+                className={`p-2 rounded-lg ${isSelected ? 'bg-emerald-600 text-white' : 'bg-cream-100 text-ink-600'
+                  }`}
               >
                 <IconComponent size={20} />
               </div>
@@ -68,6 +66,3 @@ export function WalkInUpsellPackagesCard({
     </div>
   );
 }
-
-export default WalkInUpsellPackagesCard;
-

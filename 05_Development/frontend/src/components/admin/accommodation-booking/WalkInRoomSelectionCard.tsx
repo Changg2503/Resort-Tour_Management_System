@@ -14,12 +14,10 @@ interface WalkInRoomSelectionCardProps {
   onCheckOutDateChange: (val: string) => void;
   onAddRoomType: (hp: HangPhongResponse) => void;
   getCountByHangPhong: (hangPhongId: string) => number;
-  getTodayString?: () => string;
+  getTodayString: () => string;
 }
 
-const defaultGetTodayString = () => new Date().toISOString().split('T')[0];
-
-export function WalkInRoomSelectionCard({
+export default function WalkInRoomSelectionCard({
   checkInDate,
   checkOutDate,
   nights,
@@ -28,7 +26,7 @@ export function WalkInRoomSelectionCard({
   onCheckOutDateChange,
   onAddRoomType,
   getCountByHangPhong,
-  getTodayString = defaultGetTodayString,
+  getTodayString,
 }: WalkInRoomSelectionCardProps) {
   return (
     <div className="space-y-6">
@@ -83,11 +81,10 @@ export function WalkInRoomSelectionCard({
             return (
               <div
                 key={hp.id}
-                className={`rounded-2xl border p-4 transition-all ${
-                  countInCart > 0
+                className={`rounded-2xl border p-4 transition-all ${countInCart > 0
                     ? 'border-gold-500 bg-gold-50/30 ring-2 ring-gold-500/20 shadow-md'
                     : 'border-cream-200 bg-white hover:border-gold-300'
-                }`}
+                  }`}
               >
                 <div className="relative aspect-16/9 overflow-hidden rounded-xl bg-cream-100 mb-3">
                   <img src={imgUrl} alt={hp.name} className="h-full w-full object-cover" />
@@ -132,6 +129,3 @@ export function WalkInRoomSelectionCard({
     </div>
   );
 }
-
-export default WalkInRoomSelectionCard;
-

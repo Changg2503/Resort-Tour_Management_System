@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Banknote,
   CheckCircle2,
+  CreditCard,
   DoorOpen,
   IdCard,
   LogIn,
@@ -81,8 +82,11 @@ export default function CheckInDrawer({
 
   // Thanh toán phần còn lại tại quầy
   const remainingAmount = Math.max(0, (booking.estimatedTotal || 0) - (booking.depositAmount || 0));
-  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'VIETQR'>('CASH');
+  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'POS' | 'VIETQR'>('CASH');
   const [cashTendered, setCashTendered] = useState<string>('');
+  const [posMachine, setPosMachine] = useState<string>('POS_01');
+  const [posApprovalCode, setPosApprovalCode] = useState<string>('');
+  const [posCardType, setPosCardType] = useState<string>('VISA_MASTERCARD');
   const [showQrModal, setShowQrModal] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -445,23 +449,33 @@ export default function CheckInDrawer({
             {/* PHƯƠNG THỨC THU TIỀN CÒN LẠI */}
             {remainingAmount > 0 && (
               <div className="rounded-xl bg-cream-50 p-3.5 border border-cream-200 space-y-3">
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => setPaymentMethod('CASH')}
                     className={`p-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${paymentMethod === 'CASH'
-                        ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
-                        : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
+                      ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
+                      : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
                       }`}
                   >
                     <Banknote size={16} /> Tiền mặt
                   </button>
                   <button
                     type="button"
+                    onClick={() => setPaymentMethod('POS')}
+                    className={`p-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${paymentMethod === 'POS'
+                      ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
+                      : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
+                      }`}
+                  >
+                    <CreditCard size={16} /> Quẹt thẻ POS
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setPaymentMethod('VIETQR')}
                     className={`p-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${paymentMethod === 'VIETQR'
-                        ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
-                        : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
+                      ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
+                      : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
                       }`}
                   >
                     <QrCode size={16} /> VietQR (CK)
@@ -500,14 +514,36 @@ export default function CheckInDrawer({
                     {cashTenderedNum > 0 && (
                       <div
                         className={`p-2.5 rounded-lg border text-xs font-bold flex justify-between items-center ${cashChange >= 0
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                            : 'bg-red-50 border-red-300 text-red-900'
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                          : 'bg-red-50 border-red-300 text-red-900'
                           }`}
                       >
                         <span>{cashChange >= 0 ? 'Tiền thừa trả lại khách:' : 'Còn thiếu:'}</span>
                         <span className="text-sm font-black">{formatVnd(Math.abs(cashChange))}</span>
                       </div>
                     )}
+                  </div>
+                )}
+
+                {/* POS */}
+                {paymentMethod === 'POS' && (
+                  <div className="space-y-2 pt-1 text-xs">
+                    <div className="grid grid-cols-2 gap-2">
+                      <Select value={posMachine} onChange={(e) => setPosMachine(e.target.value)}>
+                        <option value="POS_01">Máy POS 01 (Quầy Sảnh)</option>
+                        <option value="POS_02">Máy POS 02 (VIP Desk)</option>
+                        <option value="POS_WIRELESS">Máy POS Cầm tay</option>
+                      </Select>
+                      <Select value={posCardType} onChange={(e) => setPosCardType(e.target.value)}>
+                        <option value="VISA_MASTERCARD">Visa / Mastercard / JCB</option>
+                        <option value="NAPAS">Napas Thẻ ATM</option>
+                      </Select>
+                    </div>
+                    <Input
+                      placeholder="Nhập mã Trace Code (VD: TRACE-892341)"
+                      value={posApprovalCode}
+                      onChange={(e) => setPosApprovalCode(e.target.value)}
+                    />
                   </div>
                 )}
 

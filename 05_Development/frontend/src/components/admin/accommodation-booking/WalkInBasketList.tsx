@@ -11,11 +11,10 @@ interface WalkInBasketListProps {
   onRemoveRoom: (cartItemId: string) => void;
   onUpdateRoomGuests: (cartItemId: string, field: 'numAdults' | 'numChildren', val: number) => void;
   onAssignRoom: (cartItemId: string, roomId: string, roomNumber?: string) => void;
-  onConnectingRoomChange?: (val: boolean) => void;
-  onToggleConnectingRoom?: (val: boolean) => void;
+  onConnectingRoomChange: (val: boolean) => void;
 }
 
-export function WalkInBasketList({
+export default function WalkInBasketList({
   selectedRooms,
   allRooms,
   nights,
@@ -24,12 +23,7 @@ export function WalkInBasketList({
   onUpdateRoomGuests,
   onAssignRoom,
   onConnectingRoomChange,
-  onToggleConnectingRoom,
 }: WalkInBasketListProps) {
-  const handleConnectingChange = (val: boolean) => {
-    if (onToggleConnectingRoom) onToggleConnectingRoom(val);
-    if (onConnectingRoomChange) onConnectingRoomChange(val);
-  };
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -159,7 +153,7 @@ export function WalkInBasketList({
         <input
           type="checkbox"
           checked={connectingRoomRequired}
-          onChange={(e) => handleConnectingChange(e.target.checked)}
+          onChange={(e) => onConnectingRoomChange(e.target.checked)}
           className="h-4 w-4 rounded accent-amber-600"
         />
         <span>Ưu tiên xếp các phòng gần nhau / Phòng liền cửa (Connecting Doors)</span>
@@ -167,6 +161,3 @@ export function WalkInBasketList({
     </div>
   );
 }
-
-export default WalkInBasketList;
-
