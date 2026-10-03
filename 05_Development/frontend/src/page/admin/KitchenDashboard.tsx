@@ -38,30 +38,23 @@ function locationLabel(order: DonMonResponse) {
   return orderTypeLabel(order.orderType);
 }
 
-function orderSearchText(order: DonMonResponse) {
-  return [
-    order.id,
-    order.orderCode,
-    order.tableNumber,
-    order.roomNumber,
-    order.bookingCode,
-    order.datPhongId,
-    order.banAnId,
-    order.note,
-    ...order.items.flatMap((item) => [item.monAnName, item.note]),
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase();
-}
+type KitchenQueryState = {
+  status: '' | OrderStatus;
+  orderType: OrderTypeFilter;
+  keyword: string;
+  page: number;
+};
 
 export default function KitchenDashboard() {
   const [orders, setOrders] = useState<DonMonResponse[]>([]);
   const [status, setStatus] = useState<'' | OrderStatus>('');
   const [orderType, setOrderType] = useState<OrderTypeFilter>('');
   const [keyword, setKeyword] = useState('');
+  const [queryKeyword, setQueryKeyword] = useState('');
   const [page, setPage] = useState(0);
-  const statusRef = useRef<'' | OrderStatus>('');
+  const [totalOrders, setTotalOrders] = useState(0);
+  const queryRef = useRef<KitchenQueryState>({ status: '', orderType: '', keyword: '', page: 0 });
+  const requestSeq = useRef(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState('');
@@ -69,26 +62,68 @@ export default function KitchenDashboard() {
   const [streamState, setStreamState] = useState<'connecting' | 'connected' | 'offline'>('connecting');
   const [error, setError] = useState('');
 
-  const loadOrders = useCallback(async (nextStatus: '' | OrderStatus = statusRef.current, silent = false) => {
+  const loadOrders = useCallback(async (overrides: Partial<KitchenQueryState> = {}, silent = false) => {
+    const query = { ...queryRef.current, ...overrides };
+    queryRef.current = query;
+    const seq = requestSeq.current + 1;
+    requestSeq.current = seq;
     if (silent) setRefreshing(true);
     try {
-      setOrders(await restaurantService.getKitchenOrders(nextStatus || undefined));
+      const data = await restaurantService.getKitchenOrdersPage({
+        status: query.status || undefined,
+        orderType: query.orderType || undefined,
+        keyword: query.keyword || undefined,
+        page: query.page,
+        size: PAGE_SIZE,
+      });
+      if (seq !== requestSeq.current) return;
+
+      if (data.totalElements > 0 && query.page >= data.totalPages) {
+        const lastPage = Math.max(0, data.totalPages - 1);
+        queryRef.current = { ...query, page: lastPage };
+        setPage(lastPage);
+        const corrected = await restaurantService.getKitchenOrdersPage({
+          status: query.status || undefined,
+          orderType: query.orderType || undefined,
+          keyword: query.keyword || undefined,
+          page: lastPage,
+          size: PAGE_SIZE,
+        });
+        if (seq !== requestSeq.current) return;
+        setOrders(corrected.content);
+        setTotalOrders(corrected.totalElements);
+        setError('');
+        return;
+      }
+
+      setOrders(data.content);
+      setTotalOrders(data.totalElements);
       setError('');
     } catch (err) {
+      if (seq !== requestSeq.current) return;
       setError(getErrorMessage(err));
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (seq === requestSeq.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    statusRef.current = status;
     const timer = window.setTimeout(() => {
-      void loadOrders(status);
+      void loadOrders({ status, orderType, keyword: queryKeyword, page });
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [loadOrders, status]);
+  }, [loadOrders, orderType, page, queryKeyword, status]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setQueryKeyword(keyword.trim());
+      setPage(0);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [keyword]);
 
   useEffect(() => {
     let reconnectTimer: number | undefined;
@@ -96,8 +131,8 @@ export default function KitchenDashboard() {
       setStreamState('connecting');
       const unsubscribe = restaurantService.subscribeKitchenStream({
         onConnected: () => setStreamState('connected'),
-        onCreated: () => void loadOrders(statusRef.current),
-        onUpdated: () => void loadOrders(statusRef.current),
+        onCreated: () => void loadOrders(),
+        onUpdated: () => void loadOrders(),
         onError: () => {
           setStreamState('offline');
           reconnectTimer = window.setTimeout(connect, 5000);
@@ -113,21 +148,8 @@ export default function KitchenDashboard() {
     };
   }, [loadOrders]);
 
-  const filteredOrders = useMemo(() => {
-    const normalizedKeyword = keyword.trim().toLowerCase();
-    return orders.filter((order) => {
-      const matchesType = !orderType || order.orderType === orderType;
-      const matchesKeyword = !normalizedKeyword || orderSearchText(order).includes(normalizedKeyword);
-      return matchesType && matchesKeyword;
-    });
-  }, [keyword, orderType, orders]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(totalOrders / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages - 1);
-  const paginatedOrders = useMemo(() => {
-    const start = currentPage * PAGE_SIZE;
-    return filteredOrders.slice(start, start + PAGE_SIZE);
-  }, [currentPage, filteredOrders]);
 
   const grouped = useMemo(() => {
     const result: Record<OrderStatus, DonMonResponse[]> = {
@@ -136,9 +158,9 @@ export default function KitchenDashboard() {
       SERVED: [],
       CANCELLED: [],
     };
-    paginatedOrders.forEach((order) => result[order.status].push(order));
+    orders.forEach((order) => result[order.status].push(order));
     return result;
-  }, [paginatedOrders]);
+  }, [orders]);
 
   const handleStatusChange = (nextStatus: '' | OrderStatus) => {
     setStatus(nextStatus);
@@ -152,7 +174,6 @@ export default function KitchenDashboard() {
 
   const handleKeywordChange = (nextKeyword: string) => {
     setKeyword(nextKeyword);
-    setPage(0);
   };
 
   const updateStatus = async (id: string, nextStatus: OrderStatus) => {
@@ -198,7 +219,7 @@ export default function KitchenDashboard() {
             <div className="rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-ink-500 ring-1 ring-cream-200">
               SSE: {streamState === 'connected' ? 'Đã kết nối' : streamState === 'connecting' ? 'Đang kết nối' : 'Tạm ngắt'}
             </div>
-            <Button variant="dark" loading={refreshing} onClick={() => loadOrders(status, true)}>
+            <Button variant="dark" loading={refreshing} onClick={() => loadOrders({}, true)}>
               Làm mới
             </Button>
           </div>
@@ -240,7 +261,7 @@ export default function KitchenDashboard() {
 
       {loading ? (
         <Loading label="Đang tải dữ liệu bếp..." />
-      ) : filteredOrders.length === 0 ? (
+      ) : orders.length === 0 ? (
         <p className="rounded-xl border border-dashed border-cream-300 bg-cream-50 p-8 text-center text-sm font-semibold text-ink-400">
           Không tìm thấy đơn phù hợp.
         </p>
@@ -248,7 +269,7 @@ export default function KitchenDashboard() {
         <>
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-semibold text-ink-500">
-              Tìm thấy <span className="font-black text-navy-900">{filteredOrders.length}</span> đơn phù hợp
+              Tìm thấy <span className="font-black text-navy-900">{totalOrders}</span> đơn phù hợp
             </p>
           </div>
 
@@ -346,7 +367,7 @@ export default function KitchenDashboard() {
             ))}
           </div>
 
-          <Pagination page={currentPage} size={PAGE_SIZE} total={filteredOrders.length} onChange={setPage} />
+          <Pagination page={currentPage} size={PAGE_SIZE} total={totalOrders} onChange={setPage} />
         </>
       )}
     </div>

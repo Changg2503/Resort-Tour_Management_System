@@ -34,6 +34,10 @@ import com.dev.backend.service.KotRealtimeService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,6 +49,9 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 @Service
@@ -52,6 +59,8 @@ import java.util.UUID;
 public class DonMonServiceImpl implements DonMonService {
 
     private static final DateTimeFormatter ORDER_CODE_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final int DEFAULT_KITCHEN_PAGE_SIZE = 9;
+    private static final int MAX_KITCHEN_PAGE_SIZE = 100;
     private static final Map<OrderStatus, List<OrderStatus>> ALLOWED_TRANSITIONS = new EnumMap<>(OrderStatus.class);
 
     static {
@@ -165,11 +174,39 @@ public class DonMonServiceImpl implements DonMonService {
 
     @Override
     @Transactional(readOnly = true)
-    public BaseResponse<List<DonMonResponse>> getKitchenOrders(OrderStatus status) {
-        List<DonMon> orders = status == null
-                ? donMonRepository.findAllByOrderByOrderedAtDesc()
-                : donMonRepository.findByStatusOrderByOrderedAtDesc(status);
-        return BaseResponse.success(orders.stream().map(this::toResponse).toList());
+    public BaseResponse<Page<DonMonResponse>> getKitchenOrders(
+            OrderStatus status,
+            OrderType orderType,
+            String keyword,
+            int page,
+            int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = safePageSize(size);
+        Pageable pageable = PageRequest.of(safePage, safeSize);
+        Page<DonMon> pageResult = donMonRepository.findKitchenOrdersPage(status, orderType, trimToNull(keyword), pageable);
+        List<String> ids = pageResult.getContent().stream().map(DonMon::getId).toList();
+
+        List<DonMonResponse> responses;
+        if (ids.isEmpty()) {
+            responses = List.of();
+        } else {
+            Map<String, DonMon> ordersById = donMonRepository.findKitchenOrdersWithDetails(ids).stream()
+                    .collect(Collectors.toMap(DonMon::getId, Function.identity(), (first, second) -> first));
+            responses = ids.stream()
+                    .map(ordersById::get)
+                    .filter(Objects::nonNull)
+                    .map(this::toResponse)
+                    .toList();
+        }
+
+        return BaseResponse.success(new PageImpl<>(responses, pageable, pageResult.getTotalElements()));
+    }
+
+    private int safePageSize(int size) {
+        if (size <= 0) {
+            return DEFAULT_KITCHEN_PAGE_SIZE;
+        }
+        return Math.min(size, MAX_KITCHEN_PAGE_SIZE);
     }
 
     @Override

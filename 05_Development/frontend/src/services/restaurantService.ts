@@ -12,6 +12,7 @@ import type {
   NhomMonAnRequest,
   NhomMonAnResponse,
   OrderStatus,
+  OrderType,
   PageResponse,
   TableReservationStatus,
 } from '../types';
@@ -23,6 +24,14 @@ type KitchenStreamHandlers = {
   onCreated?: (order: DonMonResponse) => void;
   onUpdated?: (order: DonMonResponse) => void;
   onError?: (error: unknown) => void;
+};
+
+type KitchenOrderParams = {
+  status?: OrderStatus;
+  orderType?: Extract<OrderType, 'DINE_IN' | 'ROOM_SERVICE'>;
+  keyword?: string;
+  page?: number;
+  size?: number;
 };
 
 function readSseBlock(block: string) {
@@ -168,12 +177,24 @@ export const restaurantService = {
     return request<DatBanResponse>({ url: '/dat-ban/staff/walk-in', method: 'POST', data: payload });
   },
 
-  getKitchenOrders(status?: OrderStatus) {
-    return request<DonMonResponse[]>({
+  getKitchenOrdersPage(params: KitchenOrderParams = {}) {
+    const keyword = params.keyword?.trim();
+    return request<PageResponse<DonMonResponse>>({
       url: '/don-mon/kitchen',
       method: 'GET',
-      params: status ? { status } : undefined,
+      params: {
+        ...(params.status ? { status: params.status } : {}),
+        ...(params.orderType ? { orderType: params.orderType } : {}),
+        ...(keyword ? { keyword } : {}),
+        page: params.page ?? 0,
+        size: params.size ?? 9,
+      },
     });
+  },
+
+  async getKitchenOrders(status?: OrderStatus) {
+    const page = await restaurantService.getKitchenOrdersPage({ status, page: 0, size: 100 });
+    return page.content;
   },
 
   updateOrderStatus(id: string, status: OrderStatus) {

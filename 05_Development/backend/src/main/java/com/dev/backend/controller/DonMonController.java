@@ -1,6 +1,7 @@
 package com.dev.backend.controller;
 
 import com.dev.backend.constant.enums.OrderStatus;
+import com.dev.backend.constant.enums.OrderType;
 import com.dev.backend.dto.request.DonMonRequest;
 import com.dev.backend.dto.request.DonMonStatusRequest;
 import com.dev.backend.dto.response.BaseResponse;
@@ -11,14 +12,13 @@ import com.dev.backend.service.KotRealtimeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/don-mon")
@@ -42,9 +42,13 @@ public class DonMonController {
     @GetMapping("/kitchen")
     @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
     @Operation(summary = "Danh sach order cho Kitchen Dashboard")
-    public ResponseEntity<BaseResponse<List<DonMonResponse>>> getKitchenOrders(
-            @RequestParam(required = false) OrderStatus status) {
-        return ResponseEntity.ok(donMonService.getKitchenOrders(status));
+    public ResponseEntity<BaseResponse<Page<DonMonResponse>>> getKitchenOrders(
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) OrderType orderType,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "9") int size) {
+        return ResponseEntity.ok(donMonService.getKitchenOrders(status, orderType, keyword, page, size));
     }
 
     @GetMapping("/kitchen/stream")

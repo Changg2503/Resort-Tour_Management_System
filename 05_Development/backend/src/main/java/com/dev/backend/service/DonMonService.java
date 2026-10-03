@@ -1,16 +1,16 @@
 package com.dev.backend.service;
 
 import com.dev.backend.constant.enums.OrderStatus;
+import com.dev.backend.constant.enums.OrderType;
 import com.dev.backend.dto.request.DonMonRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DonMonResponse;
-
-import java.util.List;
+import org.springframework.data.domain.Page;
 
 public interface DonMonService {
     BaseResponse<DonMonResponse> placeOrder(DonMonRequest request, String nguoiDungId, boolean staffOrder);
 
-    BaseResponse<List<DonMonResponse>> getKitchenOrders(OrderStatus status);
+    BaseResponse<Page<DonMonResponse>> getKitchenOrders(OrderStatus status, OrderType orderType, String keyword, int page, int size);
 
     BaseResponse<DonMonResponse> updateStatus(String id, OrderStatus targetStatus, String nguoiDungId);
 
