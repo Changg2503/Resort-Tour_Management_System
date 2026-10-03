@@ -46,6 +46,11 @@ export const ADMIN_SIDE_BAR: SidebarItem[] = [
     roles: ["FNB_STAFF", "MANAGER", "ADMIN"],
   },
   {
+    to: PATH.ADMIN_RESTAURANT,
+    label: "Qu\u1ea3n l\u00fd nh\u00e0 h\u00e0ng",
+    roles: ["MANAGER", "ADMIN"],
+  },
+  {
     to: PATH.ADMIN_TOURS,
     label: "Quản lý Tour",
     roles: ["MANAGER", "ADMIN", "TOUR_GUIDE", "RECEPTIONIST"],

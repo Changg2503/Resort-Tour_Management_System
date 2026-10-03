@@ -9,6 +9,8 @@ import java.util.List;
 
 @Repository
 public interface BanAnRepository extends JpaRepository<BanAn, String> {
+    List<BanAn> findAllByOrderByTableNumberAsc();
+
     List<BanAn> findByIsActiveTrueOrderByTableNumberAsc();
 
     List<BanAn> findByIsActiveTrueAndCapacityGreaterThanEqualOrderByCapacityAscTableNumberAsc(Integer capacity);
@@ -16,4 +18,8 @@ public interface BanAnRepository extends JpaRepository<BanAn, String> {
     List<BanAn> findByIsActiveTrueAndCapacityGreaterThanEqualAndIdNotInOrderByCapacityAscTableNumberAsc(
             Integer capacity,
             Collection<String> occupiedIds);
+
+    boolean existsByTableNumber(String tableNumber);
+
+    boolean existsByTableNumberAndIdNot(String tableNumber, String id);
 }

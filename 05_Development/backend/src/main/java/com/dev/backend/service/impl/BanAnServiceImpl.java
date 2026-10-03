@@ -2,6 +2,7 @@ package com.dev.backend.service.impl;
 
 import com.dev.backend.constant.enums.TableReservationStatus;
 import com.dev.backend.dto.request.BanAnAvailabilityRequest;
+import com.dev.backend.dto.request.BanAnRequest;
 import com.dev.backend.dto.response.BanAnResponse;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.entity.BanAn;
@@ -32,6 +33,15 @@ public class BanAnServiceImpl implements BanAnService {
     @Transactional(readOnly = true)
     public BaseResponse<List<BanAnResponse>> getActiveTables() {
         return BaseResponse.success(banAnRepository.findByIsActiveTrueOrderByTableNumberAsc()
+                .stream()
+                .map(banAnMapper::toResponse)
+                .toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BaseResponse<List<BanAnResponse>> getAdminTables() {
+        return BaseResponse.success(banAnRepository.findAllByOrderByTableNumberAsc()
                 .stream()
                 .map(banAnMapper::toResponse)
                 .toList());
@@ -79,6 +89,69 @@ public class BanAnServiceImpl implements BanAnService {
         return !occupiedIds.contains(banAnId);
     }
 
+    @Override
+    @Transactional
+    public BaseResponse<BanAnResponse> createTable(BanAnRequest request) {
+        String tableNumber = request.getTableNumber().trim();
+        if (banAnRepository.existsByTableNumber(tableNumber)) {
+            return BaseResponse.error(400, "Số bàn đã tồn tại");
+        }
+
+        BanAn banAn = BanAn.builder()
+                .tableNumber(tableNumber)
+                .capacity(request.getCapacity())
+                .zone(trimToNull(request.getZone()))
+                .isActive(request.getIsActive() == null || Boolean.TRUE.equals(request.getIsActive()))
+                .build();
+
+        return BaseResponse.<BanAnResponse>builder()
+                .code(201)
+                .msg("Tạo bàn ăn thành công")
+                .data(banAnMapper.toResponse(banAnRepository.save(banAn)))
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public BaseResponse<BanAnResponse> updateTable(String id, BanAnRequest request) {
+        BanAn banAn = banAnRepository.findById(id).orElse(null);
+        if (banAn == null) {
+            return BaseResponse.error(404, "Không tìm thấy bàn ăn");
+        }
+
+        String tableNumber = request.getTableNumber().trim();
+        if (banAnRepository.existsByTableNumberAndIdNot(tableNumber, id)) {
+            return BaseResponse.error(400, "Số bàn đã được dùng cho bàn khác");
+        }
+
+        banAn.setTableNumber(tableNumber);
+        banAn.setCapacity(request.getCapacity());
+        banAn.setZone(trimToNull(request.getZone()));
+        if (request.getIsActive() != null) {
+            banAn.setIsActive(request.getIsActive());
+        }
+
+        return BaseResponse.success(banAnMapper.toResponse(banAnRepository.save(banAn)));
+    }
+
+    @Override
+    @Transactional
+    public BaseResponse<Void> deleteTable(String id) {
+        BanAn banAn = banAnRepository.findById(id).orElse(null);
+        if (banAn == null) {
+            return BaseResponse.error(404, "Không tìm thấy bàn ăn");
+        }
+        if (datBanRepository.existsByBanAn_Id(id)) {
+            return BaseResponse.error(400, "Bàn ăn đã có lịch sử đặt bàn, không thể xóa. Hãy cập nhật isActive=false để ngừng sử dụng");
+        }
+
+        banAnRepository.delete(banAn);
+        return BaseResponse.<Void>builder()
+                .code(200)
+                .msg("Xóa bàn ăn thành công")
+                .build();
+    }
+
     private BaseResponse<List<BanAnResponse>> validateAvailabilityRequest(BanAnAvailabilityRequest request) {
         if (request == null) {
             return BaseResponse.error(400, "Thong tin kiem tra ban khong duoc de trong");
@@ -96,5 +169,12 @@ public class BanAnServiceImpl implements BanAnService {
             return BaseResponse.error(400, "So luong khach phai lon hon 0");
         }
         return null;
+    }
+
+    private String trimToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 }

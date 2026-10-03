@@ -1,12 +1,15 @@
 import { request, TOKEN_KEY } from './http';
 import type {
   BanAnResponse,
+  BanAnRequest,
   DatBanRequest,
   DatBanResponse,
   DonMonRequest,
   DonMonResponse,
   KitchenStreamEventName,
+  MonAnRequest,
   MonAnResponse,
+  NhomMonAnRequest,
   NhomMonAnResponse,
   OrderStatus,
   PageResponse,
@@ -42,6 +45,22 @@ export const restaurantService = {
     return request<NhomMonAnResponse[]>({ url: '/mon-an/nhom', method: 'GET' });
   },
 
+  listAdminCategories() {
+    return request<NhomMonAnResponse[]>({ url: '/mon-an/admin/nhom', method: 'GET' });
+  },
+
+  createCategory(payload: NhomMonAnRequest) {
+    return request<NhomMonAnResponse>({ url: '/mon-an/admin/nhom', method: 'POST', data: payload });
+  },
+
+  updateCategory(id: string, payload: NhomMonAnRequest) {
+    return request<NhomMonAnResponse>({ url: `/mon-an/admin/nhom/${id}`, method: 'PUT', data: payload });
+  },
+
+  deleteCategory(id: string) {
+    return request<void>({ url: `/mon-an/admin/nhom/${id}`, method: 'DELETE' });
+  },
+
   listMenuItems(nhomMonAnId?: string, page = 0) {
     return request<PageResponse<MonAnResponse> | MonAnResponse[]>({
       url: '/mon-an',
@@ -53,8 +72,44 @@ export const restaurantService = {
     });
   },
 
+  listAdminMenuItems(page = 0) {
+    return request<PageResponse<MonAnResponse>>({
+      url: '/mon-an/admin',
+      method: 'GET',
+      params: { page },
+    });
+  },
+
+  createMenuItem(payload: MonAnRequest) {
+    return request<MonAnResponse>({ url: '/mon-an/admin', method: 'POST', data: payload });
+  },
+
+  updateMenuItem(id: string, payload: MonAnRequest) {
+    return request<MonAnResponse>({ url: `/mon-an/admin/${id}`, method: 'PUT', data: payload });
+  },
+
+  deleteMenuItem(id: string) {
+    return request<void>({ url: `/mon-an/admin/${id}`, method: 'DELETE' });
+  },
+
   listTables() {
     return request<BanAnResponse[]>({ url: '/ban-an', method: 'GET' });
+  },
+
+  listAdminTables() {
+    return request<BanAnResponse[]>({ url: '/ban-an/admin', method: 'GET' });
+  },
+
+  createTable(payload: BanAnRequest) {
+    return request<BanAnResponse>({ url: '/ban-an', method: 'POST', data: payload });
+  },
+
+  updateTable(id: string, payload: BanAnRequest) {
+    return request<BanAnResponse>({ url: `/ban-an/${id}`, method: 'PUT', data: payload });
+  },
+
+  deleteTable(id: string) {
+    return request<void>({ url: `/ban-an/${id}`, method: 'DELETE' });
   },
 
   listAvailableTables(params: {
@@ -151,7 +206,7 @@ export const restaurantService = {
       });
 
       if (!response.ok || !response.body) {
-        throw new Error('Khong ket noi duoc Kitchen realtime.');
+        throw new Error('Không kết nối được realtime bếp.');
       }
 
       const reader = response.body.getReader();

@@ -11,6 +11,8 @@ import java.util.Optional;
 
 @Repository
 public interface MonAnRepository extends JpaRepository<MonAn, String> {
+    Page<MonAn> findAllBy(Pageable pageable);
+
     List<MonAn> findByIsAvailableTrueAndNhomMonAn_IsActiveTrueOrderByNhomMonAn_SortOrderAscNameAsc();
 
     Page<MonAn> findByIsAvailableTrueAndNhomMonAn_IsActiveTrue(Pageable pageable);
@@ -22,4 +24,10 @@ public interface MonAnRepository extends JpaRepository<MonAn, String> {
             Pageable pageable);
 
     Optional<MonAn> findByIdAndIsAvailableTrueAndNhomMonAn_IsActiveTrue(String id);
+
+    boolean existsByCode(String code);
+
+    boolean existsByCodeAndIdNot(String code, String id);
+
+    boolean existsByNhomMonAn_Id(String nhomMonAnId);
 }

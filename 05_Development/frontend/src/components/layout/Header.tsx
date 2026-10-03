@@ -12,7 +12,7 @@ import Logo from './Logo';
 
 const NAV_LEFT = [
   { to: PATH.ROOMS, label: 'Phòng & Villa' },
-  { to: '/#dining', label: 'Ẩm thực' },
+  { to: PATH.RESTAURANT, label: 'Ẩm thực' },
   { to: PATH.TOURS, label: 'Trải nghiệm' },
 ];
 const NAV_RIGHT = [

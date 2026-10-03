@@ -170,11 +170,11 @@ export default function ReservationBoard() {
   const loadWalkInTables = async () => {
     const partySize = Number(walkIn.partySize);
     if (!walkIn.reservationDate || !walkIn.slotStart || !walkIn.slotEnd || !Number.isFinite(partySize) || partySize <= 0) {
-      setError('Vui long nhap ngay, gio va so khach hop le.');
+      setError('Vui lòng nhập ngày, giờ và số khách hợp lệ.');
       return;
     }
     if (walkIn.slotStart >= walkIn.slotEnd) {
-      setError('Gio bat dau phai nho hon gio ket thuc.');
+      setError('Giờ bắt đầu phải nhỏ hơn giờ kết thúc.');
       return;
     }
 
@@ -189,7 +189,7 @@ export default function ReservationBoard() {
       });
       setWalkInTables(tables);
       setWalkInTableId(tables[0]?.id ?? '');
-      if (tables.length === 0) setError('Khong co ban phu hop cho walk-in.');
+      if (tables.length === 0) setError('Không có bàn phù hợp cho walk-in.');
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -200,11 +200,11 @@ export default function ReservationBoard() {
   const createWalkIn = async () => {
     const partySize = Number(walkIn.partySize);
     if (!walkInTableId) {
-      setError('Vui long chon ban walk-in.');
+      setError('Vui lòng chọn bàn walk-in.');
       return;
     }
     if (!walkIn.contactName.trim()) {
-      setError('Vui long nhap ten khach.');
+      setError('Vui lòng nhập tên khách.');
       return;
     }
 

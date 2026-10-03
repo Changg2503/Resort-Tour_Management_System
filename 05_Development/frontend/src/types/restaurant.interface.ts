@@ -37,6 +37,30 @@ export interface BanAnResponse {
   isActive: boolean;
 }
 
+export interface BanAnRequest {
+  tableNumber: string;
+  capacity: number;
+  zone?: string | null;
+  isActive?: boolean;
+}
+
+export interface NhomMonAnRequest {
+  name: string;
+  sortOrder?: number | null;
+  isActive?: boolean;
+}
+
+export interface MonAnRequest {
+  nhomMonAnId: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  price: number;
+  imageUrl?: string | null;
+  prepMinutes?: number | null;
+  isAvailable?: boolean;
+}
+
 export interface DonMonItemRequest {
   monAnId: string;
   quantity: number;

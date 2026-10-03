@@ -34,6 +34,8 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
             LocalDate reservationDate,
             TableReservationStatus status);
 
+    boolean existsByBanAn_Id(String banAnId);
+
     @Query("""
             select count(db) > 0
             from DatBan db
