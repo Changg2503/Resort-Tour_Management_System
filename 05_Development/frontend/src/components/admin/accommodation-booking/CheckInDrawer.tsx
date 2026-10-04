@@ -2,9 +2,7 @@ import React, { useState } from 'react';
 import {
   Banknote,
   CheckCircle2,
-  CreditCard,
   DoorOpen,
-  IdCard,
   LogIn,
   QrCode,
   ShieldCheck,
@@ -17,7 +15,6 @@ import { toast } from 'sonner';
 import Button from '@/components/common/Button';
 import { Input, Select } from '@/components/common/Field';
 import BankTransferDetails from '@/components/common/BankTransferDetails';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { datPhongService } from '../../../services';
 import { formatVnd } from '@/lib/format';
 import type { DatPhongResponse, PhongResponse, CheckInRequest, GuestDeclarationDto } from '../../../types';
@@ -30,30 +27,6 @@ interface CheckInDrawerProps {
 }
 
 const ID_NUMBER_REGEX = /^[0-9A-Za-z]{8,20}$/;
-
-const SAMPLE_OCR_GUESTS = [
-  {
-    fullName: 'Trần Minh Hoàng',
-    idNumber: '001094008899',
-    dateOfBirth: '1994-08-12',
-    gender: 'MALE' as const,
-    nationality: 'Việt Nam',
-  },
-  {
-    fullName: 'Nguyễn Thị Phương Thảo',
-    idNumber: '038195001234',
-    dateOfBirth: '1995-03-24',
-    gender: 'FEMALE' as const,
-    nationality: 'Việt Nam',
-  },
-  {
-    fullName: 'David Harrison',
-    idNumber: 'PASSPORT-C982341',
-    dateOfBirth: '1988-11-05',
-    gender: 'MALE' as const,
-    nationality: 'Mỹ (USA)',
-  },
-];
 
 export default function CheckInDrawer({
   booking,
@@ -82,38 +55,14 @@ export default function CheckInDrawer({
 
   // Thanh toán phần còn lại tại quầy
   const remainingAmount = Math.max(0, (booking.estimatedTotal || 0) - (booking.depositAmount || 0));
-  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'POS' | 'VIETQR'>('CASH');
+  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'VIETQR'>('CASH');
   const [cashTendered, setCashTendered] = useState<string>('');
-  const [posMachine, setPosMachine] = useState<string>('POS_01');
-  const [posApprovalCode, setPosApprovalCode] = useState<string>('');
-  const [posCardType, setPosCardType] = useState<string>('VISA_MASTERCARD');
   const [showQrModal, setShowQrModal] = useState(false);
 
   const [loading, setLoading] = useState(false);
 
   const cashTenderedNum = Number(cashTendered) || 0;
   const cashChange = cashTenderedNum - remainingAmount;
-
-  // Thao tác quét CCCD / Passport tự động điền (OCR Demo)
-  const handleQuickFillOCR = () => {
-    const randomGuest = SAMPLE_OCR_GUESTS[Math.floor(Math.random() * SAMPLE_OCR_GUESTS.length)];
-    setContactIdNumber(randomGuest.idNumber);
-    setGuests((prev) => {
-      const copy = [...prev];
-      if (copy.length > 0) {
-        copy[0] = {
-          ...copy[0],
-          fullName: randomGuest.fullName,
-          idNumber: randomGuest.idNumber,
-          dateOfBirth: randomGuest.dateOfBirth,
-          gender: randomGuest.gender,
-          nationality: randomGuest.nationality,
-        };
-      }
-      return copy;
-    });
-    toast.success(`Đã quét CCCD tự động: ${randomGuest.fullName} (${randomGuest.idNumber})`);
-  };
 
   // Thêm khách lưu trú cùng phòng
   const handleAddGuest = () => {
@@ -149,6 +98,28 @@ export default function CheckInDrawer({
     if (!selectedPhongId) {
       toast.error('Vui lòng chọn số phòng thực tế để gán cho khách!');
       return;
+    }
+
+    // KIỂM TRA SỐ LƯỢNG NGƯỜI LỚN VỚI KHAI BÁO LƯU TRÚ
+    const totalAdults = booking.numAdults || 1;
+    if (guests.length < totalAdults) {
+      toast.error(
+        `Đơn đặt phòng có ${totalAdults} người lớn ở tất cả các phòng, nhưng hiện tại bạn mới khai báo ${guests.length} người. Vui lòng nhấn "+ Thêm người ở cùng" để khai báo đủ ${totalAdults} người trước khi check-in!`
+      );
+      return;
+    }
+
+    // Kiểm tra thông tin từng người lưu trú
+    for (let i = 0; i < guests.length; i++) {
+      const g = guests[i];
+      if (!g.fullName || !g.fullName.trim()) {
+        toast.error(`Vui lòng nhập Họ và tên cho Khách ${i + 1} (${g.isPrimaryGuest ? 'Người đặt chính' : 'Người ở cùng'})!`);
+        return;
+      }
+      if (!g.idNumber || !g.idNumber.trim()) {
+        toast.error(`Vui lòng nhập Số CCCD/Passport cho Khách ${i + 1} (${g.fullName})!`);
+        return;
+      }
     }
 
     const trimmedContactId = contactIdNumber.trim();
@@ -209,14 +180,6 @@ export default function CheckInDrawer({
           </div>
 
           <div className="flex items-center gap-2 relative z-10">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleQuickFillOCR}
-              className="bg-white/10 hover:bg-white/20 text-white border-white/20 text-xs flex items-center gap-1.5"
-            >
-              <IdCard size={15} className="text-gold-400" /> Quét CCCD (OCR)
-            </Button>
             <button
               type="button"
               onClick={onClose}
@@ -449,7 +412,7 @@ export default function CheckInDrawer({
             {/* PHƯƠNG THỨC THU TIỀN CÒN LẠI */}
             {remainingAmount > 0 && (
               <div className="rounded-xl bg-cream-50 p-3.5 border border-cream-200 space-y-3">
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setPaymentMethod('CASH')}
@@ -459,16 +422,6 @@ export default function CheckInDrawer({
                       }`}
                   >
                     <Banknote size={16} /> Tiền mặt
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('POS')}
-                    className={`p-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${paymentMethod === 'POS'
-                      ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
-                      : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
-                      }`}
-                  >
-                    <CreditCard size={16} /> Quẹt thẻ POS
                   </button>
                   <button
                     type="button"
@@ -522,28 +475,6 @@ export default function CheckInDrawer({
                         <span className="text-sm font-black">{formatVnd(Math.abs(cashChange))}</span>
                       </div>
                     )}
-                  </div>
-                )}
-
-                {/* POS */}
-                {paymentMethod === 'POS' && (
-                  <div className="space-y-2 pt-1 text-xs">
-                    <div className="grid grid-cols-2 gap-2">
-                      <Select value={posMachine} onChange={(e) => setPosMachine(e.target.value)}>
-                        <option value="POS_01">Máy POS 01 (Quầy Sảnh)</option>
-                        <option value="POS_02">Máy POS 02 (VIP Desk)</option>
-                        <option value="POS_WIRELESS">Máy POS Cầm tay</option>
-                      </Select>
-                      <Select value={posCardType} onChange={(e) => setPosCardType(e.target.value)}>
-                        <option value="VISA_MASTERCARD">Visa / Mastercard / JCB</option>
-                        <option value="NAPAS">Napas Thẻ ATM</option>
-                      </Select>
-                    </div>
-                    <Input
-                      placeholder="Nhập mã Trace Code (VD: TRACE-892341)"
-                      value={posApprovalCode}
-                      onChange={(e) => setPosApprovalCode(e.target.value)}
-                    />
                   </div>
                 )}
 

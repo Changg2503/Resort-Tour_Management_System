@@ -1,5 +1,5 @@
 import React from 'react';
-import { Crown, IdCard, RefreshCw, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { Crown, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { Input, Select, Textarea } from '@/components/common/Field';
 import type { AccompanyingGuestItem } from '@/types';
@@ -18,10 +18,8 @@ interface WalkInGuestDeclarationFormProps {
   onIdNumberChange: (val: string) => void;
   onSpecialRequestChange: (val: string) => void;
   onDiscountPercentChange: (val: number) => void;
-  onQuickFillOCR: () => void;
   onAddAccompanyingGuest: () => void;
   onRemoveAccompanyingGuest: (id: string) => void;
-  onQuickFillAccompanyingGuest: () => void;
   onUpdateAccompanyingGuest: (id: string, field: keyof AccompanyingGuestItem, val: string) => void;
 }
 
@@ -39,10 +37,8 @@ export default function WalkInGuestDeclarationForm({
   onIdNumberChange,
   onSpecialRequestChange,
   onDiscountPercentChange,
-  onQuickFillOCR,
   onAddAccompanyingGuest,
   onRemoveAccompanyingGuest,
-  onQuickFillAccompanyingGuest,
   onUpdateAccompanyingGuest,
 }: WalkInGuestDeclarationFormProps) {
   return (
@@ -51,13 +47,6 @@ export default function WalkInGuestDeclarationForm({
         <h4 className="text-xs font-bold text-navy-900 uppercase tracking-wider">
           Thông tin khách hàng & Khai báo lưu trú
         </h4>
-        <button
-          type="button"
-          onClick={onQuickFillOCR}
-          className="text-xs text-gold-700 font-bold hover:underline flex items-center gap-1"
-        >
-          <RefreshCw size={14} /> Quét CCCD
-        </button>
       </div>
 
       <Input
@@ -101,15 +90,6 @@ export default function WalkInGuestDeclarationForm({
             <p className="text-[11px] text-ink-400">Khai báo tạm trú NĐ 356/2025 cho các thành viên trong đoàn</p>
           </div>
           <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onQuickFillAccompanyingGuest}
-              className="text-[11px] py-1 px-2.5 flex items-center gap-1 bg-white border-cream-300"
-            >
-              <IdCard size={13} className="text-gold-600" /> Quét CCCD
-            </Button>
             <Button
               type="button"
               size="sm"

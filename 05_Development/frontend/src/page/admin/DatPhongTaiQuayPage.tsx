@@ -1,6 +1,5 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Banknote,
@@ -10,11 +9,10 @@ import {
   Check,
   CheckCircle2,
   Coffee,
-  CreditCard,
   Crown,
   DoorOpen,
+  Edit3,
   FileCheck,
-  IdCard,
   Layers,
   Plus,
   QrCode,
@@ -42,31 +40,6 @@ import { getErrorMessage } from '@/services/http';
 import { formatVnd } from '@/lib/format';
 import type { DatPhongCreateRequest, DatPhongResponse, HangPhongResponse, PhongResponse } from '@/types';
 import PATH from '@/configs/path';
-
-// Dữ liệu mẫu quét CCCD / Passport nhanh cho Lễ tân
-const SAMPLE_OCR_DATA = [
-  {
-    name: 'Trần Minh Hoàng',
-    phone: '0988123456',
-    email: 'hoang.tran@gmail.com',
-    idNumber: '001094008899',
-    note: 'Đoàn gia đình 3 phòng - Yêu cầu tầng cao, các phòng nằm cạnh nhau',
-  },
-  {
-    name: 'Nguyễn Thị Phương Thảo',
-    phone: '0912345678',
-    email: 'thao.nguyen@phucnguyen.vn',
-    idNumber: '038195001234',
-    note: 'Kỷ niệm ngày cưới - Cần setup hoa hồng & rượu vang',
-  },
-  {
-    name: 'David Harrison',
-    phone: '0903112233',
-    email: 'david.harrison@resort.com',
-    idNumber: 'PASSPORT-C982341',
-    note: 'Khách đoàn quốc tế - Cần hướng dẫn viên nói tiếng Anh',
-  },
-];
 
 // Gói dịch vụ 5 sao đi kèm tại quầy
 interface UpsellPackage {
@@ -115,6 +88,14 @@ const UPSELL_PACKAGES: UpsellPackage[] = [
   },
 ];
 
+const generateUniqueId = (prefix = '') => {
+  const randomStr =
+    typeof window !== 'undefined' && window.crypto && typeof window.crypto.randomUUID === 'function'
+      ? window.crypto.randomUUID().replace(/-/g, '').slice(0, 8)
+      : Math.random().toString(36).substring(2, 10);
+  return prefix ? `${prefix}-${randomStr}` : randomStr;
+};
+
 // Interface cho từng phòng trong giỏ đặt nhiều phòng
 export interface SelectedRoomItem {
   cartItemId: string;
@@ -141,6 +122,10 @@ const getTodayString = () => new Date().toISOString().split('T')[0];
 
 export default function DatPhongTaiQuayPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const editBookingId = searchParams.get('editBookingId');
+
+  const [editingBooking, setEditingBooking] = useState<DatPhongResponse | null>(null);
   const [hangPhongs, setHangPhongs] = useState<HangPhongResponse[]>([]);
   const [allRooms, setAllRooms] = useState<PhongResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -165,12 +150,9 @@ export default function DatPhongTaiQuayPage() {
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const [discountPercent, setDiscountPercent] = useState<number>(0);
 
-  // Tùy chọn thanh toán Tiền mặt / POS / VietQR
-  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'POS' | 'VIETQR'>('CASH');
+  // Tùy chọn thanh toán Tiền mặt / VietQR
+  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'VIETQR'>('CASH');
   const [cashTendered, setCashTendered] = useState<string>('');
-  const [posMachine, setPosMachine] = useState<string>('POS_01');
-  const [posApprovalCode, setPosApprovalCode] = useState<string>('');
-  const [posCardType, setPosCardType] = useState<string>('VISA_MASTERCARD');
 
   // Success / Modal states
   const [submitting, setSubmitting] = useState(false);
@@ -179,15 +161,49 @@ export default function DatPhongTaiQuayPage() {
 
   useEffect(() => {
     let alive = true;
-    setLoading(true);
     Promise.all([
       hangPhongService.listActive(0, 50),
       phongService.filter({ size: 100 }),
+      editBookingId ? datPhongService.layChiTiet(editBookingId) : Promise.resolve(null),
     ])
-      .then(([hpRes, roomRes]) => {
+      .then(([hpRes, roomRes, bookingDetail]) => {
         if (!alive) return;
-        setHangPhongs(hpRes.data || []);
-        setAllRooms(roomRes.data || []);
+        const hps = hpRes.data || [];
+        const rooms = roomRes.data || [];
+        setHangPhongs(hps);
+        setAllRooms(rooms);
+
+        if (bookingDetail) {
+          setEditingBooking(bookingDetail);
+          setContactName(bookingDetail.contactName || '');
+          setContactPhone(bookingDetail.contactPhone || '');
+          setContactEmail(bookingDetail.contactEmail || '');
+          setIdNumber(bookingDetail.idNumberMasked || '');
+          setCheckInDate(bookingDetail.checkInDate);
+          setCheckOutDate(bookingDetail.checkOutDate);
+          if (bookingDetail.specialRequest) {
+            setSpecialRequest(bookingDetail.specialRequest);
+          }
+
+          // Phục hồi phòng ban đầu được chọn
+          if (bookingDetail.hangPhongId) {
+            const targetHp = hps.find((hp) => hp.id === bookingDetail.hangPhongId);
+            setSelectedRooms([
+              {
+                cartItemId: `edit-room-${bookingDetail.id}`,
+                hangPhongId: bookingDetail.hangPhongId,
+                hangPhongName: targetHp?.name || bookingDetail.hangPhongName || 'Phòng ban đầu',
+                basePrice: targetHp
+                  ? Number(targetHp.basePrice)
+                  : Math.round((bookingDetail.estimatedTotal || 0) / 1),
+                numAdults: bookingDetail.numAdults || targetHp?.maxAdults || 2,
+                numChildren: bookingDetail.numChildren || 0,
+                assignedRoomId: bookingDetail.phongId || undefined,
+                assignedRoomNumber: bookingDetail.roomNumber || undefined,
+              },
+            ]);
+          }
+        }
       })
       .catch((err) => toast.error(getErrorMessage(err)))
       .finally(() => alive && setLoading(false));
@@ -195,7 +211,7 @@ export default function DatPhongTaiQuayPage() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [editBookingId]);
 
   // Tính số đêm lưu trú
   const calculateNights = () => {
@@ -211,7 +227,7 @@ export default function DatPhongTaiQuayPage() {
   // Thao tác thêm phòng vào giỏ
   const handleAddRoomType = (hp: HangPhongResponse) => {
     const newItem: SelectedRoomItem = {
-      cartItemId: `room-${hp.id}-${crypto.randomUUID().slice(0, 6)}`,
+      cartItemId: generateUniqueId(`room-${hp.id}`),
       hangPhongId: hp.id,
       hangPhongName: hp.name,
       basePrice: Number(hp.basePrice),
@@ -219,7 +235,7 @@ export default function DatPhongTaiQuayPage() {
       numChildren: 0,
     };
     setSelectedRooms((prev) => [...prev, newItem]);
-    toast.success(`Đã thêm 1 phòng ${hp.name} vào đơn hóa đơn gộp!`);
+    toast.success(`Đã thêm 1 phòng ${hp.name} vào hóa đơn gộp!`);
   };
 
   // Thao tác xóa phòng khỏi giỏ
@@ -267,30 +283,23 @@ export default function DatPhongTaiQuayPage() {
   const serviceCharge = Math.round(subtotalAfterDiscount * 0.05);
   const vatAmount = Math.round((subtotalAfterDiscount + serviceCharge) * 0.08);
   const estimatedTotal = subtotalAfterDiscount + serviceCharge + vatAmount;
-  const minDeposit = Math.round(estimatedTotal * 0.3); // Cọc 30%
 
   // Tính toán tiền thừa khi trả tiền mặt
   const cashTenderedNum = Number(cashTendered) || 0;
   const cashChange = cashTenderedNum - estimatedTotal;
 
-  // Quét OCR giả lập
-  const handleQuickFillOCR = () => {
-    const randomIdx = Math.floor(Math.random() * SAMPLE_OCR_DATA.length);
-    const sample = SAMPLE_OCR_DATA[randomIdx];
-    setContactName(sample.name);
-    setContactPhone(sample.phone);
-    setContactEmail(sample.email);
-    setIdNumber(sample.idNumber);
-    setSpecialRequest(sample.note);
-    toast.success(`Đã tự động đọc dữ liệu CCCD/Passport: ${sample.name}`);
-  };
+  // Chênh lệch giá khi chỉnh sửa đơn (Giá ban đầu đã gồm 5% SVC & 8% VAT)
+  const originalTotal = editingBooking
+    ? Math.round(Number(editingBooking.estimatedTotal || 0) * 1.05 * 1.08)
+    : 0;
+  const priceDiff = estimatedTotal - originalTotal;
 
   // Thêm 1 dòng khai báo khách đi cùng
   const handleAddAccompanyingGuest = () => {
     setAccompanyingGuests((prev) => [
       ...prev,
       {
-        id: crypto.randomUUID().slice(0, 8),
+        id: generateUniqueId('guest'),
         fullName: '',
         idNumber: '',
         dateOfBirth: '2000-01-01',
@@ -305,29 +314,13 @@ export default function DatPhongTaiQuayPage() {
     setAccompanyingGuests((prev) => prev.filter((g) => g.id !== id));
   };
 
-  // Quét nhanh CCCD khách đi cùng (OCR Demo)
-  const handleQuickFillAccompanyingGuest = () => {
-    const sampleAccompanying = [
-      { fullName: 'Lê Thị Thu Hà', idNumber: '036198007788', dateOfBirth: '1998-07-20', gender: 'FEMALE' as const, nationality: 'Việt Nam' },
-      { fullName: 'Phạm Đăng Khoa', idNumber: '001099002233', dateOfBirth: '1999-12-10', gender: 'MALE' as const, nationality: 'Việt Nam' },
-      { fullName: 'Emily Watson', idNumber: 'PASSPORT-US99281', dateOfBirth: '1992-04-15', gender: 'FEMALE' as const, nationality: 'Mỹ (USA)' },
-    ];
-    const sample = sampleAccompanying[Math.floor(Math.random() * sampleAccompanying.length)];
-    const newItem: AccompanyingGuestItem = {
-      id: crypto.randomUUID().slice(0, 8),
-      ...sample,
-    };
-    setAccompanyingGuests((prev) => [...prev, newItem]);
-    toast.success(`Đã quét bổ sung CCCD khách đi cùng: ${sample.fullName}`);
-  };
-
   const toggleAddon = (id: string) => {
     setSelectedAddons((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
 
-  // Xử lý tạo 1 HÓA ĐƠN MASTER TỔNG DUY NHẤT cho toàn bộ các phòng của khách hàng
+  // Xử lý tạo HOẶC CẬP NHẬT 1 HÓA ĐƠN MASTER TỔNG DUY NHẤT cho toàn bộ các phòng của khách hàng
   const handleCreateWalkInBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedRooms.length === 0) {
@@ -337,6 +330,30 @@ export default function DatPhongTaiQuayPage() {
     if (!contactName.trim() || !contactPhone.trim()) {
       toast.error('Vui lòng điền Họ tên và Số điện thoại khách hàng!');
       return;
+    }
+
+    // KIỂM TRA QUY TẮC SỐ LƯỢNG KHÁCH KHAI BÁO VỚI SỐ NGƯỜI LỚN TRONG PHÒNG
+    const totalAdults = selectedRooms.reduce((sum, r) => sum + r.numAdults, 0);
+    const declaredGuestCount = 1 + accompanyingGuests.length; // 1 Khách chính + số khách đi cùng
+
+    if (declaredGuestCount < totalAdults) {
+      toast.error(
+        `Danh sách phòng đã chọn có tổng cộng ${totalAdults} người lớn, nhưng bạn mới khai báo ${declaredGuestCount} người (${contactName.trim()} + ${accompanyingGuests.length} khách đi cùng). Vui lòng khai báo thêm ${totalAdults - declaredGuestCount} khách đi cùng trước khi check-in!`
+      );
+      return;
+    }
+
+    // Kiểm tra thông tin từng khách đi cùng
+    for (let i = 0; i < accompanyingGuests.length; i++) {
+      const g = accompanyingGuests[i];
+      if (!g.fullName.trim()) {
+        toast.error(`Vui lòng nhập Họ và tên cho Khách đi cùng #${i + 1}!`);
+        return;
+      }
+      if (!g.idNumber.trim()) {
+        toast.error(`Vui lòng nhập Số CCCD/Passport cho Khách đi cùng #${i + 1} (${g.fullName})!`);
+        return;
+      }
     }
 
     // Tổng hợp danh sách chi tiết các phòng trong đơn tổng
@@ -358,9 +375,7 @@ export default function DatPhongTaiQuayPage() {
     const paymentDetailText =
       paymentMethod === 'CASH'
         ? `[Thanh toán: Tiền mặt - Khách đưa: ${cashTendered ? formatVnd(cashTenderedNum) : 'Đủ tiền'}${cashTenderedNum > 0 ? ` - Tiền thừa: ${cashChange >= 0 ? formatVnd(cashChange) : 'Còn thiếu ' + formatVnd(-cashChange)}` : ''}]`
-        : paymentMethod === 'POS'
-          ? `[Thanh toán: Quẹt thẻ POS (${posMachine === 'POS_01' ? 'Máy POS 01' : posMachine === 'POS_02' ? 'Máy POS 02' : 'POS Cầm tay'}) - Thẻ: ${posCardType}${posApprovalCode ? ` - Trace Code: ${posApprovalCode}` : ''}]`
-          : `[Thanh toán: Chuyển khoản VietQR Ngân hàng]`;
+        : `[Thanh toán: Chuyển khoản VietQR Ngân hàng]`;
 
     const addonNames = selectedAddons
       .map((id) => UPSELL_PACKAGES.find((p) => p.id === id)?.name)
@@ -386,12 +401,11 @@ export default function DatPhongTaiQuayPage() {
       .filter(Boolean)
       .join(' | ');
 
-    // Tính tổng người lớn và trẻ em toàn đoàn
-    const totalAdults = selectedRooms.reduce((sum, r) => sum + r.numAdults, 0);
+    // Tính tổng trẻ em toàn đoàn
     const totalChildren = selectedRooms.reduce((sum, r) => sum + r.numChildren, 0);
 
     const payload: DatPhongCreateRequest = {
-      hangPhongId: selectedRooms[0].hangPhongId, // Hạng phòng đại diện chính
+      hangPhongId: selectedRooms[0]?.hangPhongId || '', // Hạng phòng đại diện chính
       contactName: contactName.trim(),
       contactEmail: contactEmail.trim() || undefined,
       contactPhone: contactPhone.trim(),
@@ -403,6 +417,21 @@ export default function DatPhongTaiQuayPage() {
       specialRequest: fullSpecialRequest,
       consentAccepted,
     };
+
+    // TRƯỜNG HỢP 1: CẬP NHẬT ĐƠN ĐẶT PHÒNG ĐÃ CÓ (EDIT MODE)
+    if (editingBooking) {
+      setSubmitting(true);
+      try {
+        const updated = await datPhongService.capNhatDatPhongAdmin(editingBooking.id, payload);
+        toast.success(`Đã cập nhật đơn đặt phòng #${updated.bookingCode} thành công!`);
+        navigate(PATH.ADMIN_RESERVATIONS);
+      } catch (err) {
+        toast.error(getErrorMessage(err));
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -467,18 +496,30 @@ export default function DatPhongTaiQuayPage() {
       <div className="rounded-3xl bg-navy-900 p-6 text-white shadow-xl relative overflow-hidden">
         <div className="absolute right-0 top-0 h-full w-1/3 opacity-10 bg-gradient-to-l from-gold-400 to-transparent pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="flex items-center gap-1 rounded-full bg-gold-500/20 px-3 py-1 text-xs font-bold text-gold-400 border border-gold-500/30">
-                <Crown size={14} /> MASTER INVOICE POS DESK
-              </span>
-              <span className="text-xs text-ink-300">Phúc Nguyên Luxury Resort 5★</span>
+          {editingBooking ? (
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="flex items-center gap-1 rounded-full bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-400 border border-amber-500/30">
+                  <Edit3 size={14} /> CHẾ ĐỘ CHỈNH SỬA ĐƠN
+                </span>
+                <span className="text-xs text-ink-300">Mã booking: #{editingBooking.bookingCode}</span>
+              </div>
+              <h1 className="mt-2 text-2xl font-black text-white sm:text-3xl">Chỉnh Sửa Đơn Đặt Phòng</h1>
+              <p className="mt-1 text-xs text-amber-200">
+                Khách hàng chính: <strong className="text-white">{editingBooking.contactName}</strong> ({editingBooking.contactPhone || 'Chưa có SĐT'})
+              </p>
             </div>
-            <h1 className="mt-2 text-2xl font-black text-white sm:text-3xl">Đặt Phòng Tại Quầy</h1>
-            <p className="mt-1 text-sm text-ink-300">
-
-            </p>
-          </div>
+          ) : (
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="flex items-center gap-1 rounded-full bg-gold-500/20 px-3 py-1 text-xs font-bold text-gold-400 border border-gold-500/30">
+                  <Crown size={14} /> MASTER INVOICE POS DESK
+                </span>
+                <span className="text-xs text-ink-300">Phúc Nguyên Luxury Resort 5★</span>
+              </div>
+              <h1 className="mt-2 text-2xl font-black text-white sm:text-3xl">Đặt Phòng Tại Quầy</h1>
+            </div>
+          )}
 
           <div className="flex items-center gap-3">
             <Button
@@ -488,14 +529,6 @@ export default function DatPhongTaiQuayPage() {
               className="bg-white/10 hover:bg-white/20 text-white border-white/20 text-xs flex items-center gap-1.5 font-bold"
             >
               <ArrowLeft size={16} /> Quay lại Quản lý Đặt phòng
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleQuickFillOCR}
-              className="bg-white/10 hover:bg-white/20 text-white border-white/20 text-xs flex items-center gap-1.5"
-            >
-              <IdCard size={16} className="text-gold-400" /> Quét CCCD / Passport (OCR Demo)
             </Button>
           </div>
         </div>
@@ -656,16 +689,8 @@ export default function DatPhongTaiQuayPage() {
             <div className="rounded-2xl bg-white p-6 shadow-card border border-cream-200 space-y-5">
               <div className="flex items-center justify-between border-b border-cream-200 pb-4">
                 <div>
-
                   <h3 className="text-xl font-bold text-navy-900">Chi Tiết Hóa Đơn</h3>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleQuickFillOCR}
-                  className="text-xs text-gold-700 font-bold hover:underline flex items-center gap-1"
-                >
-                  <RefreshCw size={14} /> Quét CCCD
-                </button>
               </div>
 
               {/* BẢNG GIỎ PHÒNG ĐÃ CHỌN (MULTI-ROOM BASKET) */}
@@ -849,15 +874,6 @@ export default function DatPhongTaiQuayPage() {
                     <div className="flex items-center gap-1.5">
                       <Button
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleQuickFillAccompanyingGuest}
-                        className="text-[11px] py-1 px-2.5 flex items-center gap-1 bg-white border-cream-300"
-                      >
-                        <IdCard size={13} className="text-gold-600" /> Quét CCCD
-                      </Button>
-                      <Button
-                        type="button"
                         size="sm"
                         onClick={handleAddAccompanyingGuest}
                         className="text-[11px] py-1 px-2.5 flex items-center gap-1 bg-navy-900 text-white hover:bg-navy-950"
@@ -1027,167 +1043,212 @@ export default function DatPhongTaiQuayPage() {
                     {formatVnd(estimatedTotal)}
                   </span>
                 </div>
-
-                <div className="bg-white/10 p-2.5 rounded-lg text-[11px] text-ink-200 flex justify-between">
-                  <span>Tiền cọc tối thiểu (30%):</span>
-                  <span className="font-bold text-white">{formatVnd(minDeposit)}</span>
-                </div>
               </div>
 
-              {/* TÙY CHỌN THANH TOÁN TIỀN MẶT / POS / VIETQR */}
-              <div className="rounded-xl bg-cream-50 p-4 border border-cream-200 space-y-3">
-                <label className="text-xs font-bold text-navy-900 uppercase tracking-wider flex items-center gap-1.5">
-                  <Wallet size={16} className="text-gold-600" /> Tùy chọn thanh toán tại quầy:
-                </label>
+              {/* BẢNG ĐỐI CHIẾU SONG SONG HÓA ĐƠN BAN ĐẦU ➔ MỚI (SPLIT-VIEW) */}
+              {editingBooking && (
+                <div className="rounded-2xl border border-amber-300 bg-amber-50/60 p-4 space-y-3.5 text-xs text-navy-900 shadow-sm">
+                  <div className="flex items-center justify-between border-b border-amber-200 pb-2">
+                    <span className="font-bold text-navy-900 uppercase tracking-wider flex items-center gap-1.5">
+                      <Sparkles size={16} className="text-amber-600" /> Bảng đối chiếu hóa đơn (Ban đầu ⚡ Cập nhật)
+                    </span>
+                    <span className="font-mono bg-amber-200 text-amber-950 px-2 py-0.5 rounded font-bold">
+                      #{editingBooking.bookingCode}
+                    </span>
+                  </div>
 
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('CASH')}
-                    className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${paymentMethod === 'CASH'
-                      ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
-                      : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
-                      }`}
-                  >
-                    <Banknote size={18} /> Tiền mặt
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('POS')}
-                    className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${paymentMethod === 'POS'
-                      ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
-                      : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
-                      }`}
-                  >
-                    <CreditCard size={18} /> Quẹt thẻ POS
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('VIETQR')}
-                    className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${paymentMethod === 'VIETQR'
-                      ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
-                      : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
-                      }`}
-                  >
-                    <QrCode size={18} /> VietQR (CK)
-                  </button>
+                  {/* CHIA ĐÔI 2 CỘT SONG SONG */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* CỘT 1: HÓA ĐƠN BAN ĐẦU */}
+                    <div className="rounded-xl border border-cream-300 bg-white p-3 space-y-1.5 shadow-xs">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-ink-400 block border-b border-cream-100 pb-1">
+                        📜 Hóa đơn ban đầu
+                      </span>
+                      <p className="font-bold text-navy-900 text-xs">
+                        {editingBooking.hangPhongName || 'Phòng ban đầu'}
+                      </p>
+                      <p className="text-[11px] text-ink-500">
+                        {editingBooking.checkInDate} ➔ {editingBooking.checkOutDate}
+                      </p>
+                      <div className="border-t border-cream-200 pt-1 flex justify-between font-bold text-navy-900">
+                        <span>Giá ban đầu (gồm thuế & phí):</span>
+                        <span>{formatVnd(originalTotal)}</span>
+                      </div>
+                    </div>
+
+                    {/* CỘT 2: HÓA ĐƠN CẬP NHẬT MỚI */}
+                    <div className="rounded-xl border border-gold-400 bg-gold-50/70 p-3 space-y-1.5 shadow-xs">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-gold-700 block border-b border-gold-200 pb-1">
+                        📝 Hóa đơn cập nhật mới
+                      </span>
+                      <p className="font-bold text-navy-900 text-xs">
+                        {selectedRooms.map((r) => r.hangPhongName).join(', ') || 'Chưa chọn'}
+                      </p>
+                      <p className="text-[11px] text-ink-500">
+                        {checkInDate} ➔ {checkOutDate} ({nights} đêm)
+                      </p>
+                      {selectedAddons.length > 0 && (
+                        <p className="text-[10px] text-emerald-700 font-semibold truncate">
+                          + {selectedAddons.length} Gói dịch vụ 5★
+                        </p>
+                      )}
+                      <div className="border-t border-gold-200 pt-1 flex justify-between font-bold text-gold-900">
+                        <span>Giá mới:</span>
+                        <span>{formatVnd(estimatedTotal)}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* KẾT QUẢ CHÊNH LỆCH CHI TIẾT */}
+                  <div className="rounded-xl bg-white p-3 border border-amber-200 space-y-1.5">
+                    <div className="flex justify-between items-center text-xs font-bold">
+                      <span>Phân tích chênh lệch chi phí:</span>
+                      {priceDiff > 0 ? (
+                        <span className="text-emerald-700 text-sm font-black bg-emerald-100 px-2.5 py-0.5 rounded border border-emerald-300">
+                          + {formatVnd(priceDiff)} (Phụ thu thêm)
+                        </span>
+                      ) : priceDiff < 0 ? (
+                        <span className="text-indigo-700 text-sm font-black bg-indigo-100 px-2.5 py-0.5 rounded border border-indigo-300">
+                          - {formatVnd(Math.abs(priceDiff))} (Hoàn lại tiền thừa)
+                        </span>
+                      ) : (
+                        <span className="text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          0 VNĐ (Đổi phòng cùng hạng - Không tốn phí)
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
+              )}
 
-                {/* THANH TOÁN TIỀN MẶT */}
-                {paymentMethod === 'CASH' && (
-                  <div className="space-y-3 pt-2">
-                    <div>
-                      <label className="text-[11px] font-semibold text-ink-600 block mb-1">
-                        Tiền khách đưa (VNĐ):
-                      </label>
-                      <Input
-                        type="number"
-                        placeholder={`Nhập số tiền (VD: ${estimatedTotal})`}
-                        value={cashTendered}
-                        onChange={(e) => setCashTendered(e.target.value)}
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setCashTendered(String(estimatedTotal))}
-                        className="px-2.5 py-1 bg-white border border-cream-300 rounded-lg text-[11px] font-bold text-navy-900 hover:border-gold-500 transition-colors"
-                      >
-                        Đủ tiền ({formatVnd(estimatedTotal)})
-                      </button>
-                      {[500000, 1000000, 2000000, 5000000, 10000000].map((amt) => (
-                        <button
-                          key={amt}
-                          type="button"
-                          onClick={() => setCashTendered(String(amt))}
-                          className="px-2 py-1 bg-white border border-cream-300 rounded-lg text-[11px] font-semibold text-ink-700 hover:border-gold-500 transition-colors"
-                        >
-                          {formatVnd(amt)}
-                        </button>
-                      ))}
-                    </div>
-
-                    {cashTenderedNum > 0 && (
-                      <div
-                        className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between transition-all ${cashChange >= 0
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                          : 'bg-red-50 border-red-300 text-red-900'
-                          }`}
-                      >
-                        <span>
-                          {cashChange >= 0 ? 'Tiền thừa trả khách:' : 'Còn thiếu:'}
-                        </span>
-                        <span className="text-base font-black">
-                          {formatVnd(Math.abs(cashChange))}
-                        </span>
-                      </div>
-                    )}
+              {/* TÙY CHỌN THANH TOÁN (CĂN CỨ THEO CHÊNH LỆCH CHI PHÍ) */}
+              {editingBooking && priceDiff === 0 ? (
+                /* TH 1: ĐỔI PHÒNG CÙNG HẠNG -> KHÔNG HIỆN FORM THANH TOÁN */
+                <div className="rounded-2xl bg-emerald-50 border border-emerald-300 p-4 text-center space-y-1 text-xs">
+                  <div className="mx-auto h-9 w-9 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center font-bold text-lg">
+                    ✓
                   </div>
-                )}
-
-                {/* THANH TOÁN QUẸT THẺ POS */}
-                {paymentMethod === 'POS' && (
-                  <div className="space-y-3 pt-2">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="text-[11px] font-semibold text-ink-600 block mb-1">
-                          Máy POS:
-                        </label>
-                        <Select
-                          value={posMachine}
-                          onChange={(e) => setPosMachine(e.target.value)}
-                        >
-                          <option value="POS_01">Máy POS 01 (Quầy Sảnh)</option>
-                          <option value="POS_02">Máy POS 02 (Quầy VIP Desk)</option>
-                          <option value="POS_WIRELESS">Máy POS Cầm tay</option>
-                        </Select>
-                      </div>
-                      <div>
-                        <label className="text-[11px] font-semibold text-ink-600 block mb-1">
-                          Loại thẻ:
-                        </label>
-                        <Select
-                          value={posCardType}
-                          onChange={(e) => setPosCardType(e.target.value)}
-                        >
-                          <option value="VISA_MASTERCARD">Visa / Mastercard / JCB</option>
-                          <option value="NAPAS">Napas (Thẻ ATM nội địa)</option>
-                          <option value="AMEX">American Express / Diners</option>
-                        </Select>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-semibold text-ink-600 block mb-1">
-                        Mã Trace / Mã phê duyệt POS:
-                      </label>
-                      <Input
-                        placeholder="Mã Trace in trên hóa đơn POS (VD: TRACE-892341)"
-                        value={posApprovalCode}
-                        onChange={(e) => setPosApprovalCode(e.target.value)}
-                      />
-                    </div>
+                  <p className="font-bold text-emerald-950 text-sm">Đổi phòng cùng hạng thành công!</p>
+                  <p className="text-ink-600 text-[11px]">
+                    Tổng giá trị hóa đơn giữ nguyên (Chênh lệch: 0 VNĐ). Hệ thống không yêu cầu thanh toán hay hoàn tiền.
+                  </p>
+                </div>
+              ) : editingBooking && priceDiff < 0 ? (
+                /* TH 2: HẠ HẠNG PHÒNG / GIẢM DỊCH VỤ -> HIỆN XÁC NHẬN HOÀN TIỀN THỪA */
+                <div className="rounded-2xl bg-indigo-50 border border-indigo-300 p-4 space-y-2 text-xs">
+                  <div className="flex items-center gap-2 text-indigo-950 font-bold text-sm border-b border-indigo-200 pb-1.5">
+                    <RefreshCw size={18} className="text-indigo-600" /> Xác nhận hoàn tiền thừa cho khách
                   </div>
-                )}
+                  <p className="text-ink-600 leading-relaxed text-[11px]">
+                    Khách hạ hạng phòng hoặc giảm bớt dịch vụ. Lễ tân thực hiện hoàn lại tiền thừa{' '}
+                    <strong className="text-indigo-700 text-sm font-black">{formatVnd(Math.abs(priceDiff))}</strong> cho khách.
+                  </p>
+                </div>
+              ) : (
+                /* TH 3: TẠO ĐƠN MỚI HOẶC PHỤ THU CHÊNH LỆCH (priceDiff > 0) */
+                <div className="rounded-xl bg-cream-50 p-4 border border-cream-200 space-y-3">
+                  <label className="text-xs font-bold text-navy-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <Wallet size={16} className="text-gold-600" />
+                    {editingBooking
+                      ? `Thanh toán số tiền phụ thu chênh lệch (+${formatVnd(priceDiff)}):`
+                      : 'Tùy chọn thanh toán tại quầy:'}
+                  </label>
 
-                {/* THANH TOÁN CHUYỂN KHOẢN VIETQR */}
-                {paymentMethod === 'VIETQR' && (
-                  <div className="p-3 bg-white rounded-xl border border-cream-200 text-xs space-y-2">
-                    <p className="text-ink-600">
-                      Tạo mã VietQR động thu tiền gộp <strong>{formatVnd(estimatedTotal)}</strong>.
-                    </p>
-                    <Button
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
                       type="button"
-                      variant="outline"
-                      size="sm"
-                      className="w-full flex items-center justify-center gap-1.5 text-xs text-navy-900 border-navy-900"
-                      onClick={() => setShowQrModal(true)}
+                      onClick={() => setPaymentMethod('CASH')}
+                      className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${paymentMethod === 'CASH'
+                        ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
+                        : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
+                        }`}
                     >
-                      <QrCode size={16} /> Hiển thị mã VietQR ngân hàng
-                    </Button>
+                      <Banknote size={18} /> Tiền mặt
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('VIETQR')}
+                      className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${paymentMethod === 'VIETQR'
+                        ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
+                        : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
+                        }`}
+                    >
+                      <QrCode size={18} /> VietQR (CK)
+                    </button>
                   </div>
-                )}
-              </div>
+
+                  {/* THANH TOÁN TIỀN MẶT */}
+                  {paymentMethod === 'CASH' && (
+                    <div className="space-y-3 pt-2">
+                      <div>
+                        <label className="text-[11px] font-semibold text-ink-600 block mb-1">
+                          Tiền khách đưa (VNĐ):
+                        </label>
+                        <Input
+                          type="number"
+                          placeholder={`Nhập số tiền (VD: ${editingBooking ? priceDiff : estimatedTotal})`}
+                          value={cashTendered}
+                          onChange={(e) => setCashTendered(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setCashTendered(String(editingBooking ? priceDiff : estimatedTotal))}
+                          className="px-2.5 py-1 bg-white border border-cream-300 rounded-lg text-[11px] font-bold text-navy-900 hover:border-gold-500 transition-colors"
+                        >
+                          {editingBooking ? `Thu đủ phụ thu (${formatVnd(priceDiff)})` : `Đủ tiền (${formatVnd(estimatedTotal)})`}
+                        </button>
+                        {[500000, 1000000, 2000000, 5000000, 10000000].map((amt) => (
+                          <button
+                            key={amt}
+                            type="button"
+                            onClick={() => setCashTendered(String(amt))}
+                            className="px-2 py-1 bg-white border border-cream-300 rounded-lg text-[11px] font-semibold text-ink-700 hover:border-gold-500 transition-colors"
+                          >
+                            {formatVnd(amt)}
+                          </button>
+                        ))}
+                      </div>
+
+                      {cashTenderedNum > 0 && (
+                        <div
+                          className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between transition-all ${cashTenderedNum - (editingBooking ? priceDiff : estimatedTotal) >= 0
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                            : 'bg-red-50 border-red-300 text-red-900'
+                            }`}
+                        >
+                          <span>
+                            {cashTenderedNum - (editingBooking ? priceDiff : estimatedTotal) >= 0 ? 'Tiền thừa trả khách:' : 'Còn thiếu:'}
+                          </span>
+                          <span className="text-base font-black">
+                            {formatVnd(Math.abs(cashTenderedNum - (editingBooking ? priceDiff : estimatedTotal)))}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* THANH TOÁN CHUYỂN KHOẢN VIETQR */}
+                  {paymentMethod === 'VIETQR' && (
+                    <div className="p-3 bg-white rounded-xl border border-cream-200 text-xs space-y-2">
+                      <p className="text-ink-600">
+                        Tạo mã VietQR động thu tiền {editingBooking ? `phụ thu +${formatVnd(priceDiff)}` : `gộp ${formatVnd(estimatedTotal)}`}.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full flex items-center justify-center gap-1.5 text-xs text-navy-900 border-navy-900"
+                        onClick={() => setShowQrModal(true)}
+                      >
+                        <QrCode size={16} /> Hiển thị mã VietQR ngân hàng
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* ĐIỀU KHOẢN NĐ 356 */}
               <label className="flex items-center gap-2 text-xs text-ink-600 cursor-pointer">
@@ -1208,10 +1269,12 @@ export default function DatPhongTaiQuayPage() {
                   loading={submitting}
                   className="w-full bg-gold-600 hover:bg-gold-700 text-navy-950 font-black flex items-center justify-center gap-2 shadow-lg"
                 >
-                  <FileCheck size={20} /> Xác nhận
+                  <FileCheck size={20} /> {editingBooking ? 'Lưu & Cập nhật đơn đặt phòng' : 'Xác nhận & Check-in ngay'}
                 </Button>
                 <p className="text-center text-[11px] text-ink-400">
-                  Hệ thống tự động phát hành 1 mã hóa đơn master duy nhất cho khách hàng
+                  {editingBooking
+                    ? `Cập nhật thông tin đơn đặt phòng #${editingBooking.bookingCode}`
+                    : 'Hệ thống tự động phát hành 1 mã hóa đơn master duy nhất cho khách hàng'}
                 </p>
               </div>
             </div>

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Banknote, CreditCard, QrCode, Wallet } from 'lucide-react';
+import { Banknote, QrCode, Wallet } from 'lucide-react';
 import Button from '@/components/common/Button';
-import { Input, Select } from '@/components/common/Field';
+import { Input } from '@/components/common/Field';
 import { formatVnd } from '@/lib/format';
 
 interface WalkInPaymentOptionsCardProps {
@@ -12,21 +12,14 @@ interface WalkInPaymentOptionsCardProps {
   serviceCharge: number;
   vatAmount: number;
   estimatedTotal: number;
-  minDeposit: number;
-  paymentMethod: 'CASH' | 'POS' | 'VIETQR';
+  paymentMethod: 'CASH' | 'VIETQR';
   cashTendered: string;
   cashTenderedNum: number;
   cashChange: number;
-  posMachine: string;
-  posApprovalCode: string;
-  posCardType: string;
   selectedRoomsCount: number;
   nights: number;
-  onPaymentMethodChange: (val: 'CASH' | 'POS' | 'VIETQR') => void;
+  onPaymentMethodChange: (val: 'CASH' | 'VIETQR') => void;
   onCashTenderedChange: (val: string) => void;
-  onPosMachineChange: (val: string) => void;
-  onPosApprovalCodeChange: (val: string) => void;
-  onPosCardTypeChange: (val: string) => void;
   onShowQrModal: () => void;
 }
 
@@ -38,21 +31,14 @@ export default function WalkInPaymentOptionsCard({
   serviceCharge,
   vatAmount,
   estimatedTotal,
-  minDeposit,
   paymentMethod,
   cashTendered,
   cashTenderedNum,
   cashChange,
-  posMachine,
-  posApprovalCode,
-  posCardType,
   selectedRoomsCount,
   nights,
   onPaymentMethodChange,
   onCashTenderedChange,
-  onPosMachineChange,
-  onPosApprovalCodeChange,
-  onPosCardTypeChange,
   onShowQrModal,
 }: WalkInPaymentOptionsCardProps) {
   return (
@@ -97,20 +83,15 @@ export default function WalkInPaymentOptionsCard({
             {formatVnd(estimatedTotal)}
           </span>
         </div>
-
-        <div className="bg-white/10 p-2.5 rounded-lg text-[11px] text-ink-200 flex justify-between">
-          <span>Tiền cọc tối thiểu (30%):</span>
-          <span className="font-bold text-white">{formatVnd(minDeposit)}</span>
-        </div>
       </div>
 
-      {/* TÙY CHỌN THANH TOÁN TIỀN MẶT / POS / VIETQR */}
+      {/* TÙY CHỌN THANH TOÁN TIỀN MẶT / VIETQR */}
       <div className="rounded-xl bg-cream-50 p-4 border border-cream-200 space-y-3">
         <label className="text-xs font-bold text-navy-900 uppercase tracking-wider flex items-center gap-1.5">
           <Wallet size={16} className="text-gold-600" /> Tùy chọn thanh toán tại quầy:
         </label>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => onPaymentMethodChange('CASH')}
@@ -120,16 +101,6 @@ export default function WalkInPaymentOptionsCard({
               }`}
           >
             <Banknote size={18} /> Tiền mặt
-          </button>
-          <button
-            type="button"
-            onClick={() => onPaymentMethodChange('POS')}
-            className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${paymentMethod === 'POS'
-                ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
-                : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
-              }`}
-          >
-            <CreditCard size={18} /> Quẹt thẻ POS
           </button>
           <button
             type="button"
@@ -193,50 +164,6 @@ export default function WalkInPaymentOptionsCard({
                 </span>
               </div>
             )}
-          </div>
-        )}
-
-        {/* THANH TOÁN QUẸT THẺ POS */}
-        {paymentMethod === 'POS' && (
-          <div className="space-y-3 pt-2">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-[11px] font-semibold text-ink-600 block mb-1">
-                  Máy POS:
-                </label>
-                <Select
-                  value={posMachine}
-                  onChange={(e) => onPosMachineChange(e.target.value)}
-                >
-                  <option value="POS_01">Máy POS 01 (Quầy Sảnh)</option>
-                  <option value="POS_02">Máy POS 02 (Quầy VIP Desk)</option>
-                  <option value="POS_WIRELESS">Máy POS Cầm tay</option>
-                </Select>
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-ink-600 block mb-1">
-                  Loại thẻ:
-                </label>
-                <Select
-                  value={posCardType}
-                  onChange={(e) => onPosCardTypeChange(e.target.value)}
-                >
-                  <option value="VISA_MASTERCARD">Visa / Mastercard / JCB</option>
-                  <option value="NAPAS">Napas (Thẻ ATM nội địa)</option>
-                  <option value="AMEX">American Express / Diners</option>
-                </Select>
-              </div>
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold text-ink-600 block mb-1">
-                Mã Trace / Mã phê duyệt POS:
-              </label>
-              <Input
-                placeholder="Mã Trace in trên hóa đơn POS (VD: TRACE-892341)"
-                value={posApprovalCode}
-                onChange={(e) => onPosApprovalCodeChange(e.target.value)}
-              />
-            </div>
           </div>
         )}
 

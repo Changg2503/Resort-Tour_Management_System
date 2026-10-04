@@ -34,6 +34,7 @@ public class DatPhongServiceImpl implements DatPhongService {
     private final NguoiDungRepository nguoiDungRepository;
     private final DongYDuLieuRepository dongYDuLieuRepository;
     private final KhaiBaoLuuTruRepository khaiBaoLuuTruRepository;
+    private final com.dev.backend.service.FolioService folioService;
 
     @Override
     @Transactional
@@ -244,6 +245,13 @@ public class DatPhongServiceImpl implements DatPhongService {
         // Đổi trạng thái đơn sang CHECKED_IN
         datPhong.setStatus(BookingStatus.CHECKED_IN);
         DatPhong updated = datPhongRepository.save(datPhong);
+
+        // TỰ ĐỘNG SINH HÓA ĐƠN FOLIO LƯU TRÚ CHO KHÁCH HÀNG NGHỈ DƯỠNG KHI CHECK-IN PHÒNG
+        try {
+            folioService.autoCreateFolioForCheckedInBooking(updated);
+        } catch (Exception ignored) {
+            // Đảm bảo không làm gãy luồng check-in nếu có xung đột nhẹ
+        }
 
         return toDatPhongResponse(updated, chiTiet, null);
     }
