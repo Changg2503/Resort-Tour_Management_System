@@ -37,11 +37,33 @@ public class NguoiDung extends BaseEntity {
     @Column(name = "verification_token", length = 100)
     private String verificationToken;
 
+    /** BR-BIZ-04: hạn của token xác thực email (24h). verificationToken lưu SHA-256 của token. */
+    @Column(name = "verification_expires_at")
+    private LocalDateTime verificationExpiresAt;
+
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
 
+    /** BR-BIZ-02: số lần đăng nhập sai liên tiếp. */
+    @Column(name = "failed_login_count", nullable = false)
+    @Builder.Default
+    private Integer failedLoginCount = 0;
+
+    /** BR-BIZ-02: khóa tạm thời tới thời điểm này (5 lần sai -> 15 phút). */
+    @Column(name = "locked_until")
+    private LocalDateTime lockedUntil;
+
+    /** UC03: tài khoản nhân viên mới/được reset phải đổi mật khẩu tạm khi đăng nhập lần đầu. */
+    @Column(name = "must_change_password", nullable = false)
+    @Builder.Default
+    private Boolean mustChangePassword = false;
+
     @Column(name = "anonymized_at")
     private LocalDateTime anonymizedAt;
+
+    /** BR-DATA-04: soft delete. */
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

@@ -9,10 +9,12 @@ import RoomDetail from './page/RoomDetail';
 import Tours from './page/Tours';
 import TourDetail from './page/TourDetail';
 import Profile from './page/Profile';
+import ChangePassword from './page/ChangePassword';
 import Forbidden from './page/Forbidden';
 import NotFound from './page/NotFound';
 import Login from './page/auth/Login';
 import Register from './page/auth/Register';
+import VerifyEmail from './page/auth/VerifyEmail';
 import RestaurantMenuPage from './page/RestaurantMenuPage';
 import RestaurantReservationPage from './page/RestaurantReservationPage';
 
@@ -42,6 +44,11 @@ export default function App() {
         {/* --------- Trang không có header/footer --------- */}
         <Route path={PATH.LOGIN} element={<Login />} />
         <Route path={PATH.REGISTER} element={<Register />} />
+        <Route path={PATH.VERIFY_EMAIL} element={<VerifyEmail />} />
+        {/* UC03: đổi mật khẩu (bắt buộc khi đang dùng mật khẩu tạm) */}
+        <Route element={<RequireAuth />}>
+          <Route path={PATH.CHANGE_PASSWORD} element={<ChangePassword />} />
+        </Route>
 
         {/* --------------- Trang khách -------------------- */}
         <Route element={<PublicLayout />}>
@@ -82,7 +89,10 @@ export default function App() {
             <Route path={adminChildPath(PATH.ADMIN_ROOMS)} element={<PhongPage />} />
             <Route path={adminChildPath(PATH.ADMIN_RESERVATIONS)} element={<DatPhongPage />} />
             <Route path={adminChildPath(PATH.ADMIN_DATA_REQUESTS)} element={<YeuCauDuLieuPage />} />
-            <Route path={adminChildPath(PATH.ADMIN_ACCOUNTS)} element={<TaiKhoanPage />} />
+            {/* UC03: quản lý tài khoản nhân viên — chỉ ADMIN, MANAGER (khớp @PreAuthorize backend) */}
+            <Route element={<RequireAuth roles={['ADMIN', 'MANAGER']} />}>
+              <Route path={adminChildPath(PATH.ADMIN_ACCOUNTS)} element={<TaiKhoanPage />} />
+            </Route>
             <Route path={adminChildPath(PATH.ADMIN_TOURS)} element={<TourPage />} />
             <Route path={adminChildPath(PATH.ADMIN_TOUR_BOOKINGS)} element={<TourBookingPage />} />
             <Route path={adminChildPath(PATH.ADMIN_TOUR_REVIEWS)} element={<TourReviewPage />} />

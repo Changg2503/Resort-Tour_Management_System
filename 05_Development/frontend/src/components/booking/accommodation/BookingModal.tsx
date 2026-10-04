@@ -10,6 +10,7 @@ import { datPhongService } from '../../../services';
 import { getErrorMessage } from '../../../services/http';
 import type { DatPhongFormData } from '../../../validations/datPhongValidation';
 import type { DatPhongCreateRequest, DatPhongResponse, HangPhongResponse } from '../../../types';
+import { useAuth } from '../../../context/useAuth';
 
 interface BookingModalProps {
   isOpen: boolean;
@@ -25,6 +26,9 @@ export default function BookingModal({ isOpen, onClose, hangPhong }: BookingModa
   const [payload, setPayload] = useState<DatPhongCreateRequest | null>(null);
   const [successBooking, setSuccessBooking] = useState<DatPhongResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // W2-m3: khách vãng lai không thanh toán cọc online được (API cọc yêu cầu chủ đơn đã đăng nhập hoặc lễ tân)
+  const { isAuthenticated } = useAuth();
+  const guestCheckout = !isAuthenticated;
 
   if (!isOpen || !hangPhong) return null;
 
@@ -100,11 +104,12 @@ export default function BookingModal({ isOpen, onClose, hangPhong }: BookingModa
             onBack={() => setStep('review')}
             onConfirmPaid={handleConfirmPaid}
             loading={submitting}
+            guestCheckout={guestCheckout}
           />
         )}
 
         {step === 'success' && successBooking && (
-          <BookingSuccessView booking={successBooking} onClose={handleClose} />
+          <BookingSuccessView booking={successBooking} onClose={handleClose} guestCheckout={guestCheckout} />
         )}
       </DialogContent>
     </Dialog>

@@ -1,9 +1,16 @@
 server:
   port: 8080
+  tomcat:
+    # m1: đọc hết body quá cỡ (tới 20MB) để kịp trả 413 JSON thay vì cắt kết nối
+    max-swallow-size: 20MB
 
 spring:
   application:
     name: hotel-management
+  profiles:
+    # Chạy local (IntelliJ / mvn spring-boot:run) mặc định dùng profile dev.
+    # Production: SPRING_PROFILES_ACTIVE=prod (không nạp khóa dev).
+    default: dev
 
   datasource:
     url: jdbc:mysql://localhost:3306/hotel_management?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8
@@ -11,7 +18,7 @@ spring:
     password: ${DB_PASSWORD:12345}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
-      maximum-pool-size: 10
+      maximum-pool-size: 20   # M5: dư chỗ cho ghi audit log
       minimum-idle: 2
       connection-timeout: 30000
 
@@ -30,8 +37,8 @@ spring:
 
   servlet:
     multipart:
-      max-file-size: 10MB
-      max-request-size: 10MB
+      max-file-size: 5MB      # BR-TECH-07 / EF02-A: file CCCD tối đa 5MB
+      max-request-size: 6MB
 
   web:
     error:
@@ -39,13 +46,52 @@ spring:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
-    expiration-ms: 86400000
-    refresh-expiration-ms: 604800000
+    secret: ${JWT_SECRET}   # M3: không có giá trị mặc định; bản dev ở application-dev.yml
+    expiration-ms: 900000            # BR-BIZ-03: access token 15 phút
+    refresh-expiration-ms: 604800000 # BR-BIZ-03: refresh token 7 ngày
   cors:
-    allowed-origins: "*"
+    # W1-m3: danh sách origin cụ thể (không dùng "*" vì cookie refresh_token gửi kèm credentials)
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  # Trang frontend — dùng để dựng link xác thực email
+  frontend-url: ${APP_FRONTEND_URL:http://localhost:5173}
+  crypto:
+    # BR-LEGAL-01: khóa AES-256-GCM = Base64 của 32 byte, lấy từ biến môi trường APP_CRYPTO_AES_KEY
+    # (tạo bằng: openssl rand -base64 32). Khóa dev nằm trong application-dev.yml.
+    # ĐỔI KHÓA sẽ làm mất khả năng giải mã dữ liệu cũ.
+    aes-key: ${APP_CRYPTO_AES_KEY}
+    # Khóa HMAC cho hash tra cứu số giấy tờ (Base64 >= 32 byte). Trống -> dẫn xuất từ aes-key.
+    hmac-key: ${APP_CRYPTO_HMAC_KEY:}
+  mail:
+    # log = in email ra log (dev/demo, cho phép trả link xác thực / mật khẩu tạm trong response)
+    mode: ${APP_MAIL_MODE:log}
+  security:
+    # Chỉ bật khi chạy sau reverse proxy tin cậy (nginx) — nếu không, X-Forwarded-For có thể bị giả mạo
+    trust-forwarded-headers: false
+    # BR-LEGAL-07: bật ở profile prod (application-prod.yml) để ép HTTPS + HSTS
+    require-https: false
+    refresh-cookie:
+      name: refresh_token
+      path: /api/auth
+      secure: false        # prod: true (chỉ gửi qua HTTPS)
+      same-site: Strict
+    rate-limit:
+      auth-requests-per-minute: 100   # BR-TECH-01: 100 req/phút/IP trên endpoint đăng nhập
+    lockout:
+      max-attempts: 5                 # BR-BIZ-02: 5 lần sai -> khóa tạm
+      lock-minutes: 15
+      permanent-lock-attempts: 10     # BR-BIZ-02: 10 lần sai -> LOCKED, Admin mở
+    email-verification-ttl-hours: 24  # UC01: link xác thực sống 24h
+  storage:
+    # Thư mục lưu file CCCD/Passport đã mã hóa (không phục vụ public)
+    id-documents-dir: ${APP_STORAGE_DIR:./storage/id-documents}
+  upload:
+    id-document-max-bytes: 5242880    # BR-TECH-07: 5MB
+  data-retention:
+    id-document-days-after-checkout: 30   # BR-LEGAL-08
+    erasure-sla-hours: 72                 # BR-LEGAL-03
+    job-cron: "0 0 2 * * *"               # 02:00 hằng ngày
 openweather:
-  api-key: ${OPEN_WEATHER_API_KEY:}
+  api-key: b156ac20544fde13a867459c307bca8c
   url: https://api.openweathermap.org/data/2.5/weather
   lat: 16.0544
   lon: 108.2022

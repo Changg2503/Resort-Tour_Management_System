@@ -37,12 +37,17 @@ CREATE TABLE nguoi_dung (
                             password_hash       VARCHAR(255) NOT NULL,
                             full_name           VARCHAR(150) NOT NULL,
                             phone               VARCHAR(20)      NULL,
-                            status              ENUM('PENDING_VERIFICATION','ACTIVE','LOCKED','ANONYMIZED')
+                            status              ENUM('PENDING_VERIFICATION','ACTIVE','LOCKED','DISABLED','ANONYMIZED')
                                 NOT NULL DEFAULT 'PENDING_VERIFICATION',
                             email_verified_at   DATETIME         NULL,
-                            verification_token  VARCHAR(100)     NULL,
+                            verification_token  VARCHAR(100)     NULL,   -- SHA-256 của token xác thực email
+                            verification_expires_at DATETIME     NULL,   -- BR-BIZ-04: token sống 24h
                             last_login_at       DATETIME         NULL,
+                            failed_login_count  INT          NOT NULL DEFAULT 0,   -- BR-BIZ-02
+                            locked_until        DATETIME         NULL,             -- BR-BIZ-02: khóa tạm 15 phút
+                            must_change_password TINYINT(1)  NOT NULL DEFAULT 0,   -- UC03: mật khẩu tạm
                             anonymized_at       DATETIME         NULL,   -- UC05: quyền xóa dữ liệu
+                            deleted_at          DATETIME         NULL,   -- BR-DATA-04: soft delete
                             created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
                             updated_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
                                 ON UPDATE CURRENT_TIMESTAMP,
@@ -64,6 +69,7 @@ CREATE TABLE nguoi_dung_vai_tro (
                                     vai_tro_id    CHAR(36) NOT NULL,
                                     assigned_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                                     CONSTRAINT pk_nguoi_dung_vai_tro PRIMARY KEY (nguoi_dung_id, vai_tro_id),
+                                    CONSTRAINT uq_ndvt_one_role UNIQUE (nguoi_dung_id),   -- BR-BIZ-05: 1 vai trò
                                     CONSTRAINT fk_ndvt_nguoi_dung FOREIGN KEY (nguoi_dung_id)
                                         REFERENCES nguoi_dung (id) ON DELETE CASCADE,
                                     CONSTRAINT fk_ndvt_vai_tro FOREIGN KEY (vai_tro_id)
@@ -88,7 +94,9 @@ CREATE TABLE ho_so_khach (
                              gender                ENUM('MALE','FEMALE','OTHER') NULL,
                              nationality           VARCHAR(80)      NULL,
                              permanent_address     VARCHAR(255)     NULL,
-                             id_document_image_url VARCHAR(500)     NULL,
+                             id_document_image_url VARCHAR(500)     NULL,   -- khóa lưu trữ file đã mã hóa AES-256-GCM
+                             id_document_mime      VARCHAR(50)      NULL,
+                             id_document_uploaded_at DATETIME       NULL,
                              created_at            DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
                              updated_at            DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
                                  ON UPDATE CURRENT_TIMESTAMP,
@@ -132,6 +140,10 @@ CREATE TABLE yeu_cau_du_lieu (
                                      NOT NULL DEFAULT 'RECEIVED',
                                  reason         VARCHAR(500)  NULL,
                                  requested_at   DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                 approved_at    DATETIME      NULL,
+                                 due_at         DATETIME      NULL,   -- BR-LEGAL-03: approved_at + 72h
+                                 escalated_at   DATETIME      NULL,   -- EF05-B: quá 72h chưa xét duyệt
+                                 reject_reason  VARCHAR(500)  NULL,
                                  processed_at   DATETIME      NULL,
                                  processed_by   CHAR(36)      NULL,
                                  CONSTRAINT pk_yeu_cau_du_lieu PRIMARY KEY (id),
@@ -140,6 +152,45 @@ CREATE TABLE yeu_cau_du_lieu (
                                  CONSTRAINT fk_ycdl_processed_by FOREIGN KEY (processed_by)
                                      REFERENCES nguoi_dung (id) ON DELETE SET NULL
 ) ENGINE = InnoDB;
+
+
+-- ---------- refresh_token (BR-BIZ-03) ----------
+CREATE TABLE refresh_token (
+    id            CHAR(36)    NOT NULL DEFAULT (UUID()),
+    nguoi_dung_id CHAR(36)    NOT NULL,
+    token_hash    CHAR(64)    NOT NULL,           -- SHA-256 của token, không lưu token gốc
+    expires_at    DATETIME    NOT NULL,
+    revoked_at    DATETIME        NULL,
+    created_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_ip    VARCHAR(45)     NULL,
+    CONSTRAINT pk_refresh_token PRIMARY KEY (id),
+    CONSTRAINT uq_refresh_token_hash UNIQUE (token_hash),
+    CONSTRAINT fk_rt_nguoi_dung FOREIGN KEY (nguoi_dung_id)
+        REFERENCES nguoi_dung (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+CREATE INDEX ix_refresh_token_user ON refresh_token (nguoi_dung_id, revoked_at);
+
+-- ---------- nhat_ky_kiem_toan (BR-LEGAL-05) ----------
+-- Append-only. KHÔNG có FK tới nguoi_dung để bản ghi tồn tại đủ 5 năm kể cả
+-- khi tài khoản bị ẩn danh hóa. Cột detail KHÔNG được chứa dữ liệu cá nhân.
+CREATE TABLE nhat_ky_kiem_toan (
+    id          CHAR(36)      NOT NULL DEFAULT (UUID()),
+    actor_id    CHAR(36)          NULL,           -- NULL = hệ thống / khách chưa đăng nhập
+    actor_role  VARCHAR(30)       NULL,
+    action      VARCHAR(50)   NOT NULL,
+    target_type VARCHAR(50)       NULL,
+    target_id   VARCHAR(36)       NULL,
+    detail      VARCHAR(1000)     NULL,
+    ip_address  VARCHAR(45)       NULL,
+    user_agent  VARCHAR(255)      NULL,
+    created_at  DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    CONSTRAINT pk_nhat_ky_kiem_toan PRIMARY KEY (id)
+) ENGINE = InnoDB;
+
+CREATE INDEX ix_nkkt_target ON nhat_ky_kiem_toan (target_type, target_id, created_at);
+CREATE INDEX ix_nkkt_actor ON nhat_ky_kiem_toan (actor_id, created_at);
+CREATE INDEX ix_nkkt_action ON nhat_ky_kiem_toan (action, created_at);
 
 
 -- =====================================================================
@@ -245,10 +296,12 @@ CREATE TABLE dat_phong (
                            id                  CHAR(36)      NOT NULL DEFAULT (UUID()),
                            booking_code        VARCHAR(20)   NOT NULL,
                            nguoi_dung_id       CHAR(36)          NULL,   -- NULL = đặt tại quầy cho khách vãng lai
-                           contact_name        VARCHAR(150)  NOT NULL,   -- snapshot, không đổi khi hồ sơ bị ẩn danh
+                           contact_name        VARCHAR(150)  NOT NULL,   -- snapshot; UC05 thay bằng Anonymous_<id> khi ẩn danh
                            contact_email       VARCHAR(190)      NULL,
                            contact_phone       VARCHAR(20)       NULL,
-                           id_number_raw       VARCHAR(50)       NULL,
+                           id_number_raw       VARCHAR(50)       NULL,   -- DEPRECATED (V2): luôn NULL, chỉ giữ để migrate dữ liệu cũ
+                           id_number_encrypted VARBINARY(512)    NULL,   -- BR-LEGAL-01: AES-256-GCM
+                           id_number_hash      CHAR(64)          NULL,   -- SHA-256 để tra cứu
                            check_in_date       DATE          NOT NULL,
                            check_out_date      DATE          NOT NULL,
                            num_adults          TINYINT       NOT NULL DEFAULT 1,
@@ -1073,8 +1126,10 @@ BEGIN
 END$$
 
 -- ---------------------------------------------------------------------
--- Ẩn danh hóa khách (UC05) — xóa dữ liệu định danh nhưng giữ nguyên
--- bản ghi tài chính để tuân thủ nghĩa vụ lưu chứng từ kế toán.
+-- Ẩn danh hóa khách (UC05) — công cụ DBA, cùng quy tắc với
+-- DataAnonymizationService (Java, luồng chính). BR-LEGAL-04:
+--   Tên -> Anonymous_<8 ký tự đầu id>, Email -> SHA-256(email)@anonymized.local,
+--   SĐT -> NULL. Giữ nguyên bản ghi tài chính (hóa đơn, thanh toán) — BR05-2.
 -- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_an_danh_hoa_khach(
     IN p_nguoi_dung_id CHAR(36)
@@ -1092,15 +1147,73 @@ BEGIN
             SET MESSAGE_TEXT = 'Khong the an danh hoa khi con folio chua tat toan.';
     END IF;
 
-    DELETE FROM ho_so_khach WHERE nguoi_dung_id = p_nguoi_dung_id;
+    DELETE FROM ho_so_khach WHERE nguoi_dung_id = p_nguoi_dung_id;   -- file ảnh .enc do ứng dụng xóa
+
+    UPDATE dong_y_du_lieu
+    SET granted = 0, revoked_at = NOW()
+    WHERE nguoi_dung_id = p_nguoi_dung_id AND revoked_at IS NULL;
+
+    UPDATE refresh_token
+    SET revoked_at = NOW()
+    WHERE nguoi_dung_id = p_nguoi_dung_id AND revoked_at IS NULL;
+
+    UPDATE dat_phong
+    SET contact_name        = CONCAT('Anonymous_', LEFT(p_nguoi_dung_id, 8)),
+        contact_email       = NULL,
+        contact_phone       = NULL,
+        id_number_raw       = NULL,
+        id_number_encrypted = NULL,
+        id_number_hash      = NULL,
+        special_request     = NULL                       -- m7: ghi chú tự do có thể chứa PII
+    WHERE nguoi_dung_id = p_nguoi_dung_id;
+
+    -- Đơn PENDING không còn liên lạc được khách -> hủy (giữ số tiền)
+    UPDATE dat_phong SET status = 'CANCELLED', cancelled_at = NOW()
+    WHERE nguoi_dung_id = p_nguoi_dung_id AND status = 'PENDING';
+
+    -- UC05 bước 7: JSON cổng thanh toán có thể chứa thông tin thẻ -> xóa; GIỮ số tiền / mã giao dịch
+    UPDATE thanh_toan t
+    SET t.gateway_response = NULL
+    WHERE t.gateway_response IS NOT NULL
+      AND (t.dat_phong_id IN (SELECT id FROM dat_phong WHERE nguoi_dung_id = p_nguoi_dung_id)
+        OR t.don_mon_id   IN (SELECT id FROM don_mon   WHERE nguoi_dung_id = p_nguoi_dung_id)
+        OR t.dat_tour_id  IN (SELECT id FROM dat_tour  WHERE nguoi_dung_id = p_nguoi_dung_id));
+
+    -- W2-M1: đặt tour / đặt bàn / đơn món
+    UPDATE dat_tour
+    SET contact_name  = CONCAT('Anonymous_', LEFT(p_nguoi_dung_id, 8)),
+        contact_phone = NULL
+    WHERE nguoi_dung_id = p_nguoi_dung_id;
+
+    UPDATE dat_ban
+    SET contact_name  = CONCAT('Anonymous_', LEFT(p_nguoi_dung_id, 8)),
+        contact_phone = NULL,
+        note          = NULL
+    WHERE nguoi_dung_id = p_nguoi_dung_id;
+
+    UPDATE don_mon d
+    SET d.note = NULL
+    WHERE d.nguoi_dung_id = p_nguoi_dung_id
+       OR d.dat_phong_id IN (SELECT id FROM dat_phong WHERE nguoi_dung_id = p_nguoi_dung_id);
+
+    -- W2-M2: khai báo lưu trú đã gửi công an của booking đã trả phòng -> xóa;
+    -- chưa gửi (exported_at NULL) -> giữ theo nghĩa vụ Luật Cư trú.
+    DELETE k FROM khai_bao_luu_tru k
+        JOIN chi_tiet_dat_phong ct ON ct.id = k.chi_tiet_dat_phong_id
+        JOIN dat_phong dp ON dp.id = ct.dat_phong_id
+    WHERE dp.nguoi_dung_id = p_nguoi_dung_id
+      AND dp.status = 'CHECKED_OUT'
+      AND k.exported_at IS NOT NULL;
 
     UPDATE nguoi_dung
-    SET email          = CONCAT('anonymized+', id, '@invalid.local'),
-        password_hash  = '!',
-        full_name      = 'Khach da an danh',
-        phone          = NULL,
-        status         = 'ANONYMIZED',
-        anonymized_at  = NOW()
+    SET email              = CONCAT(SHA2(LOWER(email), 256), '@anonymized.local'),
+        password_hash      = '!',
+        full_name          = CONCAT('Anonymous_', LEFT(id, 8)),
+        phone              = NULL,
+        verification_token = NULL,
+        status             = 'ANONYMIZED',
+        anonymized_at      = NOW(),
+        deleted_at         = NOW()
     WHERE id = p_nguoi_dung_id;
 END$$
 
@@ -1122,9 +1235,13 @@ INSERT INTO vai_tro (code, name, description) VALUES
 INSERT INTO nhom_mon_an (name, sort_order) VALUES
                                                ('Khai vị', 1), ('Món chính', 2), ('Tráng miệng', 3), ('Đồ uống', 4);
 
+-- Ví dụ khởi tạo tồn kho 90 ngày kể từ hôm nay:
+-- CALL sp_khoi_tao_ton_kho(CURDATE(), CURDATE() + INTERVAL 90 DAY);
+
 -- =====================================================================
 -- GOLDEN DEMO DATASET
--- Tài khoản demo dùng chung mật khẩu: 123456
+-- Tài khoản demo dùng chung mật khẩu: 123456 — CHỈ DÙNG CHO DEV/DEMO, production phải xóa bộ dữ liệu này.
+-- (Mật khẩu demo không đạt chính sách mới BR-BIZ-01 nhưng vẫn đăng nhập được; hash cost 10 tự nâng lên 12 khi đăng nhập.)
 -- Ngày nghiệp vụ được neo theo CURDATE() để bộ dữ liệu luôn dùng được.
 -- =====================================================================
 
@@ -1138,7 +1255,9 @@ INSERT INTO nguoi_dung (id, email, password_hash, full_name, phone, status, emai
 ('10000000-0000-0000-0000-000000000005', 'tourguide@phucnguyenresort.vn',  @demo_password, 'Võ Minh Khôi',      '0901000005', 'ACTIVE', NOW()),
 ('10000000-0000-0000-0000-000000000006', 'giahan@phucnguyen.vn',@demo_password, 'Nguyễn Gia Hân',    '0912000001', 'ACTIVE', NOW()),
 ('10000000-0000-0000-0000-000000000007', 'david@phucnguyen.vn', @demo_password, 'David Wilson',      '0912000002', 'ACTIVE', NOW()),
-('10000000-0000-0000-0000-000000000008', 'operations@phucnguyenresort.vn', @demo_password, 'Đặng Anh Tuấn',     '0901000008', 'ACTIVE', NOW());
+('10000000-0000-0000-0000-000000000008', 'operations@phucnguyenresort.vn', @demo_password, 'Đặng Anh Tuấn',     '0901000008', 'ACTIVE', NOW()),
+-- BR-BIZ-06: luôn duy trì >= 2 ADMIN ACTIVE -> thêm ADMIN thứ hai cho bộ dữ liệu demo
+('10000000-0000-0000-0000-000000000009', 'admin2@phucnguyenresort.vn',     @demo_password, 'Hoàng Gia Bảo',     '0901000009', 'ACTIVE', NOW());
 
 INSERT INTO nguoi_dung_vai_tro (nguoi_dung_id, vai_tro_id)
 SELECT '10000000-0000-0000-0000-000000000001', id FROM vai_tro WHERE code = 'ADMIN'
@@ -1149,7 +1268,8 @@ UNION ALL SELECT '10000000-0000-0000-0000-000000000005', id FROM vai_tro WHERE c
 UNION ALL SELECT '10000000-0000-0000-0000-000000000006', id FROM vai_tro WHERE code = 'GUEST'
 UNION ALL SELECT '10000000-0000-0000-0000-000000000007', id FROM vai_tro WHERE code = 'GUEST'
 UNION ALL SELECT '10000000-0000-0000-0000-000000000008', id FROM vai_tro WHERE code = 'RECEPTIONIST'
-UNION ALL SELECT '10000000-0000-0000-0000-000000000008', id FROM vai_tro WHERE code = 'FNB_STAFF';
+-- BR-BIZ-05: mỗi tài khoản đúng 1 vai trò (UNIQUE uq_ndvt_one_role) — operations@ chỉ giữ RECEPTIONIST
+UNION ALL SELECT '10000000-0000-0000-0000-000000000009', id FROM vai_tro WHERE code = 'ADMIN';
 
 INSERT INTO hang_phong (id, code, name, description, base_price, max_adults, max_children, bed_type, area_sqm, amenities) VALUES
 ('20000000-0000-0000-0000-000000000001', 'DLX-GDN', 'Deluxe Garden', 'Deluxe Garden mang đến không gian nghỉ dưỡng thư thái nhìn ra khu vườn nhiệt đới xanh mát của resort. Căn phòng rộng 38 m² được hoàn thiện bằng gỗ tự nhiên, gam màu trung tính và hệ cửa kính lớn giúp tận dụng ánh sáng ban ngày nhưng vẫn giữ được sự riêng tư. Ban công riêng có bàn ghế nhỏ để khách dùng trà, đọc sách hoặc tận hưởng không khí buổi sáng. Bên trong bố trí giường King, khu vực làm việc, ghế thư giãn, minibar, Smart TV và Wi-Fi tốc độ cao. Phòng tắm có bồn tắm, vòi sen tách biệt, áo choàng và bộ tiện nghi chăm sóc cá nhân. Đây là lựa chọn phù hợp cho cặp đôi hoặc gia đình nhỏ muốn nghỉ ngơi trong không gian yên tĩnh, thuận tiện di chuyển đến hồ bơi, nhà hàng và khu vui chơi trung tâm.', 1800000, 2, 1, '1 King', 38, JSON_ARRAY('Wi-Fi', 'Smart TV', 'Ban công', 'Minibar', 'Bồn tắm')),

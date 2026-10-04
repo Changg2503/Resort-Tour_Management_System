@@ -50,9 +50,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String jwt = getJwtFromRequest(request);
 
             if (StringUtils.hasText(jwt)
-                    && jwtTokenProvider.validateToken(jwt)
+                    && jwtTokenProvider.validateAccessToken(jwt)   // BR-BIZ-03: chỉ nhận typ=access
                     && !tokenBlacklistService.isBlacklisted(jwt)) {
                 String email = jwtTokenProvider.getEmailFromJWT(jwt);
+                // Load user mỗi request để DISABLED/LOCKED/ANONYMIZED có hiệu lực ngay (UC03, BR-BIZ-02)
                 UserDetails userDetails = customUserDetailsService.loadUserByUsername(email);
 
                 if (userDetails.isEnabled() && userDetails.isAccountNonLocked()) {

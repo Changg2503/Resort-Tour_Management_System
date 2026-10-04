@@ -8,21 +8,27 @@ import com.dev.backend.dto.response.DatPhongResponse;
 import com.dev.backend.entity.*;
 import com.dev.backend.exception.customize.CommonException;
 import com.dev.backend.repository.*;
-import com.dev.backend.security.CustomUserDetails;
+import com.dev.backend.security.SecurityUtils;
+import com.dev.backend.security.crypto.CryptoService;
+import com.dev.backend.service.AuditLogService;
+import com.dev.backend.service.ConsentService;
 import com.dev.backend.service.DatPhongService;
+import com.dev.backend.service.HoSoKhachService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class DatPhongServiceImpl implements DatPhongService {
@@ -32,8 +38,11 @@ public class DatPhongServiceImpl implements DatPhongService {
     private final PhongRepository phongRepository;
     private final ChiTietDatPhongRepository chiTietDatPhongRepository;
     private final NguoiDungRepository nguoiDungRepository;
-    private final DongYDuLieuRepository dongYDuLieuRepository;
     private final KhaiBaoLuuTruRepository khaiBaoLuuTruRepository;
+    // UC02: mã hóa CCCD (BR-LEGAL-01), consent IP thật (BR-LEGAL-02), audit (BR-LEGAL-05)
+    private final CryptoService cryptoService;
+    private final ConsentService consentService;
+    private final AuditLogService auditLogService;
 
     @Override
     @Transactional
@@ -59,10 +68,15 @@ public class DatPhongServiceImpl implements DatPhongService {
         // CCCD/Hộ chiếu KHÔNG bắt buộc khi đặt online - lễ tân sẽ xác minh & bổ sung khi check-in.
         // Nếu khách đã điền thì vẫn kiểm tra đúng định dạng.
         String idNumber = request.getIdNumber() != null && !request.getIdNumber().isBlank()
-                ? request.getIdNumber().trim()
+                ? CryptoService.normalizeIdNumber(request.getIdNumber())
                 : null;
-        if (idNumber != null && !idNumber.matches("^[0-9A-Za-z]{8,20}$")) {
+        if (idNumber != null && !idNumber.matches("^[0-9A-Z]{8,20}$")) {
             throw new CommonException("Số CCCD/CMND/Hộ chiếu phải từ 8 đến 20 ký tự số/chữ");
+        }
+        // BR-LEGAL-02 (review W1-M6): chỉ nhận số giấy tờ khi chính khách đã đăng nhập tự đặt và đồng ý tường minh
+        // (bảng dong_y_du_lieu cần nguoi_dung_id). Khách vãng lai / nhân viên đặt hộ: xuất trình tại quầy khi check-in.
+        if (idNumber != null) {
+            assertIdNumberAllowedAtBooking(request);
         }
 
         HangPhong hangPhong = hangPhongRepository.findById(request.getHangPhongId())
@@ -71,6 +85,18 @@ public class DatPhongServiceImpl implements DatPhongService {
         NguoiDung nguoiDung = null;
         if (username != null && !username.isBlank()) {
             nguoiDung = nguoiDungRepository.findByEmail(username).orElse(null);
+        }
+
+        // Lưu vết Consent theo NĐ 356/2025 — BR-LEGAL-02: timestamp + IP thật (RequestUtils), ghi TRƯỚC khi lưu CCCD.
+        // Chỉ khi chính khách (GUEST) tự đặt; nhân viên đặt hộ thì consent không thuộc về tài khoản nhân viên.
+        DongYDuLieu consent = null;
+        if (nguoiDung != null && Boolean.TRUE.equals(request.getConsentAccepted())
+                && SecurityUtils.hasAnyRole("GUEST")) {
+            consent = consentService.grant(nguoiDung, ConsentType.IDENTITY_DOCUMENT);
+        }
+        if (idNumber != null && consent == null) {
+            // Phòng thủ: không có bản ghi consent thì tuyệt đối không lưu số giấy tờ
+            throw new CommonException(HttpStatus.UNPROCESSABLE_ENTITY, HoSoKhachService.CONSENT_REQUIRED_MESSAGE);
         }
 
         // Tính số đêm lưu trú
@@ -91,7 +117,9 @@ public class DatPhongServiceImpl implements DatPhongService {
                 .contactName(request.getContactName())
                 .contactEmail(request.getContactEmail())
                 .contactPhone(request.getContactPhone())
-                .idNumberRaw(idNumber)
+                // BR-LEGAL-01: không ghi id_number_raw, chỉ lưu ciphertext + hash
+                .idNumberEncrypted(idNumber != null ? cryptoService.encryptString(idNumber) : null)
+                .idNumberHash(idNumber != null ? cryptoService.idNumberHash(idNumber) : null)
                 .checkInDate(request.getCheckInDate())
                 .checkOutDate(request.getCheckOutDate())
                 .numAdults(request.getNumAdults())
@@ -113,19 +141,13 @@ public class DatPhongServiceImpl implements DatPhongService {
 
         chiTietDatPhongRepository.save(chiTiet);
 
-        // Lưu vết Consent đồng ý dữ liệu cá nhân theo Nghị định 356/2025/NĐ-CP
-        if (nguoiDung != null && Boolean.TRUE.equals(request.getConsentAccepted())) {
-            DongYDuLieu dongY = DongYDuLieu.builder()
-                    .nguoiDung(nguoiDung)
-                    .consentType(ConsentType.IDENTITY_DOCUMENT)
-                    .policyVersion("ND356/2025")
-                    .granted(true)
-                    .ipAddress("127.0.0.1")
-                    .build();
-            dongYDuLieuRepository.save(dongY);
+        if (idNumber != null) {
+            // BR-LEGAL-05: ghi rõ căn cứ pháp lý = consent của chính khách
+            auditLogService.log(AuditAction.IDENTITY_UPDATE, "DAT_PHONG", savedDatPhong.getId(),
+                    "fields=[idNumber], source=booking, legalBasis=CONSENT, consentId=" + consent.getId());
         }
 
-        return toDatPhongResponse(savedDatPhong, chiTiet, idNumber);
+        return toDatPhongResponse(savedDatPhong, chiTiet);
     }
 
     @Override
@@ -136,7 +158,7 @@ public class DatPhongServiceImpl implements DatPhongService {
         datPhong.setStatus(BookingStatus.CONFIRMED);
         DatPhong updated = datPhongRepository.save(datPhong);
         ChiTietDatPhong ct = updated.getDetails().isEmpty() ? null : updated.getDetails().get(0);
-        return toDatPhongResponse(updated, ct, null);
+        return toDatPhongResponse(updated, ct);
     }
 
     @Override
@@ -144,10 +166,12 @@ public class DatPhongServiceImpl implements DatPhongService {
     public DatPhongResponse thanhToanCoc(String datPhongId) {
         DatPhong datPhong = datPhongRepository.findById(datPhongId)
                 .orElseThrow(() -> new CommonException("Không tìm thấy đơn đặt phòng: " + datPhongId));
+        // W1-C1: endpoint đang permitAll -> bắt buộc chủ đơn hoặc nhân viên; đơn khách vãng lai chỉ nhân viên xác nhận
+        assertOwnerOrStaff(datPhong);
         datPhong.setStatus(BookingStatus.CONFIRMED);
         DatPhong updated = datPhongRepository.save(datPhong);
         ChiTietDatPhong ct = updated.getDetails().isEmpty() ? null : updated.getDetails().get(0);
-        return toDatPhongResponse(updated, ct, null);
+        return toDatPhongResponse(updated, ct);
     }
 
     @Override
@@ -159,7 +183,7 @@ public class DatPhongServiceImpl implements DatPhongService {
         List<DatPhong> list = datPhongRepository.findByNguoiDung_IdOrderByCreatedAtDesc(user.getId());
         return list.stream().map(dp -> {
             ChiTietDatPhong ct = dp.getDetails().isEmpty() ? null : dp.getDetails().get(0);
-            return toDatPhongResponse(dp, ct, null);
+            return toDatPhongResponse(dp, ct);
         }).toList();
     }
 
@@ -169,7 +193,7 @@ public class DatPhongServiceImpl implements DatPhongService {
         List<DatPhong> list = datPhongRepository.findAllByOrderByCreatedAtDesc();
         return list.stream().map(dp -> {
             ChiTietDatPhong ct = dp.getDetails().isEmpty() ? null : dp.getDetails().get(0);
-            return toDatPhongResponse(dp, ct, null);
+            return toDatPhongResponse(dp, ct);
         }).toList();
     }
 
@@ -178,9 +202,15 @@ public class DatPhongServiceImpl implements DatPhongService {
     public DatPhongResponse layChiTietDatPhong(String id) {
         DatPhong datPhong = datPhongRepository.findById(id)
                 .orElseThrow(() -> new CommonException("Không tìm thấy đơn đặt phòng: " + id));
+        // W1-M4 (BR-LEGAL-06): chỉ chủ đơn hoặc RECEPTIONIST/MANAGER/ADMIN
+        assertOwnerOrStaff(datPhong);
+        if (!isOwner(datPhong) && hasIdNumber(datPhong)) {
+            // BR-LEGAL-05: nhân viên xem đơn có số giấy tờ
+            auditLogService.log(AuditAction.IDENTITY_VIEW, "DAT_PHONG", datPhong.getId(), "source=booking-detail");
+        }
 
         ChiTietDatPhong ct = datPhong.getDetails().isEmpty() ? null : datPhong.getDetails().get(0);
-        return toDatPhongResponse(datPhong, ct, null);
+        return toDatPhongResponse(datPhong, ct);
     }
 
     @Override
@@ -203,15 +233,21 @@ public class DatPhongServiceImpl implements DatPhongService {
 
         // CCCD người đặt phòng bắt buộc phải có trước khi check-in: nếu đơn online chưa có,
         // lễ tân phải xác minh giấy tờ thật và bổ sung qua contactIdNumber ở đây.
-        if (datPhong.getIdNumberRaw() == null || datPhong.getIdNumberRaw().isBlank()) {
-            String contactIdNumber = request.getContactIdNumber() != null ? request.getContactIdNumber().trim() : null;
+        if (!hasIdNumber(datPhong)) {
+            String contactIdNumber = request.getContactIdNumber() != null
+                    ? CryptoService.normalizeIdNumber(request.getContactIdNumber().trim()) : null;
             if (contactIdNumber == null || contactIdNumber.isBlank()) {
                 throw new CommonException("Đơn đặt phòng chưa có số CCCD/Hộ chiếu của người đặt, vui lòng nhập trước khi check-in");
             }
-            if (!contactIdNumber.matches("^[0-9A-Za-z]{8,20}$")) {
+            if (!contactIdNumber.matches("^[0-9A-Z]{8,20}$")) {
                 throw new CommonException("Số CCCD/CMND/Hộ chiếu phải từ 8 đến 20 ký tự số/chữ");
             }
-            datPhong.setIdNumberRaw(contactIdNumber);
+            // BR-LEGAL-01: mã hóa + hash, không ghi plaintext
+            datPhong.setIdNumberEncrypted(cryptoService.encryptString(contactIdNumber));
+            datPhong.setIdNumberHash(cryptoService.idNumberHash(contactIdNumber));
+            datPhong.setIdNumberRaw(null);
+            auditLogService.log(AuditAction.IDENTITY_UPDATE, "DAT_PHONG", datPhong.getId(),
+                    "fields=[idNumber], source=check-in, legalBasis=LUAT_CU_TRU");
         }
 
         // Gán phòng thực tế và cập nhật trạng thái phòng sang OCCUPIED
@@ -222,10 +258,13 @@ public class DatPhongServiceImpl implements DatPhongService {
         phongRepository.save(phong);
 
         // Lưu khai báo lưu trú theo Luật Cư trú
-        if (request.getDanhSachKhach() != null) {
+        if (request.getDanhSachKhach() != null && !request.getDanhSachKhach().isEmpty()) {
             for (GuestDeclarationDto g : request.getDanhSachKhach()) {
-                byte[] idEncrypted = g.getIdNumber() != null ? g.getIdNumber().getBytes(StandardCharsets.UTF_8)
-                        : new byte[0];
+                if (g.getIdNumber() == null || g.getIdNumber().isBlank()) {
+                    throw new CommonException("Số CCCD/Hộ chiếu của khách lưu trú không được để trống");
+                }
+                // BR-LEGAL-01: AES-256-GCM thật (trước đây chỉ là getBytes UTF-8)
+                byte[] idEncrypted = cryptoService.encryptString(CryptoService.normalizeIdNumber(g.getIdNumber()));
                 KhaiBaoLuuTru kb = KhaiBaoLuuTru.builder()
                         .chiTietDatPhong(chiTiet)
                         .fullName(g.getFullName())
@@ -239,13 +278,16 @@ public class DatPhongServiceImpl implements DatPhongService {
                         .build();
                 khaiBaoLuuTruRepository.save(kb);
             }
+            // BR-LEGAL-05: chỉ ghi số lượng, không ghi thông tin khách
+            auditLogService.log(AuditAction.IDENTITY_UPDATE, "DAT_PHONG", datPhong.getId(),
+                    "khaiBaoLuuTru=" + request.getDanhSachKhach().size() + ", legalBasis=LUAT_CU_TRU");
         }
 
         // Đổi trạng thái đơn sang CHECKED_IN
         datPhong.setStatus(BookingStatus.CHECKED_IN);
         DatPhong updated = datPhongRepository.save(datPhong);
 
-        return toDatPhongResponse(updated, chiTiet, null);
+        return toDatPhongResponse(updated, chiTiet);
     }
 
     @Override
@@ -284,7 +326,7 @@ public class DatPhongServiceImpl implements DatPhongService {
         chiTiet.setPhong(phongMoi);
         chiTietDatPhongRepository.save(chiTiet);
 
-        return toDatPhongResponse(datPhong, chiTiet, null);
+        return toDatPhongResponse(datPhong, chiTiet);
     }
 
     @Override
@@ -292,6 +334,7 @@ public class DatPhongServiceImpl implements DatPhongService {
     public DatPhongResponse checkOutLuuTru(String datPhongId) {
         DatPhong datPhong = datPhongRepository.findById(datPhongId)
                 .orElseThrow(() -> new CommonException("Không tìm thấy đơn đặt phòng: " + datPhongId));
+        assertOwnerOrStaff(datPhong);   // W1-C1 (check-out-guest)
 
         if (datPhong.getStatus() != BookingStatus.CHECKED_IN) {
             throw new CommonException("Chỉ có thể Check-out khi khách đang ở trạng thái CHECKED_IN");
@@ -307,7 +350,7 @@ public class DatPhongServiceImpl implements DatPhongService {
         datPhong.setStatus(BookingStatus.CHECKED_OUT);
         DatPhong updated = datPhongRepository.save(datPhong);
 
-        return toDatPhongResponse(updated, chiTiet, null);
+        return toDatPhongResponse(updated, chiTiet);
     }
 
     @Override
@@ -324,7 +367,7 @@ public class DatPhongServiceImpl implements DatPhongService {
         DatPhong updated = datPhongRepository.save(datPhong);
 
         ChiTietDatPhong ct = updated.getDetails().isEmpty() ? null : updated.getDetails().get(0);
-        return toDatPhongResponse(updated, ct, null);
+        return toDatPhongResponse(updated, ct);
     }
 
     @Override
@@ -332,6 +375,7 @@ public class DatPhongServiceImpl implements DatPhongService {
     public DatPhongResponse suaDatPhongPending(String datPhongId, DatPhongCreateRequest request) {
         DatPhong datPhong = datPhongRepository.findById(datPhongId)
                 .orElseThrow(() -> new CommonException("Không tìm thấy đơn đặt phòng: " + datPhongId));
+        assertOwnerOrStaff(datPhong);   // W1-C1
 
         if (datPhong.getStatus() != BookingStatus.PENDING) {
             throw new CommonException("Chỉ được chỉnh sửa đơn khi đang ở trạng thái PENDING");
@@ -348,7 +392,7 @@ public class DatPhongServiceImpl implements DatPhongService {
 
         DatPhong updated = datPhongRepository.save(datPhong);
         ChiTietDatPhong ct = updated.getDetails().isEmpty() ? null : updated.getDetails().get(0);
-        return toDatPhongResponse(updated, ct, null);
+        return toDatPhongResponse(updated, ct);
     }
 
     @Override
@@ -362,6 +406,7 @@ public class DatPhongServiceImpl implements DatPhongService {
     public DatPhongResponse huyDatPhong(String datPhongId) {
         DatPhong datPhong = datPhongRepository.findById(datPhongId)
                 .orElseThrow(() -> new CommonException("Không tìm thấy đơn đặt phòng: " + datPhongId));
+        assertOwnerOrStaff(datPhong);   // W1-C1
 
         datPhong.setStatus(BookingStatus.CANCELLED);
         datPhong.setCancelledAt(LocalDateTime.now());
@@ -374,19 +419,43 @@ public class DatPhongServiceImpl implements DatPhongService {
             phongRepository.save(phong);
         }
 
-        return toDatPhongResponse(updated, ct, null);
+        return toDatPhongResponse(updated, ct);
     }
 
-    private DatPhongResponse toDatPhongResponse(DatPhong dp, ChiTietDatPhong ct, String rawIdNumber) {
+    // ===================== W1-C1 / W1-M4: kiểm quyền trên đơn (chống IDOR) =====================
+
+    /** Nhân viên được thao tác mọi đơn (BR-LEGAL-06). FNB_STAFF/TOUR_GUIDE không thuộc nhóm này. */
+    static final List<String> BOOKING_STAFF_AUTHORITIES = List.of("ROLE_RECEPTIONIST", "ROLE_MANAGER", "ROLE_ADMIN");
+
+    /**
+     * Chủ đơn (tài khoản đã đăng nhập = dat_phong.nguoi_dung_id) hoặc RECEPTIONIST/MANAGER/ADMIN; ngược lại 403.
+     * Đơn khách vãng lai (nguoiDung null) chỉ nhân viên thao tác được. UUID khó đoán KHÔNG thay cho kiểm quyền.
+     */
+    private static void assertOwnerOrStaff(DatPhong dp) {
+        if (isBookingStaff() || isOwner(dp)) return;
+        throw new CommonException(HttpStatus.FORBIDDEN, "Bạn không có quyền thao tác trên đơn đặt phòng này");
+    }
+
+    private static boolean isOwner(DatPhong dp) {
+        String currentUserId = SecurityUtils.currentUserId().orElse(null);
+        return currentUserId != null && dp.getNguoiDung() != null && currentUserId.equals(dp.getNguoiDung().getId());
+    }
+
+    /** Đọc authority trực tiếp từ SecurityContext (không phụ thuộc kiểu principal). */
+    private static boolean isBookingStaff() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.isAuthenticated() && auth.getAuthorities().stream()
+                .anyMatch(a -> BOOKING_STAFF_AUTHORITIES.contains(a.getAuthority()));
+    }
+
+    private DatPhongResponse toDatPhongResponse(DatPhong dp, ChiTietDatPhong ct) {
         String hangPhongId = ct != null && ct.getHangPhong() != null ? ct.getHangPhong().getId() : null;
         String hangPhongName = ct != null && ct.getHangPhong() != null ? ct.getHangPhong().getName() : null;
         String phongId = ct != null && ct.getPhong() != null ? ct.getPhong().getId() : null;
         String roomNumber = ct != null && ct.getPhong() != null ? ct.getPhong().getRoomNumber() : null;
         String chiTietId = ct != null ? ct.getId() : null;
 
-        String realId = dp.getIdNumberRaw() != null ? dp.getIdNumberRaw() : rawIdNumber;
-        boolean canViewFull = canViewFullIdNumber(dp);
-        String displayId = realId == null ? null : (canViewFull ? realId : maskIdNumber(realId));
+        String displayId = displayIdNumber(dp);
 
         return DatPhongResponse.builder()
                 .id(dp.getId())
@@ -413,30 +482,64 @@ public class DatPhongServiceImpl implements DatPhongService {
     }
 
     /**
-     * CCCD chỉ hiển thị đầy đủ (không che) cho ADMIN/MANAGER hoặc chính khách hàng sở hữu đơn (đã đăng nhập).
-     * Lễ tân (RECEPTIONIST) và mọi trường hợp khác chỉ thấy bản che 4 số cuối.
+     * BR-LEGAL-02 (W1-M6): số giấy tờ khi ĐẶT PHÒNG chỉ được nhận từ khách đã đăng nhập (GUEST) có tích đồng ý.
+     * - Chưa đăng nhập -> 400 (không có tài khoản để ghi consent timestamp + IP).
+     * - Nhân viên đặt hộ -> 400: nhập tại thủ tục check-in (khai báo lưu trú — Luật Cư trú, không dựa vào consent).
+     * - Khách chưa tích đồng ý -> 422.
      */
-    private boolean canViewFullIdNumber(DatPhong dp) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || !(auth.getPrincipal() instanceof CustomUserDetails principal)) {
-            return false;
+    private static void assertIdNumberAllowedAtBooking(DatPhongCreateRequest request) {
+        if (SecurityUtils.currentUser().isEmpty()) {
+            throw new CommonException(HttpStatus.BAD_REQUEST,
+                    "Vui lòng đăng nhập để lưu giấy tờ, hoặc xuất trình tại quầy khi nhận phòng");
         }
-        boolean isAdminOrManager = auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_MANAGER"));
-        if (isAdminOrManager) {
-            return true;
+        if (!SecurityUtils.hasAnyRole("GUEST")) {
+            throw new CommonException(HttpStatus.BAD_REQUEST,
+                    "Nhân viên không nhập số giấy tờ khi đặt hộ; vui lòng nhập khi làm thủ tục nhận phòng (khai báo lưu trú)");
         }
-        return dp.getNguoiDung() != null && dp.getNguoiDung().getId().equals(principal.getId());
+        if (!Boolean.TRUE.equals(request.getConsentAccepted())) {
+            throw new CommonException(HttpStatus.UNPROCESSABLE_ENTITY, HoSoKhachService.CONSENT_REQUIRED_MESSAGE);
+        }
     }
 
-    private String maskIdNumber(String idNumber) {
-        if (idNumber == null || idNumber.isBlank()) {
+    /** Đơn đã có số giấy tờ (dạng mã hóa mới hoặc dữ liệu cũ chưa migrate). */
+    private static boolean hasIdNumber(DatPhong dp) {
+        return dp.getIdNumberEncrypted() != null
+                || (dp.getIdNumberRaw() != null && !dp.getIdNumberRaw().isBlank());
+    }
+
+    /**
+     * BR-LEGAL-06: chủ đơn (GUEST đã đăng nhập) thấy đầy đủ; RECEPTIONIST/ADMIN chỉ thấy bản che ****1234;
+     * mọi vai trò khác (MANAGER, FNB_STAFF, TOUR_GUIDE, ẩn danh) nhận null. Giải mã chỉ trong bộ nhớ.
+     */
+    private String displayIdNumber(DatPhong dp) {
+        boolean owner = isBookingOwner(dp);
+        // BR-LEGAL-06 (review wave 2 m4): ngoài chủ đơn chỉ Lễ tân/Admin thấy bản che; MANAGER, FNB_STAFF,
+        // TOUR_GUIDE... nhận null (không giải mã luôn).
+        if (!owner && !SecurityUtils.hasAnyRole("RECEPTIONIST", "ADMIN")) {
             return null;
         }
-        int len = idNumber.length();
-        if (len <= 4) {
-            return "****";
+        String plain;
+        if (dp.getIdNumberEncrypted() != null) {
+            try {
+                plain = cryptoService.decryptToString(dp.getIdNumberEncrypted());
+            } catch (IllegalStateException e) {
+                log.error("Không giải mã được số giấy tờ của đơn {}", dp.getId());
+                return "****";
+            }
+        } else if (dp.getIdNumberRaw() != null && !dp.getIdNumberRaw().isBlank()) {
+            // Dữ liệu cũ chưa được LegacyIdNumberMigrator xử lý — vẫn hiển thị (che) để không vỡ dữ liệu
+            plain = dp.getIdNumberRaw();
+        } else {
+            return null;
         }
-        return "*".repeat(len - 4) + idNumber.substring(len - 4);
+        return owner ? plain : CryptoService.mask(plain);
+    }
+
+    private static boolean isBookingOwner(DatPhong dp) {
+        String currentUserId = SecurityUtils.currentUserId().orElse(null);
+        // Chỉ tài khoản khách (GUEST) — nhân viên tự đặt hộ không được xem đầy đủ
+        return currentUserId != null && dp.getNguoiDung() != null
+                && currentUserId.equals(dp.getNguoiDung().getId())
+                && SecurityUtils.hasAnyRole("GUEST");
     }
 }

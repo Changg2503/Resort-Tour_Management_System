@@ -1,31 +1,37 @@
-import { http, request, unwrap, TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY, toApiError } from './http';
-import { decodeJwt } from '../lib/jwt';
+import {
+  http,
+  request,
+  unwrap,
+  TOKEN_KEY,
+  USER_KEY,
+  toApiError,
+  saveSession,
+  clearSession as clearStoredSession,
+  refreshSession,
+} from './http';
 import type {
-  AuthResponse,
   BaseResponse,
   CurrentUser,
   LoginRequest,
   LoginResponse,
   RegisterRequest,
+  RegisterResponse,
+  ResendVerificationResponse,
+  VerifyEmailResponse,
 } from '../types';
 
 /* =========================================================================
- * AuthController — /api/auth  (đã permitAll trong SecurityConfig)
- *   POST /api/auth/register -> BaseResponse<AuthResponse>
- *   POST /api/auth/login    -> BaseResponse<LoginResponse>
- *   POST /api/auth/logout   -> BaseResponse<Void>   (gửi header Authorization)
+ * AuthController — /api/auth  (permitAll, rate limit 100 req/phút/IP)
+ *   POST /api/auth/register            -> 201 BaseResponse<RegisterResponse> (không cấp JWT)
+ *   POST /api/auth/verify-email        -> BaseResponse<VerifyEmailResponse>  (400 sai, 410 hết hạn)
+ *   POST /api/auth/resend-verification -> BaseResponse<ResendVerificationResponse> (luôn 200)
+ *   POST /api/auth/login               -> BaseResponse<LoginResponse> + cookie HttpOnly refresh_token
+ *   POST /api/auth/refresh             -> BaseResponse<LoginResponse> + cookie mới (rotation)
+ *   POST /api/auth/logout              -> BaseResponse<Void> (thu hồi refresh + xóa cookie)
  * ======================================================================= */
 
-function saveSession(accessToken: string, refreshToken: string, user: CurrentUser) {
-  localStorage.setItem(TOKEN_KEY, accessToken);
-  localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
-}
-
 export function clearSession() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(REFRESH_TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
+  clearStoredSession();
 }
 
 export function getStoredUser(): CurrentUser | null {
@@ -43,59 +49,70 @@ export function getAccessToken(): string | null {
 }
 
 export const authService = {
-  /** Đăng ký tài khoản khách (vai trò mặc định GUEST). */
-  async register(payload: RegisterRequest): Promise<CurrentUser> {
-    const data = await request<AuthResponse>({
+  /**
+   * Đăng ký tài khoản khách (GUEST). KHÔNG tự đăng nhập: tài khoản ở trạng thái chờ xác thực email (BR-BIZ-04).
+   */
+  async register(payload: RegisterRequest): Promise<RegisterResponse> {
+    return request<RegisterResponse>({
       url: '/auth/register',
       method: 'POST',
       data: payload,
     });
-    const user: CurrentUser = {
-      id: data.user?.id ?? decodeJwt(data.accessToken)?.uid ?? null,
-      email: data.user?.email ?? payload.email,
-      fullName: data.user?.fullName ?? payload.fullName,
-      phone: data.user?.phone ?? payload.phone ?? null,
-      roles: data.user?.roles ?? [],
-    };
-    saveSession(data.accessToken, data.refreshToken, user);
-    return user;
+  },
+
+  /** Xác thực email bằng token trong link. */
+  async verifyEmail(token: string): Promise<VerifyEmailResponse> {
+    return request<VerifyEmailResponse>({
+      url: '/auth/verify-email',
+      method: 'POST',
+      data: { token },
+    });
+  },
+
+  /** Gửi lại email xác thực (backend luôn trả cùng một thông báo). */
+  async resendVerification(email: string): Promise<ResendVerificationResponse> {
+    return request<ResendVerificationResponse>({
+      url: '/auth/resend-verification',
+      method: 'POST',
+      data: { email: email.trim() },
+    });
   },
 
   /**
-   * Đăng nhập. LoginResponse không có id nên lấy uid từ claim của access token.
-   * Backend trả HTTP 200 kèm code 400/403 khi sai mật khẩu -> unwrap() sẽ ném ApiError.
+   * Đăng nhập. Lỗi: 401 sai thông tin, 423 tài khoản bị khóa, 403 chưa xác thực email / bị vô hiệu hóa
+   * (ApiError.code = HTTP status, ApiError.data = mã lỗi).
    */
   async login(payload: LoginRequest): Promise<CurrentUser> {
     let body: BaseResponse<LoginResponse>;
     try {
-      const res = await http.post<BaseResponse<LoginResponse>>('/auth/login', payload);
+      const res = await http.post<BaseResponse<LoginResponse>>('/auth/login', {
+        email: payload.email.trim(),
+        password: payload.password,
+      });
       body = res.data;
     } catch (err) {
       throw toApiError(err);
     }
-    const data = unwrap<LoginResponse>(body);
-
-    const user: CurrentUser = {
-      id: decodeJwt(data.accessToken)?.uid ?? null,
-      email: data.email,
-      fullName: data.fullName,
-      phone: data.phone,
-      roles: data.vaiTro ?? [],
-    };
-    saveSession(data.accessToken, data.refreshToken, user);
-    return user;
+    return saveSession(unwrap<LoginResponse>(body));
   },
 
-  /** Đăng xuất: backend đưa token vào blacklist, sau đó xoá localStorage. */
+  /** Dùng cookie refresh_token để lấy access token mới (khôi phục phiên khi tải lại trang). */
+  async refresh(): Promise<CurrentUser> {
+    try {
+      return await refreshSession();
+    } catch (err) {
+      throw toApiError(err);
+    }
+  },
+
+  /** Đăng xuất: backend blacklist access token + thu hồi refresh token + xóa cookie; sau đó xoá localStorage. */
   async logout(): Promise<void> {
     try {
-      if (getAccessToken()) {
-        await http.post('/auth/logout');
-      }
+      await http.post('/auth/logout');
     } catch {
-      /* token hết hạn / mất mạng: vẫn xoá phiên phía client */
+      /* mất mạng: vẫn xoá phiên phía client */
     } finally {
-      clearSession();
+      clearStoredSession();
     }
   },
 };

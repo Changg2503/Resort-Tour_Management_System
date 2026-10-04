@@ -151,15 +151,15 @@ Backend mặc định chạy tại `http://localhost:8080`. Sau khi backend kh�
 
 Tất cả tài khoản sau dùng mật khẩu `123456`:
 
-| Email | Vai trò |
-|---|---|
-| `admin@phucnguyenresort.vn` | ADMIN |
-| `manager@phucnguyenresort.vn` | MANAGER |
-| `reception@phucnguyenresort.vn` | RECEPTIONIST |
-| `restaurant@phucnguyenresort.vn` | FNB_STAFF |
-| `tourguide@phucnguyenresort.vn` | TOUR_GUIDE |
-| `guest.giahan@demo.phucnguyen.vn` | GUEST |
-| `guest.david@demo.phucnguyen.vn` | GUEST |
+| Email                            | Vai trò                  |
+| -------------------------------- | ------------------------ |
+| `admin@phucnguyenresort.vn`      | ADMIN                    |
+| `manager@phucnguyenresort.vn`    | MANAGER                  |
+| `reception@phucnguyenresort.vn`  | RECEPTIONIST             |
+| `restaurant@phucnguyenresort.vn` | FNB_STAFF                |
+| `tourguide@phucnguyenresort.vn`  | TOUR_GUIDE               |
+| `giahan@phucnguyen.vn`           | GUEST                    |
+| `david@phucnguyen.vn`            | GUEST                    |
 | `operations@phucnguyenresort.vn` | RECEPTIONIST + FNB_STAFF |
 
 Mật khẩu được lưu trong SQL dưới dạng BCrypt, không phải chuỗi thuần.

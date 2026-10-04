@@ -7,7 +7,7 @@ import { useConfirm } from '@/components/common/ConfirmModal';
 import { toast } from 'sonner';
 import { datPhongService, tourService } from '../services';
 import { getErrorMessage } from '../services/http';
-import yeuCauDuLieuService from '../services/yeuCauDuLieuService';
+import { useNavigate } from 'react-router-dom';
 import type { DatPhongResponse, DatTourResponse } from '../types';
 import BookingDetailModal from '../components/booking/accommodation/BookingDetailModal';
 import DepositPaymentModal from '../components/booking/accommodation/DepositPaymentModal';
@@ -38,8 +38,7 @@ export const MyBookings: React.FC = () => {
   // Modals & Request state
   const [detailBooking, setDetailBooking] = useState<DatPhongResponse | null>(null);
   const [depositBooking, setDepositBooking] = useState<DatPhongResponse | null>(null);
-  const [requestingErasureId, setRequestingErasureId] = useState<string | null>(null);
-  const [requestedErasureIds, setRequestedErasureIds] = useState<string[]>([]);
+  const navigate = useNavigate();
 
   const fetchMyBookings = async () => {
     try {
@@ -71,20 +70,9 @@ export const MyBookings: React.FC = () => {
     fetchMyTourBookings();
   }, []);
 
-  const handleRequestErasure = async (bookingId: string) => {
-    if (!window.confirm('Bạn có chắc chắn muốn gửi Yêu cầu Xóa Dữ liệu Cá nhân theo Nghị định 356/2025/NĐ-CP?')) {
-      return;
-    }
-    try {
-      setRequestingErasureId(bookingId);
-      await yeuCauDuLieuService.guiYeuCauXoa('Khách hàng tự yêu cầu xóa dữ liệu cá nhân sau chuyến đi');
-      setRequestedErasureIds((prev) => [...prev, bookingId]);
-      toast.success('Đã gửi Yêu cầu Xóa Dữ liệu Cá nhân thành công! Trang Admin sẽ tiếp nhận và xử lý.');
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setRequestingErasureId(null);
-    }
+  /** UC05: yêu cầu xóa dữ liệu chuyển sang trang Hồ sơ (PrivacySection — xác nhận mật khẩu, lịch sử yêu cầu). */
+  const handleRequestErasure = () => {
+    navigate('/profile#quyen-rieng-tu');
   };
 
   const handleCancel = async (id: string) => {
@@ -189,8 +177,8 @@ export const MyBookings: React.FC = () => {
                   <AccommodationBookingCard
                     key={booking.id}
                     booking={booking}
-                    isRequestedErasure={requestedErasureIds.includes(booking.id)}
-                    isRequestingErasure={requestingErasureId === booking.id}
+                    isRequestedErasure={false}
+                    isRequestingErasure={false}
                     onOpenDetail={(b) => setDetailBooking(b)}
                     onCancel={handleCancel}
                     onRequestErasure={handleRequestErasure}

@@ -50,7 +50,13 @@ public class HoSoKhach extends BaseEntity {
     private String permanentAddress;
 
     @Column(name = "id_document_image_url", length = 500)
-    private String idDocumentImageUrl;
+    private String idDocumentImageUrl;   // khóa lưu trữ file ảnh CCCD đã mã hóa AES-256-GCM (không phải URL public)
+
+    @Column(name = "id_document_mime", length = 50)
+    private String idDocumentMime;
+
+    @Column(name = "id_document_uploaded_at")
+    private LocalDateTime idDocumentUploadedAt;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

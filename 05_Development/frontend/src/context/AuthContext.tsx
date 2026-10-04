@@ -2,7 +2,7 @@ import { createContext, useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react';
 import { authService, clearSession, getAccessToken, getStoredUser } from '../services/authService';
 import { isTokenExpired } from '../lib/jwt';
-import type { CurrentUser, LoginRequest, RegisterRequest, RoleCode } from '../types';
+import type { CurrentUser, LoginRequest, RegisterRequest, RegisterResponse, RoleCode } from '../types';
 
 export interface AuthContextValue {
   user: CurrentUser | null;
@@ -13,7 +13,8 @@ export interface AuthContextValue {
   /** RECEPTIONIST / MANAGER / ADMIN -> được vào khu quản trị */
   isStaff: boolean;
   login: (payload: LoginRequest) => Promise<CurrentUser>;
-  register: (payload: RegisterRequest) => Promise<CurrentUser>;
+  /** Đăng ký KHÔNG đăng nhập luôn — phải xác thực email trước (BR-BIZ-04) */
+  register: (payload: RegisterRequest) => Promise<RegisterResponse>;
   logout: () => Promise<void>;
   setUser: (user: CurrentUser) => void;
 }
@@ -23,19 +24,44 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 
 const STAFF_ROLES: RoleCode[] = ['RECEPTIONIST', 'FNB_STAFF', 'MANAGER', 'ADMIN'];
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUserState] = useState<CurrentUser | null>(null);
-  const [loading, setLoading] = useState(true);
+/** Phiên còn access token hợp lệ -> dùng ngay user đã lưu. */
+function initialUser(): CurrentUser | null {
+  const token = getAccessToken();
+  return token && !isTokenExpired(token) ? getStoredUser() : null;
+}
 
-  // Khôi phục phiên từ localStorage khi tải lại trang
+/** Access token hết hạn/mất nhưng còn dấu vết phiên -> thử refresh bằng cookie HttpOnly (BR-BIZ-03). */
+function needsRefresh(): boolean {
+  const token = getAccessToken();
+  if (token && !isTokenExpired(token)) return false;
+  return !!token || !!getStoredUser();
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUserState] = useState<CurrentUser | null>(initialUser);
+  const [loading, setLoading] = useState<boolean>(needsRefresh);
+
+  // Khôi phục phiên khi tải lại trang: access token (15 phút) hết hạn -> gọi /auth/refresh 1 lần
   useEffect(() => {
-    const token = getAccessToken();
-    if (token && !isTokenExpired(token)) {
-      setUserState(getStoredUser());
-    } else if (token) {
-      clearSession();
-    }
-    setLoading(false);
+    if (!loading) return;
+    let cancelled = false;
+    authService
+      .refresh()
+      .then((next) => {
+        if (!cancelled) setUserState(next);
+      })
+      .catch(() => {
+        clearSession();
+        if (!cancelled) setUserState(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // chỉ chạy 1 lần khi mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const setUser = useCallback((next: CurrentUser) => {
@@ -49,11 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return next;
   }, []);
 
-  const register = useCallback(async (payload: RegisterRequest) => {
-    const next = await authService.register(payload);
-    setUserState(next);
-    return next;
-  }, []);
+  const register = useCallback((payload: RegisterRequest) => authService.register(payload), []);
 
   const logout = useCallback(async () => {
     await authService.logout();
