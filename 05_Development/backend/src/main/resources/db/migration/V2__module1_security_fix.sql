@@ -16,18 +16,49 @@
 --   BR-DATA-04 : nguoi_dung.deleted_at (soft delete)
 -- =====================================================================
 USE hotel_management;
--- LƯU Ý: MySQL tự commit sau mỗi câu DDL — nếu file lỗi giữa chừng, sửa nguyên nhân rồi chạy tiếp
--- từ câu bị lỗi (không chạy lại từ đầu). Nên backup DB trước khi chạy.
+-- File này IDEMPOTENT: chạy lại nhiều lần / chạy trên DB đã có một phần thay đổi đều an toàn
+-- (mỗi cột / index / constraint / bảng chỉ được thêm nếu chưa tồn tại). Nên backup DB trước khi chạy.
+
+-- ---------- Thủ tục hỗ trợ (xóa ở cuối file) ----------
+DROP PROCEDURE IF EXISTS _v2_add_column;
+DROP PROCEDURE IF EXISTS _v2_add_index;
+DROP PROCEDURE IF EXISTS _v2_add_unique;
+DELIMITER $$
+CREATE PROCEDURE _v2_add_column(IN p_table VARCHAR(64), IN p_column VARCHAR(64), IN p_ddl VARCHAR(500))
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = p_table AND COLUMN_NAME = p_column) THEN
+        SET @v2_sql = CONCAT('ALTER TABLE `', p_table, '` ADD COLUMN `', p_column, '` ', p_ddl);
+        PREPARE stmt FROM @v2_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+    END IF;
+END$$
+CREATE PROCEDURE _v2_add_index(IN p_table VARCHAR(64), IN p_index VARCHAR(64), IN p_cols VARCHAR(255))
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = p_table AND INDEX_NAME = p_index) THEN
+        SET @v2_sql = CONCAT('CREATE INDEX `', p_index, '` ON `', p_table, '` (', p_cols, ')');
+        PREPARE stmt FROM @v2_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+    END IF;
+END$$
+CREATE PROCEDURE _v2_add_unique(IN p_table VARCHAR(64), IN p_name VARCHAR(64), IN p_cols VARCHAR(255))
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS
+                   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = p_table AND CONSTRAINT_NAME = p_name) THEN
+        SET @v2_sql = CONCAT('ALTER TABLE `', p_table, '` ADD CONSTRAINT `', p_name, '` UNIQUE (', p_cols, ')');
+        PREPARE stmt FROM @v2_sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+    END IF;
+END$$
+DELIMITER ;
 
 -- ---------- nguoi_dung ----------
 ALTER TABLE nguoi_dung
     MODIFY status ENUM ('PENDING_VERIFICATION','ACTIVE','LOCKED','DISABLED','ANONYMIZED')
-        NOT NULL DEFAULT 'PENDING_VERIFICATION',
-    ADD COLUMN failed_login_count      INT          NOT NULL DEFAULT 0 AFTER last_login_at,
-    ADD COLUMN locked_until            DATETIME         NULL AFTER failed_login_count,
-    ADD COLUMN must_change_password    TINYINT(1)   NOT NULL DEFAULT 0 AFTER locked_until,
-    ADD COLUMN verification_expires_at DATETIME         NULL AFTER verification_token,
-    ADD COLUMN deleted_at              DATETIME         NULL AFTER anonymized_at;
+        NOT NULL DEFAULT 'PENDING_VERIFICATION';
+CALL _v2_add_column('nguoi_dung', 'failed_login_count',      'INT NOT NULL DEFAULT 0 AFTER last_login_at');
+CALL _v2_add_column('nguoi_dung', 'locked_until',            'DATETIME NULL AFTER failed_login_count');
+CALL _v2_add_column('nguoi_dung', 'must_change_password',    'TINYINT(1) NOT NULL DEFAULT 0 AFTER locked_until');
+CALL _v2_add_column('nguoi_dung', 'verification_expires_at', 'DATETIME NULL AFTER verification_token');
+CALL _v2_add_column('nguoi_dung', 'deleted_at',              'DATETIME NULL AFTER anonymized_at');
 
 -- ---------- nguoi_dung_vai_tro: 1 tài khoản = 1 vai trò (BR-BIZ-05) ----------
 -- Dọn dữ liệu cũ: giữ lại vai trò CAO NHẤT của mỗi người dùng
@@ -48,30 +79,26 @@ FROM nguoi_dung_vai_tro ndvt
               ON ranked.nguoi_dung_id = ndvt.nguoi_dung_id AND ranked.vai_tro_id = ndvt.vai_tro_id
 WHERE ranked.rn > 1;
 
-ALTER TABLE nguoi_dung_vai_tro
-    ADD CONSTRAINT uq_ndvt_one_role UNIQUE (nguoi_dung_id);
+CALL _v2_add_unique('nguoi_dung_vai_tro', 'uq_ndvt_one_role', 'nguoi_dung_id');
 
 -- ---------- ho_so_khach: metadata file CCCD đã mã hóa ----------
-ALTER TABLE ho_so_khach
-    ADD COLUMN id_document_mime        VARCHAR(50)  NULL AFTER id_document_image_url,
-    ADD COLUMN id_document_uploaded_at DATETIME     NULL AFTER id_document_mime;
+CALL _v2_add_column('ho_so_khach', 'id_document_mime',        'VARCHAR(50) NULL AFTER id_document_image_url');
+CALL _v2_add_column('ho_so_khach', 'id_document_uploaded_at', 'DATETIME NULL AFTER id_document_mime');
 
 -- ---------- dat_phong: bỏ lưu CCCD dạng plaintext ----------
 -- id_number_raw được giữ tạm để ứng dụng tự mã hóa dữ liệu cũ khi khởi động
 -- (LegacyIdNumberMigrator), sau đó cột này luôn NULL. Có thể DROP ở V3.
-ALTER TABLE dat_phong
-    ADD COLUMN id_number_encrypted VARBINARY(512) NULL AFTER id_number_raw,
-    ADD COLUMN id_number_hash      CHAR(64)       NULL AFTER id_number_encrypted;
+CALL _v2_add_column('dat_phong', 'id_number_encrypted', 'VARBINARY(512) NULL AFTER id_number_raw');
+CALL _v2_add_column('dat_phong', 'id_number_hash',      'CHAR(64) NULL AFTER id_number_encrypted');
 
 -- ---------- yeu_cau_du_lieu: SLA 72h + từ chối ----------
-ALTER TABLE yeu_cau_du_lieu
-    ADD COLUMN approved_at   DATETIME     NULL AFTER requested_at,
-    ADD COLUMN due_at        DATETIME     NULL AFTER approved_at,
-    ADD COLUMN escalated_at  DATETIME     NULL AFTER due_at,
-    ADD COLUMN reject_reason VARCHAR(500) NULL AFTER escalated_at;
+CALL _v2_add_column('yeu_cau_du_lieu', 'approved_at',   'DATETIME NULL AFTER requested_at');
+CALL _v2_add_column('yeu_cau_du_lieu', 'due_at',        'DATETIME NULL AFTER approved_at');
+CALL _v2_add_column('yeu_cau_du_lieu', 'escalated_at',  'DATETIME NULL AFTER due_at');
+CALL _v2_add_column('yeu_cau_du_lieu', 'reject_reason', 'VARCHAR(500) NULL AFTER escalated_at');
 
 -- ---------- refresh_token (BR-BIZ-03) ----------
-CREATE TABLE refresh_token (
+CREATE TABLE IF NOT EXISTS refresh_token (
     id            CHAR(36)    NOT NULL DEFAULT (UUID()),
     nguoi_dung_id CHAR(36)    NOT NULL,
     token_hash    CHAR(64)    NOT NULL,           -- SHA-256 của token, không lưu token gốc
@@ -85,12 +112,12 @@ CREATE TABLE refresh_token (
         REFERENCES nguoi_dung (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
-CREATE INDEX ix_refresh_token_user ON refresh_token (nguoi_dung_id, revoked_at);
+CALL _v2_add_index('refresh_token', 'ix_refresh_token_user', 'nguoi_dung_id, revoked_at');
 
 -- ---------- nhat_ky_kiem_toan (BR-LEGAL-05) ----------
 -- Append-only. KHÔNG có FK tới nguoi_dung để bản ghi tồn tại đủ 5 năm kể cả
 -- khi tài khoản bị ẩn danh hóa. Cột detail KHÔNG được chứa dữ liệu cá nhân.
-CREATE TABLE nhat_ky_kiem_toan (
+CREATE TABLE IF NOT EXISTS nhat_ky_kiem_toan (
     id          CHAR(36)      NOT NULL DEFAULT (UUID()),
     actor_id    CHAR(36)          NULL,           -- NULL = hệ thống / khách chưa đăng nhập
     actor_role  VARCHAR(30)       NULL,
@@ -104,9 +131,14 @@ CREATE TABLE nhat_ky_kiem_toan (
     CONSTRAINT pk_nhat_ky_kiem_toan PRIMARY KEY (id)
 ) ENGINE = InnoDB;
 
-CREATE INDEX ix_nkkt_target ON nhat_ky_kiem_toan (target_type, target_id, created_at);
-CREATE INDEX ix_nkkt_actor ON nhat_ky_kiem_toan (actor_id, created_at);
-CREATE INDEX ix_nkkt_action ON nhat_ky_kiem_toan (action, created_at);
+CALL _v2_add_index('nhat_ky_kiem_toan', 'ix_nkkt_target', 'target_type, target_id, created_at');
+CALL _v2_add_index('nhat_ky_kiem_toan', 'ix_nkkt_actor',  'actor_id, created_at');
+CALL _v2_add_index('nhat_ky_kiem_toan', 'ix_nkkt_action', 'action, created_at');
+
+-- ---------- Dọn thủ tục hỗ trợ ----------
+DROP PROCEDURE IF EXISTS _v2_add_column;
+DROP PROCEDURE IF EXISTS _v2_add_index;
+DROP PROCEDURE IF EXISTS _v2_add_unique;
 
 -- ---------- Cập nhật thủ tục ẩn danh hóa theo BR-LEGAL-04 ----------
 DROP PROCEDURE IF EXISTS sp_an_danh_hoa_khach;

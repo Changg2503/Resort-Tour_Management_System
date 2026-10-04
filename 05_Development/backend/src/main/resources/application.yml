@@ -44,6 +44,25 @@ spring:
     error:
       include-message: always
 
+  # Gửi email thật (chỉ dùng khi app.mail.mode=smtp). Mặc định Gmail SMTP:
+  # MAIL_USERNAME = địa chỉ Gmail, MAIL_PASSWORD = App Password 16 ký tự (không phải mật khẩu Gmail).
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+
 app:
   jwt:
     secret: ${JWT_SECRET}   # M3: không có giá trị mặc định; bản dev ở application-dev.yml
@@ -62,8 +81,11 @@ app:
     # Khóa HMAC cho hash tra cứu số giấy tờ (Base64 >= 32 byte). Trống -> dẫn xuất từ aes-key.
     hmac-key: ${APP_CRYPTO_HMAC_KEY:}
   mail:
-    # log = in email ra log (dev/demo, cho phép trả link xác thực / mật khẩu tạm trong response)
+    # log  = in email ra log (dev/demo, cho phép trả link xác thực / mật khẩu tạm trong response)
+    # smtp = gửi thật qua spring.mail.* (SmtpEmailService)
     mode: ${APP_MAIL_MODE:log}
+    from: ${MAIL_FROM:${MAIL_USERNAME:}}
+    from-name: ${MAIL_FROM_NAME:PhucNguyen Resort}
   security:
     # Chỉ bật khi chạy sau reverse proxy tin cậy (nginx) — nếu không, X-Forwarded-For có thể bị giả mạo
     trust-forwarded-headers: false
