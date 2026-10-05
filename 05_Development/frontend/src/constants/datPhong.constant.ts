@@ -37,3 +37,76 @@ export const BOOKING_STATUS_CONFIG: Record<
 
 export const DEPOSIT_RATIO = 0.3; // 30% tiền cọc
 export const CANCELLATION_FREE_HOURS = 48; // Hủy trước 48h được hoàn 100% cọc
+
+// Dữ liệu mẫu quét CCCD / Passport nhanh cho Lễ tân
+export const SAMPLE_OCR_DATA = [
+  {
+    name: 'Trần Minh Hoàng',
+    phone: '0988123456',
+    email: 'hoang.tran@gmail.com',
+    idNumber: '001094008899',
+    note: 'Đoàn gia đình 3 phòng - Yêu cầu tầng cao, các phòng nằm cạnh nhau',
+  },
+  {
+    name: 'Nguyễn Thị Phương Thảo',
+    phone: '0912345678',
+    email: 'thao.nguyen@phucnguyen.vn',
+    idNumber: '038195001234',
+    note: 'Kỷ niệm ngày cưới - Cần setup hoa hồng & rượu vang',
+  },
+  {
+    name: 'David Harrison',
+    phone: '0903112233',
+    email: 'david.harrison@resort.com',
+    idNumber: 'PASSPORT-C982341',
+    note: 'Khách đoàn quốc tế - Cần hướng dẫn viên nói tiếng Anh',
+  },
+];
+
+// Gói dịch vụ 5 sao đi kèm tại quầy (Up-sell)
+export interface WalkInUpsellPackage {
+  id: string;
+  name: string;
+  price: number;
+  iconName: 'BedDouble' | 'Utensils' | 'Coffee' | 'Sparkles' | 'Car';
+  desc: string;
+}
+
+export const UPSELL_PACKAGES: WalkInUpsellPackage[] = [
+  {
+    id: 'extra_bed',
+    name: 'Kê thêm giường phụ (Extra Bed)',
+    price: 450000,
+    iconName: 'BedDouble',
+    desc: 'Giường đơn phụ nệm lò xo cao cấp kèm chăn gối tiêu chuẩn 5 sao',
+  },
+  {
+    id: 'floating_bf',
+    name: 'Bữa sáng Floating Breakfast',
+    price: 650000,
+    iconName: 'Utensils',
+    desc: 'Khay điểm tâm nổi xa hoa tại bể bơi riêng villa',
+  },
+  {
+    id: 'welcome_drink',
+    name: 'Welcome Drink & Fruit Basket VIP',
+    price: 350000,
+    iconName: 'Coffee',
+    desc: 'Rượu Champagne ướp lạnh & giỏ trái cây cao cấp tại phòng',
+  },
+  {
+    id: 'spa_treatment',
+    name: 'Combo Spa & Massage Thư Giãn (60p)',
+    price: 950000,
+    iconName: 'Sparkles',
+    desc: 'Liệu trình bấm huyệt tinh dầu hoa nhài cho 2 người',
+  },
+  {
+    id: 'airport_shuttle',
+    name: 'Đưa đón Airport limousine',
+    price: 1200000,
+    iconName: 'Car',
+    desc: 'Xe riêng Maybach / Mercedes đón tận sảnh sân bay',
+  },
+];
+

@@ -162,7 +162,7 @@ export default function Login() {
       footer={
         <>
           Chưa có tài khoản?{' '}
-          <Link to="/register" className="font-bold text-gold-700 hover:underline">
+          <Link to="/register" state={location.state} className="font-bold text-gold-700 hover:underline">
             Đăng ký miễn phí
           </Link>
         </>
@@ -171,11 +171,10 @@ export default function Login() {
       {notice && (
         <div
           role="alert"
-          className={`mb-4 rounded-lg border px-4 py-3 text-sm break-words ${
-            notice.tone === 'danger'
-              ? 'border-red-200 bg-red-50 text-red-700'
-              : 'border-amber-200 bg-amber-50 text-amber-800'
-          }`}
+          className={`mb-4 rounded-lg border px-4 py-3 text-sm wrap-break-word ${notice.tone === 'danger'
+            ? 'border-red-200 bg-red-50 text-red-700'
+            : 'border-amber-200 bg-amber-50 text-amber-800'
+            }`}
         >
           <p>{notice.message}</p>
           {notice.canResend && (

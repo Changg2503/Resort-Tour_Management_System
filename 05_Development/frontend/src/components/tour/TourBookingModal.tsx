@@ -1,6 +1,8 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { LogIn, ShieldAlert, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import Modal from '@/components/common/Modal';
 import Button from '@/components/common/Button';
@@ -30,6 +32,9 @@ const STEP_LABELS = ['Lịch đi', 'Liên hệ', 'Xác nhận', 'Thanh toán'];
 
 export default function TourBookingModal({ open, tour, initialDepartureId, onClose, onBooked }: Props) {
   const { user, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [step, setStep] = useState<Step>('schedule');
   const [departureId, setDepartureId] = useState('');
   const [participants, setParticipants] = useState(1);
@@ -66,6 +71,42 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
       .catch(() => alive && setRoom(null));
     return () => { alive = false; };
   }, [open, initialDepartureId, tour.departures, tour.minParticipants, user, isAuthenticated]);
+
+  if (open && !isAuthenticated) {
+    return (
+      <Modal open={open} onClose={onClose} size="md" title="Yêu cầu đăng nhập">
+        <div className="py-6 px-2 text-center space-y-5">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gold-50 text-gold-600 ring-8 ring-gold-50/50">
+            <ShieldAlert size={32} />
+          </div>
+          <div>
+            <h2 className="text-2xl font-bold text-navy-900">Bắt buộc đăng nhập để đặt tour</h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-600 max-w-md mx-auto">
+              Vui lòng đăng nhập hoặc tạo tài khoản mới trước khi tiến hành đặt tour{' '}
+              <strong className="text-navy-900">{tour.name}</strong>.
+            </p>
+          </div>
+          <div className="pt-2 flex flex-col sm:flex-row justify-center gap-3">
+            <Button
+              variant="outline"
+              onClick={() => { onClose(); navigate('/register', { state: { from: location.pathname } }); }}
+              className="flex items-center justify-center gap-2"
+            >
+              <UserPlus size={18} />
+              Tạo tài khoản mới
+            </Button>
+            <Button
+              onClick={() => { onClose(); navigate('/login', { state: { from: location.pathname } }); }}
+              className="flex items-center justify-center gap-2"
+            >
+              <LogIn size={18} />
+              Đăng nhập ngay
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
 
   const departure = useMemo(
     () => tour.departures.find((item) => item.id === departureId),

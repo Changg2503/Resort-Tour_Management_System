@@ -74,6 +74,11 @@ export const datPhongService = {
     return res.data;
   },
 
+  async capNhatDatPhongAdmin(id: string, data: DatPhongCreateRequest): Promise<DatPhongResponse> {
+    const res = await http.put<DatPhongResponse>(`/dat-phong/admin/${id}`, data);
+    return res.data;
+  },
+
   async huyDatPhong(id: string): Promise<DatPhongResponse> {
     const res = await http.put<DatPhongResponse>(`/dat-phong/${id}/cancel`);
     return res.data;

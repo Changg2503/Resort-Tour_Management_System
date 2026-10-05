@@ -23,6 +23,8 @@ import HangPhongPage from './page/admin/HangPhongPage';
 import PhongPage from './page/admin/PhongPage';
 import TaiKhoanPage from './page/admin/TaiKhoanPage';
 import DatPhongPage from './page/admin/DatPhongPage';
+import DatPhongTaiQuayPage from './page/admin/DatPhongTaiQuayPage';
+import FolioPage from './page/admin/FolioPage';
 import YeuCauDuLieuPage from './page/admin/YeuCauDuLieuPage';
 import KitchenDashboard from './page/admin/KitchenDashboard';
 import ReservationBoard from './page/admin/ReservationBoard';
@@ -88,6 +90,8 @@ export default function App() {
             <Route path={adminChildPath(PATH.ADMIN_ROOM_TYPES)} element={<HangPhongPage />} />
             <Route path={adminChildPath(PATH.ADMIN_ROOMS)} element={<PhongPage />} />
             <Route path={adminChildPath(PATH.ADMIN_RESERVATIONS)} element={<DatPhongPage />} />
+            <Route path={adminChildPath(PATH.ADMIN_WALK_IN_BOOKING)} element={<DatPhongTaiQuayPage />} />
+            <Route path={adminChildPath(PATH.ADMIN_FOLIO)} element={<FolioPage />} />
             <Route path={adminChildPath(PATH.ADMIN_DATA_REQUESTS)} element={<YeuCauDuLieuPage />} />
             {/* UC03: quản lý tài khoản nhân viên — chỉ ADMIN, MANAGER (khớp @PreAuthorize backend) */}
             <Route element={<RequireAuth roles={['ADMIN', 'MANAGER']} />}>
