@@ -13,7 +13,7 @@ import { useConfirm } from '@/components/common/ConfirmModal';
 import { Table, TableBody, TableHeader } from '@/components/ui/table';
 import { restaurantService } from '@/services/restaurantService';
 import { getErrorMessage, getFieldErrors } from '@/services/http';
-import { formatNumber, formatVnd } from '@/lib/format';
+import { formatVnd } from '@/lib/format';
 import type {
   BanAnRequest,
   BanAnResponse,
@@ -86,7 +86,6 @@ export default function RestaurantManagementPage() {
   const { confirm, confirmModal } = useConfirm();
 
   const activeCategories = useMemo(() => categories.filter((category) => category.isActive), [categories]);
-  const totalRecords = tables.length + categories.length + itemsTotal;
 
   const loadTables = useCallback(async () => {
     setTablesLoading(true);
@@ -374,7 +373,6 @@ export default function RestaurantManagementPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-navy-900">Quản lý nhà hàng</h1>
-          <p className="mt-1 text-sm text-ink-400">Bàn ăn và thực đơn · {formatNumber(totalRecords)} bản ghi</p>
         </div>
         <div className="flex flex-wrap gap-2">{activeTab === 'tables' ? <Button onClick={() => openTableForm(null)}>+ Thêm bàn</Button> : null}</div>
       </div>
@@ -402,7 +400,6 @@ export default function RestaurantManagementPage() {
           onMenuSearchChange={handleMenuSearchChange}
           onCategoryFilterChange={handleCategoryFilterChange}
           onOpenCategoryManager={() => setCategoryManagerOpen(true)}
-          onCreateCategory={() => openCategoryForm(null)}
           onCreateItem={() => openItemForm(null)}
           onItemsPageChange={setItemsPage}
           onEditItem={openItemForm}
@@ -562,7 +559,7 @@ export default function RestaurantManagementPage() {
           <Input
             label="Thời gian chuẩn bị (phút)"
             type="number"
-            min={0}
+            min={5}
             value={itemForm.prepMinutes}
             error={itemErrors.prepMinutes}
             onChange={(event) => setItemForm((prev) => ({ ...prev, prepMinutes: event.target.value }))}
@@ -684,7 +681,6 @@ function MenuPanel({
   onMenuSearchChange,
   onCategoryFilterChange,
   onOpenCategoryManager,
-  onCreateCategory,
   onCreateItem,
   onItemsPageChange,
   onEditItem,
@@ -701,7 +697,6 @@ function MenuPanel({
   onMenuSearchChange: (value: string) => void;
   onCategoryFilterChange: (categoryId: string) => void;
   onOpenCategoryManager: () => void;
-  onCreateCategory: () => void;
   onCreateItem: () => void;
   onItemsPageChange: (page: number) => void;
   onEditItem: (row: MonAnResponse) => void;
@@ -716,32 +711,40 @@ function MenuPanel({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-soft ring-1 ring-cream-200">
-        <div className="min-w-64 flex-1 md:max-w-md">
+        <div className="flex min-w-64 flex-1 flex-wrap gap-3">
           <Input
             aria-label="Tìm kiếm món ăn"
             placeholder="Tìm kiếm món ăn..."
             value={menuSearch}
             icon={<Search size={16} aria-hidden="true" />}
             onChange={(event) => onMenuSearchChange(event.target.value)}
+            className="min-w-64"
           />
+          <Select
+            aria-label="Lọc nhóm món"
+            value={selectedCategoryId}
+            onChange={(event) => onCategoryFilterChange(event.target.value)}
+            className="min-w-56"
+          >
+            <option value="">Tất cả nhóm món</option>
+            {activeCategories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </Select>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={onOpenCategoryManager}>
             <FolderCog size={16} aria-hidden="true" />
             Quản lý nhóm
           </Button>
-          <Button variant="outline" onClick={onCreateCategory}>
-            <Plus size={16} aria-hidden="true" />
-            Thêm nhóm món
-          </Button>
           <Button onClick={onCreateItem}>+ Thêm món ăn</Button>
         </div>
       </div>
 
-      <CategoryTabs categories={activeCategories} selectedCategoryId={selectedCategoryId} onChange={onCategoryFilterChange} />
-
       <section className="space-y-3">
-        <SectionTitle title="Món ăn" count={itemsTotal} />
+        <SectionTitle title="Món ăn" />
         {items.length === 0 && !hasMenuFilters ? (
           <EmptyState title="Chưa có món ăn" description="Thêm món ăn để hiển thị trên thực đơn khách hàng." />
         ) : items.length === 0 ? (
@@ -876,45 +879,6 @@ function CategoryManager({
   );
 }
 
-function CategoryTabs({
-  categories,
-  selectedCategoryId,
-  onChange,
-}: {
-  categories: NhomMonAnResponse[];
-  selectedCategoryId: string;
-  onChange: (categoryId: string) => void;
-}) {
-  return (
-    <div className="overflow-x-auto rounded-2xl bg-white p-2 shadow-soft ring-1 ring-cream-200">
-      <div className="flex min-w-max gap-2">
-        <CategoryTab active={!selectedCategoryId} onClick={() => onChange('')}>
-          Tất cả
-        </CategoryTab>
-        {categories.map((category) => (
-          <CategoryTab key={category.id} active={selectedCategoryId === category.id} onClick={() => onChange(category.id)}>
-            {category.name}
-          </CategoryTab>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function CategoryTab({ active, children, onClick }: { active: boolean; children: ReactNode; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold transition ${
-        active ? 'bg-navy-900 text-white shadow-sm' : 'text-ink-500 hover:bg-cream-100 hover:text-navy-900'
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
 function emptyItemForm(nhomMonAnId: string): ItemFormState {
   return {
     nhomMonAnId,
@@ -1022,7 +986,7 @@ function validateItem(form: ItemFormState): FieldErrors<ItemField> {
   if (form.description.trim().length > 500) errors.description = 'Mô tả tối đa 500 ký tự';
   if (form.imageUrl.trim().length > 500) errors.imageUrl = 'URL ảnh tối đa 500 ký tự';
   if (form.price === '' || Number(form.price) < 0 || Number.isNaN(Number(form.price))) errors.price = 'Giá không được âm';
-  if (form.prepMinutes !== '' && !isNonNegativeInteger(form.prepMinutes)) errors.prepMinutes = 'Thời gian không được âm';
+  if (form.prepMinutes !== '' && !isMinimumInteger(form.prepMinutes, 5)) errors.prepMinutes = 'Thời gian chuẩn bị phải ít nhất 5 phút';
   return errors;
 }
 
@@ -1037,6 +1001,10 @@ function isPositiveInteger(value: string) {
 
 function isNonNegativeInteger(value: string) {
   return Number.isInteger(Number(value)) && Number(value) >= 0;
+}
+
+function isMinimumInteger(value: string, min: number) {
+  return Number.isInteger(Number(value)) && Number(value) >= min;
 }
 
 function TabButton({ active, children, onClick }: { active: boolean; children: ReactNode; onClick: () => void }) {
@@ -1079,11 +1047,10 @@ function Panel({ children }: { children: ReactNode }) {
   return <div className="overflow-hidden rounded-2xl bg-white shadow-soft ring-1 ring-cream-200">{children}</div>;
 }
 
-function SectionTitle({ title, count }: { title: string; count: number }) {
+function SectionTitle({ title }: { title: string }) {
   return (
     <div className="flex items-center justify-between">
       <h2 className="text-base font-black text-navy-900">{title}</h2>
-      <span className="text-sm font-semibold text-ink-400">{formatNumber(count)} bản ghi</span>
     </div>
   );
 }

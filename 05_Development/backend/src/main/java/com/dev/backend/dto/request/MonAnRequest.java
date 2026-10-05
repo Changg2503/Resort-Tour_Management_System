@@ -39,7 +39,7 @@ public class MonAnRequest {
     @Size(max = 500, message = "Đường dẫn ảnh không được vượt quá 500 ký tự")
     String imageUrl;
 
-    @Min(value = 0, message = "Thời gian chuẩn bị không được âm")
+    @Min(value = 5, message = "Thời gian chuẩn bị phải ít nhất 5 phút")
     Integer prepMinutes;
 
     Boolean isAvailable;
