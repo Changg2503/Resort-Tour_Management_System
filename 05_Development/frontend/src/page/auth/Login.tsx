@@ -21,7 +21,7 @@ const DEMO_ACCOUNTS = [
   },
   {
     label: "Lễ Tân",
-    username: "reception@phucnguyenresort.vn",
+    username: "letan@phucnguyen.vn",
     matKhau: "123456",
   },
   {
@@ -36,12 +36,12 @@ const DEMO_ACCOUNTS = [
   },
   {
     label: "Khách 1",
-    username: "giahan@phucnguyen.vn",
+    username: "khach1@gmail.com",
     matKhau: "123456",
   },
   {
     label: "Khách 2",
-    username: "david@phucnguyen.vn",
+    username: "khach2@gmail.com",
     matKhau: "123456",
   },
 ];
@@ -162,7 +162,7 @@ export default function Login() {
       footer={
         <>
           Chưa có tài khoản?{' '}
-          <Link to="/register" className="font-bold text-gold-700 hover:underline">
+          <Link to="/register" state={location.state} className="font-bold text-gold-700 hover:underline">
             Đăng ký miễn phí
           </Link>
         </>

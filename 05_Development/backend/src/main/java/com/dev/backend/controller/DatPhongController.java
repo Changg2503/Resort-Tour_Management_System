@@ -100,6 +100,14 @@ public class DatPhongController {
         return ResponseEntity.ok(datPhongService.suaDatPhongPending(id, request));
     }
 
+    @PutMapping("/admin/{id}")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN')")
+    public ResponseEntity<DatPhongResponse> capNhatDatPhongAdmin(
+            @PathVariable String id,
+            @Valid @RequestBody DatPhongCreateRequest request) {
+        return ResponseEntity.ok(datPhongService.capNhatDatPhongAdmin(id, request));
+    }
+
     @PutMapping("/{id}/cancel")
     @PreAuthorize("isAuthenticated()")   // W1-C1/W1-M4: chủ đơn hoặc nhân viên — kiểm tra ở service
     public ResponseEntity<DatPhongResponse> huyDatPhong(@PathVariable String id) {

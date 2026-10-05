@@ -16,6 +16,11 @@ export const ADMIN_SIDE_BAR: SidebarItem[] = [
     roles: ["RECEPTIONIST", "MANAGER", "ADMIN"],
   },
   {
+    to: PATH.ADMIN_FOLIO,
+    label: "Quản lý Sổ Folio",
+    roles: ["RECEPTIONIST", "MANAGER", "ADMIN"],
+  },
+  {
     to: PATH.ADMIN_DATA_REQUESTS,
     label: "Yêu cầu Xóa Dữ liệu (NĐ 356)",
     roles: ["ADMIN", "MANAGER"], // UC05: MANAGER xem danh sách, chỉ ADMIN duyệt/từ chối

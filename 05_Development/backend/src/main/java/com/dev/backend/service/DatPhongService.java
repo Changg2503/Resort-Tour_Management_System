@@ -29,6 +29,8 @@ public interface DatPhongService {
 
     DatPhongResponse suaDatPhongPending(String datPhongId, DatPhongCreateRequest request);
 
+    DatPhongResponse capNhatDatPhongAdmin(String datPhongId, DatPhongCreateRequest request);
+
     DatPhongResponse huyDatPhongWithPolicy(String datPhongId);
 
     DatPhongResponse huyDatPhong(String datPhongId);
