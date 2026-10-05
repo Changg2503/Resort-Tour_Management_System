@@ -540,9 +540,14 @@ export default function DatPhongTaiQuayPage() {
         <div className="space-y-6">
           {/* LỌC THỜI GIAN & KHÁCH */}
           <div className="rounded-2xl bg-white p-5 shadow-card border border-cream-200 space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-navy-900 flex items-center gap-2">
-              <Calendar size={18} className="text-gold-600" /> Thời gian lưu trú đoàn khách
-            </h3>
+            <div className="text-sm font-bold uppercase tracking-wider text-navy-900 flex justify-between items-center gap-2">
+              <span className="flex items-center gap-2">
+                <Calendar size={18} className="text-gold-600" /> Thời gian lưu trú đoàn khách
+              </span>
+              <span className="text-xs text-ink-400 text-right font-medium">
+                Thời gian ở: <strong className="text-navy-900">{nights} đêm</strong>
+              </span>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
@@ -560,9 +565,6 @@ export default function DatPhongTaiQuayPage() {
                 onChange={(e) => setCheckOutDate(e.target.value)}
               />
             </div>
-            <p className="text-xs text-ink-400 text-right font-medium">
-              Thời gian ở: <strong className="text-navy-900">{nights} đêm</strong>
-            </p>
           </div>
 
           {/* DANH SÁCH HẠNG PHÒNG VÀ NÚT TĂNG GIẢM SỐ PHÒNG */}

@@ -21,7 +21,7 @@ const DEMO_ACCOUNTS = [
   },
   {
     label: "Lễ Tân",
-    username: "letan@phucnguyen.vn",
+    username: "reception@phucnguyenresort.vn",
     matKhau: "123456",
   },
   {
@@ -36,12 +36,12 @@ const DEMO_ACCOUNTS = [
   },
   {
     label: "Khách 1",
-    username: "khach1@gmail.com",
+    username: "giahan@phucnguyen.vn",
     matKhau: "123456",
   },
   {
     label: "Khách 2",
-    username: "khach2@gmail.com",
+    username: "david@phucnguyen.vn",
     matKhau: "123456",
   },
 ];
@@ -171,11 +171,10 @@ export default function Login() {
       {notice && (
         <div
           role="alert"
-          className={`mb-4 rounded-lg border px-4 py-3 text-sm break-words ${
-            notice.tone === 'danger'
-              ? 'border-red-200 bg-red-50 text-red-700'
-              : 'border-amber-200 bg-amber-50 text-amber-800'
-          }`}
+          className={`mb-4 rounded-lg border px-4 py-3 text-sm wrap-break-word ${notice.tone === 'danger'
+            ? 'border-red-200 bg-red-50 text-red-700'
+            : 'border-amber-200 bg-amber-50 text-amber-800'
+            }`}
         >
           <p>{notice.message}</p>
           {notice.canResend && (

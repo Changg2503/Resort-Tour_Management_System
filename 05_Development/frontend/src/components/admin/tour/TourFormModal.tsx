@@ -188,7 +188,6 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
       open={open}
       size="lg"
       title={editing ? `Sửa tour ${editing.code}` : 'Thêm tour mới'}
-      subtitle="Tour Catalog Management (UC04)"
       onClose={saving ? () => undefined : onClose}
       footer={
         <>

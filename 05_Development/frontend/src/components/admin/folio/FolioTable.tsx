@@ -92,11 +92,10 @@ export function FolioTable({
 
                   <td className="px-4 py-3 text-center">
                     <span
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-full border ${
-                        isClosed
+                      className={`px-2.5 py-1 text-[11px] font-bold rounded-full border ${isClosed
                           ? 'bg-gray-100 text-gray-700 border-gray-300'
                           : 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                      }`}
+                        }`}
                     >
                       {isClosed ? 'ĐÃ ĐÓNG' : 'ĐANG MỞ'}
                     </span>

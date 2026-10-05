@@ -82,8 +82,8 @@ export default function WalkInRoomSelectionCard({
               <div
                 key={hp.id}
                 className={`rounded-2xl border p-4 transition-all ${countInCart > 0
-                    ? 'border-gold-500 bg-gold-50/30 ring-2 ring-gold-500/20 shadow-md'
-                    : 'border-cream-200 bg-white hover:border-gold-300'
+                  ? 'border-gold-500 bg-gold-50/30 ring-2 ring-gold-500/20 shadow-md'
+                  : 'border-cream-200 bg-white hover:border-gold-300'
                   }`}
               >
                 <div className="relative aspect-16/9 overflow-hidden rounded-xl bg-cream-100 mb-3">
