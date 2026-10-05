@@ -92,4 +92,30 @@ public interface LichKhoiHanhTourRepository extends JpaRepository<LichKhoiHanhTo
             @Param("guideId") String guideId,
             @Param("date") LocalDate date
     );
+
+    /**
+     * Auto-transition SCHEDULED/FULL → DEPARTED cho các lịch đã qua thời điểm khởi hành.
+     * departure_time NULL coi là 00:00:00 (đầu ngày).
+     * Dùng native query vì cần so sánh kết hợp date + time.
+     *
+     * @param nowDate ngày hiện tại (VN timezone)
+     * @param nowTime giờ hiện tại (VN timezone)
+     * @return số dòng đã cập nhật
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            UPDATE lich_khoi_hanh_tour
+               SET status = 'DEPARTED'
+             WHERE status IN ('SCHEDULED', 'FULL')
+               AND (
+                     departure_date < :nowDate
+                  OR (departure_date = :nowDate
+                      AND COALESCE(departure_time, '00:00:00') <= :nowTime)
+               )
+            """, nativeQuery = true)
+    int markDepartedBeforeNow(
+            @Param("nowDate") LocalDate nowDate,
+            @Param("nowTime") java.time.LocalTime nowTime
+    );
 }
+

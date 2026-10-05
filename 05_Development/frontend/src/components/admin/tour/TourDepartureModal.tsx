@@ -29,6 +29,32 @@ const DEPARTURE_STATUS: Record<DepartureStatus, { text: string; tone: 'green' | 
   CANCELLED: { text: 'Đã hủy', tone: 'red' },
 };
 
+// Trạng thái bán của tour là trạng thái hiệu lực cho toàn bộ lịch khởi hành.
+const TOUR_INACTIVE_STATUS = { text: 'Ngừng bán', tone: 'slate' as const };
+
+/** Kiểm tra lịch khởi hành đã quá giờ khởi hành chưa. */
+function isDepartureExpired(departureDate: string, departureTime: string | null): boolean {
+  const timeStr = departureTime ?? '00:00:00';
+  return new Date(`${departureDate}T${timeStr}`) < new Date();
+}
+
+/** Trả về badge hiển thị phù hợp cho 1 lịch khởi hành. */
+function getDepartureBadge(
+  d: LichKhoiHanhResponse,
+  isActive: boolean,
+): { text: string; tone: 'green' | 'amber' | 'blue' | 'slate' | 'red' } {
+  if (!isActive) return TOUR_INACTIVE_STATUS;
+  // Các status đã chốt giữ nguyên nhãn thật
+  if (d.status === 'DEPARTED' || d.status === 'COMPLETED' || d.status === 'CANCELLED') {
+    return DEPARTURE_STATUS[d.status];
+  }
+  // SCHEDULED / FULL nhưng đã qua giờ khởi hành → hết hạn
+  if (isDepartureExpired(d.departureDate, d.departureTime ?? null)) {
+    return { text: 'Hết hạn', tone: 'slate' };
+  }
+  return DEPARTURE_STATUS[d.status];
+}
+
 interface FormState {
   departureDate: string;
   departureTime: string;
@@ -95,6 +121,9 @@ export default function TourDepartureModal({ tour, onClose, onChanged }: Props) 
     if (!tour || !editingId) return;
     if (!form.departureDate) return toast.error('Chọn ngày khởi hành');
     if (!(Number(form.capacity) >= 1)) return toast.error('Sức chứa tối thiểu 1');
+    if (editingId === 'new' && !form.guideId) {
+      return toast.error('Vui lòng phân công hướng dẫn viên trước khi tạo lịch khởi hành');
+    }
     const payload = {
       departureDate: form.departureDate,
       departureTime: form.departureTime ? `${form.departureTime}:00` : null,
@@ -170,15 +199,16 @@ export default function TourDepartureModal({ tour, onClose, onChanged }: Props) 
               onChange={(e) => setForm({ ...form, departureTime: e.target.value })} />
             <Input label="Sức chứa" required type="number" min={1} value={form.capacity}
               onChange={(e) => setForm({ ...form, capacity: e.target.value })} />
-            <Select label="Hướng dẫn viên" value={form.guideId}
+            <Select label="Hướng dẫn viên" required={editingId === 'new'} value={form.guideId}
               onChange={(e) => setForm({ ...form, guideId: e.target.value })}>
-              <option value="">— Chưa phân công —</option>
+              <option value="">{editingId === 'new' ? '— Chọn hướng dẫn viên —' : '— Chưa phân công —'}</option>
               {guides.map((g) => (
                 <option key={g.id} value={g.id}>{g.fullName}</option>
               ))}
             </Select>
-            <Select label="Trạng thái" value={form.status} disabled={editingId === 'new'}
+            <Select label="Trạng thái" value={tour.isActive ? form.status : 'INACTIVE'} disabled={editingId === 'new' || !tour.isActive}
               onChange={(e) => setForm({ ...form, status: e.target.value as DepartureStatus })}>
+              {!tour.isActive && <option value="INACTIVE">Ngừng bán</option>}
               <option value="SCHEDULED">Mở bán</option>
               {form.status === 'FULL' && <option value="FULL">Hết chỗ (tự động)</option>}
               <option value="DEPARTED">Đã khởi hành</option>
@@ -187,7 +217,10 @@ export default function TourDepartureModal({ tour, onClose, onChanged }: Props) 
             </Select>
           </div>
           {guides.length === 0 && (
-            <p className="mt-2 text-xs text-ink-400">Chưa có tài khoản TOUR_GUIDE đang hoạt động để phân công.</p>
+            <p className="mt-2 text-xs text-red-600">Chưa có tài khoản TOUR_GUIDE đang hoạt động để phân công; chưa thể tạo lịch mới.</p>
+          )}
+          {!tour.isActive && (
+            <p className="mt-2 text-xs text-ink-400">Lịch khởi hành đang theo trạng thái “Ngừng bán” của tour.</p>
           )}
           <div className="mt-4 flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => setEditingId(null)} disabled={saving}>Hủy</Button>
@@ -214,7 +247,7 @@ export default function TourDepartureModal({ tour, onClose, onChanged }: Props) 
             </TableHeader>
             <TableBody className="divide-y divide-cream-200">
               {departures.map((d) => {
-                const st = DEPARTURE_STATUS[d.status];
+                const st = getDepartureBadge(d, tour.isActive);
                 return (
                   <tr key={d.id} className="hover:bg-cream-50">
                     <td className="px-3 py-2.5 font-bold text-navy-900">
