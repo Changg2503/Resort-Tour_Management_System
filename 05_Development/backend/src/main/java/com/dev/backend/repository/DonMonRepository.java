@@ -45,7 +45,34 @@ public interface DonMonRepository extends JpaRepository<DonMon, String> {
                        WHERE ctdp.datPhong = dp
                          AND LOWER(p.roomNumber) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    ))
-            ORDER BY d.orderedAt DESC, d.id DESC
+            ORDER BY CASE
+                       WHEN d.status = com.dev.backend.constant.enums.OrderStatus.PREPARING THEN 1
+                       WHEN d.status = com.dev.backend.constant.enums.OrderStatus.PENDING THEN 2
+                       WHEN d.status = com.dev.backend.constant.enums.OrderStatus.SERVED THEN 3
+                       WHEN d.status = com.dev.backend.constant.enums.OrderStatus.CANCELLED THEN 4
+                       ELSE 5
+                     END,
+                     CASE
+                       WHEN d.status = com.dev.backend.constant.enums.OrderStatus.PREPARING
+                         OR d.status = com.dev.backend.constant.enums.OrderStatus.PENDING THEN d.orderedAt
+                       ELSE NULL
+                     END ASC,
+                     CASE
+                       WHEN d.status = com.dev.backend.constant.enums.OrderStatus.PREPARING
+                         OR d.status = com.dev.backend.constant.enums.OrderStatus.PENDING THEN d.orderCode
+                       ELSE NULL
+                     END ASC,
+                     CASE
+                       WHEN d.status = com.dev.backend.constant.enums.OrderStatus.SERVED
+                         OR d.status = com.dev.backend.constant.enums.OrderStatus.CANCELLED THEN d.orderedAt
+                       ELSE NULL
+                     END DESC,
+                     CASE
+                       WHEN d.status = com.dev.backend.constant.enums.OrderStatus.SERVED
+                         OR d.status = com.dev.backend.constant.enums.OrderStatus.CANCELLED THEN d.orderCode
+                       ELSE NULL
+                     END DESC,
+                     d.id ASC
             """,
             countQuery = """
             SELECT COUNT(d) FROM DonMon d
@@ -78,6 +105,15 @@ public interface DonMonRepository extends JpaRepository<DonMon, String> {
             @Param("orderType") OrderType orderType,
             @Param("keyword") String keyword,
             Pageable pageable);
+
+    @Query("SELECT MAX(d.orderCode) FROM DonMon d WHERE d.orderCode LIKE CONCAT(:prefix, '%')")
+    String findMaxOrderCodeByPrefix(@Param("prefix") String prefix);
+
+    @Query(value = "SELECT GET_LOCK(:lockName, :timeoutSeconds)", nativeQuery = true)
+    Integer acquireOrderCodeLock(@Param("lockName") String lockName, @Param("timeoutSeconds") int timeoutSeconds);
+
+    @Query(value = "SELECT RELEASE_LOCK(:lockName)", nativeQuery = true)
+    Integer releaseOrderCodeLock(@Param("lockName") String lockName);
 
     @Query("""
             SELECT DISTINCT d FROM DonMon d

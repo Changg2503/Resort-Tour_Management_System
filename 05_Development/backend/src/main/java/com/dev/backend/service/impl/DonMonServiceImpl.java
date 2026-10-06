@@ -40,10 +40,13 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -52,13 +55,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class DonMonServiceImpl implements DonMonService {
 
-    private static final DateTimeFormatter ORDER_CODE_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter ORDER_CODE_DATE = DateTimeFormatter.ofPattern("yyMMdd");
+    private static final String ORDER_CODE_PREFIX = "KOT";
+    private static final int ORDER_CODE_LOCK_TIMEOUT_SECONDS = 5;
     private static final int DEFAULT_KITCHEN_PAGE_SIZE = 9;
     private static final int MAX_KITCHEN_PAGE_SIZE = 100;
     private static final Map<OrderStatus, List<OrderStatus>> ALLOWED_TRANSITIONS = new EnumMap<>(OrderStatus.class);
@@ -354,14 +359,42 @@ public class DonMonServiceImpl implements DonMonService {
     }
 
     private String generateOrderCode() {
-        for (int i = 0; i < 5; i++) {
-            String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 4).toUpperCase();
-            String code = "FO" + LocalDateTime.now().format(ORDER_CODE_TIME) + suffix;
-            if (!donMonRepository.existsByOrderCode(code)) {
-                return code;
+        String datePart = LocalDate.now(VIETNAM_ZONE).format(ORDER_CODE_DATE);
+        String prefix = ORDER_CODE_PREFIX + "-" + datePart + "-";
+        String lockName = "don_mon_order_code_" + datePart;
+        Integer locked = donMonRepository.acquireOrderCodeLock(lockName, ORDER_CODE_LOCK_TIMEOUT_SECONDS);
+        if (!Integer.valueOf(1).equals(locked)) {
+            throw new IllegalStateException("Khong the khoa bo dem ma KOT");
+        }
+        boolean releaseImmediately = !TransactionSynchronizationManager.isSynchronizationActive();
+        if (!releaseImmediately) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    donMonRepository.releaseOrderCodeLock(lockName);
+                }
+            });
+        }
+        try {
+            String maxCode = donMonRepository.findMaxOrderCodeByPrefix(prefix);
+            int nextSequence = parseDailySequence(maxCode, prefix) + 1;
+            return prefix + String.format("%03d", nextSequence);
+        } finally {
+            if (releaseImmediately) {
+                donMonRepository.releaseOrderCodeLock(lockName);
             }
         }
-        throw new IllegalStateException("Khong the tao ma don mon");
+    }
+
+    private int parseDailySequence(String code, String prefix) {
+        if (code == null || !code.startsWith(prefix)) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(code.substring(prefix.length()));
+        } catch (NumberFormatException ex) {
+            return 0;
+        }
     }
 
     private DonMonResponse toResponse(DonMon donMon) {

@@ -1,18 +1,36 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Eye, RefreshCw, Search } from 'lucide-react';
 import Badge from '@/components/common/Badge';
 import Button from '@/components/common/Button';
+import { useConfirm } from '@/components/common/ConfirmModal';
 import { Alert, Loading } from '@/components/common/Feedback';
 import { Input, Select } from '@/components/common/Field';
+import Modal from '@/components/common/Modal';
 import Pagination from '@/components/common/Pagination';
-import { formatDateTime, formatVnd } from '../../lib/format';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { classNames, formatVnd } from '../../lib/format';
 import { getErrorMessage } from '../../services/http';
 import { restaurantService } from '../../services/restaurantService';
 import type { DonMonResponse, OrderStatus, OrderType } from '../../types';
-import { STATUS_OPTIONS, STATUS_LABEL } from '../../constants/bep.constant';
+import { STATUS_LABEL } from '../../constants/bep.constant';
 
 const PAGE_SIZE = 9;
 
 type OrderTypeFilter = '' | Extract<OrderType, 'DINE_IN' | 'ROOM_SERVICE'>;
+type KitchenQueryState = {
+  status: '' | OrderStatus;
+  orderType: OrderTypeFilter;
+  keyword: string;
+  page: number;
+};
+
+const STATUS_OPTIONS: Array<{ value: '' | OrderStatus; label: string }> = [
+  { value: '', label: 'Tất cả' },
+  { value: 'PENDING', label: 'Chờ xử lý' },
+  { value: 'PREPARING', label: 'Đang chế biến' },
+  { value: 'SERVED', label: 'Đã phục vụ' },
+  { value: 'CANCELLED', label: 'Đã hủy' },
+];
 
 const ORDER_TYPE_OPTIONS: Array<{ value: OrderTypeFilter; label: string }> = [
   { value: '', label: 'Tất cả loại đơn' },
@@ -26,11 +44,17 @@ function orderTypeLabel(orderType: OrderType) {
   return 'Khác';
 }
 
-function locationLabel(order: DonMonResponse) {
+function orderTypeTone(orderType: OrderType) {
+  return orderType === 'ROOM_SERVICE' ? 'blue' : 'gold';
+}
+
+function kotCode(order: DonMonResponse) {
+  return order.orderCode || '—';
+}
+
+function sourceLabel(order: DonMonResponse) {
   if (order.orderType === 'ROOM_SERVICE') {
-    if (order.roomNumber) return `Phòng ${order.roomNumber}`;
-    if (order.bookingCode) return `Mã đặt phòng ${order.bookingCode}`;
-    return 'Phục vụ phòng';
+    return order.roomNumber ? `Phòng ${order.roomNumber}` : 'Phục vụ phòng';
   }
   if (order.orderType === 'DINE_IN') {
     return order.tableNumber ? `Bàn ${order.tableNumber}` : 'Tại bàn';
@@ -38,12 +62,43 @@ function locationLabel(order: DonMonResponse) {
   return orderTypeLabel(order.orderType);
 }
 
-type KitchenQueryState = {
-  status: '' | OrderStatus;
-  orderType: OrderTypeFilter;
-  keyword: string;
-  page: number;
-};
+function sourceDetail(order: DonMonResponse) {
+  if (order.orderType === 'ROOM_SERVICE' && order.bookingCode) return `Mã đặt phòng ${order.bookingCode}`;
+  return '';
+}
+
+function formatKitchenTime(value: string | null | undefined) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  const today = new Date();
+  const sameDay =
+    date.getFullYear() === today.getFullYear() &&
+    date.getMonth() === today.getMonth() &&
+    date.getDate() === today.getDate();
+  const time = date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  if (sameDay) return time;
+  return `${time} ${date.toLocaleDateString('vi-VN')}`;
+}
+
+function formatFullTime(value: string | null | undefined) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function terminalText(status: OrderStatus) {
+  if (status === 'SERVED') return 'Đã phục vụ';
+  if (status === 'CANCELLED') return 'Đã hủy';
+  return '';
+}
 
 export default function KitchenDashboard() {
   const [orders, setOrders] = useState<DonMonResponse[]>([]);
@@ -53,14 +108,14 @@ export default function KitchenDashboard() {
   const [queryKeyword, setQueryKeyword] = useState('');
   const [page, setPage] = useState(0);
   const [totalOrders, setTotalOrders] = useState(0);
-  const queryRef = useRef<KitchenQueryState>({ status: '', orderType: '', keyword: '', page: 0 });
-  const requestSeq = useRef(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState('');
-  const [chargingId, setChargingId] = useState('');
-  const [streamState, setStreamState] = useState<'connecting' | 'connected' | 'offline'>('connecting');
   const [error, setError] = useState('');
+  const [detailOrder, setDetailOrder] = useState<DonMonResponse | null>(null);
+  const queryRef = useRef<KitchenQueryState>({ status: '', orderType: '', keyword: '', page: 0 });
+  const requestSeq = useRef(0);
+  const { confirm, confirmModal } = useConfirm();
 
   const loadOrders = useCallback(async (overrides: Partial<KitchenQueryState> = {}, silent = false) => {
     const query = { ...queryRef.current, ...overrides };
@@ -127,21 +182,18 @@ export default function KitchenDashboard() {
 
   useEffect(() => {
     let reconnectTimer: number | undefined;
+    let unsubscribe = () => { };
     const connect = () => {
-      setStreamState('connecting');
-      const unsubscribe = restaurantService.subscribeKitchenStream({
-        onConnected: () => setStreamState('connected'),
-        onCreated: () => void loadOrders(),
-        onUpdated: () => void loadOrders(),
+      unsubscribe = restaurantService.subscribeKitchenStream({
+        onCreated: () => void loadOrders({}, true),
+        onUpdated: () => void loadOrders({}, true),
         onError: () => {
-          setStreamState('offline');
           reconnectTimer = window.setTimeout(connect, 5000);
         },
       });
-      return unsubscribe;
     };
 
-    const unsubscribe = connect();
+    connect();
     return () => {
       unsubscribe();
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
@@ -150,17 +202,7 @@ export default function KitchenDashboard() {
 
   const totalPages = Math.max(1, Math.ceil(totalOrders / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages - 1);
-
-  const grouped = useMemo(() => {
-    const result: Record<OrderStatus, DonMonResponse[]> = {
-      PENDING: [],
-      PREPARING: [],
-      SERVED: [],
-      CANCELLED: [],
-    };
-    orders.forEach((order) => result[order.status].push(order));
-    return result;
-  }, [orders]);
+  const hasFilter = Boolean(status || orderType || keyword.trim());
 
   const handleStatusChange = (nextStatus: '' | OrderStatus) => {
     setStatus(nextStatus);
@@ -172,16 +214,31 @@ export default function KitchenDashboard() {
     setPage(0);
   };
 
-  const handleKeywordChange = (nextKeyword: string) => {
-    setKeyword(nextKeyword);
+  const clearFilters = () => {
+    setStatus('');
+    setOrderType('');
+    setKeyword('');
+    setQueryKeyword('');
+    setPage(0);
   };
 
-  const updateStatus = async (id: string, nextStatus: OrderStatus) => {
-    setUpdatingId(id);
+  const updateStatus = async (order: DonMonResponse, nextStatus: OrderStatus) => {
+    if (nextStatus === 'CANCELLED') {
+      const accepted = await confirm({
+        title: 'Hủy KOT?',
+        description: `KOT ${kotCode(order)} sẽ chuyển sang trạng thái đã hủy.`,
+        confirmLabel: 'Hủy KOT',
+        cancelLabel: 'Giữ lại',
+        tone: 'danger',
+      });
+      if (!accepted) return;
+    }
+
+    setUpdatingId(order.id);
     setError('');
     try {
-      await restaurantService.updateOrderStatus(id, nextStatus);
-      await loadOrders();
+      await restaurantService.updateOrderStatus(order.id, nextStatus);
+      await loadOrders({}, true);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -189,62 +246,49 @@ export default function KitchenDashboard() {
     }
   };
 
-  const chargeToRoom = async (id: string) => {
-    setChargingId(id);
-    setError('');
-    try {
-      await restaurantService.chargeOrderToRoom(id);
-      await loadOrders();
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setChargingId('');
-    }
-  };
-
-  const visibleGroups = status ? [status] : (['PENDING', 'PREPARING', 'SERVED', 'CANCELLED'] as OrderStatus[]);
-
   return (
-    <div className="space-y-6">
-      <div className="space-y-4">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ Nhà hàng POS</p>
-            <h1 className="text-2xl font-black text-navy-900">Màn hình Điều phối Bếp (KOT)</h1>
-            <p className="mt-1 text-sm text-ink-500">
-              Theo dõi phiếu chế biến KOT và cập nhật tiến độ món ăn theo thời gian thực.
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-ink-500 ring-1 ring-cream-200">
-              SSE: {streamState === 'connected' ? 'Đã kết nối' : streamState === 'connecting' ? 'Đang kết nối' : 'Tạm ngắt'}
-            </div>
-            <Button variant="dark" loading={refreshing} onClick={() => loadOrders({}, true)}>
-              Làm mới
-            </Button>
-          </div>
-        </div>
+    <div className="space-y-5">
+      {confirmModal}
 
-        <div className="grid gap-3 rounded-xl bg-white p-4 shadow-soft lg:grid-cols-[minmax(260px,1fr)_220px_220px]">
-          <Input
-            label="Tìm kiếm"
-            value={keyword}
-            onChange={(event) => handleKeywordChange(event.target.value)}
-            placeholder="Mã đơn, bàn, phòng, mã đặt phòng, món ăn..."
-          />
+      <div>
+        <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ Nhà hàng POS</p>
+        <h1 className="text-2xl font-black text-navy-900">Điều phối Bếp (KOT)</h1>
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-sm bg-white p-4 shadow-soft xl:flex-row xl:items-center">
+        <div className="flex min-w-0 flex-1 flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="min-w-[260px] flex-1">
+            <Input
+              aria-label="Tìm kiếm KOT"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder="Tìm mã KOT, bàn, phòng, món ăn..."
+              icon={<Search size={16} />}
+            />
+          </div>
+          <div className="min-w-0 overflow-x-auto">
+            <div className="inline-flex min-w-max rounded-sm border border-cream-300 bg-cream-50 p-1">
+              {STATUS_OPTIONS.map((option) => {
+                const active = status === option.value;
+                return (
+                  <button
+                    key={option.value || 'ALL'}
+                    type="button"
+                    onClick={() => handleStatusChange(option.value)}
+                    className={classNames(
+                      'rounded-sm px-3 py-2 text-xs font-bold transition',
+                      active ? 'bg-navy-900 text-white shadow-sm' : 'text-ink-500 hover:bg-white hover:text-navy-900'
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <Select
-            label="Trạng thái"
-            value={status}
-            onChange={(event) => handleStatusChange(event.target.value as '' | OrderStatus)}
-          >
-            {STATUS_OPTIONS.map((option) => (
-              <option key={option.value || 'ALL'} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-          <Select
-            label="Loại đơn"
+            className="lg:w-48"
+            aria-label="Loại đơn"
             value={orderType}
             onChange={(event) => handleOrderTypeChange(event.target.value as OrderTypeFilter)}
           >
@@ -255,121 +299,226 @@ export default function KitchenDashboard() {
             ))}
           </Select>
         </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center xl:justify-end">
+          <Button variant="outline" loading={refreshing} onClick={() => loadOrders({}, true)} title="Làm mới">
+            <RefreshCw size={16} />
+            Làm mới
+          </Button>
+        </div>
       </div>
 
-      {error && <Alert onClose={() => setError('')}>{error}</Alert>}
+      {error && (
+        <Alert onClose={() => setError('')}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>{error}</span>
+            <Button size="sm" variant="outline" onClick={() => loadOrders({}, true)}>
+              Thử lại
+            </Button>
+          </div>
+        </Alert>
+      )}
 
       {loading ? (
         <Loading label="Đang tải dữ liệu bếp..." />
       ) : orders.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-cream-300 bg-cream-50 p-8 text-center text-sm font-semibold text-ink-400">
-          Không tìm thấy đơn phù hợp.
-        </p>
+        <div className="rounded-sm border border-dashed border-cream-300 bg-cream-50 p-8 text-center">
+          <p className="text-sm font-semibold text-ink-500">Không tìm thấy KOT phù hợp.</p>
+          {hasFilter && (
+            <Button className="mt-4" size="sm" variant="outline" onClick={clearFilters}>
+              Xóa bộ lọc
+            </Button>
+          )}
+        </div>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm font-semibold text-ink-500">
-              Tìm thấy <span className="font-black text-navy-900">{totalOrders}</span> đơn phù hợp
+              Tìm thấy <span className="font-black text-navy-900">{totalOrders}</span> KOT
+            </p>
+            <p className="text-xs font-semibold text-ink-400">
+              Trang {currentPage + 1}/{totalPages}
             </p>
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-2">
-            {visibleGroups.map((group) => (
-              <section key={group} className="rounded-xl bg-white p-4 shadow-soft">
-                <div className="mb-4 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Badge tone={STATUS_LABEL[group].tone}>{STATUS_LABEL[group].text}</Badge>
-                    <span className="text-xs font-bold text-ink-400">{grouped[group].length} đơn món</span>
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  {grouped[group].length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-cream-300 bg-cream-50 p-6 text-center text-sm font-semibold text-ink-400">
-                      Không có đơn món ở trạng thái này.
-                    </p>
-                  ) : (
-                    grouped[group].map((order) => (
-                      <article key={order.id} className="rounded-xl border border-cream-300 p-4">
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="font-mono text-xs font-bold text-gold-700">{order.orderCode}</p>
-                              <Badge tone={order.orderType === 'ROOM_SERVICE' ? 'blue' : 'gold'}>
-                                {orderTypeLabel(order.orderType)}
-                              </Badge>
-                            </div>
-                            <h3 className="mt-1 text-lg font-black text-navy-900">{locationLabel(order)}</h3>
-                            <p className="mt-1 text-xs font-semibold text-ink-400">{formatDateTime(order.orderedAt)}</p>
-                            {order.orderType === 'ROOM_SERVICE' && (order.roomNumber || order.bookingCode) && (
-                              <div className="mt-2 space-y-1 text-xs font-semibold text-ink-500">
-                                {order.roomNumber && <p>Phòng: {order.roomNumber}</p>}
-                                {order.bookingCode && <p>Mã đặt phòng: {order.bookingCode}</p>}
-                              </div>
-                            )}
-                            {order.orderType === 'DINE_IN' && order.tableNumber && (
-                              <p className="mt-2 text-xs font-semibold text-ink-500">Bàn: {order.tableNumber}</p>
-                            )}
-                          </div>
-                          <div className="text-left sm:text-right">
-                            <Badge tone={STATUS_LABEL[order.status].tone}>{STATUS_LABEL[order.status].text}</Badge>
-                            <p className="mt-2 text-sm font-black text-gold-700">{formatVnd(order.totalAmount)}</p>
-                          </div>
-                        </div>
-
-                        {order.note && <p className="mt-3 rounded-lg bg-cream-100 p-3 text-sm text-ink-600">{order.note}</p>}
-
-                        <div className="mt-4 divide-y divide-cream-200 rounded-xl border border-cream-200">
+          <div className="rounded-sm bg-white shadow-soft">
+            <Table className="min-w-5xl text-left">
+              <TableHeader className="bg-cream-50 text-[11px] uppercase tracking-wider text-ink-500">
+                <TableRow>
+                  <TableHead>Mã KOT</TableHead>
+                  <TableHead>Nguồn</TableHead>
+                  <TableHead className="min-w-[320px]">Món ăn</TableHead>
+                  <TableHead>Thời gian</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead className="text-right">Thao tác</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-cream-200">
+                {orders.map((order) => (
+                  <TableRow key={order.id} className="align-top">
+                    <TableCell className="align-top">
+                      <button
+                        type="button"
+                        className="font-mono text-xs font-black text-gold-700 underline-offset-4 hover:underline"
+                        onClick={() => setDetailOrder(order)}
+                      >
+                        {kotCode(order)}
+                      </button>
+                    </TableCell>
+                    <TableCell className="align-top">
+                      <div className="space-y-1.5">
+                        <Badge tone={orderTypeTone(order.orderType)}>{orderTypeLabel(order.orderType)}</Badge>
+                        <p className="font-bold text-navy-900">{sourceLabel(order)}</p>
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-normal align-top">
+                      <button type="button" className="block w-full text-left" onClick={() => setDetailOrder(order)}>
+                        <div className="space-y-2">
                           {order.items.map((item) => (
-                            <div key={item.id} className="flex items-start justify-between gap-3 p-3">
-                              <div>
-                                <p className="text-sm font-bold text-navy-900">{item.monAnName}</p>
-                                {item.note && <p className="mt-1 text-xs text-ink-500">{item.note}</p>}
-                              </div>
-                              <span className="rounded-lg bg-navy-900 px-2.5 py-1 text-xs font-black text-gold-400">
-                                x{item.quantity}
-                              </span>
+                            <div key={item.id}>
+                              <p className="text-sm font-bold text-navy-900">
+                                {item.monAnName} <span className="text-gold-700">×{item.quantity}</span>
+                              </p>
+                              {item.note && (
+                                <p className="mt-0.5 truncate text-xs text-ink-500" title={item.note}>
+                                  Ghi chú món: {item.note}
+                                </p>
+                              )}
                             </div>
                           ))}
-                        </div>
-
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          {order.status === 'PENDING' && (
-                            <>
-                              <Button size="sm" loading={updatingId === order.id} onClick={() => updateStatus(order.id, 'PREPARING')}>
-                                Bắt đầu chế biến
-                              </Button>
-                              <Button size="sm" variant="danger" loading={updatingId === order.id} onClick={() => updateStatus(order.id, 'CANCELLED')}>
-                                Hủy đơn
-                              </Button>
-                            </>
+                          {order.note && (
+                            <p className="truncate rounded-sm bg-cream-100 px-2 py-1 text-xs text-ink-600" title={order.note}>
+                              Ghi chú đơn: {order.note}
+                            </p>
                           )}
-                          {order.status === 'PREPARING' && (
-                            <Button size="sm" loading={updatingId === order.id} onClick={() => updateStatus(order.id, 'SERVED')}>
-                              Đã phục vụ
+                        </div>
+                      </button>
+                    </TableCell>
+                    <TableCell className="align-top font-semibold text-ink-600">{formatKitchenTime(order.orderedAt)}</TableCell>
+                    <TableCell className="align-top">
+                      <Badge tone={STATUS_LABEL[order.status].tone}>{STATUS_LABEL[order.status].text}</Badge>
+                    </TableCell>
+                    <TableCell className="align-top">
+                      <div className="flex flex-wrap justify-start gap-2 sm:justify-end">
+                        <Button size="sm" variant="ghost" onClick={() => setDetailOrder(order)} title="Xem chi tiết">
+                          <Eye size={15} />
+                        </Button>
+                        {order.status === 'PENDING' && (
+                          <>
+                            <Button
+                              size="sm"
+                              loading={updatingId === order.id}
+                              onClick={() => updateStatus(order, 'PREPARING')}
+                            >
+                              Bắt đầu
                             </Button>
-                          )}
-                          {order.status === 'SERVED' && order.orderType === 'ROOM_SERVICE' && order.chargeToRoom && (
-                            order.folioCharged ? (
-                              <Badge tone="green">Đã ghi nợ phòng</Badge>
-                            ) : (
-                              <Button size="sm" variant="outline" loading={chargingId === order.id} onClick={() => chargeToRoom(order.id)}>
-                                Ghi nợ phòng
-                              </Button>
-                            )
-                          )}
-                        </div>
-                      </article>
-                    ))
-                  )}
-                </div>
-              </section>
-            ))}
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              loading={updatingId === order.id}
+                              onClick={() => updateStatus(order, 'CANCELLED')}
+                            >
+                              Hủy
+                            </Button>
+                          </>
+                        )}
+                        {order.status === 'PREPARING' && (
+                          <Button size="sm" loading={updatingId === order.id} onClick={() => updateStatus(order, 'SERVED')}>
+                            Phục vụ
+                          </Button>
+                        )}
+                        {terminalText(order.status) && (
+                          <span className="px-2 py-1.5 text-xs font-bold text-ink-400">{terminalText(order.status)}</span>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
 
           <Pagination page={currentPage} size={PAGE_SIZE} total={totalOrders} onChange={setPage} />
         </>
       )}
+
+      <OrderDetailModal order={detailOrder} onClose={() => setDetailOrder(null)} />
+    </div>
+  );
+}
+
+function OrderDetailModal({ order, onClose }: { order: DonMonResponse | null; onClose: () => void }) {
+  if (!order) return null;
+
+  return (
+    <Modal
+      open={Boolean(order)}
+      title={`Chi tiết KOT ${kotCode(order)}`}
+      subtitle={`${orderTypeLabel(order.orderType)} - ${sourceLabel(order)}`}
+      onClose={onClose}
+      size="lg"
+    >
+      <div className="space-y-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <DetailBlock label="Nguồn" value={sourceLabel(order)} hint={sourceDetail(order)} />
+          <DetailBlock label="Thời gian" value={formatFullTime(order.orderedAt)} />
+          <DetailBlock
+            label="Trạng thái"
+            value={<Badge tone={STATUS_LABEL[order.status].tone}>{STATUS_LABEL[order.status].text}</Badge>}
+          />
+          <DetailBlock label="Tổng tiền" value={formatVnd(order.totalAmount)} />
+        </div>
+
+        {order.note && (
+          <div className="rounded-sm bg-cream-50 p-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-ink-400">Ghi chú đơn</p>
+            <p className="mt-1 text-sm text-ink-700">{order.note}</p>
+          </div>
+        )}
+
+        <div className="overflow-hidden rounded-sm border border-cream-200">
+          <Table className="text-left">
+            <TableHeader className="bg-cream-50 text-[11px] uppercase tracking-wider text-ink-500">
+              <TableRow>
+                <TableHead>Món ăn</TableHead>
+                <TableHead className="w-24 text-right">SL</TableHead>
+                <TableHead className="w-36 text-right">Thành tiền</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {order.items.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell className="whitespace-normal">
+                    <p className="font-bold text-navy-900">{item.monAnName}</p>
+                    {item.note && <p className="mt-1 text-xs text-ink-500">Ghi chú món: {item.note}</p>}
+                  </TableCell>
+                  <TableCell className="text-right font-bold">×{item.quantity}</TableCell>
+                  <TableCell className="text-right font-bold text-gold-700">{formatVnd(item.lineTotal)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function DetailBlock({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string | React.ReactNode;
+  hint?: string;
+}) {
+  return (
+    <div className="rounded-sm border border-cream-200 bg-white p-3">
+      <p className="text-xs font-bold uppercase tracking-wider text-ink-400">{label}</p>
+      <div className={classNames('mt-1 text-sm font-black text-navy-900', typeof value === 'string' ? '' : 'flex')}>
+        {value}
+      </div>
+      {hint && <p className="mt-1 text-xs text-ink-500">{hint}</p>}
     </div>
   );
 }
