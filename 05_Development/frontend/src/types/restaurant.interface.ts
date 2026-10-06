@@ -109,7 +109,7 @@ export interface DatBanRequest {
   banAnId: string;
   reservationDate: string;
   slotStart: string;
-  slotEnd: string;
+  slotEnd?: string;
   partySize: number;
   contactName: string;
   contactPhone?: string;

@@ -118,7 +118,7 @@ public class DonMonServiceImpl implements DonMonService {
             }
             if (!isTableServingNow(banAn.getId())) {
                 return BaseResponse.error(409, staffOrder
-                        ? "Ban chua co reservation dang SEATED. Vui long tao walk-in hoac seat guest truoc khi tao order tai ban."
+                        ? "Bàn chưa có lượt đặt bàn đang sử dụng. Vui lòng tạo đặt bàn hoặc xếp khách vào bàn trước khi tạo đơn tại bàn."
                         : "Ban chua san sang phuc vu. Vui long dat ban hoac lien he nhan vien nha hang.");
             }
         }

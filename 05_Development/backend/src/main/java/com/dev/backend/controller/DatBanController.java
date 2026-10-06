@@ -11,13 +11,14 @@ import com.dev.backend.service.DatBanService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/dat-ban")
@@ -50,10 +51,19 @@ public class DatBanController {
     @GetMapping("/staff")
     @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
     @Operation(summary = "Hostess board: danh sach reservation theo ngay/trang thai")
-    public ResponseEntity<BaseResponse<List<DatBanResponse>>> getStaffReservations(
+    public ResponseEntity<BaseResponse<Page<DatBanResponse>>> getStaffReservations(
             @RequestParam(required = false) LocalDate reservationDate,
-            @RequestParam(required = false) TableReservationStatus status) {
-        return ResponseEntity.ok(datBanService.getStaffReservations(reservationDate, status));
+            @RequestParam(required = false) TableReservationStatus status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "9") int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        return ResponseEntity.ok(datBanService.getStaffReservations(
+                reservationDate,
+                status,
+                keyword,
+                PageRequest.of(safePage, safeSize)));
     }
 
     @PatchMapping("/{id}/status")
@@ -78,14 +88,4 @@ public class DatBanController {
         return ResponseEntity.status(response.getCode()).body(response);
     }
 
-    @PostMapping("/staff/walk-in")
-    @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
-    @Operation(summary = "Tao nhanh reservation walk-in va seat khach theo UC25")
-    public ResponseEntity<BaseResponse<DatBanResponse>> createWalkInReservation(
-            @RequestBody DatBanRequest request,
-            @AuthenticationPrincipal CustomUserDetails userDetails) {
-        String nguoiDungId = userDetails != null ? userDetails.getId() : null;
-        BaseResponse<DatBanResponse> response = datBanService.createWalkInReservation(request, nguoiDungId);
-        return ResponseEntity.status(response.getCode()).body(response);
-    }
 }

@@ -159,13 +159,23 @@ export const restaurantService = {
     return request<DatBanResponse>({ url: `/dat-ban/${id}/cancel`, method: 'PATCH' });
   },
 
-  getStaffReservations(params: { reservationDate?: string; status?: TableReservationStatus }) {
-    return request<DatBanResponse[]>({
+  getStaffReservations(params: {
+    reservationDate?: string;
+    status?: TableReservationStatus;
+    keyword?: string;
+    page?: number;
+    size?: number;
+  }) {
+    const keyword = params.keyword?.trim();
+    return request<PageResponse<DatBanResponse>>({
       url: '/dat-ban/staff',
       method: 'GET',
       params: {
         ...(params.reservationDate ? { reservationDate: params.reservationDate } : {}),
         ...(params.status ? { status: params.status } : {}),
+        ...(keyword ? { keyword } : {}),
+        page: params.page ?? 0,
+        size: params.size ?? 9,
       },
     });
   },
@@ -184,10 +194,6 @@ export const restaurantService = {
       method: 'PATCH',
       data: { banAnId },
     });
-  },
-
-  createWalkInReservation(payload: DatBanRequest) {
-    return request<DatBanResponse>({ url: '/dat-ban/staff/walk-in', method: 'POST', data: payload });
   },
 
   getKitchenOrdersPage(params: KitchenOrderParams = {}) {

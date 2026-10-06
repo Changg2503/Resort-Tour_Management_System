@@ -8,17 +8,32 @@ import { useAuth } from '../../context/useAuth';
 import type { BanAnResponse, DatBanResponse } from '../../types';
 
 const DEFAULT_START = '18:00';
-const DEFAULT_END = '20:00';
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function addTwoHours(time: string) {
+  const [hour, minute] = time.split(':').map(Number);
+  const date = new Date();
+  date.setHours(hour, minute, 0, 0);
+  date.setHours(date.getHours() + 2);
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function isPastStart(reservationDate: string, slotStart: string) {
+  const start = new Date(`${reservationDate}T${slotStart}:00`);
+  return !Number.isNaN(start.getTime()) && start <= new Date();
 }
 
 export default function TableReservationPanel() {
   const { user, isAuthenticated } = useAuth();
   const [reservationDate, setReservationDate] = useState(todayIso);
   const [slotStart, setSlotStart] = useState(DEFAULT_START);
-  const [slotEnd, setSlotEnd] = useState(DEFAULT_END);
   const [partySize, setPartySize] = useState('2');
   const [contactName, setContactName] = useState(user?.fullName ?? '');
   const [contactPhone, setContactPhone] = useState(user?.phone ?? '');
@@ -40,8 +55,8 @@ export default function TableReservationPanel() {
   const validateSearch = () => {
     if (!isAuthenticated) return 'Vui lòng đăng nhập để đặt bàn.';
     if (!reservationDate) return 'Vui lòng chọn ngày đặt bàn.';
-    if (!slotStart || !slotEnd) return 'Vui lòng chọn thời gian bắt đầu và kết thúc.';
-    if (slotStart >= slotEnd) return 'Thời gian bắt đầu phải nhỏ hơn thời gian kết thúc.';
+    if (!slotStart) return 'Vui lòng chọn thời gian bắt đầu.';
+    if (isPastStart(reservationDate, slotStart)) return 'Thời gian bắt đầu phải lớn hơn thời gian hiện tại.';
     if (!Number.isFinite(parsedPartySize) || parsedPartySize <= 0) return 'Số khách phải lớn hơn 0.';
     return '';
   };
@@ -60,7 +75,7 @@ export default function TableReservationPanel() {
       const data = await restaurantService.listAvailableTables({
         reservationDate,
         slotStart,
-        slotEnd,
+        slotEnd: addTwoHours(slotStart),
         partySize: parsedPartySize,
       });
       setTables(data);
@@ -97,7 +112,6 @@ export default function TableReservationPanel() {
         banAnId: selectedTableId,
         reservationDate,
         slotStart,
-        slotEnd,
         partySize: parsedPartySize,
         contactName: contactName.trim(),
         contactPhone: contactPhone.trim() || undefined,
@@ -115,7 +129,7 @@ export default function TableReservationPanel() {
           const data = await restaurantService.listAvailableTables({
             reservationDate,
             slotStart,
-            slotEnd,
+            slotEnd: addTwoHours(slotStart),
             partySize: parsedPartySize,
           });
           setTables(data);
@@ -148,7 +162,7 @@ export default function TableReservationPanel() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Đặt bàn ẩm thực</p>
-            <h3 className="text-xl font-black">Đặt Bàn Trải Nghiệm Ẩm Thực</h3>
+            <h3 className="text-xl font-black">Đặt bàn trải nghiệm ẩm thực</h3>
           </div>
         </div>
 
@@ -168,12 +182,15 @@ export default function TableReservationPanel() {
           </div>
         )}
 
-        <div className="mt-5 grid gap-4 md:grid-cols-4">
+        <div className="mt-5 grid gap-4 md:grid-cols-3">
           <Input label="Ngày đặt bàn" type="date" value={reservationDate} onChange={(event) => setReservationDate(event.target.value)} />
           <Input label="Giờ bắt đầu" type="time" value={slotStart} onChange={(event) => setSlotStart(event.target.value)} />
-          <Input label="Giờ kết thúc" type="time" value={slotEnd} onChange={(event) => setSlotEnd(event.target.value)} />
           <Input label="Số lượng khách" type="number" min={1} value={partySize} onChange={(event) => setPartySize(event.target.value)} />
         </div>
+
+        <p className="mt-3 text-xs font-semibold text-ink-500">
+          Bàn được giữ trong 2 giờ kể từ thời gian bắt đầu, dự kiến đến {addTwoHours(slotStart)}.
+        </p>
 
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <Input label="Họ tên người liên hệ" value={contactName} onChange={(event) => setContactName(event.target.value)} />
@@ -191,14 +208,14 @@ export default function TableReservationPanel() {
 
         <div className="mt-5 flex flex-col gap-3 sm:flex-row">
           <Button type="button" variant="dark" loading={checking} onClick={checkAvailability}>
-            Kiểm Tra Bàn Trống
+            Kiểm tra bàn trống
           </Button>
           <Button type="button" loading={submitting} disabled={!selectedTableId} onClick={createReservation}>
-            Xác Nhận Đặt Bàn
+            Xác nhận đặt bàn
           </Button>
           {result && result.status === 'CONFIRMED' && (
             <Button type="button" variant="danger" loading={cancelling} onClick={cancelReservation}>
-              Hủy Đặt Bàn
+              Hủy đặt bàn
             </Button>
           )}
         </div>

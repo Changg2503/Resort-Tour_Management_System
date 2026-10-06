@@ -1,14 +1,28 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeftRight,
+  CheckCircle2,
+  RefreshCw,
+  Search,
+  TableProperties,
+  UserX,
+  UtensilsCrossed,
+  XCircle,
+} from 'lucide-react';
 import MenuOrderPanel from '../../components/restaurant/MenuOrderPanel';
 import Badge from '@/components/common/Badge';
 import Button from '@/components/common/Button';
 import { Alert, Loading } from '@/components/common/Feedback';
-import { Input, Textarea } from '@/components/common/Field';
+import { Input, Select, Textarea } from '@/components/common/Field';
 import Modal from '@/components/common/Modal';
-import { formatDateTime } from '../../lib/format';
+import Pagination from '@/components/common/Pagination';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { formatDate } from '../../lib/format';
 import { getErrorMessage } from '../../services/http';
 import { restaurantService } from '../../services/restaurantService';
-import type { BanAnResponse, DatBanResponse, TableReservationStatus } from '../../types';
+import type { BanAnResponse, DatBanResponse, PageResponse, TableReservationStatus } from '../../types';
+
+const PAGE_SIZE = 9;
 
 const STATUS_OPTIONS: Array<{ value: '' | TableReservationStatus; label: string }> = [
   { value: '', label: 'Tất cả' },
@@ -30,59 +44,159 @@ const STATUS_LABEL: Record<
   NO_SHOW: { text: 'Không đến', tone: 'slate' },
 };
 
-function todayString() {
-  return new Date().toISOString().slice(0, 10);
+type AvailabilityWindow = {
+  reservationDate: string;
+  slotStart: string;
+  slotEnd: string;
+};
+
+function formatLocalDate(value: Date) {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, '0');
+  const day = String(value.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
-function timePlusHours(hours: number) {
+function todayString() {
+  return formatLocalDate(new Date());
+}
+
+function formatLocalTime(value: Date) {
+  return `${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`;
+}
+
+function nowToTwoHoursWindow(): AvailabilityWindow {
+  const start = new Date();
+  start.setSeconds(0, 0);
+  const end = new Date(start);
+  end.setHours(end.getHours() + 2);
+  return {
+    reservationDate: formatLocalDate(start),
+    slotStart: formatLocalTime(start),
+    slotEnd: formatLocalTime(end),
+  };
+}
+
+function addTwoHours(time: string) {
+  const [hour, minute] = time.split(':').map(Number);
   const date = new Date();
-  date.setHours(date.getHours() + hours, 0, 0, 0);
-  return date.toTimeString().slice(0, 5);
+  date.setHours(hour, minute, 0, 0);
+  date.setHours(date.getHours() + 2);
+  return formatLocalTime(date);
+}
+
+function normalizeTime(value: string) {
+  return value.slice(0, 5);
+}
+
+function formatReservationTime(reservation: DatBanResponse) {
+  return `${formatDate(reservation.reservationDate)} - ${normalizeTime(reservation.slotStart)} đến ${normalizeTime(reservation.slotEnd)}`;
+}
+
+function emptyPage(): PageResponse<DatBanResponse> {
+  return {
+    content: [],
+    number: 0,
+    size: PAGE_SIZE,
+    totalElements: 0,
+    totalPages: 0,
+    first: true,
+    last: true,
+    empty: true,
+  };
+}
+
+function isPastStart(reservationDate: string, slotStart: string) {
+  const start = new Date(`${reservationDate}T${slotStart}:00`);
+  return !Number.isNaN(start.getTime()) && start <= new Date();
 }
 
 export default function ReservationBoard() {
   const [reservationDate, setReservationDate] = useState(todayString);
   const [status, setStatus] = useState<'' | TableReservationStatus>('');
   const [search, setSearch] = useState('');
-  const [reservations, setReservations] = useState<DatBanResponse[]>([]);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [reservationPage, setReservationPage] = useState<PageResponse<DatBanResponse>>(emptyPage);
+  const reservations = reservationPage.content;
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState('');
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
   const [tableModalReservation, setTableModalReservation] = useState<DatBanResponse | null>(null);
   const [availableTables, setAvailableTables] = useState<BanAnResponse[]>([]);
   const [selectedTableId, setSelectedTableId] = useState('');
   const [tableLoading, setTableLoading] = useState(false);
 
-  const [orderReservation, setOrderReservation] = useState<DatBanResponse | null>(null);
-
-  const [walkInOpen, setWalkInOpen] = useState(false);
-  const [walkIn, setWalkIn] = useState({
+  const [managerOpen, setManagerOpen] = useState(false);
+  const [managerTables, setManagerTables] = useState<BanAnResponse[]>([]);
+  const [managerWindow, setManagerWindow] = useState<AvailabilityWindow>(nowToTwoHoursWindow);
+  const [managerLoading, setManagerLoading] = useState(false);
+  const [createTable, setCreateTable] = useState<BanAnResponse | null>(null);
+  const [createForm, setCreateForm] = useState({
     reservationDate: todayString(),
-    slotStart: timePlusHours(0),
-    slotEnd: timePlusHours(2),
+    slotStart: normalizeTime(nowToTwoHoursWindow().slotStart),
     partySize: '2',
-    contactName: 'Walk-in guest',
+    contactName: '',
     contactPhone: '',
     note: '',
   });
-  const [walkInTables, setWalkInTables] = useState<BanAnResponse[]>([]);
-  const [walkInTableId, setWalkInTableId] = useState('');
-  const [walkInLoading, setWalkInLoading] = useState(false);
+  const [creating, setCreating] = useState(false);
+
+  const [orderReservation, setOrderReservation] = useState<DatBanResponse | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(0);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const loadReservations = useCallback(async (silent = false) => {
     if (silent) setRefreshing(true);
     setError('');
     try {
-      setReservations(await restaurantService.getStaffReservations({ reservationDate, status: status || undefined }));
+      const response = await restaurantService.getStaffReservations({
+        reservationDate,
+        status: status || undefined,
+        keyword: debouncedSearch || undefined,
+        page,
+        size: PAGE_SIZE,
+      });
+      if (response.totalPages > 0 && page >= response.totalPages) {
+        setPage(response.totalPages - 1);
+        return;
+      }
+      setReservationPage(response);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [reservationDate, status]);
+  }, [debouncedSearch, page, reservationDate, status]);
+
+  const loadManagerTables = useCallback(async (silent = false) => {
+    const windowValue = nowToTwoHoursWindow();
+    setManagerWindow(windowValue);
+    if (!silent) setManagerLoading(true);
+    setError('');
+    try {
+      const tables = await restaurantService.listAvailableTables({
+        ...windowValue,
+        partySize: 1,
+      });
+      setManagerTables(tables);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setManagerLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -91,35 +205,28 @@ export default function ReservationBoard() {
     return () => window.clearTimeout(timer);
   }, [loadReservations]);
 
-  const filteredReservations = useMemo(() => {
-    const keyword = search.trim().toLowerCase();
-    if (!keyword) return reservations;
-    return reservations.filter((reservation) =>
-      [
-        reservation.id,
-        reservation.contactName,
-        reservation.contactPhone ?? '',
-        reservation.tableNumber,
-        reservation.zone ?? '',
-      ].some((value) => value.toLowerCase().includes(keyword))
-    );
-  }, [reservations, search]);
+  useEffect(() => {
+    if (!managerOpen) return undefined;
+    const timer = window.setInterval(() => {
+      void loadManagerTables(true);
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [loadManagerTables, managerOpen]);
 
-  const grouped = useMemo(() => {
-    const result: Record<TableReservationStatus, DatBanResponse[]> = {
-      CONFIRMED: [],
-      SEATED: [],
-      COMPLETED: [],
-      CANCELLED: [],
-      NO_SHOW: [],
-    };
-    filteredReservations.forEach((reservation) => result[reservation.status].push(reservation));
-    return result;
-  }, [filteredReservations]);
+  const changeDate = (value: string) => {
+    setReservationDate(value);
+    setPage(0);
+  };
+
+  const changeStatus = (value: '' | TableReservationStatus) => {
+    setStatus(value);
+    setPage(0);
+  };
 
   const updateStatus = async (id: string, nextStatus: TableReservationStatus) => {
     setUpdatingId(id);
     setError('');
+    setSuccess('');
     try {
       await restaurantService.updateReservationStatus(id, nextStatus);
       await loadReservations();
@@ -139,8 +246,8 @@ export default function ReservationBoard() {
     try {
       const tables = await restaurantService.listAvailableTables({
         reservationDate: reservation.reservationDate,
-        slotStart: reservation.slotStart.slice(0, 5),
-        slotEnd: reservation.slotEnd.slice(0, 5),
+        slotStart: normalizeTime(reservation.slotStart),
+        slotEnd: normalizeTime(reservation.slotEnd),
         partySize: reservation.partySize,
       });
       setAvailableTables(tables);
@@ -156,6 +263,7 @@ export default function ReservationBoard() {
     if (!tableModalReservation || !selectedTableId) return;
     setTableLoading(true);
     setError('');
+    setSuccess('');
     try {
       await restaurantService.changeReservationTable(tableModalReservation.id, selectedTableId);
       setTableModalReservation(null);
@@ -167,203 +275,362 @@ export default function ReservationBoard() {
     }
   };
 
-  const loadWalkInTables = async () => {
-    const partySize = Number(walkIn.partySize);
-    if (!walkIn.reservationDate || !walkIn.slotStart || !walkIn.slotEnd || !Number.isFinite(partySize) || partySize <= 0) {
-      setError('Vui lòng nhập ngày, giờ và số khách hợp lệ.');
+  const openTableManager = () => {
+    setManagerOpen(true);
+    void loadManagerTables();
+  };
+
+  const openCreateReservation = (table: BanAnResponse) => {
+    const windowValue = nowToTwoHoursWindow();
+    setManagerWindow(windowValue);
+    setCreateTable(table);
+    setCreateForm({
+      reservationDate: windowValue.reservationDate,
+      slotStart: normalizeTime(windowValue.slotStart),
+      partySize: String(Math.min(2, table.capacity)),
+      contactName: '',
+      contactPhone: '',
+      note: '',
+    });
+    setError('');
+    setSuccess('');
+  };
+
+  const createReservationFromTable = async () => {
+    if (!createTable) return;
+    const partySize = Number(createForm.partySize);
+    if (!createForm.contactName.trim()) {
+      setError('Vui lòng nhập tên khách hàng.');
       return;
     }
-    if (walkIn.slotStart >= walkIn.slotEnd) {
-      setError('Giờ bắt đầu phải nhỏ hơn giờ kết thúc.');
+    if (!Number.isFinite(partySize) || partySize <= 0) {
+      setError('Số khách phải lớn hơn 0.');
+      return;
+    }
+    if (partySize > createTable.capacity) {
+      setError('Số khách vượt quá sức chứa của bàn đã chọn.');
+      return;
+    }
+    if (isPastStart(createForm.reservationDate, createForm.slotStart)) {
+      setError('Thời gian bắt đầu phải lớn hơn thời gian hiện tại.');
       return;
     }
 
-    setWalkInLoading(true);
+    setCreating(true);
     setError('');
+    setSuccess('');
     try {
-      const tables = await restaurantService.listAvailableTables({
-        reservationDate: walkIn.reservationDate,
-        slotStart: walkIn.slotStart,
-        slotEnd: walkIn.slotEnd,
+      await restaurantService.createReservation({
+        banAnId: createTable.id,
+        reservationDate: createForm.reservationDate,
+        slotStart: createForm.slotStart,
         partySize,
+        contactName: createForm.contactName.trim(),
+        contactPhone: createForm.contactPhone.trim() || undefined,
+        note: createForm.note.trim() || undefined,
       });
-      setWalkInTables(tables);
-      setWalkInTableId(tables[0]?.id ?? '');
-      if (tables.length === 0) setError('Không có bàn phù hợp cho walk-in.');
+      setCreateTable(null);
+      setSuccess('Tạo đặt bàn thành công.');
+      await loadManagerTables(true);
+      await loadReservations(true);
     } catch (err) {
       setError(getErrorMessage(err));
+      await loadManagerTables(true);
     } finally {
-      setWalkInLoading(false);
+      setCreating(false);
     }
   };
 
-  const createWalkIn = async () => {
-    const partySize = Number(walkIn.partySize);
-    if (!walkInTableId) {
-      setError('Vui lòng chọn bàn walk-in.');
-      return;
-    }
-    if (!walkIn.contactName.trim()) {
-      setError('Vui lòng nhập tên khách.');
-      return;
-    }
-
-    setWalkInLoading(true);
-    setError('');
-    try {
-      const created = await restaurantService.createWalkInReservation({
-        banAnId: walkInTableId,
-        reservationDate: walkIn.reservationDate,
-        slotStart: walkIn.slotStart,
-        slotEnd: walkIn.slotEnd,
-        partySize,
-        contactName: walkIn.contactName.trim(),
-        contactPhone: walkIn.contactPhone.trim() || undefined,
-        note: walkIn.note.trim() || undefined,
-      });
-      setWalkInOpen(false);
-      setOrderReservation(created);
-      await loadReservations();
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setWalkInLoading(false);
-    }
-  };
-
-  const visibleGroups = status
-    ? [status]
-    : (['CONFIRMED', 'SEATED', 'COMPLETED', 'CANCELLED', 'NO_SHOW'] as TableReservationStatus[]);
+  const pageTotal = useMemo(() => reservationPage.totalElements, [reservationPage.totalElements]);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+      <div className="space-y-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ Nhà hàng POS</p>
-          <h1 className="text-2xl font-black text-navy-900">Quản lý Đặt bàn Nhà hàng</h1>
+          <h1 className="text-2xl font-black text-navy-900">Quản lý đặt bàn Nhà hàng</h1>
         </div>
-        <div className="grid gap-3 sm:grid-cols-[170px_170px_220px_auto_auto]">
-          <Input label="Ngày" type="date" value={reservationDate} onChange={(event) => setReservationDate(event.target.value)} />
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-ink-500">Trạng thái</span>
-            <select
-              value={status}
-              onChange={(event) => setStatus(event.target.value as '' | TableReservationStatus)}
-              className="w-full rounded-xl border border-cream-300 bg-white px-4 py-2.5 text-sm font-semibold text-navy-900 focus:border-gold-500 focus:outline-none focus:ring-4 focus:ring-gold-500/15"
-            >
-              {STATUS_OPTIONS.map((option) => (
-                <option key={option.value || 'ALL'} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Input label="Tìm kiếm" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tên khách, SĐT, số bàn..." />
-          <div className="flex items-end">
-            <Button variant="dark" loading={refreshing} onClick={() => loadReservations(true)}>
+        <div className="flex flex-wrap items-end gap-3">
+          <Input label="Ngày" type="date" value={reservationDate} onChange={(event) => changeDate(event.target.value)} className="min-w-40" />
+          <Input
+            label="Tìm kiếm"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Tên khách, SĐT, số bàn..."
+            icon={<Search className="h-4 w-4" />}
+            className="min-w-64"
+          />
+          <Select
+            label="Trạng thái"
+            value={status}
+            onChange={(event) => changeStatus(event.target.value as '' | TableReservationStatus)}
+            className="min-w-44"
+          >
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option.value || 'ALL'} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <Button type="button" variant="outline" onClick={openTableManager}>
+              <TableProperties className="h-4 w-4" />
+              Quản lý bàn
+            </Button>
+            <Button type="button" variant="dark" loading={refreshing} onClick={() => loadReservations(true)}>
+              <RefreshCw className="h-4 w-4" />
               Tải lại
             </Button>
-          </div>
-          <div className="flex items-end">
-            <Button onClick={() => setWalkInOpen(true)}>Khách vãng lai</Button>
           </div>
         </div>
       </div>
 
       {error && <Alert onClose={() => setError('')}>{error}</Alert>}
+      {success && (
+        <Alert tone="success" onClose={() => setSuccess('')}>
+          {success}
+        </Alert>
+      )}
 
       {loading ? (
         <Loading label="Đang tải danh sách đặt bàn..." />
       ) : (
-        <div className="grid gap-5 xl:grid-cols-2">
-          {visibleGroups.map((group) => (
-            <section key={group} className="rounded-xl bg-white p-4 shadow-soft">
-              <div className="mb-4 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Badge tone={STATUS_LABEL[group].tone}>{STATUS_LABEL[group].text}</Badge>
-                  <span className="text-xs font-bold text-ink-400">{grouped[group].length} lượt</span>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                {grouped[group].length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-cream-300 bg-cream-50 p-6 text-center text-sm font-semibold text-ink-400">
-                    Không có lượt đặt bàn ở trạng thái này.
-                  </p>
-                ) : (
-                  grouped[group].map((reservation) => (
-                    <article key={reservation.id} className="rounded-xl border border-cream-300 p-4">
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                        <div>
-                          <p className="font-mono text-xs font-bold text-gold-700">#{reservation.id.slice(0, 8)}</p>
-                          <h3 className="mt-1 text-lg font-black text-navy-900">{reservation.contactName}</h3>
-                          <p className="mt-1 text-xs font-semibold text-ink-400">
-                            {reservation.slotStart.slice(0, 5)} - {reservation.slotEnd.slice(0, 5)} | {reservation.partySize} khách
-                          </p>
-                        </div>
-                        <div className="text-left sm:text-right">
-                          <Badge tone={STATUS_LABEL[reservation.status].tone}>
-                            {STATUS_LABEL[reservation.status].text}
-                          </Badge>
-                          <p className="mt-2 text-sm font-black text-gold-700">
-                            Bàn {reservation.tableNumber}
-                            {reservation.zone ? ` - ${reservation.zone}` : ''}
-                          </p>
-                        </div>
+        <section className="overflow-hidden rounded-xl bg-white shadow-soft">
+          <Table>
+            <TableHeader className="bg-cream-50">
+              <TableRow>
+                <TableHead>Khách hàng</TableHead>
+                <TableHead>Thời gian</TableHead>
+                <TableHead>Số khách</TableHead>
+                <TableHead>Bàn/Khu vực</TableHead>
+                <TableHead>Trạng thái</TableHead>
+                <TableHead>Ghi chú</TableHead>
+                <TableHead className="text-right">Thao tác</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {reservations.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="py-10 text-center text-sm font-semibold text-ink-400">
+                    Không có lượt đặt bàn phù hợp.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                reservations.map((reservation) => (
+                  <TableRow key={reservation.id}>
+                    <TableCell>
+                      <div className="font-bold text-navy-900">{reservation.contactName}</div>
+                      <div className="text-xs font-semibold text-ink-400">{reservation.contactPhone || '-'}</div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm font-semibold text-navy-900">{formatDate(reservation.reservationDate)}</div>
+                      <div className="text-xs font-semibold text-ink-500">
+                        {normalizeTime(reservation.slotStart)} - {normalizeTime(reservation.slotEnd)}
                       </div>
-
-                      <div className="mt-3 grid gap-2 text-sm text-ink-600 sm:grid-cols-2">
-                        <p>Điện thoại: {reservation.contactPhone || '-'}</p>
-                        <p>Tạo lúc: {formatDateTime(reservation.createdAt)}</p>
-                      </div>
-                      {reservation.note && (
-                        <p className="mt-3 rounded-lg bg-cream-100 p-3 text-sm text-ink-600">{reservation.note}</p>
-                      )}
-
-                      <div className="mt-4 flex flex-wrap gap-2">
+                    </TableCell>
+                    <TableCell className="font-semibold text-ink-700">{reservation.partySize} khách</TableCell>
+                    <TableCell>
+                      <div className="font-bold text-navy-900">Bàn {reservation.tableNumber}</div>
+                      <div className="text-xs font-semibold text-ink-400">{reservation.zone || 'Chưa có khu vực'}</div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge tone={STATUS_LABEL[reservation.status].tone}>{STATUS_LABEL[reservation.status].text}</Badge>
+                    </TableCell>
+                    <TableCell className="max-w-56">
+                      <p className="line-clamp-2 whitespace-normal text-sm text-ink-600" title={reservation.note ?? undefined}>
+                        {reservation.note || '-'}
+                      </p>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap justify-end gap-2">
                         {reservation.status === 'CONFIRMED' && (
                           <>
-                            <Button size="sm" loading={updatingId === reservation.id} onClick={() => updateStatus(reservation.id, 'SEATED')}>
-                              Xếp vào bàn
+                            <Button
+                              type="button"
+                              size="sm"
+                              title="Xếp vào bàn"
+                              aria-label="Xếp vào bàn"
+                              loading={updatingId === reservation.id}
+                              onClick={() => updateStatus(reservation.id, 'SEATED')}
+                            >
+                              <CheckCircle2 className="h-4 w-4" />
+                              Ngồi bàn
                             </Button>
-                            <Button size="sm" variant="outline" onClick={() => openChangeTable(reservation)}>
+                            <Button type="button" size="sm" variant="outline" title="Đổi bàn" aria-label="Đổi bàn" onClick={() => openChangeTable(reservation)}>
+                              <ArrowLeftRight className="h-4 w-4" />
                               Đổi bàn
                             </Button>
-                            <Button size="sm" variant="outline" loading={updatingId === reservation.id} onClick={() => updateStatus(reservation.id, 'NO_SHOW')}>
-                              Vắng mặt (No-show)
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              title="Đánh dấu không đến"
+                              aria-label="Đánh dấu không đến"
+                              loading={updatingId === reservation.id}
+                              onClick={() => updateStatus(reservation.id, 'NO_SHOW')}
+                            >
+                              <UserX className="h-4 w-4" />
+                              Không đến
                             </Button>
-                            <Button size="sm" variant="danger" loading={updatingId === reservation.id} onClick={() => updateStatus(reservation.id, 'CANCELLED')}>
-                              Hủy đặt bàn
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="danger"
+                              title="Hủy đặt bàn"
+                              aria-label="Hủy đặt bàn"
+                              loading={updatingId === reservation.id}
+                              onClick={() => updateStatus(reservation.id, 'CANCELLED')}
+                            >
+                              <XCircle className="h-4 w-4" />
+                              Hủy
                             </Button>
                           </>
                         )}
                         {reservation.status === 'SEATED' && (
                           <>
-                            <Button size="sm" onClick={() => setOrderReservation(reservation)}>
-                              Gọi món tại bàn
+                            <Button type="button" size="sm" title="Gọi món tại bàn" aria-label="Gọi món tại bàn" onClick={() => setOrderReservation(reservation)}>
+                              <UtensilsCrossed className="h-4 w-4" />
+                              Gọi món
                             </Button>
-                            <Button size="sm" variant="outline" onClick={() => openChangeTable(reservation)}>
+                            <Button type="button" size="sm" variant="outline" title="Đổi bàn" aria-label="Đổi bàn" onClick={() => openChangeTable(reservation)}>
+                              <ArrowLeftRight className="h-4 w-4" />
                               Đổi bàn
                             </Button>
-                            <Button size="sm" loading={updatingId === reservation.id} onClick={() => updateStatus(reservation.id, 'COMPLETED')}>
+                            <Button
+                              type="button"
+                              size="sm"
+                              title="Hoàn tất"
+                              aria-label="Hoàn tất"
+                              loading={updatingId === reservation.id}
+                              onClick={() => updateStatus(reservation.id, 'COMPLETED')}
+                            >
+                              <CheckCircle2 className="h-4 w-4" />
                               Hoàn tất
                             </Button>
                           </>
                         )}
                       </div>
-                    </article>
-                  ))
-                )}
-              </div>
-            </section>
-          ))}
-        </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+          <div className="px-4 pb-4">
+            <Pagination page={reservationPage.number} size={reservationPage.size} total={pageTotal} onChange={setPage} />
+          </div>
+        </section>
       )}
+
+      <Modal
+        open={managerOpen}
+        title="Quản lý bàn"
+        subtitle={`Bàn khả dụng trong 2 giờ tới: ${managerWindow.slotStart} - ${managerWindow.slotEnd}`}
+        onClose={() => setManagerOpen(false)}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setManagerOpen(false)}>
+              Đóng
+            </Button>
+            <Button variant="dark" loading={managerLoading} onClick={() => loadManagerTables()}>
+              <RefreshCw className="h-4 w-4" />
+              Làm mới
+            </Button>
+          </>
+        }
+      >
+        {managerLoading ? (
+          <Loading label="Đang kiểm tra bàn khả dụng..." />
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {managerTables.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-cream-300 bg-cream-50 p-6 text-center text-sm font-semibold text-ink-400 sm:col-span-2">
+                Không có bàn khả dụng trong khung giờ này.
+              </p>
+            ) : (
+              managerTables.map((table) => (
+                <button
+                  key={table.id}
+                  type="button"
+                  onClick={() => openCreateReservation(table)}
+                  className="rounded-xl border border-cream-300 bg-cream-50 p-4 text-left transition hover:border-gold-400"
+                >
+                  <p className="font-black text-navy-900">Bàn {table.tableNumber}</p>
+                  <p className="mt-1 text-xs font-semibold text-ink-500">
+                    {table.zone || 'Chưa có khu vực'} · {table.capacity} khách
+                  </p>
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <Badge tone="green">Khả dụng</Badge>
+                    <span className="text-xs font-bold text-gold-700">Chọn bàn</span>
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(createTable)}
+        title="Tạo đặt bàn"
+        subtitle={
+          createTable
+            ? `Bàn ${createTable.tableNumber} · ${createTable.zone || 'Chưa có khu vực'} · ${createTable.capacity} khách`
+            : undefined
+        }
+        onClose={() => setCreateTable(null)}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setCreateTable(null)}>
+              Hủy
+            </Button>
+            <Button loading={creating} onClick={createReservationFromTable}>
+              Tạo đặt bàn
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Tên khách hàng"
+            value={createForm.contactName}
+            onChange={(event) => setCreateForm((value) => ({ ...value, contactName: event.target.value }))}
+          />
+          <Input
+            label="Số điện thoại"
+            value={createForm.contactPhone}
+            onChange={(event) => setCreateForm((value) => ({ ...value, contactPhone: event.target.value }))}
+          />
+          <Input
+            label="Số khách"
+            type="number"
+            min={1}
+            max={createTable?.capacity}
+            value={createForm.partySize}
+            onChange={(event) => setCreateForm((value) => ({ ...value, partySize: event.target.value }))}
+          />
+          <Input
+            label="Thời gian bắt đầu"
+            type="time"
+            value={createForm.slotStart}
+            onChange={(event) => setCreateForm((value) => ({ ...value, slotStart: event.target.value }))}
+          />
+        </div>
+        <p className="mt-3 text-xs font-semibold text-ink-500">
+          Bàn được giữ trong 2 giờ kể từ thời gian bắt đầu, dự kiến đến {addTwoHours(createForm.slotStart)}.
+        </p>
+        <Textarea
+          className="mt-4"
+          label="Ghi chú"
+          value={createForm.note}
+          onChange={(event) => setCreateForm((value) => ({ ...value, note: event.target.value }))}
+        />
+      </Modal>
 
       <Modal
         open={Boolean(tableModalReservation)}
         title="Đổi bàn phục vụ"
-        subtitle={tableModalReservation ? `${tableModalReservation.contactName} - ${tableModalReservation.partySize} khách` : undefined}
+        subtitle={tableModalReservation ? `${tableModalReservation.contactName} - ${formatReservationTime(tableModalReservation)}` : undefined}
         onClose={() => setTableModalReservation(null)}
         footer={
           <>
@@ -380,69 +647,25 @@ export default function ReservationBoard() {
           <Loading label="Đang tải danh sách bàn trống..." />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
-            {availableTables.map((table) => (
-              <button
-                key={table.id}
-                type="button"
-                onClick={() => setSelectedTableId(table.id)}
-                className={`rounded-xl border p-4 text-left transition ${selectedTableId === table.id ? 'border-gold-500 bg-gold-500/10' : 'border-cream-300 bg-cream-50 hover:border-gold-400'
-                  }`}
-              >
-                <p className="font-black text-navy-900">Bàn {table.tableNumber}</p>
-                <p className="mt-1 text-xs font-semibold text-ink-500">
-                  {table.capacity} khách{table.zone ? ` - ${table.zone}` : ''}
-                </p>
-              </button>
-            ))}
-          </div>
-        )}
-      </Modal>
-
-      <Modal
-        open={walkInOpen}
-        title="Tiếp nhận khách vãng lai (Walk-in)"
-        subtitle="Hệ thống sẽ tạo đặt bàn trực tiếp với trạng thái Đang phục vụ (SEATED)"
-        onClose={() => setWalkInOpen(false)}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setWalkInOpen(false)}>
-              Hủy
-            </Button>
-            <Button variant="dark" loading={walkInLoading} onClick={loadWalkInTables}>
-              Tìm bàn trống
-            </Button>
-            <Button loading={walkInLoading} disabled={!walkInTableId} onClick={createWalkIn}>
-              Tạo đặt bàn
-            </Button>
-          </>
-        }
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input label="Ngày" type="date" value={walkIn.reservationDate} onChange={(event) => setWalkIn((v) => ({ ...v, reservationDate: event.target.value }))} />
-          <Input label="Số khách" type="number" min={1} value={walkIn.partySize} onChange={(event) => setWalkIn((v) => ({ ...v, partySize: event.target.value }))} />
-          <Input label="Bắt đầu" type="time" value={walkIn.slotStart} onChange={(event) => setWalkIn((v) => ({ ...v, slotStart: event.target.value }))} />
-          <Input label="Kết thúc" type="time" value={walkIn.slotEnd} onChange={(event) => setWalkIn((v) => ({ ...v, slotEnd: event.target.value }))} />
-          <Input label="Tên khách" value={walkIn.contactName} onChange={(event) => setWalkIn((v) => ({ ...v, contactName: event.target.value }))} />
-          <Input label="Số điện thoại" value={walkIn.contactPhone} onChange={(event) => setWalkIn((v) => ({ ...v, contactPhone: event.target.value }))} />
-        </div>
-        <Textarea className="mt-4" label="Ghi chú" value={walkIn.note} onChange={(event) => setWalkIn((v) => ({ ...v, note: event.target.value }))} />
-
-        {walkInTables.length > 0 && (
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {walkInTables.map((table) => (
-              <button
-                key={table.id}
-                type="button"
-                onClick={() => setWalkInTableId(table.id)}
-                className={`rounded-xl border p-4 text-left transition ${walkInTableId === table.id ? 'border-gold-500 bg-gold-500/10' : 'border-cream-300 bg-cream-50 hover:border-gold-400'
-                  }`}
-              >
-                <p className="font-black text-navy-900">Bàn {table.tableNumber}</p>
-                <p className="mt-1 text-xs font-semibold text-ink-500">
-                  {table.capacity} khách{table.zone ? ` - ${table.zone}` : ''}
-                </p>
-              </button>
-            ))}
+            {availableTables.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-cream-300 bg-cream-50 p-6 text-center text-sm font-semibold text-ink-400 sm:col-span-2">
+                Không có bàn khả dụng cho khung giờ của đặt bàn này.
+              </p>
+            ) : (
+              availableTables.map((table) => (
+                <button
+                  key={table.id}
+                  type="button"
+                  onClick={() => setSelectedTableId(table.id)}
+                  className={`rounded-xl border p-4 text-left transition ${selectedTableId === table.id ? 'border-gold-500 bg-gold-500/10' : 'border-cream-300 bg-cream-50 hover:border-gold-400'}`}
+                >
+                  <p className="font-black text-navy-900">Bàn {table.tableNumber}</p>
+                  <p className="mt-1 text-xs font-semibold text-ink-500">
+                    {table.capacity} khách{table.zone ? ` - ${table.zone}` : ''}
+                  </p>
+                </button>
+              ))
+            )}
           </div>
         )}
       </Modal>

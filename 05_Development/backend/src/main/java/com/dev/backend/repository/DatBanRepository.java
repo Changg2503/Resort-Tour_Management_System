@@ -2,6 +2,9 @@ package com.dev.backend.repository;
 
 import com.dev.backend.constant.enums.TableReservationStatus;
 import com.dev.backend.entity.DatBan;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -33,6 +36,38 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
     List<DatBan> findByReservationDateAndStatusOrderBySlotStartAsc(
             LocalDate reservationDate,
             TableReservationStatus status);
+
+    @EntityGraph(attributePaths = "banAn")
+    @Query(value = """
+            SELECT db FROM DatBan db
+            JOIN db.banAn ba
+            WHERE db.reservationDate = :reservationDate
+              AND (:status IS NULL OR db.status = :status)
+              AND (:keyword IS NULL
+                   OR LOWER(db.contactName) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(db.contactPhone) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(ba.tableNumber) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(ba.zone) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(db.note) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            ORDER BY db.slotStart ASC, db.slotEnd ASC, db.createdAt ASC, db.id ASC
+            """,
+            countQuery = """
+            SELECT COUNT(db) FROM DatBan db
+            JOIN db.banAn ba
+            WHERE db.reservationDate = :reservationDate
+              AND (:status IS NULL OR db.status = :status)
+              AND (:keyword IS NULL
+                   OR LOWER(db.contactName) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(db.contactPhone) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(ba.tableNumber) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(ba.zone) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(db.note) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            """)
+    Page<DatBan> findStaffReservationsPage(
+            @Param("reservationDate") LocalDate reservationDate,
+            @Param("status") TableReservationStatus status,
+            @Param("keyword") String keyword,
+            Pageable pageable);
 
     boolean existsByBanAn_Id(String banAnId);
 
