@@ -34,6 +34,14 @@ type KitchenOrderParams = {
   size?: number;
 };
 
+type BillingOrderParams = {
+  orderType?: Extract<OrderType, 'DINE_IN' | 'ROOM_SERVICE'>;
+  folioCharged?: boolean;
+  keyword?: string;
+  page?: number;
+  size?: number;
+};
+
 type AdminMenuItemParams = {
   keyword?: string;
   groupId?: string;
@@ -214,6 +222,21 @@ export const restaurantService = {
   async getKitchenOrders(status?: OrderStatus) {
     const page = await restaurantService.getKitchenOrdersPage({ status, page: 0, size: 100 });
     return page.content;
+  },
+
+  getBillingOrdersPage(params: BillingOrderParams = {}) {
+    const keyword = params.keyword?.trim();
+    return request<PageResponse<DonMonResponse>>({
+      url: '/don-mon/billing',
+      method: 'GET',
+      params: {
+        ...(params.orderType ? { orderType: params.orderType } : {}),
+        ...(params.folioCharged !== undefined ? { folioCharged: params.folioCharged } : {}),
+        ...(keyword ? { keyword } : {}),
+        page: params.page ?? 0,
+        size: params.size ?? 9,
+      },
+    });
   },
 
   updateOrderStatus(id: string, status: OrderStatus) {

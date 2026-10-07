@@ -106,6 +106,96 @@ public interface DonMonRepository extends JpaRepository<DonMon, String> {
             @Param("keyword") String keyword,
             Pageable pageable);
 
+    @Query(value = """
+            SELECT d FROM DonMon d
+            LEFT JOIN d.banAn ba
+            LEFT JOIN d.datPhong dp
+            WHERE d.status = com.dev.backend.constant.enums.OrderStatus.SERVED
+              AND (:orderType IS NULL OR d.orderType = :orderType)
+              AND (:folioCharged IS NULL
+                   OR (:folioCharged = true AND EXISTS (
+                       SELECT 1 FROM GiaoDichSoKhach gd
+                       WHERE gd.sourceRefType = com.dev.backend.constant.enums.SourceRefType.FOOD_ORDER
+                         AND gd.sourceRefId = d.id
+                   ))
+                   OR (:folioCharged = false AND NOT EXISTS (
+                       SELECT 1 FROM GiaoDichSoKhach gd
+                       WHERE gd.sourceRefType = com.dev.backend.constant.enums.SourceRefType.FOOD_ORDER
+                         AND gd.sourceRefId = d.id
+                   )))
+              AND (:keyword IS NULL
+                   OR LOWER(d.orderCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(ba.tableNumber) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(ba.zone) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(dp.bookingCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(d.note) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR EXISTS (
+                       SELECT 1 FROM ChiTietDonMon ctdm
+                       JOIN ctdm.monAn monAn
+                       WHERE ctdm.donMon = d
+                         AND LOWER(monAn.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   )
+                   OR EXISTS (
+                       SELECT 1 FROM ChiTietDatPhong ctdp
+                       JOIN ctdp.phong p
+                       WHERE ctdp.datPhong = dp
+                         AND LOWER(p.roomNumber) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   ))
+            ORDER BY CASE
+                       WHEN EXISTS (
+                         SELECT 1 FROM GiaoDichSoKhach gd
+                         WHERE gd.sourceRefType = com.dev.backend.constant.enums.SourceRefType.FOOD_ORDER
+                           AND gd.sourceRefId = d.id
+                       ) THEN 2
+                       ELSE 1
+                     END,
+                     d.servedAt DESC,
+                     d.orderedAt DESC,
+                     d.orderCode DESC,
+                     d.id ASC
+            """,
+            countQuery = """
+            SELECT COUNT(d) FROM DonMon d
+            LEFT JOIN d.banAn ba
+            LEFT JOIN d.datPhong dp
+            WHERE d.status = com.dev.backend.constant.enums.OrderStatus.SERVED
+              AND (:orderType IS NULL OR d.orderType = :orderType)
+              AND (:folioCharged IS NULL
+                   OR (:folioCharged = true AND EXISTS (
+                       SELECT 1 FROM GiaoDichSoKhach gd
+                       WHERE gd.sourceRefType = com.dev.backend.constant.enums.SourceRefType.FOOD_ORDER
+                         AND gd.sourceRefId = d.id
+                   ))
+                   OR (:folioCharged = false AND NOT EXISTS (
+                       SELECT 1 FROM GiaoDichSoKhach gd
+                       WHERE gd.sourceRefType = com.dev.backend.constant.enums.SourceRefType.FOOD_ORDER
+                         AND gd.sourceRefId = d.id
+                   )))
+              AND (:keyword IS NULL
+                   OR LOWER(d.orderCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(ba.tableNumber) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(ba.zone) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(dp.bookingCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(d.note) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR EXISTS (
+                       SELECT 1 FROM ChiTietDonMon ctdm
+                       JOIN ctdm.monAn monAn
+                       WHERE ctdm.donMon = d
+                         AND LOWER(monAn.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   )
+                   OR EXISTS (
+                       SELECT 1 FROM ChiTietDatPhong ctdp
+                       JOIN ctdp.phong p
+                       WHERE ctdp.datPhong = dp
+                         AND LOWER(p.roomNumber) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   ))
+            """)
+    Page<DonMon> findBillingOrdersPage(
+            @Param("orderType") OrderType orderType,
+            @Param("folioCharged") Boolean folioCharged,
+            @Param("keyword") String keyword,
+            Pageable pageable);
+
     @Query("SELECT MAX(d.orderCode) FROM DonMon d WHERE d.orderCode LIKE CONCAT(:prefix, '%')")
     String findMaxOrderCodeByPrefix(@Param("prefix") String prefix);
 

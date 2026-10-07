@@ -207,6 +207,36 @@ public class DonMonServiceImpl implements DonMonService {
         return BaseResponse.success(new PageImpl<>(responses, pageable, pageResult.getTotalElements()));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public BaseResponse<Page<DonMonResponse>> getBillingOrders(
+            OrderType orderType,
+            Boolean folioCharged,
+            String keyword,
+            int page,
+            int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = safePageSize(size);
+        Pageable pageable = PageRequest.of(safePage, safeSize);
+        Page<DonMon> pageResult = donMonRepository.findBillingOrdersPage(orderType, folioCharged, trimToNull(keyword), pageable);
+        List<String> ids = pageResult.getContent().stream().map(DonMon::getId).toList();
+
+        List<DonMonResponse> responses;
+        if (ids.isEmpty()) {
+            responses = List.of();
+        } else {
+            Map<String, DonMon> ordersById = donMonRepository.findKitchenOrdersWithDetails(ids).stream()
+                    .collect(Collectors.toMap(DonMon::getId, Function.identity(), (first, second) -> first));
+            responses = ids.stream()
+                    .map(ordersById::get)
+                    .filter(Objects::nonNull)
+                    .map(this::toResponse)
+                    .toList();
+        }
+
+        return BaseResponse.success(new PageImpl<>(responses, pageable, pageResult.getTotalElements()));
+    }
+
     private int safePageSize(int size) {
         if (size <= 0) {
             return DEFAULT_KITCHEN_PAGE_SIZE;

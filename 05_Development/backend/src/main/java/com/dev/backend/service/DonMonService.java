@@ -12,6 +12,8 @@ public interface DonMonService {
 
     BaseResponse<Page<DonMonResponse>> getKitchenOrders(OrderStatus status, OrderType orderType, String keyword, int page, int size);
 
+    BaseResponse<Page<DonMonResponse>> getBillingOrders(OrderType orderType, Boolean folioCharged, String keyword, int page, int size);
+
     BaseResponse<DonMonResponse> updateStatus(String id, OrderStatus targetStatus, String nguoiDungId);
 
     BaseResponse<DonMonResponse> chargeToRoom(String id, String nguoiDungId);
