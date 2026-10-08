@@ -6,7 +6,7 @@ import Button from '@/components/common/Button';
 import { Input, Select, Textarea } from '@/components/common/Field';
 import { phongService } from '../../../services/phongService';
 import { getErrorMessage, getFieldErrors } from '../../../services/http';
-import type { HangPhongResponse, PhongRequest, PhongResponse } from '../../../types';
+import type { BedType, HangPhongResponse, PhongRequest, PhongResponse } from '../../../types';
 
 interface Props {
   open: boolean;
@@ -16,7 +16,7 @@ interface Props {
   onSaved: (msg: string) => void;
 }
 
-const EMPTY = { hangPhongId: '', roomNumber: '', floorNo: '1', note: '' };
+const EMPTY = { hangPhongId: '', roomNumber: '', floorNo: '1', bedType: 'KING' as BedType, note: '' };
 
 export default function PhongFormModal({ open, editing, hangPhongOptions, onClose, onSaved }: Props) {
   const [form, setForm] = useState(EMPTY);
@@ -29,11 +29,12 @@ export default function PhongFormModal({ open, editing, hangPhongOptions, onClos
     setForm(
       editing
         ? {
-          hangPhongId: editing.hangPhongId ?? '',
-          roomNumber: editing.roomNumber ?? '',
-          floorNo: String(editing.floorNo ?? 1),
-          note: editing.note ?? '',
-        }
+            hangPhongId: editing.hangPhongId ?? '',
+            roomNumber: editing.roomNumber ?? '',
+            floorNo: String(editing.floorNo ?? 1),
+            bedType: editing.bedType ?? 'KING',
+            note: editing.note ?? '',
+          }
         : { ...EMPTY, hangPhongId: hangPhongOptions[0]?.id ?? '' }
     );
   }, [open, editing, hangPhongOptions]);
@@ -56,6 +57,7 @@ export default function PhongFormModal({ open, editing, hangPhongOptions, onClos
       hangPhongId: form.hangPhongId,
       roomNumber: form.roomNumber.trim(),
       floorNo: Number(form.floorNo),
+      bedType: form.bedType,
       note: form.note.trim() || undefined,
     };
 
@@ -128,6 +130,17 @@ export default function PhongFormModal({ open, editing, hangPhongOptions, onClos
           error={errors.floorNo}
           required
         />
+
+        <div className="sm:col-span-2">
+          <Select
+            label="Loại giường thực tế"
+            value={form.bedType}
+            onChange={(e) => setForm((f) => ({ ...f, bedType: e.target.value as BedType }))}
+          >
+            <option value="KING">1 Giường đôi (King Bed)</option>
+            <option value="TWIN">2 Giường đơn (Twin Beds)</option>
+          </Select>
+        </div>
 
         <div className="sm:col-span-2">
           <Textarea
