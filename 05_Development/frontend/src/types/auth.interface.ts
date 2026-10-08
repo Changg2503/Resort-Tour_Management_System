@@ -12,6 +12,9 @@ export interface RegisterRequest {
   password: string;
   fullName: string;
   phone?: string;
+  /** Bắt buộc true — backend từ chối đăng ký nếu chưa đồng ý */
+  acceptTerms: boolean;
+  acceptPrivacyPolicy: boolean;
 }
 
 export interface LoginRequest {

@@ -8,6 +8,7 @@ import { hangPhongService } from '../services/hangPhongService';
 import { getErrorMessage } from '../services/http';
 import { formatVnd, parseAmenities } from '../lib/format';
 import BookingModal from '../components/booking/accommodation/BookingModal';
+import AmenityList from '@/components/room/AmenityList';
 import type { HangPhongResponse } from '../types';
 
 const FALLBACK = 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1400&q=75';
@@ -47,7 +48,6 @@ export default function RoomDetail() {
   }
 
   const images = room.images?.length ? room.images.map((i) => i.imageUrl) : [FALLBACK];
-  const amenities = parseAmenities(room.amenities);
 
   return (
     <div className="container-page py-10">
@@ -104,22 +104,6 @@ export default function RoomDetail() {
                 {room.description}
               </p>
             )}
-
-            {amenities.length > 0 && (
-              <div className="mt-8">
-                <h2 className="text-sm font-bold uppercase tracking-wider text-ink-400">Tiện nghi</h2>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {amenities.map((a) => (
-                    <span
-                      key={a}
-                      className="rounded-lg bg-cream-100 px-3 py-1.5 text-sm font-semibold text-ink-600 ring-1 ring-cream-300"
-                    >
-                      ✓ {a}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
@@ -127,10 +111,13 @@ export default function RoomDetail() {
         <aside className="scroll-mt-24 lg:sticky lg:top-20 lg:self-start">
           <div className="rounded-2xl bg-white p-6 shadow-card ring-1 ring-cream-200">
             <p className="text-sm text-ink-400">Giá từ</p>
-            <p className="text-3xl font-black text-gold-700">{formatVnd(room.basePrice)}</p>
-            <p className="text-sm text-ink-400">mỗi đêm</p>
+            <p>
+              <span className="text-3xl font-black text-gold-700">{formatVnd(room.basePrice)}</span>
+              <span className="text-sm text-ink-400"> / đêm</span>
+            </p>
 
-            <dl className="mt-6 space-y-3 border-t border-cream-200 pt-5 text-sm">
+
+            <dl className="mt-3 space-y-3 border-t border-cream-200 pt-5 text-sm">
               <Row label="Sức chứa">
                 {room.maxAdults ?? 2} người lớn · {room.maxChildren ?? 0} trẻ em
               </Row>
@@ -147,12 +134,14 @@ export default function RoomDetail() {
                 Đặt phòng ngay
               </Button>
               <p className="mt-3 text-center text-xs text-ink-400">
-                Miễn phí hủy trong 48h theo chính sách của resort
+                Không hoàn / hủy
               </p>
             </div>
           </div>
         </aside>
       </div>
+
+      <AmenityList amenities={parseAmenities(room.amenities)} />
     </div>
   );
 }

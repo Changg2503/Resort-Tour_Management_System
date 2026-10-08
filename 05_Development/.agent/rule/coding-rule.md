@@ -24,6 +24,12 @@ Controller  →  Service (interface + Impl, hoặc extends BaseServiceImpl)  →
 - Bảng/cột DB: `snake_case`, tiếng Việt không dấu (`nguoi_dung`, `password_hash`, `full_name`).
 - Class Java: `PascalCase`; field/method: `camelCase`; hằng số: `UPPER_SNAKE_CASE`.
 - Comment trong code (nếu cần) ưu tiên viết ngắn, tiếng Việt, giải thích **lý do** (WHY) chứ không lặp lại code đang làm gì — theo đúng phong cách đã có sẵn trong `BaseServiceImpl`, `AuthServiceImpl`.
+- Đặt tên biến, tham số phải rõ ràng, không được viết tắt. Ví dụ:
+
+```tsx
+Sai ->  setShowPassword((s) => !s);
+Đúng -> setShowPassword((show) => !show);
+```
 
 ## 3. Response format — PHẢI đồng nhất
 

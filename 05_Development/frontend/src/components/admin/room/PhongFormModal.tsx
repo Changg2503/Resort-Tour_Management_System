@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import Modal from '@/components/common/Modal';
@@ -28,11 +29,11 @@ export default function PhongFormModal({ open, editing, hangPhongOptions, onClos
     setForm(
       editing
         ? {
-            hangPhongId: editing.hangPhongId ?? '',
-            roomNumber: editing.roomNumber ?? '',
-            floorNo: String(editing.floorNo ?? 1),
-            note: editing.note ?? '',
-          }
+          hangPhongId: editing.hangPhongId ?? '',
+          roomNumber: editing.roomNumber ?? '',
+          floorNo: String(editing.floorNo ?? 1),
+          note: editing.note ?? '',
+        }
         : { ...EMPTY, hangPhongId: hangPhongOptions[0]?.id ?? '' }
     );
   }, [open, editing, hangPhongOptions]);
@@ -82,7 +83,6 @@ export default function PhongFormModal({ open, editing, hangPhongOptions, onClos
       open={open}
       onClose={onClose}
       title={editing ? `Cập nhật phòng ${editing.roomNumber}` : 'Thêm phòng'}
-      subtitle={editing ? 'PUT /api/phong/{id}' : 'POST /api/phong'}
       footer={
         <>
           <Button variant="outline" type="button" onClick={onClose}>

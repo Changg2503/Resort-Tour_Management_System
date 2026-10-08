@@ -8,7 +8,7 @@ import { Input } from '@/components/common/Field';
 import AuthShell from '../../components/layout/AuthShell';
 import type { LoginRequest } from '../../types';
 import { Eye, EyeOff } from 'lucide-react';
-import { RESORT_NAME } from '@/constants/system.constant';
+import PATH from '@/configs/path';
 
 const STAFF = ['RECEPTIONIST', 'FNB_STAFF', 'MANAGER', 'ADMIN'];
 // Dùng khi demo chức năng đăng nhập
@@ -97,17 +97,16 @@ export default function Login() {
   };
 
   const onShowPassword = () => {
-    setShowPassword((s) => !s);
+    setShowPassword((show) => !show);
   }
 
   return (
     <AuthShell
       title="Đăng nhập"
-      subtitle={`Chào mừng trở lại ${RESORT_NAME}`}
       footer={
         <>
           Chưa có tài khoản?{' '}
-          <Link to="/register" className="font-bold text-gold-700 hover:underline">
+          <Link to={PATH.REGISTER} className="font-bold text-gold-700 hover:underline">
             Đăng ký miễn phí
           </Link>
         </>
@@ -145,7 +144,7 @@ export default function Login() {
       </form>
 
       <p className="mt-6 text-center text-xs text-ink-400">
-        <Link to="/" className="hover:text-navy-900">
+        <Link to={PATH.HOME} className="hover:text-navy-900">
           ← Về trang chủ
         </Link>
       </p>
