@@ -25,12 +25,12 @@ const DEMO_ACCOUNTS = [
     matKhau: "123456",
   },
   {
-    label: "Bếp",
+    label: "Nhà Hàng",
     username: "restaurant@phucnguyenresort.vn",
     matKhau: "123456",
   },
   {
-    label: "Hướng dẫn viên",
+    label: "Hướng Dẫn Viên",
     username: "tourguide@phucnguyenresort.vn",
     matKhau: "123456",
   },

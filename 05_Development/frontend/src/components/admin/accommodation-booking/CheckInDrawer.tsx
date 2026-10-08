@@ -18,6 +18,7 @@ import BankTransferDetails from '@/components/common/BankTransferDetails';
 import { datPhongService } from '../../../services';
 import { formatVnd } from '@/lib/format';
 import type { DatPhongResponse, PhongResponse, CheckInRequest, GuestDeclarationDto } from '../../../types';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 
 interface CheckInDrawerProps {
   booking: DatPhongResponse;
@@ -242,7 +243,7 @@ export default function CheckInDrawer({
                     <option value="">-- Chọn phòng thực tế thuộc hạng {booking.hangPhongName || 'phòng'} --</option>
                     {matchingRooms.map((r) => (
                       <option key={r.id} value={r.id}>
-                        Phòng {r.roomNumber} (Tầng {r.floorNo} · {r.housekeepingStatus === 'CLEAN' ? 'Đã dọn sạch' : 'Chưa dọn'} · {r.occupancyStatus === 'VACANT' ? 'Phòng Trống' : 'Đang có khách'})
+                        Phòng {r.roomNumber} (Tầng {r.floorNo} · {r.housekeepingStatus === 'CLEAN' ? 'Đã dọn sạch' : 'Chưa dọn'} · {r.note ? r.note : 'Không có ghi chú'})
                       </option>
                     ))}
                   </select>
