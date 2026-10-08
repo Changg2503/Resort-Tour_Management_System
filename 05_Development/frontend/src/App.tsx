@@ -35,6 +35,8 @@ import TourReviewPage from './page/admin/TourReviewPage';
 import MyAssignedTours from './page/guide/MyAssignedTours';
 import MyBookings from './page/MyBookings';
 import AboutMe from './page/AboutMe';
+import TermsOfUse from './page/TermsOfUse';
+import PrivacyPolicy from './page/PrivacyPolicy';
 import PATH from './configs/path';
 
 const adminChildPath = (path: string) => path.replace(`${PATH.ADMIN}/`, '');
@@ -60,6 +62,8 @@ export default function App() {
           <Route path={PATH.TOURS} element={<Tours />} />
           <Route path={PATH.TOUR_DETAIL} element={<TourDetail />} />
           <Route path={PATH.ABOUT_ME} element={<AboutMe />} />
+          <Route path={PATH.TERMS_OF_USE} element={<TermsOfUse />} />
+          <Route path={PATH.PRIVACY_POLICY} element={<PrivacyPolicy />} />
           <Route path={PATH.RESTAURANT_MENU} element={<RestaurantMenuPage />} />
 
           {/* Không có quyền truy cập */}

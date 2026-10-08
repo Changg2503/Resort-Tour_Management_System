@@ -6,6 +6,8 @@ import { Input } from '@/components/common/Field';
 import { useAuth } from '../../../context/useAuth';
 import { datPhongFormSchema, type DatPhongFormData } from '../../../validations/datPhongValidation';
 import type { DatPhongCreateRequest, HangPhongResponse } from '../../../types';
+import LegalLink from '@/components/common/LegalLink';
+import PATH from '@/configs/path';
 
 interface BookingFormProps {
   hangPhong: HangPhongResponse;
@@ -161,19 +163,19 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
       </div>
 
       {/* Điều khoản Bảo vệ dữ liệu cá nhân theo Nghị định 356/2025 */}
-      <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3.5 text-xs text-emerald-900">
-        <div className="flex items-start gap-2.5">
-          <ShieldCheck size={20} className="text-emerald-700 shrink-0 mt-0.5" />
+      <div className="rounded-xl border border-cream-300 bg-cream-50 p-3.5 text-xs">
+        <div className="flex items-center gap-2.5">
+          <ShieldCheck size={20} className="shrink-0 mt-0.5" />
           <div>
             <label className="flex items-center gap-2 font-medium cursor-pointer">
               <input
                 type="checkbox"
                 checked={formData.consentAccepted}
                 onChange={handleChange('consentAccepted')}
-                className="h-4 w-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500"
+                className='border-cream-300'
               />
               <span>
-                Tôi đồng ý cho phép Khách sạn xử lý và bảo vệ dữ liệu cá nhân / CCCD theo quy định tại Nghị định 356/2025/NĐ-CP & Luật Cư trú.
+                Tôi đã đọc và đồng ý <LegalLink to={PATH.TERMS_OF_USE}>Điều khoản chung</LegalLink> & <LegalLink to={PATH.PRIVACY_POLICY}>Chính sách bảo mật thông tin</LegalLink>.
               </span>
             </label>
             {fieldErrors.consentAccepted && (
