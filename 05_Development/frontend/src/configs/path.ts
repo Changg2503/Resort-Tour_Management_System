@@ -13,6 +13,8 @@ const PATH = {
   FORBIDDEN: "/403",
   NOT_FOUND: "/404",
   ABOUT_ME: "/about-me",
+  TERMS_OF_USE: "/terms-of-use",
+  PRIVACY_POLICY: "/privacy-policy",
   RESTAURANT_MENU: "/restaurant/menu",
   RESTAURANT_RESERVATION: "/restaurant/reservation",
   ADMIN: "/admin",
