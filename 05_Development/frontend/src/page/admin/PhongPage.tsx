@@ -242,6 +242,7 @@ export default function PhongPage() {
                   <th className="px-4 py-3 font-bold">Phòng</th>
                   <th className="px-4 py-3 font-bold">Hạng phòng</th>
                   <th className="px-4 py-3 font-bold">Tầng</th>
+                  <th className="px-4 py-3 font-bold">Loại giường</th>
                   <th className="px-4 py-3 font-bold">Lưu trú</th>
                   <th className="px-4 py-3 font-bold">Vệ sinh</th>
                   <th className="px-4 py-3 font-bold">Vận hành</th>
@@ -268,6 +269,11 @@ export default function PhongPage() {
                       <p className="truncate text-xs text-ink-400">{row.hangPhongName}</p>
                     </td>
                     <td className="px-4 py-3 text-ink-600">{row.floorNo}</td>
+                    <td className="px-4 py-3 text-xs">
+                      <Badge tone={row.bedType === 'TWIN' ? 'sky' : 'gold'}>
+                        {row.bedType === 'TWIN' ? '2 Giường Đơn' : '1 Giường Đôi'}
+                      </Badge>
+                    </td>
                     <td className="px-4 py-3">
                       <Badge tone={OCCUPANCY_LABEL[row.occupancyStatus].tone}>
                         {OCCUPANCY_LABEL[row.occupancyStatus].text}

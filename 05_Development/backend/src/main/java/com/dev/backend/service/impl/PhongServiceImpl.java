@@ -73,6 +73,9 @@ public class PhongServiceImpl extends BaseServiceImpl<Phong, String> implements 
         Phong phong = phongMapper.toEntity(request);
         phong.setRoomNumber(roomNumber);
         phong.setHangPhong(hangPhong);
+        if (request.getBedType() != null) {
+            phong.setBedType(request.getBedType());
+        }
         // Phòng mới: trống, sạch, đang hoạt động
         phong.setOccupancyStatus(OccupancyStatus.VACANT);
         phong.setHousekeepingStatus(HousekeepingStatus.CLEAN);
@@ -122,6 +125,9 @@ public class PhongServiceImpl extends BaseServiceImpl<Phong, String> implements 
 
         phong.setRoomNumber(roomNumber);
         phong.setFloorNo(request.getFloorNo());
+        if (request.getBedType() != null) {
+            phong.setBedType(request.getBedType());
+        }
         phong.setNote(request.getNote());
         phong.setHangPhong(hangPhong);
         phongRepository.save(phong);

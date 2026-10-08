@@ -1,5 +1,6 @@
 package com.dev.backend.entity;
 
+import com.dev.backend.constant.enums.BedType;
 import com.dev.backend.constant.enums.HousekeepingStatus;
 import com.dev.backend.constant.enums.OccupancyStatus;
 import com.dev.backend.constant.enums.ServiceStatus;
@@ -26,6 +27,11 @@ public class Phong extends BaseEntity {
 
     @Column(name = "floor_no", nullable = false)
     private Integer floorNo;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "bed_type", nullable = false, length = 20)
+    @Builder.Default
+    private BedType bedType = BedType.KING;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "occupancy_status", nullable = false, length = 20)
