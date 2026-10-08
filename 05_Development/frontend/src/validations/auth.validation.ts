@@ -22,8 +22,15 @@ const registerBaseSchema = z.object({
   password: z
     .string()
     .min(1, "Mật khẩu không được để trống")
-    .min(6, "Mật khẩu phải từ 6 đến 64 ký tự")
-    .max(64, "Mật khẩu phải từ 6 đến 64 ký tự"),
+    .min(8, "Mật khẩu phải có ít nhất 8 ký tự")
+    .max(64, "Mật khẩu không được vượt quá 64 ký tự")
+    .refine(
+      (password) => new TextEncoder().encode(password).length <= 72,
+      "Mật khẩu không được vượt quá 72 byte",
+    )
+    .regex(/\p{Lu}/u, "Mật khẩu phải có ít nhất một chữ hoa")
+    .regex(/\p{Ll}/u, "Mật khẩu phải có ít nhất một chữ thường")
+    .regex(/\p{Nd}/u, "Mật khẩu phải có ít nhất một chữ số"),
 
   confirmPassword: z.string(),
 
