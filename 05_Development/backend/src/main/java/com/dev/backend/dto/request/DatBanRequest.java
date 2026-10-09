@@ -15,6 +15,7 @@ import java.time.LocalTime;
 @Builder
 public class DatBanRequest {
     String banAnId;
+    String preferredZone;
     LocalDate reservationDate;
     @JsonFormat(pattern = "HH:mm[:ss]")
     LocalTime slotStart;

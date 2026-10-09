@@ -1,6 +1,6 @@
 export type OrderType = 'ROOM_SERVICE' | 'DINE_IN' | 'TAKEAWAY';
 export type OrderStatus = 'PENDING' | 'PREPARING' | 'SERVED' | 'CANCELLED';
-export type TableReservationStatus = 'CONFIRMED' | 'SEATED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
+export type TableReservationStatus = 'PENDING' | 'CONFIRMED' | 'SEATED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
 
 export interface NhomMonAnResponse {
   id: string;
@@ -106,7 +106,8 @@ export interface DonMonResponse {
 }
 
 export interface DatBanRequest {
-  banAnId: string;
+  banAnId?: string;
+  preferredZone?: string;
   reservationDate: string;
   slotStart: string;
   slotEnd?: string;
@@ -118,9 +119,10 @@ export interface DatBanRequest {
 
 export interface DatBanResponse {
   id: string;
-  banAnId: string;
-  tableNumber: string;
-  capacity: number;
+  banAnId: string | null;
+  preferredZone: string | null;
+  tableNumber: string | null;
+  capacity: number | null;
   zone: string | null;
   reservationDate: string;
   slotStart: string;

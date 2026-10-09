@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MessageSquareText, Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import Button from '@/components/common/Button';
+import { Alert } from '@/components/common/Feedback';
 import { Input } from '@/components/common/Field';
 import { formatVnd } from '../../lib/format';
 import type { OrderType, RestaurantCartItem } from '../../types';
@@ -20,6 +21,8 @@ type Props = {
   onQuantityChange: (id: string, quantity: number) => void;
   onItemNoteChange: (id: string, note: string) => void;
   onSubmit: () => void;
+  errorMessage?: string;
+  successMessage?: string;
 };
 
 export default function FloatingCart({
@@ -37,6 +40,8 @@ export default function FloatingCart({
   onQuantityChange,
   onItemNoteChange,
   onSubmit,
+  errorMessage,
+  successMessage,
 }: Props) {
   const [noteItemId, setNoteItemId] = useState<string | null>(null);
   const [orderNoteOpen, setOrderNoteOpen] = useState(false);
@@ -130,6 +135,8 @@ export default function FloatingCart({
 
           {/* Tổng tiền, ghi chú tùy chọn và xác nhận */}
           <div className="border-t border-cream-200 bg-cream-50 px-4 py-3 sm:px-5">
+            {errorMessage && <div className="mb-3"><Alert>{errorMessage}</Alert></div>}
+            {successMessage && <div className="mb-3"><Alert tone="success">{successMessage}</Alert></div>}
             <button type="button" onClick={() => setOrderNoteOpen((value) => !value)} className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-500 hover:text-gold-700">
               <MessageSquareText size={14} /> {note ? 'Sửa ghi chú đơn' : 'Thêm ghi chú cho đơn'}
             </button>

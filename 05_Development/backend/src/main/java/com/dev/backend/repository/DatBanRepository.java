@@ -21,6 +21,7 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
             select distinct db.banAn.id
             from DatBan db
             where db.reservationDate = :reservationDate
+              and db.banAn is not null
               and db.status in :statuses
               and db.slotStart < :slotEnd
               and db.slotEnd > :slotStart
@@ -40,7 +41,7 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
     @EntityGraph(attributePaths = "banAn")
     @Query(value = """
             SELECT db FROM DatBan db
-            JOIN db.banAn ba
+            LEFT JOIN db.banAn ba
             WHERE db.reservationDate = :reservationDate
               AND (:status IS NULL OR db.status = :status)
               AND (:keyword IS NULL
@@ -48,12 +49,13 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
                    OR LOWER(db.contactPhone) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(ba.tableNumber) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(ba.zone) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(db.preferredZone) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(db.note) LIKE LOWER(CONCAT('%', :keyword, '%')))
             ORDER BY db.slotStart ASC, db.slotEnd ASC, db.createdAt ASC, db.id ASC
             """,
             countQuery = """
             SELECT COUNT(db) FROM DatBan db
-            JOIN db.banAn ba
+            LEFT JOIN db.banAn ba
             WHERE db.reservationDate = :reservationDate
               AND (:status IS NULL OR db.status = :status)
               AND (:keyword IS NULL
@@ -61,6 +63,7 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
                    OR LOWER(db.contactPhone) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(ba.tableNumber) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(ba.zone) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(db.preferredZone) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(db.note) LIKE LOWER(CONCAT('%', :keyword, '%')))
             """)
     Page<DatBan> findStaffReservationsPage(
@@ -68,6 +71,18 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
             @Param("status") TableReservationStatus status,
             @Param("keyword") String keyword,
             Pageable pageable);
+
+    @EntityGraph(attributePaths = "banAn")
+    @Query(value = """
+            SELECT db FROM DatBan db
+            WHERE db.status = com.dev.backend.constant.enums.TableReservationStatus.PENDING
+            ORDER BY db.createdAt ASC, db.id ASC
+            """,
+            countQuery = """
+            SELECT COUNT(db) FROM DatBan db
+            WHERE db.status = com.dev.backend.constant.enums.TableReservationStatus.PENDING
+            """)
+    Page<DatBan> findPendingReservationsPage(Pageable pageable);
 
     boolean existsByBanAn_Id(String banAnId);
 

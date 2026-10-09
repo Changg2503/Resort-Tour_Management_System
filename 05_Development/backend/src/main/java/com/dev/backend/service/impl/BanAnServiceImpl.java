@@ -67,7 +67,12 @@ public class BanAnServiceImpl implements BanAnService {
                 request.getPartySize(),
                 occupiedIds);
 
-        List<BanAnResponse> data = tables.stream().map(banAnMapper::toResponse).toList();
+        String preferredZone = trimToNull(request.getPreferredZone());
+        List<BanAnResponse> data = tables.stream()
+                .filter(table -> preferredZone == null
+                        || preferredZone.equalsIgnoreCase(trimToNull(table.getZone())))
+                .map(banAnMapper::toResponse)
+                .toList();
         BaseResponse<List<BanAnResponse>> response = BaseResponse.success(data);
         if (data.isEmpty()) {
             response.setMsg("Khong co ban phu hop");

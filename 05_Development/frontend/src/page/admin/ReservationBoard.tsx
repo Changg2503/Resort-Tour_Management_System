@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   CheckCircle2,
@@ -17,15 +17,19 @@ import { Input, Select, Textarea } from '@/components/common/Field';
 import Modal from '@/components/common/Modal';
 import Pagination from '@/components/common/Pagination';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { formatDate } from '../../lib/format';
+import { formatDate, formatDateTime } from '../../lib/format';
 import { getErrorMessage } from '../../services/http';
 import { restaurantService } from '../../services/restaurantService';
 import type { BanAnResponse, DatBanResponse, PageResponse, TableReservationStatus } from '../../types';
+import { toast } from 'sonner';
 
 const PAGE_SIZE = 9;
+const STAFF_PHONE_PATTERN = /^[0-9+()\s.-]{8,20}$/;
+type ReservationView = 'manage' | 'pending';
 
 const STATUS_OPTIONS: Array<{ value: '' | TableReservationStatus; label: string }> = [
   { value: '', label: 'Tất cả' },
+  { value: 'PENDING', label: 'Đang chờ xác nhận' },
   { value: 'CONFIRMED', label: 'Đã xác nhận' },
   { value: 'SEATED', label: 'Đã vào bàn' },
   { value: 'COMPLETED', label: 'Hoàn tất' },
@@ -37,6 +41,7 @@ const STATUS_LABEL: Record<
   TableReservationStatus,
   { text: string; tone: 'gold' | 'green' | 'red' | 'amber' | 'slate' | 'blue' }
 > = {
+  PENDING: { text: 'Đang chờ xác nhận', tone: 'gold' },
   CONFIRMED: { text: 'Đã xác nhận', tone: 'amber' },
   SEATED: { text: 'Đã vào bàn', tone: 'blue' },
   COMPLETED: { text: 'Hoàn tất', tone: 'green' },
@@ -108,7 +113,28 @@ function emptyPage(): PageResponse<DatBanResponse> {
 
 function isPastStart(reservationDate: string, slotStart: string) {
   const start = new Date(`${reservationDate}T${slotStart}:00`);
+  start.setSeconds(59, 999);
   return !Number.isNaN(start.getTime()) && start <= new Date();
+}
+
+function reservationTime(reservationDate: string, time: string) {
+  return new Date(`${reservationDate}T${normalizeTime(time)}:00`);
+}
+
+function getTimeWarning(reservation: DatBanResponse, now: number) {
+  const start = reservationTime(reservation.reservationDate, reservation.slotStart).getTime();
+  const end = reservationTime(reservation.reservationDate, reservation.slotEnd).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end)) return null;
+  if (reservation.status === 'CONFIRMED' && now >= start + 30 * 60 * 1000) {
+    return { text: 'Khách chưa đến sau 30 phút.', tone: 'red' as const, action: 'NO_SHOW' as const };
+  }
+  if (reservation.status === 'SEATED' && now >= end) {
+    return { text: 'Bàn đã quá thời gian phục vụ.', tone: 'red' as const, action: 'COMPLETED' as const };
+  }
+  if (reservation.status === 'SEATED' && now >= end - 15 * 60 * 1000) {
+    return { text: 'Bàn sắp hết thời gian phục vụ.', tone: 'amber' as const, action: 'COMPLETED' as const };
+  }
+  return null;
 }
 
 export default function ReservationBoard() {
@@ -119,6 +145,16 @@ export default function ReservationBoard() {
   const [page, setPage] = useState(0);
   const [reservationPage, setReservationPage] = useState<PageResponse<DatBanResponse>>(emptyPage);
   const reservations = reservationPage.content;
+  const [activeView, setActiveView] = useState<ReservationView>('manage');
+  const [pendingPage, setPendingPage] = useState<PageResponse<DatBanResponse>>(emptyPage);
+  const pendingReservations = pendingPage.content;
+  const [pendingLoading, setPendingLoading] = useState(false);
+  const [pendingRefreshing, setPendingRefreshing] = useState(false);
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
+  const [renderedAt] = useState(() => Date.now());
+  const pendingRequestInFlight = useRef(false);
+  const pendingPageNumberRef = useRef(0);
+  const pendingCountRef = useRef<number | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -130,6 +166,10 @@ export default function ReservationBoard() {
   const [availableTables, setAvailableTables] = useState<BanAnResponse[]>([]);
   const [selectedTableId, setSelectedTableId] = useState('');
   const [tableLoading, setTableLoading] = useState(false);
+  const [tableModalError, setTableModalError] = useState('');
+  const [tableAction, setTableAction] = useState<'change' | 'confirm'>('change');
+  const [tableZone, setTableZone] = useState('');
+  const [reservationZones, setReservationZones] = useState<string[]>([]);
 
   const [managerOpen, setManagerOpen] = useState(false);
   const [managerTables, setManagerTables] = useState<BanAnResponse[]>([]);
@@ -145,8 +185,14 @@ export default function ReservationBoard() {
     note: '',
   });
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [createFieldErrors, setCreateFieldErrors] = useState<Record<string, string>>({});
+  const [createSuccess, setCreateSuccess] = useState('');
 
   const [orderReservation, setOrderReservation] = useState<DatBanResponse | null>(null);
+  const [seatingReservation, setSeatingReservation] = useState<DatBanResponse | null>(null);
+  const [seatingError, setSeatingError] = useState('');
+  const [seatingLoading, setSeatingLoading] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -180,6 +226,32 @@ export default function ReservationBoard() {
     }
   }, [debouncedSearch, page, reservationDate, status]);
 
+  const loadPendingReservations = useCallback(async (silent = false, notify = true) => {
+    if (pendingRequestInFlight.current) return;
+    pendingRequestInFlight.current = true;
+    if (silent) setPendingRefreshing(true);
+    else setPendingLoading(true);
+    try {
+      let response = await restaurantService.getPendingReservationsPage(pendingPageNumberRef.current, PAGE_SIZE);
+      if (response.totalPages > 0 && pendingPageNumberRef.current >= response.totalPages) {
+        response = await restaurantService.getPendingReservationsPage(response.totalPages - 1, PAGE_SIZE);
+      }
+      const previousCount = pendingCountRef.current;
+      if (notify && previousCount !== null && response.totalElements > previousCount) {
+        toast.info('Có yêu cầu đặt bàn mới đang chờ xác nhận.');
+      }
+      pendingCountRef.current = response.totalElements;
+      pendingPageNumberRef.current = response.number;
+      setPendingPage(response);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      pendingRequestInFlight.current = false;
+      setPendingLoading(false);
+      setPendingRefreshing(false);
+    }
+  }, []);
+
   const loadManagerTables = useCallback(async (silent = false) => {
     const windowValue = nowToTwoHoursWindow();
     setManagerWindow(windowValue);
@@ -206,6 +278,24 @@ export default function ReservationBoard() {
   }, [loadReservations]);
 
   useEffect(() => {
+    const initialTimer = window.setTimeout(() => {
+      void loadPendingReservations(false, false);
+    }, 0);
+    const timer = window.setInterval(() => {
+      void loadPendingReservations(true, true);
+    }, 20_000);
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(timer);
+    };
+  }, [loadPendingReservations]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentTime(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
     if (!managerOpen) return undefined;
     const timer = window.setInterval(() => {
       void loadManagerTables(true);
@@ -230,6 +320,7 @@ export default function ReservationBoard() {
     try {
       await restaurantService.updateReservationStatus(id, nextStatus);
       await loadReservations();
+      await loadPendingReservations(true, false);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -237,41 +328,90 @@ export default function ReservationBoard() {
     }
   };
 
-  const openChangeTable = async (reservation: DatBanResponse) => {
-    setTableModalReservation(reservation);
-    setSelectedTableId('');
-    setAvailableTables([]);
+  const loadReservationTables = async (reservation: DatBanResponse, zone: string) => {
     setTableLoading(true);
-    setError('');
+    setTableModalError('');
     try {
       const tables = await restaurantService.listAvailableTables({
         reservationDate: reservation.reservationDate,
         slotStart: normalizeTime(reservation.slotStart),
         slotEnd: normalizeTime(reservation.slotEnd),
         partySize: reservation.partySize,
+        ...(zone ? { preferredZone: zone } : {}),
       });
       setAvailableTables(tables);
       setSelectedTableId(tables[0]?.id ?? '');
     } catch (err) {
-      setError(getErrorMessage(err));
+      setTableModalError(getErrorMessage(err));
+      setAvailableTables([]);
+      setSelectedTableId('');
     } finally {
       setTableLoading(false);
     }
   };
 
+  const openTableSelection = async (reservation: DatBanResponse, action: 'change' | 'confirm') => {
+    setTableModalReservation(reservation);
+    setTableAction(action);
+    setTableZone(action === 'confirm' ? reservation.preferredZone ?? '' : '');
+    setSelectedTableId('');
+    setAvailableTables([]);
+    setTableLoading(true);
+    setTableModalError('');
+    try {
+      if (action === 'confirm') {
+        const tables = await restaurantService.listTables();
+        setReservationZones([...new Set(tables.map((table) => table.zone?.trim()).filter((zone): zone is string => Boolean(zone)))].sort());
+      } else {
+        setReservationZones([]);
+      }
+    } catch (err) {
+      setTableModalError(getErrorMessage(err));
+    } finally {
+      setTableLoading(false);
+    }
+    await loadReservationTables(reservation, action === 'confirm' ? reservation.preferredZone ?? '' : '');
+  };
+
   const submitChangeTable = async () => {
     if (!tableModalReservation || !selectedTableId) return;
     setTableLoading(true);
-    setError('');
+    setTableModalError('');
     setSuccess('');
     try {
-      await restaurantService.changeReservationTable(tableModalReservation.id, selectedTableId);
+      if (tableAction === 'confirm') {
+        await restaurantService.confirmReservation(tableModalReservation.id, selectedTableId);
+      } else {
+        await restaurantService.changeReservationTable(tableModalReservation.id, selectedTableId);
+      }
       setTableModalReservation(null);
       await loadReservations();
+      await loadPendingReservations(true, false);
     } catch (err) {
-      setError(getErrorMessage(err));
+      setTableModalError(getErrorMessage(err));
     } finally {
       setTableLoading(false);
+    }
+  };
+
+  const openSeatingConfirmation = (reservation: DatBanResponse) => {
+    setSeatingReservation(reservation);
+    setSeatingError('');
+  };
+
+  const submitSeating = async () => {
+    if (!seatingReservation) return;
+    setSeatingLoading(true);
+    setSeatingError('');
+    try {
+      await restaurantService.updateReservationStatus(seatingReservation.id, 'SEATED');
+      setSeatingReservation(null);
+      await loadReservations();
+      await loadPendingReservations(true, false);
+    } catch (err) {
+      setSeatingError(getErrorMessage(err));
+    } finally {
+      setSeatingLoading(false);
     }
   };
 
@@ -292,33 +432,40 @@ export default function ReservationBoard() {
       contactPhone: '',
       note: '',
     });
+    setCreateError('');
+    setCreateFieldErrors({});
+    setCreateSuccess('');
     setError('');
-    setSuccess('');
   };
 
   const createReservationFromTable = async () => {
     if (!createTable) return;
     const partySize = Number(createForm.partySize);
+    const fieldErrors: Record<string, string> = {};
     if (!createForm.contactName.trim()) {
-      setError('Vui lòng nhập tên khách hàng.');
-      return;
+      fieldErrors.contactName = 'Vui lòng nhập tên khách hàng.';
+    }
+    const phone = createForm.contactPhone.trim();
+    if (phone && !STAFF_PHONE_PATTERN.test(phone)) {
+      fieldErrors.contactPhone = 'Số điện thoại không hợp lệ. Vui lòng kiểm tra lại.';
     }
     if (!Number.isFinite(partySize) || partySize <= 0) {
-      setError('Số khách phải lớn hơn 0.');
-      return;
+      fieldErrors.partySize = 'Số khách phải lớn hơn 0.';
     }
     if (partySize > createTable.capacity) {
-      setError('Số khách vượt quá sức chứa của bàn đã chọn.');
-      return;
+      fieldErrors.partySize = 'Số khách vượt quá sức chứa của bàn đã chọn.';
     }
     if (isPastStart(createForm.reservationDate, createForm.slotStart)) {
-      setError('Thời gian bắt đầu phải lớn hơn thời gian hiện tại.');
+      fieldErrors.slotStart = 'Thời gian bắt đầu phải lớn hơn thời gian hiện tại.';
+    }
+    setCreateFieldErrors(fieldErrors);
+    setCreateError('');
+    setCreateSuccess('');
+    if (Object.keys(fieldErrors).length > 0) {
       return;
     }
 
     setCreating(true);
-    setError('');
-    setSuccess('');
     try {
       await restaurantService.createReservation({
         banAnId: createTable.id,
@@ -326,16 +473,20 @@ export default function ReservationBoard() {
         slotStart: createForm.slotStart,
         partySize,
         contactName: createForm.contactName.trim(),
-        contactPhone: createForm.contactPhone.trim() || undefined,
+        contactPhone: phone || undefined,
         note: createForm.note.trim() || undefined,
       });
-      setCreateTable(null);
-      setSuccess('Tạo đặt bàn thành công.');
+      setCreateSuccess('Tạo đặt bàn thành công.');
       await loadManagerTables(true);
       await loadReservations(true);
     } catch (err) {
-      setError(getErrorMessage(err));
-      await loadManagerTables(true);
+      const message = getErrorMessage(err);
+      if (message.toLowerCase().includes('số điện thoại')) {
+        setCreateFieldErrors({ contactPhone: 'Số điện thoại không hợp lệ. Vui lòng kiểm tra lại.' });
+        setCreateError('');
+      } else {
+        setCreateError(message);
+      }
     } finally {
       setCreating(false);
     }
@@ -385,6 +536,25 @@ export default function ReservationBoard() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 border-b border-cream-200">
+        <button
+          type="button"
+          onClick={() => setActiveView('manage')}
+          className={`border-b-2 px-3 py-2 text-sm font-bold ${activeView === 'manage' ? 'border-gold-500 text-navy-900' : 'border-transparent text-ink-400'}`}
+        >
+          Quản lý đặt bàn
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveView('pending')}
+          className={`inline-flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-bold ${activeView === 'pending' ? 'border-gold-500 text-navy-900' : 'border-transparent text-ink-400'}`}
+        >
+          Chờ xác nhận
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-black text-amber-800">{pendingPage.totalElements}</span>
+        </button>
+        {pendingRefreshing && <span className="text-xs font-semibold text-ink-400">Đang cập nhật...</span>}
+      </div>
+
       {error && <Alert onClose={() => setError('')}>{error}</Alert>}
       {success && (
         <Alert tone="success" onClose={() => setSuccess('')}>
@@ -392,7 +562,8 @@ export default function ReservationBoard() {
         </Alert>
       )}
 
-      {loading ? (
+      {activeView === 'manage' && (
+        loading ? (
         <Loading label="Đang tải danh sách đặt bàn..." />
       ) : (
         <section className="overflow-hidden rounded-xl bg-white shadow-soft">
@@ -416,8 +587,10 @@ export default function ReservationBoard() {
                   </TableCell>
                 </TableRow>
               ) : (
-                reservations.map((reservation) => (
-                  <TableRow key={reservation.id}>
+                reservations.map((reservation) => {
+                  const timeWarning = getTimeWarning(reservation, currentTime);
+                  return (
+                  <TableRow key={reservation.id} className={timeWarning?.tone === 'red' ? 'bg-red-50/50' : timeWarning ? 'bg-amber-50/70' : undefined}>
                     <TableCell>
                       <div className="font-bold text-navy-900">{reservation.contactName}</div>
                       <div className="text-xs font-semibold text-ink-400">{reservation.contactPhone || '-'}</div>
@@ -427,11 +600,14 @@ export default function ReservationBoard() {
                       <div className="text-xs font-semibold text-ink-500">
                         {normalizeTime(reservation.slotStart)} - {normalizeTime(reservation.slotEnd)}
                       </div>
+                      {timeWarning && <Badge tone={timeWarning.tone}>{timeWarning.text}</Badge>}
                     </TableCell>
                     <TableCell className="font-semibold text-ink-700">{reservation.partySize} khách</TableCell>
                     <TableCell>
-                      <div className="font-bold text-navy-900">Bàn {reservation.tableNumber}</div>
-                      <div className="text-xs font-semibold text-ink-400">{reservation.zone || 'Chưa có khu vực'}</div>
+                      <div className="font-bold text-navy-900">
+                        {reservation.tableNumber ? `Bàn ${reservation.tableNumber}` : 'Chưa gán bàn'}
+                      </div>
+                      <div className="text-xs font-semibold text-ink-400">{reservation.zone || reservation.preferredZone || 'Chưa có khu vực'}</div>
                     </TableCell>
                     <TableCell>
                       <Badge tone={STATUS_LABEL[reservation.status].tone}>{STATUS_LABEL[reservation.status].text}</Badge>
@@ -443,6 +619,19 @@ export default function ReservationBoard() {
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap justify-end gap-2">
+                        {reservation.status === 'PENDING' && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            title="Xác nhận đặt bàn"
+                            aria-label="Xác nhận đặt bàn"
+                            loading={tableLoading && tableModalReservation?.id === reservation.id}
+                            onClick={() => openTableSelection(reservation, 'confirm')}
+                          >
+                            <CheckCircle2 className="h-4 w-4" />
+                            Xác nhận
+                          </Button>
+                        )}
                         {reservation.status === 'CONFIRMED' && (
                           <>
                             <Button
@@ -451,27 +640,29 @@ export default function ReservationBoard() {
                               title="Xếp vào bàn"
                               aria-label="Xếp vào bàn"
                               loading={updatingId === reservation.id}
-                              onClick={() => updateStatus(reservation.id, 'SEATED')}
+                              onClick={() => openSeatingConfirmation(reservation)}
                             >
                               <CheckCircle2 className="h-4 w-4" />
                               Ngồi bàn
                             </Button>
-                            <Button type="button" size="sm" variant="outline" title="Đổi bàn" aria-label="Đổi bàn" onClick={() => openChangeTable(reservation)}>
+                            <Button type="button" size="sm" variant="outline" title="Đổi bàn" aria-label="Đổi bàn" onClick={() => openTableSelection(reservation, 'change')}>
                               <ArrowLeftRight className="h-4 w-4" />
                               Đổi bàn
                             </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              title="Đánh dấu không đến"
-                              aria-label="Đánh dấu không đến"
-                              loading={updatingId === reservation.id}
-                              onClick={() => updateStatus(reservation.id, 'NO_SHOW')}
-                            >
-                              <UserX className="h-4 w-4" />
-                              Không đến
-                            </Button>
+                            {timeWarning?.action === 'NO_SHOW' && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                title="Đánh dấu không đến"
+                                aria-label="Đánh dấu không đến"
+                                loading={updatingId === reservation.id}
+                                onClick={() => updateStatus(reservation.id, 'NO_SHOW')}
+                              >
+                                <UserX className="h-4 w-4" />
+                                Không đến
+                              </Button>
+                            )}
                             <Button
                               type="button"
                               size="sm"
@@ -492,7 +683,7 @@ export default function ReservationBoard() {
                               <UtensilsCrossed className="h-4 w-4" />
                               Gọi món
                             </Button>
-                            <Button type="button" size="sm" variant="outline" title="Đổi bàn" aria-label="Đổi bàn" onClick={() => openChangeTable(reservation)}>
+                            <Button type="button" size="sm" variant="outline" title="Đổi bàn" aria-label="Đổi bàn" onClick={() => openTableSelection(reservation, 'change')}>
                               <ArrowLeftRight className="h-4 w-4" />
                               Đổi bàn
                             </Button>
@@ -512,7 +703,8 @@ export default function ReservationBoard() {
                       </div>
                     </TableCell>
                   </TableRow>
-                ))
+                  );
+                })
               )}
             </TableBody>
           </Table>
@@ -520,6 +712,83 @@ export default function ReservationBoard() {
             <Pagination page={reservationPage.number} size={reservationPage.size} total={pageTotal} onChange={setPage} />
           </div>
         </section>
+        )
+      )}
+
+      {activeView === 'pending' && (
+        pendingLoading ? (
+          <Loading label="Đang tải yêu cầu chờ xác nhận..." />
+        ) : (
+          <section className="overflow-hidden rounded-xl bg-white shadow-soft">
+            <Table>
+              <TableHeader className="bg-cream-50">
+                <TableRow>
+                  <TableHead>Khách hàng</TableHead>
+                  <TableHead>Ngày/giờ đặt</TableHead>
+                  <TableHead>Số khách</TableHead>
+                  <TableHead>Khu vực mong muốn</TableHead>
+                  <TableHead>Gửi lúc</TableHead>
+                  <TableHead className="text-right">Thao tác</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pendingReservations.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-10 text-center text-sm font-semibold text-ink-400">
+                      Không có yêu cầu chờ xác nhận.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  pendingReservations.map((reservation) => {
+                    const reservationStart = new Date(`${reservation.reservationDate}T${normalizeTime(reservation.slotStart)}:00`);
+                    const nearArrival = !Number.isNaN(reservationStart.getTime())
+                      && Math.abs(reservationStart.getTime() - renderedAt) <= 30 * 60 * 1000;
+                    return (
+                      <TableRow key={reservation.id} className={nearArrival ? 'bg-amber-50/70' : undefined}>
+                        <TableCell>
+                          <div className="font-bold text-navy-900">{reservation.contactName}</div>
+                          <div className="text-xs font-semibold text-ink-400">{reservation.contactPhone || '-'}</div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-semibold text-navy-900">{formatDate(reservation.reservationDate)}</div>
+                          <div className="text-xs font-semibold text-ink-500">{normalizeTime(reservation.slotStart)} - {normalizeTime(reservation.slotEnd)}</div>
+                          {nearArrival && <Badge tone="amber">Sắp đến giờ</Badge>}
+                        </TableCell>
+                        <TableCell className="font-semibold text-ink-700">{reservation.partySize} khách</TableCell>
+                        <TableCell className="font-semibold text-ink-700">{reservation.preferredZone || 'Không yêu cầu'}</TableCell>
+                        <TableCell className="text-sm font-semibold text-ink-500">{formatDateTime(reservation.createdAt)}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <Button type="button" size="sm" loading={tableLoading && tableModalReservation?.id === reservation.id} onClick={() => openTableSelection(reservation, 'confirm')}>
+                              <CheckCircle2 className="h-4 w-4" />
+                              Xác nhận
+                            </Button>
+                            <Button type="button" size="sm" variant="danger" loading={updatingId === reservation.id} onClick={() => updateStatus(reservation.id, 'CANCELLED')}>
+                              <XCircle className="h-4 w-4" />
+                              Hủy
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+            <div className="px-4 pb-4">
+              <Pagination
+                page={pendingPage.number}
+                size={pendingPage.size}
+                total={pendingPage.totalElements}
+                onChange={(nextPage) => {
+                  pendingPageNumberRef.current = nextPage;
+                  setPendingPage((current) => ({ ...current, number: nextPage }));
+                  void loadPendingReservations(true, false);
+                }}
+              />
+            </div>
+          </section>
+        )
       )}
 
       <Modal
@@ -584,22 +853,34 @@ export default function ReservationBoard() {
             <Button variant="outline" onClick={() => setCreateTable(null)}>
               Hủy
             </Button>
-            <Button loading={creating} onClick={createReservationFromTable}>
-              Tạo đặt bàn
+            <Button disabled={Boolean(createSuccess)} loading={creating} onClick={createReservationFromTable}>
+              {createSuccess ? 'Đã tạo đặt bàn' : 'Tạo đặt bàn'}
             </Button>
           </>
         }
       >
+        {createError && <Alert onClose={() => setCreateError('')}>{createError}</Alert>}
+        {createSuccess && <div className="mb-4"><Alert tone="success">{createSuccess}</Alert></div>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
             label="Tên khách hàng"
             value={createForm.contactName}
-            onChange={(event) => setCreateForm((value) => ({ ...value, contactName: event.target.value }))}
+            error={createFieldErrors.contactName}
+            onChange={(event) => {
+              setCreateForm((value) => ({ ...value, contactName: event.target.value }));
+              setCreateFieldErrors((value) => ({ ...value, contactName: '' }));
+            }}
           />
           <Input
             label="Số điện thoại"
+            type="tel"
+            inputMode="tel"
             value={createForm.contactPhone}
-            onChange={(event) => setCreateForm((value) => ({ ...value, contactPhone: event.target.value }))}
+            error={createFieldErrors.contactPhone}
+            onChange={(event) => {
+              setCreateForm((value) => ({ ...value, contactPhone: event.target.value }));
+              setCreateFieldErrors((value) => ({ ...value, contactPhone: '' }));
+            }}
           />
           <Input
             label="Số khách"
@@ -607,13 +888,21 @@ export default function ReservationBoard() {
             min={1}
             max={createTable?.capacity}
             value={createForm.partySize}
-            onChange={(event) => setCreateForm((value) => ({ ...value, partySize: event.target.value }))}
+            error={createFieldErrors.partySize}
+            onChange={(event) => {
+              setCreateForm((value) => ({ ...value, partySize: event.target.value }));
+              setCreateFieldErrors((value) => ({ ...value, partySize: '' }));
+            }}
           />
           <Input
             label="Thời gian bắt đầu"
             type="time"
             value={createForm.slotStart}
-            onChange={(event) => setCreateForm((value) => ({ ...value, slotStart: event.target.value }))}
+            error={createFieldErrors.slotStart}
+            onChange={(event) => {
+              setCreateForm((value) => ({ ...value, slotStart: event.target.value }));
+              setCreateFieldErrors((value) => ({ ...value, slotStart: '' }));
+            }}
           />
         </div>
         <p className="mt-3 text-xs font-semibold text-ink-500">
@@ -629,7 +918,7 @@ export default function ReservationBoard() {
 
       <Modal
         open={Boolean(tableModalReservation)}
-        title="Đổi bàn phục vụ"
+        title={tableAction === 'confirm' ? 'Xác nhận đặt bàn' : 'Đổi bàn phục vụ'}
         subtitle={tableModalReservation ? `${tableModalReservation.contactName} - ${formatReservationTime(tableModalReservation)}` : undefined}
         onClose={() => setTableModalReservation(null)}
         footer={
@@ -638,11 +927,25 @@ export default function ReservationBoard() {
               Hủy
             </Button>
             <Button loading={tableLoading} disabled={!selectedTableId} onClick={submitChangeTable}>
-              Lưu bàn mới
+              {tableAction === 'confirm' ? 'Xác nhận và gán bàn' : 'Lưu bàn mới'}
             </Button>
           </>
         }
       >
+        {tableModalError && <Alert onClose={() => setTableModalError('')}>{tableModalError}</Alert>}
+        {tableAction === 'confirm' && reservationZones.length > 0 && (
+          <Select
+            label="Khu vực mong muốn"
+            value={tableZone}
+            onChange={(event) => {
+              const zone = event.target.value;
+              setTableZone(zone);
+              if (tableModalReservation) void loadReservationTables(tableModalReservation, zone);
+            }}
+          >
+            {reservationZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+          </Select>
+        )}
         {tableLoading ? (
           <Loading label="Đang tải danh sách bàn trống..." />
         ) : (
@@ -671,6 +974,33 @@ export default function ReservationBoard() {
       </Modal>
 
       <Modal
+        open={Boolean(seatingReservation)}
+        title="Nhận khách vào bàn"
+        subtitle={seatingReservation ? `${seatingReservation.contactName} - ${formatReservationTime(seatingReservation)}` : undefined}
+        onClose={() => setSeatingReservation(null)}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setSeatingReservation(null)}>
+              Hủy
+            </Button>
+            <Button loading={seatingLoading} onClick={submitSeating}>
+              <CheckCircle2 className="h-4 w-4" />
+              Xác nhận nhận khách
+            </Button>
+          </>
+        }
+      >
+        {seatingError && <Alert onClose={() => setSeatingError('')}>{seatingError}</Alert>}
+        <div className="space-y-3 text-sm text-ink-600">
+          <p>Kiểm tra bàn và xác nhận khách đã đến trước khi nhận khách.</p>
+          <p className="font-semibold text-navy-900">
+            {seatingReservation?.tableNumber ? `Bàn ${seatingReservation.tableNumber}` : 'Chưa có bàn'}
+            {seatingReservation?.zone ? ` · ${seatingReservation.zone}` : ''}
+          </p>
+        </div>
+      </Modal>
+
+      <Modal
         open={Boolean(orderReservation)}
         title="Gọi món tại bàn"
         subtitle={orderReservation ? `Bàn ${orderReservation.tableNumber} - ${orderReservation.contactName}` : undefined}
@@ -680,9 +1010,8 @@ export default function ReservationBoard() {
         {orderReservation && (
           <MenuOrderPanel
             mode="DINE_IN"
-            banAnId={orderReservation.banAnId}
+            banAnId={orderReservation.banAnId ?? undefined}
             tableLabel={`Bàn ${orderReservation.tableNumber}`}
-            onSuccess={() => setOrderReservation(null)}
           />
         )}
       </Modal>

@@ -17,4 +17,5 @@ public class BanAnAvailabilityRequest {
     LocalTime slotStart;
     LocalTime slotEnd;
     Integer partySize;
+    String preferredZone;
 }

@@ -147,11 +147,15 @@ export const restaurantService = {
     slotStart: string;
     slotEnd: string;
     partySize: number;
+    preferredZone?: string;
   }) {
     return request<BanAnResponse[]>({
       url: '/ban-an/kha-dung',
       method: 'GET',
-      params,
+      params: {
+        ...params,
+        ...(params.preferredZone?.trim() ? { preferredZone: params.preferredZone.trim() } : {}),
+      },
     });
   },
 
@@ -188,11 +192,27 @@ export const restaurantService = {
     });
   },
 
+  getPendingReservationsPage(page = 0, size = 9) {
+    return request<PageResponse<DatBanResponse>>({
+      url: '/dat-ban/staff/pending',
+      method: 'GET',
+      params: { page, size },
+    });
+  },
+
   updateReservationStatus(id: string, status: TableReservationStatus) {
     return request<DatBanResponse>({
       url: `/dat-ban/${id}/status`,
       method: 'PATCH',
       data: { status },
+    });
+  },
+
+  confirmReservation(id: string, banAnId: string) {
+    return request<DatBanResponse>({
+      url: `/dat-ban/${id}/confirm`,
+      method: 'PATCH',
+      data: { banAnId },
     });
   },
 

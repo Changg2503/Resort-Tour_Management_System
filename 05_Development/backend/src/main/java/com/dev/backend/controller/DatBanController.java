@@ -15,6 +15,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -34,7 +35,12 @@ public class DatBanController {
             @RequestBody DatBanRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         String nguoiDungId = userDetails != null ? userDetails.getId() : null;
-        BaseResponse<DatBanResponse> response = datBanService.createReservation(request, nguoiDungId);
+        boolean staffRequest = userDetails != null && userDetails.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(authority -> authority.equals("ROLE_FNB_STAFF")
+                        || authority.equals("ROLE_MANAGER")
+                        || authority.equals("ROLE_ADMIN"));
+        BaseResponse<DatBanResponse> response = datBanService.createReservation(request, nguoiDungId, staffRequest);
         return ResponseEntity.status(response.getCode()).body(response);
     }
 
@@ -66,6 +72,15 @@ public class DatBanController {
                 PageRequest.of(safePage, safeSize)));
     }
 
+    @GetMapping("/staff/pending")
+    @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
+    @Operation(summary = "Danh sach reservation PENDING toan bo ngay")
+    public ResponseEntity<BaseResponse<Page<DatBanResponse>>> getPendingReservations(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "9") int size) {
+        return ResponseEntity.ok(datBanService.getPendingReservations(page, size));
+    }
+
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
     @Operation(summary = "Cap nhat trang thai reservation theo UC25")
@@ -85,6 +100,17 @@ public class DatBanController {
             @RequestBody DatBanChangeTableRequest request) {
         String banAnId = request != null ? request.getBanAnId() : null;
         BaseResponse<DatBanResponse> response = datBanService.changeTable(id, banAnId);
+        return ResponseEntity.status(response.getCode()).body(response);
+    }
+
+    @PatchMapping("/{id}/confirm")
+    @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
+    @Operation(summary = "Xac nhan reservation PENDING va gan ban")
+    public ResponseEntity<BaseResponse<DatBanResponse>> confirmReservation(
+            @PathVariable String id,
+            @RequestBody DatBanChangeTableRequest request) {
+        String banAnId = request != null ? request.getBanAnId() : null;
+        BaseResponse<DatBanResponse> response = datBanService.confirmReservation(id, banAnId);
         return ResponseEntity.status(response.getCode()).body(response);
     }
 

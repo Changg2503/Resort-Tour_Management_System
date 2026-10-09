@@ -12,6 +12,11 @@ import java.time.LocalDate;
 public interface DatBanService {
     BaseResponse<DatBanResponse> createReservation(DatBanRequest request, String nguoiDungId);
 
+    BaseResponse<DatBanResponse> createReservation(
+            DatBanRequest request,
+            String nguoiDungId,
+            boolean staffRequest);
+
     BaseResponse<DatBanResponse> cancelReservation(String id, String nguoiDungId);
 
     BaseResponse<Page<DatBanResponse>> getStaffReservations(
@@ -20,7 +25,11 @@ public interface DatBanService {
             String keyword,
             Pageable pageable);
 
+    BaseResponse<Page<DatBanResponse>> getPendingReservations(int page, int size);
+
     BaseResponse<DatBanResponse> updateReservationStatus(String id, TableReservationStatus targetStatus);
+
+    BaseResponse<DatBanResponse> confirmReservation(String id, String banAnId);
 
     BaseResponse<DatBanResponse> changeTable(String id, String banAnId);
 }

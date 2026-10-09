@@ -13,12 +13,11 @@ type Props = {
   mode: Extract<OrderType, 'ROOM_SERVICE' | 'DINE_IN'>;
   banAnId?: string;
   tableLabel?: string;
-  onSuccess?: (order: DonMonResponse) => void;
 };
 
 const PAGE_SIZE = 9;
 
-export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }: Props) {
+export default function MenuOrderPanel({ mode, banAnId, tableLabel }: Props) {
   const { isAuthenticated } = useAuth();
   const [categories, setCategories] = useState<NhomMonAnResponse[]>([]);
   const [items, setItems] = useState<MonAnResponse[]>([]);
@@ -108,7 +107,6 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
 
     if (!isAuthenticated) {
       setError('Vui lòng đăng nhập để đặt món.');
-      setCartOpen(false);
       return;
     }
     if (cart.length === 0) {
@@ -136,8 +134,6 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
       setSuccess(result);
       setCart([]);
       setNote('');
-      setCartOpen(false);
-      onSuccess?.(result);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -152,15 +148,15 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
   return (
     <div>
       {/* Section thông báo lỗi và kết quả đặt món */}
-      {error && (
+      {error && !cartOpen && (
         <div className="mb-5">
           <Alert onClose={() => setError('')}>{error}</Alert>
         </div>
       )}
-      {success && (
+      {success && !cartOpen && (
         <div className="mb-5">
           <Alert tone="success" onClose={() => setSuccess(null)}>
-            Đặt món thành công! Mã đơn: {success.orderCode}, trạng thái: {success.status}, tổng tiền:{' '}
+            Đặt món thành công! Đơn món đã được gửi đến bếp. Mã đơn: {success.orderCode}, tổng tiền:{' '}
             {formatVnd(success.totalAmount)}.
           </Alert>
         </div>
@@ -219,6 +215,8 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel, onSuccess }:
         onQuantityChange={updateQuantity}
         onItemNoteChange={updateItemNote}
         onSubmit={submitOrder}
+        errorMessage={error}
+        successMessage={success ? `Đặt món thành công! Đơn món đã được gửi đến bếp. Mã đơn: ${success.orderCode}.` : undefined}
       />
     </div>
   );

@@ -45,12 +45,14 @@ public class BanAnController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate reservationDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime slotStart,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime slotEnd,
-            @RequestParam Integer partySize) {
+            @RequestParam Integer partySize,
+            @RequestParam(required = false) String preferredZone) {
         BanAnAvailabilityRequest request = BanAnAvailabilityRequest.builder()
                 .reservationDate(reservationDate)
                 .slotStart(slotStart)
                 .slotEnd(slotEnd)
                 .partySize(partySize)
+                .preferredZone(preferredZone)
                 .build();
         return ResponseEntity.ok(banAnService.getAvailableTables(request));
     }
