@@ -435,32 +435,28 @@ CREATE TABLE ban_an (
 -- không chặn việc đặt lại cùng bàn/cùng giờ sau khi hủy.
 -- ---------------------------------------------------------------------
 CREATE TABLE dat_ban (
-                         id               CHAR(36)  NOT NULL DEFAULT (UUID()),
-                         nguoi_dung_id    CHAR(36)      NULL,
-                         dat_phong_id     CHAR(36)      NULL,   -- khách đang lưu trú
-                         ban_an_id        CHAR(36)  NOT NULL,
-                         reservation_date DATE      NOT NULL,
-                         slot_start       TIME      NOT NULL,
-                         slot_end         TIME      NOT NULL,
-                         party_size       TINYINT   NOT NULL,
-                         contact_name     VARCHAR(150) NOT NULL,
-                         contact_phone    VARCHAR(20)  NULL,
-                         status           ENUM('CONFIRMED','SEATED','COMPLETED','CANCELLED','NO_SHOW')
-                             NOT NULL DEFAULT 'CONFIRMED',
-                         note             VARCHAR(300) NULL,
-                         created_at       DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                         active_slot      CHAR(1) GENERATED ALWAYS AS
-                             (IF(status IN ('CANCELLED','NO_SHOW'), NULL, 'Y')) STORED,
-                         CONSTRAINT pk_dat_ban PRIMARY KEY (id),
-                         CONSTRAINT uq_dat_ban_slot UNIQUE (ban_an_id, reservation_date, slot_start, active_slot),
-                         CONSTRAINT fk_db_nguoi_dung FOREIGN KEY (nguoi_dung_id)
-                             REFERENCES nguoi_dung (id) ON DELETE SET NULL,
-                         CONSTRAINT fk_db_dat_phong FOREIGN KEY (dat_phong_id)
-                             REFERENCES dat_phong (id) ON DELETE SET NULL,
-                         CONSTRAINT fk_db_ban_an FOREIGN KEY (ban_an_id)
-                             REFERENCES ban_an (id) ON DELETE RESTRICT,
-                         CONSTRAINT ck_db_slot CHECK (slot_end > slot_start),
-                         CONSTRAINT ck_db_party CHECK (party_size > 0)
+                        id CHAR(36) NOT NULL DEFAULT (UUID()),
+                        nguoi_dung_id CHAR(36) NULL,
+                        dat_phong_id CHAR(36) NULL,
+                        ban_an_id CHAR(36) NULL,
+                        reservation_date DATE NOT NULL,
+                        slot_start TIME NOT NULL,
+                        slot_end TIME NOT NULL,
+                        party_size TINYINT NOT NULL,
+                        contact_name VARCHAR(150) NOT NULL,
+                        contact_phone VARCHAR(20) NULL,
+                        preferred_zone VARCHAR(50) NULL,
+                        status ENUM('PENDING','CONFIRMED','SEATED','COMPLETED','CANCELLED','NO_SHOW') NOT NULL DEFAULT 'PENDING',
+                        note VARCHAR(300) NULL,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        active_slot CHAR(1) GENERATED ALWAYS AS (IF(status IN ('CANCELLED','NO_SHOW'), NULL, 'Y')) STORED,
+                        CONSTRAINT pk_dat_ban PRIMARY KEY (id),
+                        CONSTRAINT uq_dat_ban_slot UNIQUE (ban_an_id, reservation_date, slot_start, active_slot),
+                        CONSTRAINT fk_db_nguoi_dung FOREIGN KEY (nguoi_dung_id) REFERENCES nguoi_dung (id) ON DELETE SET NULL,
+                        CONSTRAINT fk_db_dat_phong FOREIGN KEY (dat_phong_id) REFERENCES dat_phong (id) ON DELETE SET NULL,
+                        CONSTRAINT fk_db_ban_an FOREIGN KEY (ban_an_id) REFERENCES ban_an (id) ON DELETE RESTRICT,
+                        CONSTRAINT ck_db_slot CHECK (slot_end > slot_start),
+                        CONSTRAINT ck_db_party CHECK (party_size > 0)
 ) ENGINE = InnoDB;
 
 CREATE INDEX ix_dat_ban_ngay ON dat_ban (reservation_date, slot_start);
@@ -1389,17 +1385,24 @@ UNION ALL SELECT '40000000-0000-0000-0000-000000000029', id, 'DRK-005', 'Mocktai
 UNION ALL SELECT '40000000-0000-0000-0000-000000000030', id, 'DRK-006', 'Trà thảo mộc wellness', 'Hỗn hợp hoa cúc, gừng, sả và lá dứa được ủ ở nhiệt độ phù hợp để tạo hương thơm dịu cùng vị ấm nhẹ. Trà có thể dùng nóng hoặc lạnh, mật ong phục vụ riêng để khách tự điều chỉnh. Đây là lựa chọn không caffeine, phù hợp trước giờ nghỉ hoặc sau liệu trình spa.', 75000, 'https://images.unsplash.com/photo-1594631252845-29fc4cc8cde9?auto=format&fit=crop&w=900&q=80', 7, 1 FROM nhom_mon_an WHERE name='Đồ uống';
 
 INSERT INTO ban_an (id, table_number, capacity, zone, is_active) VALUES
-('41000000-0000-0000-0000-000000000001','A01',2,'Indoor',1),('41000000-0000-0000-0000-000000000002','A02',4,'Indoor',1),
-('41000000-0000-0000-0000-000000000003','A03',6,'Indoor',1),('41000000-0000-0000-0000-000000000004','P01',2,'Poolside',1),
-('41000000-0000-0000-0000-000000000005','P02',4,'Poolside',1),('41000000-0000-0000-0000-000000000006','T01',4,'Terrace',1),
-('41000000-0000-0000-0000-000000000007','T02',6,'Terrace',1),('41000000-0000-0000-0000-000000000008','VIP1',10,'Private',1);
+('41000000-0000-0000-0000-000000000001','SC-01',2,'Sảnh Chính',1),
+('41000000-0000-0000-0000-000000000002','SC-02',4,'Sảnh Chính',1),
+('41000000-0000-0000-0000-000000000003','SC-03',6,'Sảnh Chính',1),
+('41000000-0000-0000-0000-000000000004','HB-01',2,'Hồ Bơi',1),
+('41000000-0000-0000-0000-000000000005','HB-02',4,'Hồ Bơi',1),
+('41000000-0000-0000-0000-000000000006','SH-01',4,'Sân Hiên',1),
+('41000000-0000-0000-0000-000000000007','SH-02',6,'Sân Hiên',1),
+('41000000-0000-0000-0000-000000000008','VIP-01',10,'Phòng VIP',1);
 
-INSERT INTO dat_ban (id, nguoi_dung_id, dat_phong_id, ban_an_id, reservation_date, slot_start, slot_end, party_size, contact_name, contact_phone, status, note) VALUES
-('42000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000006','30000000-0000-0000-0000-000000000003','41000000-0000-0000-0000-000000000002',CURDATE(),'18:00','20:00',3,'Nguyễn Gia Hân','0912000001','CONFIRMED','Ghế trẻ em'),
-('42000000-0000-0000-0000-000000000002',NULL,'30000000-0000-0000-0000-000000000004','41000000-0000-0000-0000-000000000004',CURDATE(),'19:00','21:00',2,'Trần Bảo Ngọc','0935004004','SEATED','Kỷ niệm sinh nhật'),
-('42000000-0000-0000-0000-000000000003',NULL,NULL,'41000000-0000-0000-0000-000000000006',CURDATE()-INTERVAL 1 DAY,'18:30','20:30',4,'Lâm Mỹ Duyên','0905888008','COMPLETED',NULL),
-('42000000-0000-0000-0000-000000000004',NULL,NULL,'41000000-0000-0000-0000-000000000007',CURDATE()+INTERVAL 1 DAY,'19:30','21:30',5,'Đỗ Hoàng Nam','0905999009','CONFIRMED','Bàn ngoài trời'),
-('42000000-0000-0000-0000-000000000005',NULL,NULL,'41000000-0000-0000-0000-000000000001',CURDATE()-INTERVAL 1 DAY,'12:00','13:30',2,'Demo No Show','0905000010','NO_SHOW',NULL);
+INSERT INTO dat_ban (id, nguoi_dung_id, dat_phong_id, ban_an_id, reservation_date, slot_start, slot_end, party_size, contact_name, contact_phone, preferred_zone, status, note) VALUES
+('42000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000006','30000000-0000-0000-0000-000000000003','41000000-0000-0000-0000-000000000002',CURDATE(),'18:00','20:00',3,'Nguyễn Gia Hân','0912000001','Sảnh Chính','CONFIRMED','Ghế trẻ em'),
+('42000000-0000-0000-0000-000000000002',NULL,'30000000-0000-0000-0000-000000000004','41000000-0000-0000-0000-000000000004',CURDATE(),'19:00','21:00',2,'Trần Bảo Ngọc','0935004004','Hồ Bơi','SEATED','Kỷ niệm sinh nhật'),
+('42000000-0000-0000-0000-000000000003',NULL,NULL,'41000000-0000-0000-0000-000000000006',CURDATE()-INTERVAL 1 DAY,'18:30','20:30',4,'Lâm Mỹ Duyên','0905888008','Sân Hiên','COMPLETED',NULL),
+('42000000-0000-0000-0000-000000000004',NULL,NULL,'41000000-0000-0000-0000-000000000007',CURDATE()+INTERVAL 1 DAY,'19:30','21:30',5,'Đỗ Hoàng Nam','0905999009','Sân Hiên','CONFIRMED','Bàn ngoài trời'),
+('42000000-0000-0000-0000-000000000005',NULL,NULL,'41000000-0000-0000-0000-000000000001',CURDATE()-INTERVAL 1 DAY,'12:00','13:30',2,'Demo No Show','0905000010','Sảnh Chính','NO_SHOW',NULL),
+('42000000-0000-0000-0000-000000000006',NULL,NULL,NULL,CURDATE()+INTERVAL 1 DAY,'18:00','20:00',4,'Nguyễn Minh Anh','0912345678','Sảnh Chính','PENDING','Ưu tiên bàn gần cửa sổ'),
+('42000000-0000-0000-0000-000000000007',NULL,NULL,NULL,CURDATE()+INTERVAL 2 DAY,'19:00','21:00',2,'Trần Hoàng Long','0987654321','Phòng VIP','PENDING','Đặt bàn kỷ niệm'),
+('42000000-0000-0000-0000-000000000008',NULL,NULL,NULL,CURDATE()+INTERVAL 1 DAY,'17:00','19:00',3,'Lê Ngọc Hà','0901234567','Sân Hiên','PENDING','Không có yêu cầu đặc biệt');
 
 INSERT INTO don_mon (id, order_code, order_type, dat_phong_id, ban_an_id, nguoi_dung_id, status, charge_to_room, total_amount, note, ordered_at, served_at, handled_by) VALUES
 ('43000000-0000-0000-0000-000000000001','KOT-DEMO-001','DINE_IN','30000000-0000-0000-0000-000000000004','41000000-0000-0000-0000-000000000004',NULL,'PREPARING',1,645000,'Không cay',NOW()-INTERVAL 20 MINUTE,NULL,'10000000-0000-0000-0000-000000000004'),
