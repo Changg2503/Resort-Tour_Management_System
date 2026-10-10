@@ -1,4 +1,3 @@
-import React from 'react';
 import { BedDouble, Calendar, CheckCircle2, Plus, Users } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { Input } from '@/components/common/Field';

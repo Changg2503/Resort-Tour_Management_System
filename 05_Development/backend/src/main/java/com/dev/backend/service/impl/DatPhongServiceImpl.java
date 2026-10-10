@@ -2,8 +2,10 @@ package com.dev.backend.service.impl;
 
 import com.dev.backend.constant.enums.*;
 import com.dev.backend.dto.request.CheckInRequest;
+import com.dev.backend.dto.request.ChiTietPhongGanDto;
 import com.dev.backend.dto.request.DatPhongCreateRequest;
 import com.dev.backend.dto.request.GuestDeclarationDto;
+import com.dev.backend.dto.response.ChiTietDatPhongResponse;
 import com.dev.backend.dto.response.DatPhongResponse;
 import com.dev.backend.entity.*;
 import com.dev.backend.exception.customize.CommonException;
@@ -27,6 +29,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 @Slf4j
@@ -113,8 +116,19 @@ public class DatPhongServiceImpl implements DatPhongService {
             nights = 1;
         }
 
-        BigDecimal giaDem = hangPhong.getBasePrice() != null ? hangPhong.getBasePrice() : BigDecimal.ZERO;
-        BigDecimal estimatedTotal = giaDem.multiply(BigDecimal.valueOf(nights));
+        List<String> hangPhongIdList = request.getHangPhongIds() != null && !request.getHangPhongIds().isEmpty()
+                ? request.getHangPhongIds()
+                : List.of(request.getHangPhongId());
+
+        BigDecimal grandTotal = BigDecimal.ZERO;
+        List<HangPhong> hangPhongs = new java.util.ArrayList<>();
+        for (String hId : hangPhongIdList) {
+            HangPhong hp = hangPhongRepository.findById(hId)
+                    .orElseThrow(() -> new CommonException("Hạng phòng không tồn tại: " + hId));
+            hangPhongs.add(hp);
+            BigDecimal giaDem = hp.getBasePrice() != null ? hp.getBasePrice() : BigDecimal.ZERO;
+            grandTotal = grandTotal.add(giaDem.multiply(BigDecimal.valueOf(nights)));
+        }
 
         // Sinh mã booking ngẫu nhiên độc nhất BK + timestamp
         String bookingCode = "BK" + (System.currentTimeMillis() % 100000000L);
@@ -133,21 +147,26 @@ public class DatPhongServiceImpl implements DatPhongService {
                 .numAdults(request.getNumAdults())
                 .numChildren(request.getNumChildren())
                 .status(BookingStatus.PENDING)
-                .depositAmount(estimatedTotal.multiply(BigDecimal.valueOf(0.3))) // Cọc 30%
-                .estimatedTotal(estimatedTotal)
+                .depositAmount(grandTotal) // Thanh toán 100% online
+                .estimatedTotal(grandTotal)
                 .specialRequest(request.getSpecialRequest())
                 .build();
 
         DatPhong savedDatPhong = datPhongRepository.save(datPhong);
 
-        // Tạo chi tiết đặt phòng
-        ChiTietDatPhong chiTiet = ChiTietDatPhong.builder()
-                .datPhong(savedDatPhong)
-                .hangPhong(hangPhong)
-                .ratePerNight(giaDem)
-                .build();
-
-        chiTietDatPhongRepository.save(chiTiet);
+        ChiTietDatPhong firstChiTiet = null;
+        for (HangPhong hp : hangPhongs) {
+            BigDecimal giaDem = hp.getBasePrice() != null ? hp.getBasePrice() : BigDecimal.ZERO;
+            ChiTietDatPhong chiTiet = ChiTietDatPhong.builder()
+                    .datPhong(savedDatPhong)
+                    .hangPhong(hp)
+                    .ratePerNight(giaDem)
+                    .build();
+            chiTietDatPhongRepository.save(chiTiet);
+            if (firstChiTiet == null) {
+                firstChiTiet = chiTiet;
+            }
+        }
 
         if (idNumber != null) {
             // BR-LEGAL-05: ghi rõ căn cứ pháp lý = consent của chính khách
@@ -155,7 +174,7 @@ public class DatPhongServiceImpl implements DatPhongService {
                     "fields=[idNumber], source=booking, legalBasis=CONSENT, consentId=" + consent.getId());
         }
 
-        return toDatPhongResponse(savedDatPhong, chiTiet);
+        return toDatPhongResponse(savedDatPhong, firstChiTiet);
     }
 
     @Override
@@ -228,21 +247,85 @@ public class DatPhongServiceImpl implements DatPhongService {
         DatPhong datPhong = datPhongRepository.findById(datPhongId)
                 .orElseThrow(() -> new CommonException("Không tìm thấy đơn đặt phòng: " + datPhongId));
 
-        Phong phong = phongRepository.findById(request.getPhongId())
-                .orElseThrow(() -> new CommonException("Không tìm thấy phòng: " + request.getPhongId()));
+        List<ChiTietDatPhong> existingDetails = datPhong.getDetails();
+        List<ChiTietDatPhong> processedDetails = new ArrayList<>();
 
-        ChiTietDatPhong chiTiet = chiTietDatPhongRepository.findById(request.getChiTietDatPhongId())
-                .orElseThrow(() -> new CommonException("Không tìm thấy chi tiết đặt phòng"));
+        if (request.getDanhSachPhongGan() != null && !request.getDanhSachPhongGan().isEmpty()) {
+            List<ChiTietPhongGanDto> items = request.getDanhSachPhongGan();
+            for (int i = 0; i < items.size(); i++) {
+                ChiTietPhongGanDto item = items.get(i);
+                if (item.getPhongId() == null) continue;
 
-        // Validate phòng phải thuộc đúng hạng phòng của đơn đặt
-        if (!phong.getHangPhong().getId().equals(chiTiet.getHangPhong().getId())) {
-            throw new CommonException("Phòng được chọn (" + phong.getRoomNumber() + ") không thuộc Hạng phòng đã đặt ("
-                    + chiTiet.getHangPhong().getName() + ")");
+                Phong phong = phongRepository.findById(item.getPhongId())
+                        .orElseThrow(() -> new CommonException("Không tìm thấy phòng"));
+
+                ChiTietDatPhong chiTiet = null;
+                if (item.getChiTietDatPhongId() != null) {
+                    chiTiet = chiTietDatPhongRepository.findById(item.getChiTietDatPhongId()).orElse(null);
+                }
+                if (chiTiet == null && i < existingDetails.size()) {
+                    chiTiet = existingDetails.get(i);
+                }
+
+                if (chiTiet == null) {
+                    chiTiet = ChiTietDatPhong.builder()
+                            .datPhong(datPhong)
+                            .hangPhong(phong.getHangPhong())
+                            .ratePerNight(phong.getHangPhong() != null && phong.getHangPhong().getBasePrice() != null
+                                    ? phong.getHangPhong().getBasePrice()
+                                    : BigDecimal.ZERO)
+                            .build();
+                } else if (chiTiet.getHangPhong() != null && !phong.getHangPhong().getId().equals(chiTiet.getHangPhong().getId())) {
+                    throw new CommonException("Phòng được chọn (" + phong.getRoomNumber() + ") không thuộc Hạng phòng đã đặt ("
+                            + chiTiet.getHangPhong().getName() + ")");
+                }
+
+                chiTiet.setPhong(phong);
+                chiTietDatPhongRepository.save(chiTiet);
+
+                phong.setOccupancyStatus(OccupancyStatus.OCCUPIED);
+                phongRepository.save(phong);
+                processedDetails.add(chiTiet);
+            }
+
+            // Dọn dẹp chi tiết dư thừa nếu trước đó bị tạo lặp
+            if (existingDetails.size() > items.size()) {
+                List<ChiTietDatPhong> toRemove = new ArrayList<>(existingDetails.subList(items.size(), existingDetails.size()));
+                for (ChiTietDatPhong removed : toRemove) {
+                    existingDetails.remove(removed);
+                    if (removed.getPhong() != null) {
+                        Phong p = removed.getPhong();
+                        p.setOccupancyStatus(OccupancyStatus.VACANT);
+                        phongRepository.save(p);
+                    }
+                    chiTietDatPhongRepository.delete(removed);
+                }
+            }
+        } else if (request.getChiTietDatPhongId() != null && request.getPhongId() != null) {
+            ChiTietDatPhong chiTiet = chiTietDatPhongRepository.findById(request.getChiTietDatPhongId())
+                    .orElseThrow(() -> new CommonException("Không tìm thấy chi tiết đặt phòng"));
+            Phong phong = phongRepository.findById(request.getPhongId())
+                    .orElseThrow(() -> new CommonException("Không tìm thấy phòng: " + request.getPhongId()));
+
+            if (!phong.getHangPhong().getId().equals(chiTiet.getHangPhong().getId())) {
+                throw new CommonException("Phòng được chọn (" + phong.getRoomNumber() + ") không thuộc Hạng phòng đã đặt ("
+                        + chiTiet.getHangPhong().getName() + ")");
+            }
+
+            chiTiet.setPhong(phong);
+            chiTietDatPhongRepository.save(chiTiet);
+
+            phong.setOccupancyStatus(OccupancyStatus.OCCUPIED);
+            phongRepository.save(phong);
+            processedDetails.add(chiTiet);
+        } else {
+            throw new CommonException("Vui lòng chọn số phòng thực tế để gán cho khách");
         }
 
+        ChiTietDatPhong primaryChiTiet = processedDetails.isEmpty() ? null : processedDetails.get(0);
+
         // CCCD người đặt phòng bắt buộc phải có trước khi check-in: nếu đơn online chưa
-        // có,
-        // lễ tân phải xác minh giấy tờ thật và bổ sung qua contactIdNumber ở đây.
+        // có, lễ tân phải xác minh giấy tờ thật và bổ sung qua contactIdNumber ở đây.
         if (!hasIdNumber(datPhong)) {
             String contactIdNumber = request.getContactIdNumber() != null
                     ? CryptoService.normalizeIdNumber(request.getContactIdNumber().trim())
@@ -262,15 +345,8 @@ public class DatPhongServiceImpl implements DatPhongService {
                     "fields=[idNumber], source=check-in, legalBasis=LUAT_CU_TRU");
         }
 
-        // Gán phòng thực tế và cập nhật trạng thái phòng sang OCCUPIED
-        chiTiet.setPhong(phong);
-        chiTietDatPhongRepository.save(chiTiet);
-
-        phong.setOccupancyStatus(OccupancyStatus.OCCUPIED);
-        phongRepository.save(phong);
-
         // Lưu khai báo lưu trú theo Luật Cư trú
-        if (request.getDanhSachKhach() != null && !request.getDanhSachKhach().isEmpty()) {
+        if (request.getDanhSachKhach() != null && !request.getDanhSachKhach().isEmpty() && primaryChiTiet != null) {
             for (GuestDeclarationDto g : request.getDanhSachKhach()) {
                 if (g.getIdNumber() == null || g.getIdNumber().isBlank()) {
                     throw new CommonException("Số CCCD/Hộ chiếu của khách lưu trú không được để trống");
@@ -278,7 +354,7 @@ public class DatPhongServiceImpl implements DatPhongService {
                 // BR-LEGAL-01: AES-256-GCM thật (trước đây chỉ là getBytes UTF-8)
                 byte[] idEncrypted = cryptoService.encryptString(CryptoService.normalizeIdNumber(g.getIdNumber()));
                 KhaiBaoLuuTru kb = KhaiBaoLuuTru.builder()
-                        .chiTietDatPhong(chiTiet)
+                        .chiTietDatPhong(primaryChiTiet)
                         .fullName(g.getFullName())
                         .dateOfBirth(g.getDateOfBirth())
                         .gender(g.getGender() != null ? g.getGender() : Gender.OTHER)
@@ -307,7 +383,7 @@ public class DatPhongServiceImpl implements DatPhongService {
             // Đảm bảo không làm gãy luồng check-in nếu có xung đột nhẹ
         }
 
-        return toDatPhongResponse(updated, chiTiet);
+        return toDatPhongResponse(updated, primaryChiTiet);
     }
 
     @Override
@@ -512,6 +588,48 @@ public class DatPhongServiceImpl implements DatPhongService {
         String roomNumber = ct != null && ct.getPhong() != null ? ct.getPhong().getRoomNumber() : null;
         String chiTietId = ct != null ? ct.getId() : null;
 
+        List<ChiTietDatPhong> details = dp.getDetails();
+        List<ChiTietDatPhongResponse> detailDtos = null;
+
+        if (details != null && !details.isEmpty()) {
+            detailDtos = details.stream().map(d -> ChiTietDatPhongResponse.builder()
+                    .id(d.getId())
+                    .hangPhongId(d.getHangPhong() != null ? d.getHangPhong().getId() : null)
+                    .hangPhongName(d.getHangPhong() != null ? d.getHangPhong().getName() : null)
+                    .phongId(d.getPhong() != null ? d.getPhong().getId() : null)
+                    .roomNumber(d.getPhong() != null ? d.getPhong().getRoomNumber() : null)
+                    .ratePerNight(d.getRatePerNight())
+                    .build()
+            ).toList();
+
+            if (chiTietId == null) {
+                chiTietId = details.get(0).getId();
+            }
+            if (hangPhongId == null && details.get(0).getHangPhong() != null) {
+                hangPhongId = details.get(0).getHangPhong().getId();
+            }
+
+            java.util.Map<String, Long> nameCounts = details.stream()
+                    .filter(d -> d.getHangPhong() != null && d.getHangPhong().getName() != null)
+                    .collect(java.util.stream.Collectors.groupingBy(d -> d.getHangPhong().getName(), java.util.LinkedHashMap::new, java.util.stream.Collectors.counting()));
+
+            if (!nameCounts.isEmpty()) {
+                hangPhongName = nameCounts.entrySet().stream()
+                        .map(e -> e.getValue() > 1 ? e.getValue() + " x " + e.getKey() : e.getKey())
+                        .collect(java.util.stream.Collectors.joining(", "));
+            }
+
+            List<String> assignedRooms = details.stream()
+                    .filter(d -> d.getPhong() != null && d.getPhong().getRoomNumber() != null)
+                    .map(d -> d.getPhong().getRoomNumber())
+                    .collect(java.util.stream.Collectors.toList());
+
+            if (!assignedRooms.isEmpty()) {
+                phongId = details.get(0).getPhong() != null ? details.get(0).getPhong().getId() : null;
+                roomNumber = String.join(", ", assignedRooms);
+            }
+        }
+
         String displayId = displayIdNumber(dp);
 
         return DatPhongResponse.builder()
@@ -535,6 +653,7 @@ public class DatPhongServiceImpl implements DatPhongService {
                 .chiTietDatPhongId(chiTietId)
                 .phongId(phongId)
                 .roomNumber(roomNumber)
+                .details(detailDtos)
                 .build();
     }
 

@@ -13,6 +13,7 @@ export type BookingStatus =
 
 export interface DatPhongCreateRequest {
   hangPhongId: string;
+  hangPhongIds?: string[];
   contactName: string;
   contactEmail?: string;
   contactPhone: string;
@@ -38,12 +39,27 @@ export interface GuestDeclarationDto {
   isPrimaryGuest?: boolean;
 }
 
-export interface CheckInRequest {
+export interface ChiTietPhongGanDto {
   chiTietDatPhongId: string;
   phongId: string;
+}
+
+export interface CheckInRequest {
+  chiTietDatPhongId?: string;
+  phongId?: string;
+  danhSachPhongGan?: ChiTietPhongGanDto[];
   /** CCCD/Hộ chiếu của người đặt phòng — chỉ cần gửi khi đơn online chưa có sẵn số này */
   contactIdNumber?: string;
   danhSachKhach: GuestDeclarationDto[];
+}
+
+export interface ChiTietDatPhongResponse {
+  id: string;
+  hangPhongId: string | null;
+  hangPhongName: string | null;
+  phongId: string | null;
+  roomNumber: string | null;
+  ratePerNight?: number;
 }
 
 export interface DatPhongResponse {
@@ -67,6 +83,7 @@ export interface DatPhongResponse {
   chiTietDatPhongId: string | null;
   phongId: string | null;
   roomNumber: string | null;
+  details?: ChiTietDatPhongResponse[];
 }
 
 export interface SelectedRoomItem {

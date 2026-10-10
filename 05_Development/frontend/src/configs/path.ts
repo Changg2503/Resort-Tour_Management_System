@@ -10,6 +10,7 @@ const PATH = {
   CHANGE_PASSWORD: "/change-password",
   VERIFY_EMAIL: "/verify-email",
   MY_BOOKINGS: "/my-bookings",
+  BOOKING_CHECKOUT: "/checkout",
   FORBIDDEN: "/403",
   NOT_FOUND: "/404",
   ABOUT_ME: "/about-me",

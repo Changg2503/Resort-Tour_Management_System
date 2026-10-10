@@ -1,4 +1,3 @@
-import React from 'react';
 import { BedDouble, Coffee, Car, Sparkles, Utensils } from 'lucide-react';
 import { formatVnd } from '@/lib/format';
 import { UPSELL_PACKAGES, type WalkInUpsellPackage } from '@/constants/datPhong.constant';

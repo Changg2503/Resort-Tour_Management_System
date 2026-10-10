@@ -6,7 +6,6 @@ import {
   BedDouble,
   Calendar,
   Car,
-  Check,
   CheckCircle2,
   Coffee,
   Crown,
@@ -185,24 +184,97 @@ export default function DatPhongTaiQuayPage() {
             setSpecialRequest(bookingDetail.specialRequest);
           }
 
-          // Phục hồi phòng ban đầu được chọn
-          if (bookingDetail.hangPhongId) {
-            const targetHp = hps.find((hp) => hp.id === bookingDetail.hangPhongId);
-            setSelectedRooms([
-              {
-                cartItemId: `edit-room-${bookingDetail.id}`,
-                hangPhongId: bookingDetail.hangPhongId,
-                hangPhongName: targetHp?.name || bookingDetail.hangPhongName || 'Phòng ban đầu',
-                basePrice: targetHp
-                  ? Number(targetHp.basePrice)
-                  : Math.round((bookingDetail.estimatedTotal || 0) / 1),
-                numAdults: bookingDetail.numAdults || targetHp?.maxAdults || 2,
-                numChildren: bookingDetail.numChildren || 0,
-                assignedRoomId: bookingDetail.phongId || undefined,
-                assignedRoomNumber: bookingDetail.roomNumber || undefined,
-              },
-            ]);
+          // Phục hồi phòng ban đầu được chọn (hỗ trợ nhiều phòng)
+          let restoredRooms: SelectedRoomItem[] = [];
+
+          if (bookingDetail.details && bookingDetail.details.length > 0) {
+            restoredRooms = bookingDetail.details.map((d, index) => {
+              const targetHp = hps.find((hp) => hp.id === d.hangPhongId) || hps.find((hp) => hp.id === bookingDetail.hangPhongId);
+              const roomNumStr = d.roomNumber || '';
+              const assignedRoomObj = d.phongId
+                ? rooms.find((r) => r.id === d.phongId)
+                : (d.roomNumber ? rooms.find((r) => r.roomNumber === roomNumStr.replace(/^P\./i, '').trim()) : null);
+
+              return {
+                cartItemId: `edit-room-${d.id || index}`,
+                hangPhongId: d.hangPhongId || bookingDetail.hangPhongId || '',
+                hangPhongName: targetHp?.name || d.hangPhongName || bookingDetail.hangPhongName || `Phòng ${index + 1}`,
+                basePrice: d.ratePerNight
+                  ? Number(d.ratePerNight)
+                  : (targetHp ? Number(targetHp.basePrice) : Math.round((bookingDetail.estimatedTotal || 0) / (bookingDetail.details?.length || 1))),
+                numAdults: targetHp?.maxAdults || 2,
+                numChildren: 0,
+                assignedRoomId: assignedRoomObj?.id || d.phongId || undefined,
+                assignedRoomNumber: assignedRoomObj?.roomNumber || d.roomNumber || undefined,
+              };
+            });
+          } else {
+            const rawName = bookingDetail.hangPhongName || '';
+            const matchX = rawName.match(/^(\d+)\s*x\s*(.+)$/i);
+
+            let assignedRoomNumbers: string[] = [];
+            if (bookingDetail.roomNumber) {
+              assignedRoomNumbers = bookingDetail.roomNumber.split(',').map((s) => s.trim().replace(/^P\./i, ''));
+            }
+
+            if (matchX) {
+              const qty = parseInt(matchX[1], 10);
+              const hpName = matchX[2].trim();
+              const targetHp = hps.find((hp) => hp.name.toLowerCase() === hpName.toLowerCase()) || hps.find((hp) => hp.id === bookingDetail.hangPhongId);
+
+              for (let i = 0; i < qty; i++) {
+                const roomNum = assignedRoomNumbers[i];
+                const foundRoomObj = roomNum ? rooms.find((r) => r.roomNumber === roomNum) : null;
+
+                restoredRooms.push({
+                  cartItemId: `edit-room-${bookingDetail.id}-${i}`,
+                  hangPhongId: targetHp?.id || bookingDetail.hangPhongId || '',
+                  hangPhongName: targetHp?.name || hpName,
+                  basePrice: targetHp ? Number(targetHp.basePrice) : Math.round((bookingDetail.estimatedTotal || 0) / qty),
+                  numAdults: targetHp?.maxAdults || 2,
+                  numChildren: 0,
+                  assignedRoomId: foundRoomObj?.id || (i === 0 ? bookingDetail.phongId || undefined : undefined),
+                  assignedRoomNumber: foundRoomObj?.roomNumber || roomNum || (i === 0 ? bookingDetail.roomNumber || undefined : undefined),
+                });
+              }
+            } else if (rawName.includes(',')) {
+              const parts = rawName.split(',').map((s) => s.trim()).filter(Boolean);
+              restoredRooms = parts.map((partName, i) => {
+                const targetHp = hps.find((hp) => hp.name.toLowerCase() === partName.toLowerCase()) || hps.find((hp) => hp.id === bookingDetail.hangPhongId);
+                const roomNum = assignedRoomNumbers[i];
+                const foundRoomObj = roomNum ? rooms.find((r) => r.roomNumber === roomNum) : null;
+
+                return {
+                  cartItemId: `edit-room-${i}`,
+                  hangPhongId: targetHp?.id || bookingDetail.hangPhongId || '',
+                  hangPhongName: targetHp?.name || partName,
+                  basePrice: targetHp ? Number(targetHp.basePrice) : 0,
+                  numAdults: targetHp?.maxAdults || 2,
+                  numChildren: 0,
+                  assignedRoomId: foundRoomObj?.id || (i === 0 ? bookingDetail.phongId || undefined : undefined),
+                  assignedRoomNumber: foundRoomObj?.roomNumber || roomNum || (i === 0 ? bookingDetail.roomNumber || undefined : undefined),
+                };
+              });
+            } else {
+              const targetHp = hps.find((hp) => hp.id === bookingDetail.hangPhongId);
+              restoredRooms = [
+                {
+                  cartItemId: `edit-room-${bookingDetail.id}`,
+                  hangPhongId: bookingDetail.hangPhongId || '',
+                  hangPhongName: targetHp?.name || bookingDetail.hangPhongName || 'Phòng ban đầu',
+                  basePrice: targetHp
+                    ? Number(targetHp.basePrice)
+                    : Math.round((bookingDetail.estimatedTotal || 0) / 1),
+                  numAdults: bookingDetail.numAdults || targetHp?.maxAdults || 2,
+                  numChildren: bookingDetail.numChildren || 0,
+                  assignedRoomId: bookingDetail.phongId || undefined,
+                  assignedRoomNumber: bookingDetail.roomNumber || undefined,
+                },
+              ];
+            }
           }
+
+          setSelectedRooms(restoredRooms);
         }
       })
       .catch((err) => toast.error(getErrorMessage(err)))
@@ -406,6 +478,7 @@ export default function DatPhongTaiQuayPage() {
 
     const payload: DatPhongCreateRequest = {
       hangPhongId: selectedRooms[0]?.hangPhongId || '', // Hạng phòng đại diện chính
+      hangPhongIds: selectedRooms.map((r) => r.hangPhongId), // Danh sách tất cả các hạng phòng trong giỏ
       contactName: contactName.trim(),
       contactEmail: contactEmail.trim() || undefined,
       contactPhone: contactPhone.trim(),
@@ -772,13 +845,6 @@ export default function DatPhongTaiQuayPage() {
                               <span className="font-bold text-navy-900 flex items-center gap-1">
                                 <DoorOpen size={13} className="text-gold-600" /> Gán số phòng thực tế:
                               </span>
-                              {item.assignedRoomNumber ? (
-                                <span className="font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded flex items-center gap-1 border border-emerald-300">
-                                  <Check size={11} /> P.{item.assignedRoomNumber}
-                                </span>
-                              ) : (
-                                <span className="text-amber-600 font-medium text-[10px]">Chưa gán</span>
-                              )}
                             </div>
                             <select
                               value={item.assignedRoomId || ''}
@@ -787,11 +853,17 @@ export default function DatPhongTaiQuayPage() {
                                 const targetRoom = allRooms.find((r) => r.id === selectedId);
                                 handleAssignRoom(item.cartItemId, selectedId, targetRoom?.roomNumber);
                               }}
-                              className="w-full text-[11px] bg-white border border-cream-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-gold-500 font-medium text-navy-900"
+                              className="w-full text-[11px] bg-white border border-cream-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-gold-500 font-semibold text-navy-900"
                             >
                               <option value="">-- Tự động xếp phòng khi Check-in --</option>
                               {allRooms
-                                .filter((r) => r.hangPhongId === item.hangPhongId)
+                                .filter((r) => !item.hangPhongId || r.hangPhongId === item.hangPhongId)
+                                .filter(
+                                  (r) =>
+                                    r.occupancyStatus === 'VACANT' ||
+                                    r.id === item.assignedRoomId ||
+                                    Boolean(editingBooking)
+                                )
                                 .filter(
                                   (r) =>
                                     r.id === item.assignedRoomId ||
@@ -799,7 +871,7 @@ export default function DatPhongTaiQuayPage() {
                                 )
                                 .map((r) => (
                                   <option key={r.id} value={r.id}>
-                                    Phòng {r.roomNumber} (Tầng {r.floorNo} · {r.housekeepingStatus === 'CLEAN' ? 'Đã dọn' : 'Chưa dọn'} · {r.occupancyStatus === 'VACANT' ? 'Trống' : 'Có khách'})
+                                    Phòng {r.roomNumber} (Tầng {r.floorNo} · {r.housekeepingStatus === 'CLEAN' ? 'Đã dọn sạch ✨' : 'Chưa dọn ⚠️'} · {r.occupancyStatus === 'VACANT' ? 'Phòng Trống' : 'Đang có khách'})
                                   </option>
                                 ))}
                             </select>

@@ -4,8 +4,6 @@ import {
   Home,
   Mail,
   Phone,
-  ShieldAlert,
-  ShieldCheck,
   Sparkles,
   UserRound,
   UsersRound,
@@ -17,7 +15,6 @@ import type { BookingStatus, DatPhongResponse } from '../../../types';
 import Badge from '@/components/common/Badge';
 import Button from '@/components/common/Button';
 import Modal from '@/components/common/Modal';
-import MaskedIdNumber from './MaskedIdNumber';
 
 interface BookingDetailModalProps {
   booking: DatPhongResponse | null;
@@ -36,13 +33,13 @@ const STATUS_TONES: Record<BookingStatus, BadgeTone> = {
   NO_SHOW: 'slate',
 };
 
-function InfoItem({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+function InfoItem({ icon, label, children, className }: { icon: ReactNode; label: string; children: ReactNode; className?: string }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 rounded-xl bg-cream-50 p-3.5">
+    <div className={`flex min-w-0 items-start gap-3 rounded-xl bg-cream-50 p-3.5 ${className || ''}`}>
       <span className="mt-0.5 shrink-0 text-gold-600">{icon}</span>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="text-[11px] font-bold uppercase tracking-wide text-ink-400">{label}</p>
-        <div className="mt-1 break-words text-sm font-semibold text-navy-900">{children}</div>
+        <div className="mt-1 text-xs sm:text-sm font-semibold text-navy-900 break-all">{children}</div>
       </div>
     </div>
   );
@@ -65,8 +62,9 @@ export default function BookingDetailModal({ booking, onClose }: BookingDetailMo
     description: '',
   };
   const total = booking.estimatedTotal ?? 0;
-  const deposit = booking.depositAmount ?? 0;
-  const remaining = Math.max(0, total - deposit);
+  // 100% Payment model: Paid amount equals full total amount
+  const paidAmount = (booking.depositAmount && booking.depositAmount >= total) ? booking.depositAmount : total;
+  const remainingAmount = Math.max(0, total - paidAmount);
 
   return (
     <Modal
@@ -96,23 +94,15 @@ export default function BookingDetailModal({ booking, onClose }: BookingDetailMo
 
         <section>
           <SectionTitle icon={<UserRound size={17} />}>Thông tin khách hàng</SectionTitle>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <InfoItem icon={<UserRound size={17} />} label="Họ và tên">
+          <div className="grid gap-3 grid-cols-1 sm:grid-cols-12">
+            <InfoItem icon={<UserRound size={17} />} label="Họ và tên" className="sm:col-span-3">
               {booking.contactName}
             </InfoItem>
-            <InfoItem icon={<Phone size={17} />} label="Số điện thoại">
+            <InfoItem icon={<Phone size={17} />} label="Số điện thoại" className="sm:col-span-3">
               {booking.contactPhone || 'Chưa cung cấp'}
             </InfoItem>
-            <InfoItem icon={<Mail size={17} />} label="Email">
+            <InfoItem icon={<Mail size={17} />} label="Email" className="sm:col-span-6">
               {booking.contactEmail || 'Chưa cung cấp'}
-            </InfoItem>
-            <InfoItem icon={<ShieldCheck size={17} />} label="CCCD / Hộ chiếu">
-              <MaskedIdNumber value={booking.idNumberMasked} />
-              {!booking.idNumberMasked && (
-                <p className="mt-1 flex items-center gap-1 text-xs font-medium text-amber-700">
-                  <ShieldAlert size={13} /> Xác minh khi check-in
-                </p>
-              )}
             </InfoItem>
           </div>
         </section>
@@ -121,7 +111,17 @@ export default function BookingDetailModal({ booking, onClose }: BookingDetailMo
           <SectionTitle icon={<Home size={17} />}>Thông tin lưu trú</SectionTitle>
           <div className="grid gap-3 sm:grid-cols-2">
             <InfoItem icon={<Home size={17} />} label="Hạng phòng">
-              {booking.hangPhongName || 'Chưa xác định'}
+              <div className="flex flex-wrap gap-1.5 mt-0.5">
+                {booking.hangPhongName ? (
+                  booking.hangPhongName.split(', ').map((hp, idx) => (
+                    <span key={idx} className="inline-block rounded-md bg-gold-50 px-2 py-0.5 text-xs font-bold text-gold-800 border border-gold-200 shadow-2xs">
+                      {hp}
+                    </span>
+                  ))
+                ) : (
+                  'Chưa xác định'
+                )}
+              </div>
             </InfoItem>
             <InfoItem icon={<Home size={17} />} label="Phòng thực tế">
               <span className={booking.roomNumber ? 'text-emerald-700' : 'text-amber-700'}>
@@ -148,16 +148,16 @@ export default function BookingDetailModal({ booking, onClose }: BookingDetailMo
           <div className="rounded-xl border border-gold-500/30 bg-gold-500/5 p-4">
             <div className="space-y-3 text-sm">
               <div className="flex items-center justify-between gap-4 text-ink-600">
-                <span>Tổng tiền dự tính</span>
+                <span>Tổng tiền đơn hàng</span>
                 <span className="font-bold text-navy-900">{formatVnd(total)}</span>
               </div>
               <div className="flex items-center justify-between gap-4 text-ink-600">
-                <span>Đã thanh toán (tiền cọc)</span>
-                <span className="font-bold text-emerald-700">− {formatVnd(deposit)}</span>
+                <span>Đã thanh toán (100%)</span>
+                <span className="font-bold text-emerald-700">− {formatVnd(paidAmount)}</span>
               </div>
               <div className="flex items-center justify-between gap-4 border-t border-gold-500/25 pt-3 text-base font-extrabold text-navy-900">
                 <span>Còn lại</span>
-                <span className="text-gold-700">{formatVnd(remaining)}</span>
+                <span className="text-emerald-600 font-bold">{formatVnd(remainingAmount)}</span>
               </div>
             </div>
           </div>
