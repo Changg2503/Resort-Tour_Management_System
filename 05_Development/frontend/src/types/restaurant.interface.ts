@@ -138,6 +138,33 @@ export interface DatBanResponse {
   activeSlot: string | null;
 }
 
+export interface HoaDonPhienBanKotResponse {
+  id: string;
+  orderCode: string;
+  status: OrderStatus;
+  orderedAt: string | null;
+  totalAmount: number;
+  note: string | null;
+  items: DonMonItemResponse[];
+}
+
+export interface HoaDonPhienBanResponse {
+  id: string | null;
+  datBanId: string;
+  invoiceNumber: string | null;
+  status: 'DRAFT' | 'ISSUED' | 'PAID' | 'VOID' | null;
+  sessionStatus: TableReservationStatus;
+  totalAmount: number;
+  reservationDate: string;
+  slotStart: string;
+  slotEnd: string;
+  tableNumber: string | null;
+  zone: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  kots: HoaDonPhienBanKotResponse[];
+}
+
 export interface DatBanChangeTableRequest {
   banAnId: string;
 }

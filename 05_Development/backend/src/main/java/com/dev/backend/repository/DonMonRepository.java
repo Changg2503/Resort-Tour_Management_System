@@ -213,4 +213,15 @@ public interface DonMonRepository extends JpaRepository<DonMon, String> {
             WHERE d.id IN :ids
             """)
     List<DonMon> findKitchenOrdersWithDetails(@Param("ids") List<String> ids);
+
+    @Query("""
+            SELECT DISTINCT d FROM DonMon d
+            LEFT JOIN FETCH d.items item
+            LEFT JOIN FETCH item.monAn
+            WHERE d.datBan.id = :datBanId
+              AND d.orderType = com.dev.backend.constant.enums.OrderType.DINE_IN
+              AND d.status <> com.dev.backend.constant.enums.OrderStatus.CANCELLED
+            ORDER BY d.orderedAt ASC, d.orderCode ASC
+            """)
+    List<DonMon> findInvoiceOrdersByDatBanId(@Param("datBanId") String datBanId);
 }

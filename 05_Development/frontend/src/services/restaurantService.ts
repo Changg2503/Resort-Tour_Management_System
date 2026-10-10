@@ -6,6 +6,7 @@ import type {
   DatBanResponse,
   DonMonRequest,
   DonMonResponse,
+  HoaDonPhienBanResponse,
   KitchenStreamEventName,
   MonAnRequest,
   MonAnResponse,
@@ -197,6 +198,13 @@ export const restaurantService = {
       url: '/dat-ban/staff/pending',
       method: 'GET',
       params: { page, size },
+    });
+  },
+
+  getSessionInvoice(datBanId: string) {
+    return request<HoaDonPhienBanResponse>({
+      url: `/dat-ban/${datBanId}/invoice`,
+      method: 'GET',
     });
   },
 

@@ -6,8 +6,10 @@ import com.dev.backend.dto.request.DatBanRequest;
 import com.dev.backend.dto.request.DatBanStatusRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DatBanResponse;
+import com.dev.backend.dto.response.HoaDonPhienBanResponse;
 import com.dev.backend.security.CustomUserDetails;
 import com.dev.backend.service.DatBanService;
+import com.dev.backend.service.HoaDonPhienBanService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +30,7 @@ import java.time.LocalDate;
 public class DatBanController {
 
     private final DatBanService datBanService;
+    private final HoaDonPhienBanService hoaDonPhienBanService;
 
     @PostMapping
     @Operation(summary = "Tao reservation ban theo UC12")
@@ -111,6 +114,15 @@ public class DatBanController {
             @RequestBody DatBanChangeTableRequest request) {
         String banAnId = request != null ? request.getBanAnId() : null;
         BaseResponse<DatBanResponse> response = datBanService.confirmReservation(id, banAnId);
+        return ResponseEntity.status(response.getCode()).body(response);
+    }
+
+    @GetMapping("/{datBanId}/invoice")
+    @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
+    @Operation(summary = "Xem hóa đơn tổng hợp theo phiên bàn")
+    public ResponseEntity<BaseResponse<HoaDonPhienBanResponse>> getSessionInvoice(
+            @PathVariable String datBanId) {
+        BaseResponse<HoaDonPhienBanResponse> response = hoaDonPhienBanService.getInvoice(datBanId);
         return ResponseEntity.status(response.getCode()).body(response);
     }
 
