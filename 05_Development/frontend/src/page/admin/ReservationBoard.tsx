@@ -1011,6 +1011,7 @@ export default function ReservationBoard() {
           <MenuOrderPanel
             mode="DINE_IN"
             banAnId={orderReservation.banAnId ?? undefined}
+            datBanId={orderReservation.id}
             tableLabel={`Bàn ${orderReservation.tableNumber}`}
           />
         )}

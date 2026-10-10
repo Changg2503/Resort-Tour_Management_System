@@ -12,12 +12,13 @@ import MenuItemCard from './MenuItemCard';
 type Props = {
   mode: Extract<OrderType, 'ROOM_SERVICE' | 'DINE_IN'>;
   banAnId?: string;
+  datBanId?: string;
   tableLabel?: string;
 };
 
 const PAGE_SIZE = 9;
 
-export default function MenuOrderPanel({ mode, banAnId, tableLabel }: Props) {
+export default function MenuOrderPanel({ mode, banAnId, datBanId, tableLabel }: Props) {
   const { isAuthenticated } = useAuth();
   const [categories, setCategories] = useState<NhomMonAnResponse[]>([]);
   const [items, setItems] = useState<MonAnResponse[]>([]);
@@ -113,7 +114,7 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel }: Props) {
       setError('Vui lòng chọn ít nhất một món.');
       return;
     }
-    if (mode === 'DINE_IN' && !banAnId) {
+    if (mode === 'DINE_IN' && (!banAnId || !datBanId)) {
       setError('Ăn tại bàn cần chọn bàn đang phục vụ.');
       return;
     }
@@ -123,6 +124,7 @@ export default function MenuOrderPanel({ mode, banAnId, tableLabel }: Props) {
       const result = await restaurantService.placeOrder({
         orderType: mode,
         banAnId: mode === 'DINE_IN' ? banAnId : undefined,
+        datBanId: mode === 'DINE_IN' ? datBanId : undefined,
         chargeToRoom: mode === 'ROOM_SERVICE',
         note: note.trim() || undefined,
         items: cart.map((row) => ({

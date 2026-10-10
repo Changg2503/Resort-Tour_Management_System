@@ -72,6 +72,7 @@ export interface DonMonRequest {
   datPhongId?: string;
   bookingCode?: string;
   banAnId?: string;
+  datBanId?: string;
   chargeToRoom?: boolean;
   note?: string;
   items: DonMonItemRequest[];
@@ -101,6 +102,7 @@ export interface DonMonResponse {
   bookingCode: string | null;
   roomNumber: string | null;
   banAnId: string | null;
+  datBanId: string | null;
   tableNumber: string | null;
   items: DonMonItemResponse[];
 }

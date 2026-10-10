@@ -207,6 +207,53 @@ Test bổ sung:
 - `git diff --check`: PASS — chỉ có cảnh báo LF/CRLF của Git, không có whitespace error.
 - Smoke API/UI: N/A — không có backend/frontend instance đang chạy.
 
+## M3-05B — Liên kết KOT với phiên đặt bàn
+
+### A. Thông tin bước triển khai
+
+- Mã bước: M3-05B.
+- Mục tiêu: Liên kết KOT DINE_IN với đúng phiên DatBan đang SEATED, giữ tương thích KOT cũ và không thay đổi ROOM_SERVICE.
+- Trạng thái thực hiện: Hoàn tất phần code và kiểm thử tĩnh/unit; database runtime chưa cập nhật.
+
+### B. File tạo mới
+
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DonMonServiceImplTest.java`
+
+### C. File đã sửa
+
+- `05_Development/database/hotel_management.sql`
+- `05_Development/backend/src/main/java/com/dev/backend/entity/DonMon.java`
+- `05_Development/backend/src/main/java/com/dev/backend/repository/DatBanRepository.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`
+- `05_Development/backend/src/main/java/com/dev/backend/dto/request/DonMonRequest.java`
+- `05_Development/backend/src/main/java/com/dev/backend/dto/response/DonMonResponse.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DonMonServiceImpl.java`
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DatBanServiceImplTest.java`
+- `05_Development/frontend/src/types/restaurant.interface.ts`
+- `05_Development/frontend/src/components/restaurant/MenuOrderPanel.tsx`
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`
+
+### D. File có conflict hoặc nguy cơ conflict
+
+- `DonMonServiceImpl.java`: thay kiểm tra tồn tại bàn đang phục vụ bằng khóa và xác thực đúng phiên/bàn/thời gian; giữ nguyên nhánh ROOM_SERVICE.
+- `DatBanServiceImpl.java`: dùng khóa khi cập nhật trạng thái phiên để đồng bộ với tạo KOT; không thay đổi state transition.
+- `hotel_management.sql`: bổ sung đúng cột, FK và index đã được phê duyệt; không backfill KOT cũ.
+- `MenuOrderPanel.tsx` và `ReservationBoard.tsx`: bổ sung `datBanId` trong luồng đặt món tại bàn, không thay đổi Kitchen/Billing.
+
+### E. Database
+
+- Đã cập nhật file SQL nguồn với `dat_ban_id`, `fk_dm_dat_ban` `ON DELETE RESTRICT` và `ix_don_mon_dat_ban`.
+- Database runtime chưa được cập nhật: không có MySQL CLI và không có listener trên cổng 3306 để xác minh/kết nối an toàn.
+- Không tự động backfill dữ liệu KOT cũ; `dat_ban_id` của KOT cũ tiếp tục là `NULL`.
+
+### F. Kiểm thử
+
+- `..\mvnw.cmd test`: PASS - 14 test, 0 failure, 0 error (6 test đặt bàn và 8 test liên kết KOT).
+- Test liên kết KOT: PASS cho thiếu/sai phiên, sai bàn, phiên `COMPLETED`/`CANCELLED`/`NO_SHOW`, nhiều KOT cùng phiên, ROOM_SERVICE và tạo KOT DINE_IN hợp lệ.
+- `npx tsc -b`: FAIL do lỗi có sẵn ngoài Module 3 tại `CheckInDrawer.tsx` và các file `WalkIn*`; không còn lỗi TypeScript trong file nhà hàng đã sửa.
+- `npx eslint src/types/restaurant.interface.ts src/components/restaurant/MenuOrderPanel.tsx src/page/admin/ReservationBoard.tsx`: PASS.
+- `git diff --check`: PASS; chỉ có cảnh báo chuyển đổi LF/CRLF của Git.
+
 ## M3-04.2 — Sửa thông báo và cảnh báo thời gian phục vụ
 
 ### A. Thông tin bước triển khai

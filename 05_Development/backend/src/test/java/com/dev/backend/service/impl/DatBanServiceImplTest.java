@@ -217,7 +217,7 @@ class DatBanServiceImplTest {
                 .contactName("Khach cho xac nhan")
                 .build();
         reservation.setStatus(com.dev.backend.constant.enums.TableReservationStatus.PENDING);
-        when(datBanRepository.findById("reservation-id")).thenReturn(Optional.of(reservation));
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
 
         BaseResponse<DatBanResponse> result = service.updateReservationStatus(
                 "reservation-id", com.dev.backend.constant.enums.TableReservationStatus.SEATED);

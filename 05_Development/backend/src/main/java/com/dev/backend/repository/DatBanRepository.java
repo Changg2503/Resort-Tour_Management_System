@@ -2,11 +2,13 @@ package com.dev.backend.repository;
 
 import com.dev.backend.constant.enums.TableReservationStatus;
 import com.dev.backend.entity.DatBan;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
@@ -17,6 +19,10 @@ import java.util.List;
 
 @Repository
 public interface DatBanRepository extends JpaRepository<DatBan, String> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select db from DatBan db left join fetch db.banAn where db.id = :id")
+    java.util.Optional<DatBan> findByIdForUpdate(@Param("id") String id);
+
     @Query("""
             select distinct db.banAn.id
             from DatBan db

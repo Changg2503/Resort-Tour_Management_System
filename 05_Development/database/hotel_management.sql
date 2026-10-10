@@ -471,6 +471,7 @@ CREATE TABLE don_mon (
                          order_type     ENUM('ROOM_SERVICE','DINE_IN','TAKEAWAY') NOT NULL,
                          dat_phong_id   CHAR(36)          NULL,   -- bắt buộc khi charge_to_room = 1
                          ban_an_id      CHAR(36)          NULL,
+                         dat_ban_id     CHAR(36)          NULL,
                          nguoi_dung_id  CHAR(36)          NULL,
                          status         ENUM('PENDING','PREPARING','SERVED','CANCELLED')
                              NOT NULL DEFAULT 'PENDING',
@@ -486,6 +487,8 @@ CREATE TABLE don_mon (
                              REFERENCES dat_phong (id) ON DELETE RESTRICT,
                          CONSTRAINT fk_dm_ban_an FOREIGN KEY (ban_an_id)
                              REFERENCES ban_an (id) ON DELETE SET NULL,
+                         CONSTRAINT fk_dm_dat_ban FOREIGN KEY (dat_ban_id)
+                             REFERENCES dat_ban (id) ON DELETE RESTRICT,
                          CONSTRAINT fk_dm_nguoi_dung FOREIGN KEY (nguoi_dung_id)
                              REFERENCES nguoi_dung (id) ON DELETE SET NULL,
                          CONSTRAINT fk_dm_handled_by FOREIGN KEY (handled_by)
@@ -495,6 +498,7 @@ CREATE TABLE don_mon (
 
 CREATE INDEX ix_don_mon_kitchen ON don_mon (status, ordered_at);
 CREATE INDEX ix_don_mon_dat_phong ON don_mon (dat_phong_id);
+CREATE INDEX ix_don_mon_dat_ban ON don_mon (dat_ban_id);
 
 CREATE TABLE chi_tiet_don_mon (
                                   id         CHAR(36)      NOT NULL DEFAULT (UUID()),

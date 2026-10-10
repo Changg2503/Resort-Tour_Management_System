@@ -17,6 +17,7 @@ public class DonMonRequest {
     String datPhongId;
     String bookingCode;
     String banAnId;
+    String datBanId;
     Boolean chargeToRoom;
     String note;
     List<DonMonItemRequest> items;

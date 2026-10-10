@@ -194,7 +194,7 @@ public class DatBanServiceImpl implements DatBanService {
             return BaseResponse.error(400, "Trạng thái đích không được để trống");
         }
 
-        DatBan datBan = datBanRepository.findById(id).orElse(null);
+        DatBan datBan = datBanRepository.findByIdForUpdate(id).orElse(null);
         if (datBan == null) {
             return BaseResponse.error(404, "Không tìm thấy đặt bàn");
         }

@@ -16,6 +16,7 @@ import com.dev.backend.dto.response.DonMonResponse;
 import com.dev.backend.entity.BanAn;
 import com.dev.backend.entity.ChiTietDonMon;
 import com.dev.backend.entity.DatPhong;
+import com.dev.backend.entity.DatBan;
 import com.dev.backend.entity.DonMon;
 import com.dev.backend.entity.LichSuTrangThaiDon;
 import com.dev.backend.entity.MonAn;
@@ -99,6 +100,7 @@ public class DonMonServiceImpl implements DonMonService {
         DatPhongRepository.Module3BookingInfo bookingInfo = null;
         DatPhong datPhong = null;
         BanAn banAn = null;
+        DatBan datBan = null;
 
         if (request.getOrderType() == OrderType.ROOM_SERVICE) {
             bookingInfo = resolveCheckedInBooking(request, nguoiDungId);
@@ -112,11 +114,27 @@ public class DonMonServiceImpl implements DonMonService {
             if (request.getBanAnId() == null || request.getBanAnId().isBlank()) {
                 return BaseResponse.error(400, "Dine-in phai chon ban an");
             }
-            banAn = banAnRepository.findById(request.getBanAnId()).orElse(null);
+            if (request.getDatBanId() == null || request.getDatBanId().isBlank()) {
+                return BaseResponse.error(400, "Dine-in phai gan voi phien dat ban dang phuc vu");
+            }
+            datBan = datBanRepository.findByIdForUpdate(request.getDatBanId()).orElse(null);
+            if (datBan == null) {
+                return BaseResponse.error(404, "Khong tim thay phien dat ban");
+            }
+            if (datBan.getStatus() != TableReservationStatus.SEATED) {
+                return BaseResponse.error(409, "Phien dat ban chua san sang phuc vu");
+            }
+            if (datBan.getBanAn() == null || !request.getBanAnId().equals(datBan.getBanAn().getId())) {
+                return BaseResponse.error(409, "Ban an khong thuoc phien dat ban dang phuc vu");
+            }
+            if (!Boolean.TRUE.equals(datBan.getBanAn().getIsActive())) {
+                return BaseResponse.error(409, "Ban an hien khong kha dung");
+            }
+            banAn = banAnRepository.findByIdForUpdate(request.getBanAnId()).orElse(null);
             if (banAn == null || !Boolean.TRUE.equals(banAn.getIsActive())) {
                 return BaseResponse.error(404, "Khong tim thay ban an dang hoat dong");
             }
-            if (!isTableServingNow(banAn.getId())) {
+            if (!isReservationServingNow(datBan)) {
                 return BaseResponse.error(409, staffOrder
                         ? "Bàn chưa có lượt đặt bàn đang sử dụng. Vui lòng tạo đặt bàn hoặc xếp khách vào bàn trước khi tạo đơn tại bàn."
                         : "Ban chua san sang phuc vu. Vui long dat ban hoac lien he nhan vien nha hang.");
@@ -158,6 +176,7 @@ public class DonMonServiceImpl implements DonMonService {
                 .orderType(request.getOrderType())
                 .datPhong(datPhong)
                 .banAn(banAn)
+                .datBan(datBan)
                 .nguoiDung(resolveNguoiDung(nguoiDungId))
                 .status(OrderStatus.PENDING)
                 .chargeToRoom(Boolean.TRUE.equals(request.getChargeToRoom()) && datPhong != null)
@@ -380,12 +399,17 @@ public class DonMonServiceImpl implements DonMonService {
         return nguoiDungRepository.findById(nguoiDungId).orElse(null);
     }
 
-    private boolean isTableServingNow(String banAnId) {
-        return datBanRepository.existsServingReservationAt(
-                banAnId,
-                LocalDate.now(),
-                LocalDateTime.now().toLocalTime(),
-                TableReservationStatus.SEATED);
+    private boolean isReservationServingNow(DatBan datBan) {
+        if (datBan.getReservationDate() == null
+                || !LocalDate.now().equals(datBan.getReservationDate())
+                || datBan.getSlotStart() == null
+                || datBan.getSlotEnd() == null) {
+            return false;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime start = LocalDateTime.of(datBan.getReservationDate(), datBan.getSlotStart());
+        LocalDateTime end = LocalDateTime.of(datBan.getReservationDate(), datBan.getSlotEnd());
+        return !now.isBefore(start) && now.isBefore(end);
     }
 
     private String generateOrderCode() {
@@ -453,6 +477,7 @@ public class DonMonServiceImpl implements DonMonService {
                 .bookingCode(bookingInfo != null ? bookingInfo.getBookingCode() : null)
                 .roomNumber(resolveRoomNumber(datPhongId))
                 .banAnId(donMon.getBanAn() != null ? donMon.getBanAn().getId() : null)
+                .datBanId(donMon.getDatBan() != null ? donMon.getDatBan().getId() : null)
                 .tableNumber(donMon.getBanAn() != null ? donMon.getBanAn().getTableNumber() : null)
                 .items(donMon.getItems().stream().map(this::toItemResponse).toList())
                 .build();
