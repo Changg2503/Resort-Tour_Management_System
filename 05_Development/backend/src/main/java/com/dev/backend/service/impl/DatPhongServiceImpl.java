@@ -15,6 +15,7 @@ import com.dev.backend.service.ConsentService;
 import com.dev.backend.service.DatPhongService;
 import com.dev.backend.service.FolioService;
 import com.dev.backend.service.HoSoKhachService;
+import com.dev.backend.service.payment.ThanhToanFactory;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -26,13 +27,19 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DatPhongServiceImpl implements DatPhongService {
+
+    /** PAY-12: tối đa số đơn chờ thanh toán cùng email / SĐT (chống spam giữ phòng). */
+    private static final int MAX_PENDING_PER_CONTACT = 2;
 
     private final DatPhongRepository datPhongRepository;
     private final HangPhongRepository hangPhongRepository;
@@ -46,6 +53,8 @@ public class DatPhongServiceImpl implements DatPhongService {
     private final ConsentService consentService;
     private final AuditLogService auditLogService;
     private final FolioService folioService;
+    private final ThanhToanFactory thanhToanFactory;
+    private final TonKhoPhongRepository tonKhoPhongRepository;
 
     @Override
     @Transactional
@@ -67,6 +76,15 @@ public class DatPhongServiceImpl implements DatPhongService {
         if (request.getContactPhone() == null || !request.getContactPhone().matches("^0[0-9]{9,10}$")) {
             throw new CommonException(
                     "Số điện thoại liên hệ phải là số điện thoại Việt Nam hợp lệ (10 - 11 chữ số, bắt đầu bằng số 0)");
+        }
+        // Đơn online (khách tự đặt, có hoặc không có tài khoản) phải thanh toán 100% qua SePay; email bắt buộc
+        // để khách tra cứu đơn (PAY-08, PAY-10). Đơn lễ tân tạo tại quầy thì không bắt buộc email.
+        boolean donOnline = !isBookingStaff();
+        if (donOnline) {
+            if (request.getContactEmail() == null || request.getContactEmail().isBlank()) {
+                throw new CommonException("Email liên hệ là bắt buộc để nhận mã đơn và xác nhận đặt phòng");
+            }
+            assertPendingLimit(request.getContactEmail(), request.getContactPhone());
         }
         // CCCD/Hộ chiếu KHÔNG bắt buộc khi đặt online - lễ tân sẽ xác minh & bổ sung
         // khi check-in.
@@ -116,14 +134,15 @@ public class DatPhongServiceImpl implements DatPhongService {
         BigDecimal giaDem = hangPhong.getBasePrice() != null ? hangPhong.getBasePrice() : BigDecimal.ZERO;
         BigDecimal estimatedTotal = giaDem.multiply(BigDecimal.valueOf(nights));
 
-        // Sinh mã booking ngẫu nhiên độc nhất BK + timestamp
-        String bookingCode = "BK" + (System.currentTimeMillis() % 100000000L);
+        // Giữ phòng NGAY khi tạo đơn (chống đặt trùng): hết phòng ở bất kỳ đêm nào -> lỗi, transaction rollback.
+        // Đơn chờ thanh toán quá hạn / khách bỏ đơn -> huyDoQuaHanThanhToan trả lại phòng.
+        giuPhong(hangPhong.getId(), request.getCheckInDate(), request.getCheckOutDate());
 
         DatPhong datPhong = DatPhong.builder()
-                .bookingCode(bookingCode)
+                .bookingCode(generateBookingCode())
                 .nguoiDung(nguoiDung)
                 .contactName(request.getContactName())
-                .contactEmail(request.getContactEmail())
+                .contactEmail(request.getContactEmail() != null ? request.getContactEmail().trim() : null)
                 .contactPhone(request.getContactPhone())
                 // BR-LEGAL-01: không ghi id_number_raw, chỉ lưu ciphertext + hash
                 .idNumberEncrypted(idNumber != null ? cryptoService.encryptString(idNumber) : null)
@@ -133,7 +152,8 @@ public class DatPhongServiceImpl implements DatPhongService {
                 .numAdults(request.getNumAdults())
                 .numChildren(request.getNumChildren())
                 .status(BookingStatus.PENDING)
-                .depositAmount(estimatedTotal.multiply(BigDecimal.valueOf(0.3))) // Cọc 30%
+                // PAY-01: không cọc. deposit_amount = số tiền ĐÃ TRẢ TRƯỚC, cập nhật khi nhận đủ tiền
+                .depositAmount(BigDecimal.ZERO)
                 .estimatedTotal(estimatedTotal)
                 .specialRequest(request.getSpecialRequest())
                 .build();
@@ -155,30 +175,32 @@ public class DatPhongServiceImpl implements DatPhongService {
                     "fields=[idNumber], source=booking, legalBasis=CONSENT, consentId=" + consent.getId());
         }
 
-        return toDatPhongResponse(savedDatPhong, chiTiet);
+        DatPhongResponse response = toDatPhongResponse(savedDatPhong, chiTiet);
+        if (donOnline) {
+            // Trả QR ngay trong response: khách không có tài khoản không cần gọi thêm API có kiểm chủ đơn
+            ThanhToan thanhToan = thanhToanFactory.taoHoacLayChoDatPhong(savedDatPhong);
+            response.setPayment(thanhToanFactory.toResponse(thanhToan));
+        }
+        return response;
     }
 
     @Override
     @Transactional
-    public DatPhongResponse xacNhanDatPhong(String datPhongId) {
+    public DatPhongResponse xacNhanThanhToanTaiQuay(String datPhongId, PaymentMethod method) {
+        if (method != PaymentMethod.CASH && method != PaymentMethod.CARD) {
+            throw new CommonException("Thanh toán tại quầy chỉ nhận tiền mặt (CASH) hoặc thẻ (CARD)");
+        }
         DatPhong datPhong = datPhongRepository.findById(datPhongId)
                 .orElseThrow(() -> new CommonException("Không tìm thấy đơn đặt phòng: " + datPhongId));
+        if (datPhong.getStatus() != BookingStatus.PENDING) {
+            throw new CommonException("Chỉ xác nhận thanh toán cho đơn đang chờ thanh toán");
+        }
+        // PAY-02: đơn chỉ CONFIRMED khi có bản ghi thanh toán SUCCEEDED đủ 100%
+        ThanhToan thanhToan = thanhToanFactory.ghiNhanThuTaiQuay(datPhong, method);
+        datPhong.setDepositAmount(thanhToan.getAmount());
         datPhong.setStatus(BookingStatus.CONFIRMED);
         DatPhong updated = datPhongRepository.save(datPhong);
-        ChiTietDatPhong ct = updated.getDetails().isEmpty() ? null : updated.getDetails().get(0);
-        return toDatPhongResponse(updated, ct);
-    }
-
-    @Override
-    @Transactional
-    public DatPhongResponse thanhToanCoc(String datPhongId) {
-        DatPhong datPhong = datPhongRepository.findById(datPhongId)
-                .orElseThrow(() -> new CommonException("Không tìm thấy đơn đặt phòng: " + datPhongId));
-        // W1-C1: endpoint đang permitAll -> bắt buộc chủ đơn hoặc nhân viên; đơn khách
-        // vãng lai chỉ nhân viên xác nhận
-        assertOwnerOrStaff(datPhong);
-        datPhong.setStatus(BookingStatus.CONFIRMED);
-        DatPhong updated = datPhongRepository.save(datPhong);
+        auditLogService.log(AuditAction.PAYMENT_COUNTER_CONFIRMED, "DAT_PHONG", updated.getId(), "method=" + method);
         ChiTietDatPhong ct = updated.getDetails().isEmpty() ? null : updated.getDetails().get(0);
         return toDatPhongResponse(updated, ct);
     }
@@ -387,6 +409,11 @@ public class DatPhongServiceImpl implements DatPhongService {
         DatPhong updated = datPhongRepository.save(datPhong);
 
         ChiTietDatPhong ct = updated.getDetails().isEmpty() ? null : updated.getDetails().get(0);
+        if (ct != null && ct.getHangPhong() != null) {
+            // Khách không đến: trả lại phòng từ hôm nay để bán lại (tiền đã trả không hoàn — PAY-01)
+            LocalDate from = datPhong.getCheckInDate().isAfter(LocalDate.now()) ? datPhong.getCheckInDate() : LocalDate.now();
+            traPhong(ct.getHangPhong().getId(), from, datPhong.getCheckOutDate());
+        }
         return toDatPhongResponse(updated, ct);
     }
 
@@ -400,12 +427,16 @@ public class DatPhongServiceImpl implements DatPhongService {
         if (datPhong.getStatus() != BookingStatus.PENDING) {
             throw new CommonException("Chỉ được chỉnh sửa đơn khi đang ở trạng thái PENDING");
         }
+        // Đơn chờ thanh toán đã có mã QR với số tiền cố định -> không đổi ngày tại chỗ.
+        // Muốn đổi ngày: bỏ đơn chưa thanh toán (trả phòng ngay) rồi đặt lại.
+        if (!request.getCheckInDate().equals(datPhong.getCheckInDate())
+                || !request.getCheckOutDate().equals(datPhong.getCheckOutDate())) {
+            throw new CommonException("Không thể đổi ngày của đơn chờ thanh toán. Vui lòng bỏ đơn này và đặt lại với ngày mới.");
+        }
 
         datPhong.setContactName(request.getContactName());
         datPhong.setContactEmail(request.getContactEmail());
         datPhong.setContactPhone(request.getContactPhone());
-        datPhong.setCheckInDate(request.getCheckInDate());
-        datPhong.setCheckOutDate(request.getCheckOutDate());
         datPhong.setNumAdults(request.getNumAdults());
         datPhong.setNumChildren(request.getNumChildren());
         datPhong.setSpecialRequest(request.getSpecialRequest());
@@ -432,6 +463,8 @@ public class DatPhongServiceImpl implements DatPhongService {
         if (request.getIdNumber() != null && !request.getIdNumber().isBlank()) {
             datPhong.setIdNumberRaw(request.getIdNumber());
         }
+        // Đổi ngày lưu trú: trả phòng khoảng cũ, giữ phòng khoảng mới (hết phòng -> 409, rollback)
+        doiNgayGiuPhong(datPhong, request.getCheckInDate(), request.getCheckOutDate());
         datPhong.setCheckInDate(request.getCheckInDate());
         datPhong.setCheckOutDate(request.getCheckOutDate());
         datPhong.setNumAdults(request.getNumAdults());
@@ -445,30 +478,87 @@ public class DatPhongServiceImpl implements DatPhongService {
 
     @Override
     @Transactional
-    public DatPhongResponse huyDatPhongWithPolicy(String datPhongId) {
-        return huyDatPhong(datPhongId);
+    public void xacNhanDaThanhToan(String datPhongId, BigDecimal soTienDaTra) {
+        DatPhong datPhong = datPhongRepository.findByIdAndStatus(datPhongId, BookingStatus.PENDING).orElse(null);
+        if (datPhong == null) return;   // đã xác nhận trước đó (idempotent)
+        // PAY-01: PaymentConfirmer chỉ gọi khi đã nhận đủ số tiền trên QR -> đơn được trả trước 100%.
+        // Dùng estimatedTotal (không dùng soTienDaTra) để chế độ demo SEPAY_TEST_AMOUNT không làm lệch folio / check-out.
+        BigDecimal daTra = datPhong.getEstimatedTotal() != null ? datPhong.getEstimatedTotal() : soTienDaTra;
+        datPhong.setDepositAmount(daTra);
+        datPhong.setStatus(BookingStatus.CONFIRMED);
+        datPhongRepository.save(datPhong);
     }
 
+    /**
+     * PAY-03: chỉ hệ thống hủy đơn — khi quá hạn giữ chỗ mà chưa nhận đủ tiền.
+     * Khách KHÔNG tự hủy đơn (dự án không hỗ trợ hủy / hoàn tiền).
+     */
     @Override
     @Transactional
-    public DatPhongResponse huyDatPhong(String datPhongId) {
-        DatPhong datPhong = datPhongRepository.findById(datPhongId)
-                .orElseThrow(() -> new CommonException("Không tìm thấy đơn đặt phòng: " + datPhongId));
-        assertOwnerOrStaff(datPhong); // W1-C1
-
-        datPhong.setStatus(BookingStatus.CANCELLED);
-        datPhong.setCancelledAt(LocalDateTime.now());
-        DatPhong updated = datPhongRepository.save(datPhong);
-
-        ChiTietDatPhong ct = datPhong.getDetails().isEmpty() ? null : datPhong.getDetails().get(0);
-        if (ct != null && ct.getPhong() != null) {
-            Phong phong = ct.getPhong();
-            phong.setOccupancyStatus(OccupancyStatus.VACANT);
-            phongRepository.save(phong);
-        }
-
-        return toDatPhongResponse(updated, ct);
+    public void huyDoQuaHanThanhToan(String datPhongId) {
+        datPhongRepository.findByIdAndStatus(datPhongId, BookingStatus.PENDING).ifPresent(datPhong -> {
+            datPhong.setStatus(BookingStatus.CANCELLED);
+            datPhong.setCancelledAt(LocalDateTime.now());
+            datPhongRepository.save(datPhong);
+            ChiTietDatPhong ct = datPhong.getDetails().isEmpty() ? null : datPhong.getDetails().get(0);
+            if (ct != null && ct.getHangPhong() != null) {
+                // Trả lại phòng đã giữ lúc tạo đơn để khách khác đặt được
+                traPhong(ct.getHangPhong().getId(), datPhong.getCheckInDate(), datPhong.getCheckOutDate());
+            }
+            if (ct != null && ct.getPhong() != null) {
+                Phong phong = ct.getPhong();
+                phong.setOccupancyStatus(OccupancyStatus.VACANT);
+                phongRepository.save(phong);
+            }
+        });
     }
+
+    /** Giữ 1 phòng của hạng cho mọi đêm [checkIn, checkOut); thiếu bất kỳ đêm nào -> 409 (rollback cả transaction). */
+    private void giuPhong(String hangPhongId, LocalDate checkIn, LocalDate checkOut) {
+        long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
+        tonKhoPhongRepository.khoiTaoNeuThieu(hangPhongId, checkIn, checkOut);
+        int giuDuoc = tonKhoPhongRepository.giuCho(hangPhongId, checkIn, checkOut);
+        if (giuDuoc != nights) {
+            throw new CommonException(HttpStatus.CONFLICT,
+                    "Hạng phòng này đã hết phòng trống cho một hoặc nhiều đêm trong khoảng ngày đã chọn. Vui lòng chọn ngày hoặc hạng phòng khác.");
+        }
+    }
+
+    private void traPhong(String hangPhongId, LocalDate checkIn, LocalDate checkOut) {
+        tonKhoPhongRepository.traCho(hangPhongId, checkIn, checkOut);
+    }
+
+    /** Đổi ngày lưu trú: trả phòng của khoảng cũ, giữ phòng cho khoảng mới (trong cùng transaction). */
+    private void doiNgayGiuPhong(DatPhong datPhong, LocalDate newCheckIn, LocalDate newCheckOut) {
+        ChiTietDatPhong ct = datPhong.getDetails().isEmpty() ? null : datPhong.getDetails().get(0);
+        if (ct == null || ct.getHangPhong() == null) return;
+        if (newCheckIn.equals(datPhong.getCheckInDate()) && newCheckOut.equals(datPhong.getCheckOutDate())) return;
+        if (!newCheckOut.isAfter(newCheckIn)) {
+            throw new CommonException("Ngày trả phòng (Check-out) phải sau ngày nhận phòng (Check-in)");
+        }
+        String hangPhongId = ct.getHangPhong().getId();
+        traPhong(hangPhongId, datPhong.getCheckInDate(), datPhong.getCheckOutDate());
+        giuPhong(hangPhongId, newCheckIn, newCheckOut);
+    }
+
+    /** PAY-12: chặn giữ phòng ảo — mỗi email / SĐT tối đa MAX_PENDING_PER_CONTACT đơn chờ thanh toán. */
+    private void assertPendingLimit(String email, String phone) {
+        long pending = Math.max(
+                datPhongRepository.countByContactEmailIgnoreCaseAndStatus(email.trim(), BookingStatus.PENDING),
+                datPhongRepository.countByContactPhoneAndStatus(phone, BookingStatus.PENDING));
+        if (pending >= MAX_PENDING_PER_CONTACT) {
+            throw new CommonException(HttpStatus.CONFLICT,
+                    "Bạn đang có " + pending + " đơn chờ thanh toán. Vui lòng hoàn tất thanh toán hoặc bỏ đơn cũ chưa thanh toán rồi đặt lại.");
+        }
+    }
+
+    /** BK-yyyyMMdd-XXXXXX (18 ký tự): ngẫu nhiên vì mã đơn + email dùng để tra cứu (PAY-10). */
+    private static String generateBookingCode() {
+        String datePart = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
+        String random = UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase(Locale.ROOT);
+        return "BK-" + datePart + "-" + random;
+    }
+
 
     // ===================== W1-C1 / W1-M4: kiểm quyền trên đơn (chống IDOR)
     // =====================

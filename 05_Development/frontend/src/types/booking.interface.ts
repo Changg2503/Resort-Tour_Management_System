@@ -2,6 +2,8 @@
  * Kiểu dữ liệu ánh xạ 1-1 với DTO / enum của backend (Đặt phòng & Check-in)
  * ========================================================================== */
 
+import type { ThanhToanResponse } from './payment.interface';
+
 export type BookingStatus =
   | 'PENDING'
   | 'CONFIRMED'
@@ -58,6 +60,7 @@ export interface DatPhongResponse {
   numAdults: number;
   numChildren: number;
   status: BookingStatus;
+  /** Số tiền đã trả trước (0 = chờ thanh toán, = estimatedTotal khi đã trả đủ 100%) */
   depositAmount: number;
   estimatedTotal: number;
   specialRequest: string | null;
@@ -67,6 +70,8 @@ export interface DatPhongResponse {
   chiTietDatPhongId: string | null;
   phongId: string | null;
   roomNumber: string | null;
+  /** Có khi đơn online vừa tạo: QR SePay để thanh toán 100% */
+  payment?: ThanhToanResponse | null;
 }
 
 export interface SelectedRoomItem {

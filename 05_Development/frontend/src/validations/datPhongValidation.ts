@@ -11,19 +11,20 @@ export const datPhongFormSchema = z
     contactPhone: z
       .string()
       .trim()
-      .regex(
-        /^0[0-9]{9,10}$/,
-        "Số điện thoại phải gồm 10 - 11 chữ số và bắt đầu bằng số 0",
-      ),
+      .regex(/^0[0-9]{9,10}$/, "Số điện thoại phải gồm 10 - 11 chữ số"),
 
+    // Bắt buộc — email + mã đơn dùng để tra cứu đơn (PAY-10), kể cả khách không có tài khoản
     contactEmail: z
       .string()
       .trim()
-      .optional()
-      .or(z.literal(""))
-      .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), {
-        message: "Địa chỉ Email không đúng định dạng",
-      }),
+      .min(1, "Email là bắt buộc để nhận mã đơn và xác nhận đặt phòng")
+      .regex(
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+        "Địa chỉ Email không đúng định dạng",
+      ),
+
+    // Nhập lại email để tránh gõ sai (khách không có tài khoản tra cứu đơn bằng email này)
+    confirmEmail: z.string().trim().min(1, "Vui lòng nhập lại email"),
 
     // Không bắt buộc khi đặt online — lễ tân sẽ xác minh & bổ sung khi check-in đối chiếu giấy tờ thật
     idNumber: z
@@ -67,13 +68,20 @@ export const datPhongFormSchema = z
       .optional(),
 
     consentAccepted: z.boolean().refine((val) => val === true, {
-      message:
-        "Bạn bắt buộc phải đồng ý với Điều khoản Bảo vệ Dữ liệu Cá nhân theo Nghị định 356/2025/NĐ-CP",
+      message: "Bạn bắt buộc phải đồng ý với Điều khoản",
     }),
   })
   .refine((data) => data.checkOutDate > data.checkInDate, {
     message: "Ngày trả phòng (Check-out) phải sau ngày nhận phòng (Check-in)",
     path: ["checkOutDate"],
-  });
+  })
+  .refine(
+    (data) =>
+      data.confirmEmail.toLowerCase() === data.contactEmail.toLowerCase(),
+    {
+      message: "Email nhập lại không khớp",
+      path: ["confirmEmail"],
+    },
+  );
 
 export type DatPhongFormData = z.infer<typeof datPhongFormSchema>;

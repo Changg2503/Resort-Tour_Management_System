@@ -28,6 +28,7 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
         contactName: user?.fullName ?? '',
         contactPhone: user?.phone ?? '',
         contactEmail: user?.email ?? '',
+        confirmEmail: user?.email ?? '',
         idNumber: '',
         checkInDate: todayStr,
         checkOutDate: tomorrowStr,
@@ -79,7 +80,7 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
     const payload: DatPhongCreateRequest = {
       hangPhongId: hangPhong.id,
       contactName: validData.contactName,
-      contactEmail: validData.contactEmail || '',
+      contactEmail: validData.contactEmail,
       contactPhone: validData.contactPhone,
       idNumber: canEnterIdNumber && validData.idNumber ? validData.idNumber : undefined,
       checkInDate: validData.checkInDate,
@@ -112,14 +113,25 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
         />
       </div>
 
-      <div>
+      {/* Email + mã đơn dùng để tra cứu đơn (PAY-10) — kể cả khi không có tài khoản. Gửi email xác nhận: tích hợp sau */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
-          label="Email nhận xác nhận"
+          label="Email liên hệ *"
           type="email"
+          autoComplete="email"
           placeholder="example@gmail.com"
           value={formData.contactEmail}
           onChange={handleChange('contactEmail')}
           error={fieldErrors.contactEmail}
+        />
+        <Input
+          label="Nhập lại email *"
+          type="email"
+          autoComplete="off"
+          placeholder="example@gmail.com"
+          value={formData.confirmEmail}
+          onChange={handleChange('confirmEmail')}
+          error={fieldErrors.confirmEmail}
         />
       </div>
 

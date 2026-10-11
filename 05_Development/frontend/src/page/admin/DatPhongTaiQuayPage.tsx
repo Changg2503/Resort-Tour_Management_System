@@ -438,7 +438,8 @@ export default function DatPhongTaiQuayPage() {
       const created = await datPhongService.taoDatPhong(payload);
       let finalBooking = created;
       try {
-        const confirmed = await datPhongService.xacNhanDatPhong(created.id);
+        // PAY-07: khách walk-in thanh toán tại quầy -> ghi nhận thanh toán 100% rồi mới xác nhận đơn
+        const confirmed = await datPhongService.xacNhanThanhToanTaiQuay(created.id, 'CASH');
         finalBooking = confirmed;
 
         // TỰ ĐỘNG CHECK-IN NGAY LẬP TỨC CHO ĐƠN ĐẶT TẠI QUẦY (CHUYỂN THẲNG SANG TRẠNG THÁI CHECKED_IN)
@@ -494,7 +495,7 @@ export default function DatPhongTaiQuayPage() {
     <div className="space-y-6 pb-12">
       {/* HEADER BANNER 5-STAR */}
       <div className="rounded-3xl bg-navy-900 p-6 text-white shadow-xl relative overflow-hidden">
-        <div className="absolute right-0 top-0 h-full w-1/3 opacity-10 bg-gradient-to-l from-gold-400 to-transparent pointer-events-none" />
+        <div className="absolute right-0 top-0 h-full w-1/3 opacity-10 bg-linear-to-l from-gold-400 to-transparent pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           {editingBooking ? (
             <div>

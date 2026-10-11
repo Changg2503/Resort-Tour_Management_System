@@ -22,6 +22,11 @@ public interface DatTourRepository extends JpaRepository<DatTour, String> {
 
     Page<DatTour> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
+    /** PAY-12: giới hạn số booking chờ thanh toán cùng email / SĐT. */
+    long countByContactEmailIgnoreCaseAndStatus(String contactEmail, BookingStatus status);
+
+    long countByContactPhoneAndStatus(String contactPhone, BookingStatus status);
+
     @Query("""
             SELECT dt FROM DatTour dt
             WHERE dt.lichKhoiHanh.id = :lichId

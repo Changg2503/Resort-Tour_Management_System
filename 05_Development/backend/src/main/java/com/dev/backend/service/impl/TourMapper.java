@@ -53,7 +53,6 @@ public class TourMapper {
                 .longitude(tour.getLongitude())
                 .safetyWarning(tour.getSafetyWarning())     // BR-LEGAL-16
                 .insuranceInfo(tour.getInsuranceInfo())     // BR-LEGAL-16
-                .refundPolicy(tour.getRefundPolicy())       // BR-LEGAL-18
                 .isActive(tour.getIsActive())
                 .images(tour.getImages().stream().map(AnhTour::getImageUrl).toList())
                 .departures(departures.stream().map(this::toLichKhoiHanhResponse).toList())

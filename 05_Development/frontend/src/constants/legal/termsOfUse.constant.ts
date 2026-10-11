@@ -1,11 +1,9 @@
 import type { LegalDocument } from '@/types/legal.interface';
 import { RESORT_NAME } from '@/constants/system.constant';
-import { CANCELLATION_FREE_HOURS, DEPOSIT_RATIO } from '@/constants/datPhong.constant';
+import { PAYMENT_HOLD_MINUTES } from '@/constants/datPhong.constant';
 
 /** Slot hiển thị danh mục hạng phòng lấy trực tiếp từ DB (xem page/TermsOfUse.tsx) */
 export const ROOM_CATALOG_SLOT = 'room-catalog';
-
-const DEPOSIT_PERCENT = Math.round(DEPOSIT_RATIO * 100);
 
 /**
  * Điều khoản chung — biên soạn theo mẫu Điều khoản chung của Vinpearl
@@ -111,8 +109,8 @@ export const TERMS_OF_USE: LegalDocument = {
           ordered: true,
           items: [
             'Tất cả các Yêu Cầu Dịch Vụ, Danh Sách Xếp Phòng của Khách/Đối Tác phải được gửi cho PhucNguyen qua Trang Web, email hoặc văn bản trước khi Khách làm thủ tục nhận phòng.',
-            `Đặt cọc khi đặt phòng: Khách thanh toán trước ${DEPOSIT_PERCENT}% Tổng Phí Dịch Vụ lưu trú để giữ phòng. Yêu Cầu Dịch Vụ chỉ được xác nhận sau khi PhucNguyen nhận đủ tiền cọc.`,
-            `Hủy đặt phòng: Khách hủy trước thời điểm nhận phòng tối thiểu ${CANCELLATION_FREE_HOURS} giờ được hoàn 100% tiền cọc. Hủy sau thời hạn này hoặc No-Show sẽ không được hoàn tiền cọc, trừ khi có thỏa thuận khác.`,
+            `Thanh toán khi đặt phòng: PhucNguyen không nhận đặt cọc. Khách thanh toán trước 100% Tổng Phí Dịch Vụ lưu trú; phòng được giữ trong ${PAYMENT_HOLD_MINUTES} phút kể từ khi tạo đơn. Yêu Cầu Dịch Vụ chỉ được xác nhận khi PhucNguyen nhận đủ số tiền; quá thời hạn trên mà chưa nhận đủ, đơn được hệ thống tự động hủy.`,
+            'Không hủy, không hoàn tiền: Đơn đặt phòng/đặt tour đã thanh toán và được xác nhận không hỗ trợ hủy, đổi hoặc hoàn tiền, kể cả trường hợp No-Show. Khách vui lòng kiểm tra kỹ ngày lưu trú, số khách và thông tin liên hệ trước khi thanh toán.',
           ],
         },
         { type: 'p', text: '4. Trong trường hợp Đối Tác đặt biệt thự (Villa) cho 1 nhóm hoặc nhiều nhóm Khách khác nhau, Đối Tác phải đảm bảo:' },
@@ -130,7 +128,7 @@ export const TERMS_OF_USE: LegalDocument = {
         {
           type: 'list',
           items: [
-            '(i) Danh sách tất cả các Khách (họ và tên, ngày tháng năm sinh, giới tính, căn cước công dân, số hộ chiếu, quốc tịch, bản sao thẻ tạm trú). Với Khách Lẻ, danh sách phải được gửi trong thời hạn kể từ ngày nhận được xác nhận đặt phòng nhưng không muộn hơn hạn hủy phòng không tính phí: mùa thấp điểm 7 ngày; mùa cao điểm 21 ngày; mùa đỉnh điểm lễ Tết tại thời điểm đặt phòng. Với Khách Đoàn: chi tiết theo hợp đồng khách đoàn.',
+            '(i) Danh sách tất cả các Khách (họ và tên, ngày tháng năm sinh, giới tính, căn cước công dân, số hộ chiếu, quốc tịch, bản sao thẻ tạm trú). Với Khách Lẻ, danh sách phải được gửi trước ngày nhận phòng tối thiểu: mùa thấp điểm 7 ngày; mùa cao điểm 21 ngày; mùa đỉnh điểm lễ Tết tại thời điểm đặt phòng. Với Khách Đoàn: chi tiết theo hợp đồng khách đoàn.',
             '(ii) Thông tin chuyến bay và thời gian tới Khách Sạn dự kiến cần được cung cấp ít nhất 05 ngày trước ngày Khách đến trong trường hợp Khách yêu cầu dịch vụ đón, tiễn.',
             '(iii) Nếu Khách/Đối Tác không cung cấp danh sách đặt phòng đúng hạn, PhucNguyen có quyền hủy đặt phòng khỏi hệ thống, từ chối áp dụng giá ưu đãi theo Voucher, xác nhận Yêu Cầu Dịch Vụ, thỏa thuận, hợp đồng đã ký kết. Khi đó, PhucNguyen sẽ áp dụng Giá Công Bố vào ngày Khách làm thủ tục nhận phòng nếu còn phòng trống, và Đối Tác chịu hoàn toàn trách nhiệm giải quyết các khiếu nại của Khách phát sinh do việc cung cấp thông tin muộn.',
             '(iv) Nếu dịch vụ là Full-board thì trình tự các bữa ăn bao gồm: bữa tối vào ngày đến, bữa sáng, bữa trưa và các bữa tối vào các ngày tiếp theo cho tới bữa sáng và bữa trưa ngày Khách trả phòng. Nếu Khách muốn đổi bữa trưa ngày trả phòng thành bữa trưa ngày đến, Khách/Đối Tác phải thông báo ít nhất 05 ngày trước ngày đến; việc thay đổi chỉ áp dụng khi Khách nhận phòng trước 13:00 giờ ngày đến và trả phòng trước bữa trưa ngày trả phòng.',
@@ -144,7 +142,7 @@ export const TERMS_OF_USE: LegalDocument = {
           items: [
             'a) Khách cần xuất trình căn cước công dân hoặc hộ chiếu và/hoặc Giấy khai sinh đối với trẻ em khi làm thủ tục nhận phòng để phục vụ mục đích đăng ký và khai báo lưu trú. Trong trường hợp Khách không xuất trình được giấy khai sinh của trẻ em, Khách/Đối Tác đồng ý dùng chiều cao để xác định độ tuổi: dưới 1m — dưới 4 tuổi; 1m–1m40 — từ 4 đến dưới 12 tuổi; trên 1m40 — từ 12 tuổi.',
             'b) PhucNguyen cam kết không sử dụng/cung cấp thông tin, hình ảnh của Khách cho bên thứ ba vì mục đích khác, trừ trường hợp thực hiện theo yêu cầu của cơ quan nhà nước có thẩm quyền hoặc được sự đồng ý trước của Khách.',
-            'c) Khách phải thực hiện đặt cọc tại thời điểm làm thủ tục nhận phòng để đảm bảo cho các dịch vụ phát sinh thêm và/hoặc các thiệt hại (nếu có) do Khách gây ra trong thời gian lưu trú: phòng khách sạn 1.000.000 VNĐ/phòng/đêm; biệt thự 3.000.000 VNĐ/villa/đêm. Khoản đặt cọc được hoàn trả tại thời điểm trả phòng nếu không phát sinh dịch vụ và/hoặc thiệt hại. PhucNguyen có quyền từ chối cung cấp Dịch Vụ nếu Khách không đặt cọc theo quy định.',
+            'c) Dịch vụ phát sinh trong thời gian lưu trú (ăn uống, room service, tour ghi vào phòng…) và các thiệt hại (nếu có) do Khách gây ra được ghi vào hóa đơn lưu trú (Folio) và thanh toán đầy đủ khi làm thủ tục trả phòng.',
           ],
         },
         { type: 'p', text: '10. Dịch vụ đón, tiễn tại sân bay: thông tin chi tiết về loại xe, phí sử dụng, phí hủy được cung cấp trong xác nhận đặt phòng. Số hiệu và thời gian chuyến bay phải được cung cấp ít nhất 05 ngày trước ngày nhận phòng; mọi thay đổi hoặc hủy yêu cầu đón, tiễn cần thông báo chậm nhất 03 ngày (72 giờ) trước ngày nhận phòng, sau thời hạn này sẽ bị áp dụng phí hủy. Với xe tiễn miễn phí, Khách cần có mặt tại sảnh sớm 15 phút trước giờ khởi hành; trường hợp chậm trễ, Khách tự chịu chi phí vận chuyển ra sân bay.' },
@@ -158,8 +156,8 @@ export const TERMS_OF_USE: LegalDocument = {
           type: 'list',
           ordered: true,
           items: [
-            'Khách/Đối Tác thanh toán qua cổng thanh toán trực tuyến (VNPay), chuyển khoản ngân hàng theo thông tin hiển thị khi đặt dịch vụ, thẻ ngân hàng hoặc tiền mặt tại quầy lễ tân, trừ khi có thỏa thuận khác bằng văn bản.',
-            'Nội dung chuyển khoản: (i) Tên Khách/Đối Tác; (ii) Mã đặt phòng/Mã Yêu Cầu Sự Kiện; (iii) Loại thanh toán (đặt cọc, thanh toán…).',
+            'Khách/Đối Tác thanh toán bằng chuyển khoản ngân hàng qua mã VietQR hiển thị khi đặt dịch vụ (xác nhận tự động qua SePay), thẻ ngân hàng hoặc tiền mặt tại quầy lễ tân, trừ khi có thỏa thuận khác bằng văn bản.',
+            'Nội dung chuyển khoản: giữ nguyên mã thanh toán hệ thống cung cấp (dạng PNxxxxxxxx). Chuyển sai nội dung hoặc thiếu số tiền, đơn sẽ không được xác nhận tự động.',
             'PhucNguyen có quyền (i) thay đổi, bổ sung tài khoản nhận thanh toán; và/hoặc (ii) thay đổi, bổ sung quy trình thanh toán và thông báo trước cho Khách/Đối Tác bằng văn bản hoặc đăng tải trên Trang Web.',
           ],
         },

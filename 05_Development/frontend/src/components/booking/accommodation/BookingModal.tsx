@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { LogIn, ShieldAlert, UserPlus, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { X } from 'lucide-react';
 import { Dialog, DialogContent } from '../../ui/dialog';
-import Button from '@/components/common/Button';
 import BookingForm from './BookingForm';
 import BookingReviewStep from './BookingReviewStep';
-import BookingDepositStep from './BookingDepositStep';
+import BookingPaymentStep from './BookingPaymentStep';
 import BookingSuccessView from './BookingSuccessView';
 import { toast } from 'sonner';
 import { useAuth } from '../../../context/useAuth';
 import { datPhongService } from '../../../services';
 import { getErrorMessage } from '../../../services/http';
+import PATH from '@/configs/path';
+import PendingPaymentNotice from '@/components/payment/PendingPaymentNotice';
 import type { DatPhongFormData } from '../../../validations/datPhongValidation';
 import type { DatPhongCreateRequest, DatPhongResponse, HangPhongResponse } from '../../../types';
 
@@ -20,17 +21,19 @@ interface BookingModalProps {
   hangPhong: HangPhongResponse | null;
 }
 
-type Step = 'form' | 'review' | 'deposit' | 'success';
+type Step = 'form' | 'review' | 'payment' | 'success';
 
+/**
+ * PAY-08: khách có hoặc không có tài khoản đều đặt được.
+ * Luồng: form → review → (tạo đơn PENDING + QR SePay) → thanh toán 100% → thành công (hiện mã đơn để khách tra cứu).
+ */
 export default function BookingModal({ isOpen, onClose, hangPhong }: BookingModalProps) {
   const { isAuthenticated } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
 
   const [step, setStep] = useState<Step>('form');
   const [formSnapshot, setFormSnapshot] = useState<DatPhongFormData | undefined>(undefined);
   const [payload, setPayload] = useState<DatPhongCreateRequest | null>(null);
-  const [successBooking, setSuccessBooking] = useState<DatPhongResponse | null>(null);
+  const [createdBooking, setCreatedBooking] = useState<DatPhongResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen || !hangPhong) return null;
@@ -40,33 +43,34 @@ export default function BookingModal({ isOpen, onClose, hangPhong }: BookingModa
     setStep('form');
     setFormSnapshot(undefined);
     setPayload(null);
-    setSuccessBooking(null);
+    setCreatedBooking(null);
     onClose();
   };
 
-  const handleLoginRedirect = () => {
-    handleClose();
-    navigate('/login', { state: { from: location.pathname } });
-  };
-
-  const handleRegisterRedirect = () => {
-    handleClose();
-    navigate('/register', { state: { from: location.pathname } });
-  };
-
-  const handleConfirmPaid = async () => {
+  // Tạo đơn PENDING (giữ phòng) + nhận QR SePay trong cùng response
+  const handleProceedToPayment = async () => {
     if (!payload) return;
     try {
       setSubmitting(true);
-      // Đơn luôn tạo ở trạng thái PENDING - lễ tân xác nhận đã nhận cọc thì mới chuyển sang CONFIRMED.
       const created = await datPhongService.taoDatPhong(payload);
-      setSuccessBooking(created);
-      setStep('success');
+      setCreatedBooking(created);
+      setStep('payment');
     } catch (err: unknown) {
       toast.error(getErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handlePaid = () => {
+    toast.success('Thanh toán thành công — đặt phòng đã được xác nhận!');
+    setCreatedBooking((prev) => (prev ? { ...prev, status: 'CONFIRMED', depositAmount: prev.estimatedTotal } : prev));
+    setStep('success');
+  };
+
+  const handleExpired = () => {
+    toast.error('Đơn đã hết thời gian giữ phòng và bị hủy tự động. Vui lòng đặt lại.');
+    handleClose();
   };
 
   return (
@@ -80,81 +84,53 @@ export default function BookingModal({ isOpen, onClose, hangPhong }: BookingModa
           <X size={20} />
         </button>
 
-        {!isAuthenticated ? (
-          <div className="py-6 px-2 text-center space-y-5">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gold-50 text-gold-600 ring-8 ring-gold-50/50">
-              <ShieldAlert size={32} />
+        {step === 'form' && (
+          <div>
+            <div className="mb-4">
+              <h2 className="text-2xl font-bold text-gray-900">Đặt phòng {hangPhong.name}</h2>
+              <p className="text-sm text-gray-500">Vui lòng điền thông tin để giữ phòng của bạn tại Phúc Nguyên Luxury Resort.</p>
+              {!isAuthenticated && (
+                <p className="mt-2 text-xs text-gray-500">
+                  Không cần tài khoản — dùng mã đơn và email để tra cứu đơn.{' '}
+                  <Link to={PATH.LOGIN} onClick={handleClose} className="font-semibold text-emerald-700 underline">
+                    Đăng nhập
+                  </Link>{' '}
+                  để theo dõi đơn trong "Đặt chỗ của tôi".
+                </p>
+              )}
             </div>
-            <div>
-              <h2 className="text-2xl font-bold text-navy-900">Đăng nhập để đặt phòng</h2>
-              <p className="mt-2 text-sm leading-relaxed text-ink-600 max-w-md mx-auto">
-                Vui lòng đăng nhập hoặc tạo tài khoản mới trước khi tiến hành đặt phòng{' '}
-                <strong className="text-navy-900">{hangPhong.name}</strong>. Đăng nhập giúp quý khách quản lý mã đặt phòng và dễ dàng theo dõi dịch vụ.
-              </p>
-            </div>
-            <div className="pt-2 flex flex-col sm:flex-row justify-center gap-3">
-              <Button
-                variant="outline"
-                onClick={handleRegisterRedirect}
-                className="flex items-center justify-center gap-2"
-              >
-                <UserPlus size={18} />
-                Tạo tài khoản mới
-              </Button>
-              <Button
-                onClick={handleLoginRedirect}
-                className="flex items-center justify-center gap-2"
-              >
-                <LogIn size={18} />
-                Đăng nhập ngay
-              </Button>
-            </div>
+
+            <PendingPaymentNotice onResume={handleClose} />
+
+            <BookingForm
+              hangPhong={hangPhong}
+              initialValues={formSnapshot}
+              onSubmit={(fd, p) => {
+                setFormSnapshot(fd);
+                setPayload(p);
+                setStep('review');
+              }}
+              onCancel={handleClose}
+            />
           </div>
-        ) : (
-          <>
-            {step === 'form' && (
-              <div>
-                <div className="mb-4">
-                  <h2 className="text-2xl font-bold text-gray-900">Đặt phòng {hangPhong.name}</h2>
-                  <p className="text-sm text-gray-500">Vui lòng điền thông tin để giữ phòng của bạn tại Phúc Nguyên Luxury Resort.</p>
-                </div>
+        )}
 
-                <BookingForm
-                  hangPhong={hangPhong}
-                  initialValues={formSnapshot}
-                  onSubmit={(fd, p) => {
-                    setFormSnapshot(fd);
-                    setPayload(p);
-                    setStep('review');
-                  }}
-                  onCancel={handleClose}
-                />
-              </div>
-            )}
+        {step === 'review' && payload && (
+          <BookingReviewStep
+            payload={payload}
+            hangPhong={hangPhong}
+            onBack={() => setStep('form')}
+            onProceedToPayment={handleProceedToPayment}
+            loading={submitting}
+          />
+        )}
 
-            {step === 'review' && payload && (
-              <BookingReviewStep
-                payload={payload}
-                hangPhong={hangPhong}
-                onBack={() => setStep('form')}
-                onProceedToPayment={() => setStep('deposit')}
-              />
-            )}
+        {step === 'payment' && createdBooking && (
+          <BookingPaymentStep booking={createdBooking} onPaid={handlePaid} onExpired={handleExpired} />
+        )}
 
-            {step === 'deposit' && payload && (
-              <BookingDepositStep
-                payload={payload}
-                hangPhong={hangPhong}
-                onBack={() => setStep('review')}
-                onConfirmPaid={handleConfirmPaid}
-                loading={submitting}
-              />
-            )}
-
-            {step === 'success' && successBooking && (
-              <BookingSuccessView booking={successBooking} onClose={handleClose} />
-            )}
-          </>
+        {step === 'success' && createdBooking && (
+          <BookingSuccessView booking={createdBooking} onClose={handleClose} />
         )}
       </DialogContent>
     </Dialog>

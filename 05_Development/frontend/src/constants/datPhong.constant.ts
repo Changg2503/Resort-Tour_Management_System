@@ -3,15 +3,15 @@ export const BOOKING_STATUS_CONFIG: Record<
   { label: string; color: string; description: string }
 > = {
   PENDING: {
-    label: "Chờ xác nhận",
+    label: "Chờ thanh toán",
     color: "bg-amber-100 text-amber-800 border-amber-300",
     description:
-      "Đơn mới khởi tạo, khách đã khai đã chuyển khoản cọc, chờ lễ tân đối chiếu và xác nhận.",
+      "Đơn mới tạo, đang giữ phòng trong thời gian ngắn chờ khách chuyển khoản 100% (hoặc chờ lễ tân thu tiền tại quầy).",
   },
   CONFIRMED: {
     label: "Đã xác nhận",
     color: "bg-blue-100 text-blue-800 border-blue-300",
-    description: "Đã cọc/xác nhận thành công, đang giữ phòng chờ khách đến.",
+    description: "Đã thanh toán đủ 100%, đang giữ phòng chờ khách đến.",
   },
   CHECKED_IN: {
     label: "Đang lưu trú",
@@ -26,7 +26,7 @@ export const BOOKING_STATUS_CONFIG: Record<
   CANCELLED: {
     label: "Đã hủy",
     color: "bg-rose-100 text-rose-800 border-rose-300",
-    description: "Đơn đặt phòng đã bị hủy.",
+    description: "Hệ thống tự hủy do quá thời gian giữ phòng mà chưa thanh toán.",
   },
   NO_SHOW: {
     label: "Khách không đến",
@@ -35,8 +35,8 @@ export const BOOKING_STATUS_CONFIG: Record<
   },
 };
 
-export const DEPOSIT_RATIO = 0.3; // 30% tiền cọc
-export const CANCELLATION_FREE_HOURS = 48; // Hủy trước 48h được hoàn 100% cọc
+/** PAY-03: số phút giữ phòng / chỗ tour chờ thanh toán (khớp app.payment.hold-minutes ở backend). Không nhận cọc, không hủy / hoàn tiền. */
+export const PAYMENT_HOLD_MINUTES = 8;
 
 // Dữ liệu mẫu quét CCCD / Passport nhanh cho Lễ tân
 export const SAMPLE_OCR_DATA = [

@@ -34,6 +34,7 @@ import TourBookingPage from './page/admin/TourBookingPage';
 import TourReviewPage from './page/admin/TourReviewPage';
 import MyAssignedTours from './page/guide/MyAssignedTours';
 import MyBookings from './page/MyBookings';
+import BookingLookup from './page/BookingLookup';
 import AboutMe from './page/AboutMe';
 import TermsOfUse from './page/TermsOfUse';
 import PrivacyPolicy from './page/PrivacyPolicy';
@@ -65,6 +66,8 @@ export default function App() {
           <Route path={PATH.TERMS_OF_USE} element={<TermsOfUse />} />
           <Route path={PATH.PRIVACY_POLICY} element={<PrivacyPolicy />} />
           <Route path={PATH.RESTAURANT_MENU} element={<RestaurantMenuPage />} />
+          {/* PAY-10: tra cứu đơn không cần đăng nhập (mã đơn + email) */}
+          <Route path={PATH.BOOKING_LOOKUP} element={<BookingLookup />} />
 
           {/* Không có quyền truy cập */}
           <Route path={PATH.FORBIDDEN} element={<Forbidden />} />

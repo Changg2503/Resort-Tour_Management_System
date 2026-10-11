@@ -34,6 +34,46 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
 
     List<DatPhong> findAllByOrderByCreatedAtDesc();
 
+    /** PAY-12: giới hạn số đơn chờ thanh toán cùng email / SĐT (chống spam giữ phòng). */
+    long countByContactEmailIgnoreCaseAndStatus(String contactEmail, BookingStatus status);
+
+    long countByContactPhoneAndStatus(String contactPhone, BookingStatus status);
+
+    /** PAY-11: nhân viên tìm lượt lưu trú theo mã đơn (kể cả khách không có tài khoản). */
+    @Query(value = """
+            select dp.id as id,
+                   dp.booking_code as bookingCode,
+                   dp.status as status,
+                   dp.nguoi_dung_id as nguoiDungId
+            from dat_phong dp
+            where dp.booking_code = :bookingCode
+              and dp.status = :status
+            limit 1
+            """, nativeQuery = true)
+    Optional<Module3BookingInfo> findModule3BookingByCodeAndStatus(
+            @Param("bookingCode") String bookingCode,
+            @Param("status") String status);
+
+    /** PAY-11: nhân viên tìm lượt lưu trú đang ở theo số phòng. */
+    @Query(value = """
+            select dp.id as id,
+                   dp.booking_code as bookingCode,
+                   dp.status as status,
+                   dp.nguoi_dung_id as nguoiDungId
+            from dat_phong dp
+            join chi_tiet_dat_phong ctdp on ctdp.dat_phong_id = dp.id
+            join phong p on p.id = ctdp.phong_id
+            where p.room_number = :roomNumber
+              and dp.status = :status
+            order by dp.check_in_date desc
+            limit 1
+            """, nativeQuery = true)
+    Optional<Module3BookingInfo> findModule3BookingByRoomNumberAndStatus(
+            @Param("roomNumber") String roomNumber,
+            @Param("status") String status);
+
+    Optional<DatPhong> findByIdAndStatus(String id, BookingStatus status);
+
     /** UC05 / BR-BIZ-10: còn booking CONFIRMED/CHECKED_IN thì không được xóa dữ liệu. */
     boolean existsByNguoiDung_IdAndStatusIn(String nguoiDungId, Collection<BookingStatus> statuses);
 

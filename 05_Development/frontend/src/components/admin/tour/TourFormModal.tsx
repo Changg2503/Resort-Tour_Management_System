@@ -31,7 +31,6 @@ interface FormState {
   longitude: string;
   safetyWarning: string;
   insuranceInfo: string;
-  refundPolicy: string;
   isActive: boolean;
   images: string[];
 }
@@ -49,7 +48,6 @@ const EMPTY: FormState = {
   longitude: '',
   safetyWarning: '',
   insuranceInfo: '',
-  refundPolicy: '',
   isActive: true,
   images: [],
 };
@@ -84,7 +82,6 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
           longitude: editing.longitude != null ? String(editing.longitude) : '',
           safetyWarning: editing.safetyWarning ?? '',
           insuranceInfo: editing.insuranceInfo ?? '',
-          refundPolicy: editing.refundPolicy ?? '',
           isActive: editing.isActive,
           images: editing.images ?? [],
         }
@@ -131,7 +128,6 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
     if (!!form.latitude !== !!form.longitude) e.latitude = 'Nhập đủ cả vĩ độ và kinh độ, hoặc bỏ trống cả hai';
     if (!form.safetyWarning.trim()) e.safetyWarning = 'Bắt buộc theo Luật Du lịch 2017, Chương VI';
     if (!form.insuranceInfo.trim()) e.insuranceInfo = 'Bắt buộc theo Luật Du lịch 2017, Chương VI';
-    if (!form.refundPolicy.trim()) e.refundPolicy = 'Chính sách hoàn tiền là bắt buộc';
     if (form.isActive && form.images.length === 0) e.images = 'Tour đang mở bán phải có ít nhất 1 ảnh';
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -152,7 +148,6 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
       longitude: form.longitude ? Number(form.longitude) : null,
       safetyWarning: form.safetyWarning,
       insuranceInfo: form.insuranceInfo,
-      refundPolicy: form.refundPolicy,
       isActive: form.isActive,
       images: form.images,
     };
@@ -274,9 +269,6 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
               onChange={(e) => set('safetyWarning', e.target.value)} error={errors.safetyWarning} />
             <Textarea label="Thông tin bảo hiểm" required value={form.insuranceInfo}
               onChange={(e) => set('insuranceInfo', e.target.value)} error={errors.insuranceInfo} />
-            <Textarea label="Chính sách hoàn tiền (tiếng Việt & tiếng Anh)" required value={form.refundPolicy}
-              onChange={(e) => set('refundPolicy', e.target.value)} error={errors.refundPolicy}
-              placeholder={'VI: Hủy trước 24 giờ hoàn 100%...\nEN: Cancel 24h+ before departure: 100% refund...'} />
           </div>
         </div>
 

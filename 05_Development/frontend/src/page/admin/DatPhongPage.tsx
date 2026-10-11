@@ -14,6 +14,7 @@ import { datPhongService, phongService } from '../../services';
 import { getErrorMessage } from '../../services/http';
 import type { DatPhongResponse, PhongResponse } from '../../types';
 import PATH from '@/configs/path';
+import { formatVnd } from '@/lib/format';
 
 export default function DatPhongPage() {
   const navigate = useNavigate();
@@ -50,11 +51,18 @@ export default function DatPhongPage() {
     loadData();
   }, []);
 
+  // PAY-07: lễ tân xác nhận đã thu đủ 100% tại quầy -> hệ thống ghi thanh toán và chuyển CONFIRMED
   const handleConfirmBooking = async (id: string) => {
-    if (!window.confirm('Xác nhận đơn đặt phòng này? (Chuyển trạng thái sang CONFIRMED)')) return;
+    const booking = bookings.find((b) => b.id === id);
+    const ok = await confirm({
+      title: 'Xác nhận đã thu tiền tại quầy?',
+      description: `Xác nhận đã thu đủ ${booking ? formatVnd(booking.estimatedTotal) : '100% tiền phòng'} (tiền mặt) cho đơn ${booking?.bookingCode ?? ''}. Đơn sẽ chuyển sang Đã xác nhận.`,
+      confirmLabel: 'Đã thu tiền',
+    });
+    if (!ok) return;
     try {
-      await datPhongService.xacNhanDatPhong(id);
-      toast.success('Đã xác nhận đơn đặt phòng');
+      await datPhongService.xacNhanThanhToanTaiQuay(id, 'CASH');
+      toast.success('Đã ghi nhận thanh toán và xác nhận đơn');
       await loadData();
     } catch (err: unknown) {
       toast.error(getErrorMessage(err));
@@ -77,23 +85,6 @@ export default function DatPhongPage() {
     try {
       await datPhongService.danhDauNoShow(id);
       toast.success('Đã đánh dấu No Show');
-      await loadData();
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err));
-    }
-  };
-
-  const handleCancelBooking = async (id: string) => {
-    const ok = await confirm({
-      title: 'Hủy đơn đặt phòng?',
-      description: 'Đơn đặt phòng sẽ bị hủy và chính sách hoàn tiền trước 48 giờ sẽ được áp dụng.',
-      confirmLabel: 'Hủy đơn',
-      tone: 'danger',
-    });
-    if (!ok) return;
-    try {
-      await datPhongService.huyDatPhong(id);
-      toast.success('Đã hủy đơn đặt phòng');
       await loadData();
     } catch (err: unknown) {
       toast.error(getErrorMessage(err));
@@ -156,7 +147,6 @@ export default function DatPhongPage() {
         onCheckOutBooking={handleCheckOutBooking}
         onNoShowBooking={handleNoShowBooking}
         onViewDetail={(b) => setDetailBooking(b)}
-        onCancelBooking={handleCancelBooking}
       />
 
       {/* Modal / Drawer Check-in Component */}

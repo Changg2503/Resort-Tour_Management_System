@@ -2,6 +2,7 @@
  * Module 4 — Tour (UC15 Duyệt tour, UC16 Đặt tour). Ánh xạ DTO TourController.
  * ========================================================================== */
 import type { BookingStatus } from './booking.interface';
+import type { ThanhToanResponse } from './payment.interface';
 
 export type DepartureStatus = 'SCHEDULED' | 'FULL' | 'DEPARTED' | 'COMPLETED' | 'CANCELLED';
 
@@ -34,8 +35,6 @@ export interface TourResponse {
   /** BR-LEGAL-16 */
   safetyWarning: string;
   insuranceInfo: string;
-  /** BR-LEGAL-18 */
-  refundPolicy: string;
   isActive: boolean;
   images: string[];
   departures: LichKhoiHanhResponse[];
@@ -64,7 +63,6 @@ export interface DatTourRequest {
   contactPhone: string;
   chargeToRoom: boolean;
   datPhongId?: string;
-  refundPolicyAcknowledged: boolean;
   specialRequests?: string;
 }
 
@@ -105,6 +103,8 @@ export interface DatTourResponse {
   myRating?: number | null;
   createdAt?: string;
   cancelledAt?: string | null;
+  /** Có khi booking online vừa tạo: QR SePay để thanh toán 100% */
+  payment?: ThanhToanResponse | null;
 }
 
 export interface PhongLuuTruResponse {
@@ -128,7 +128,6 @@ export interface TourRequest {
   longitude?: number | null;
   safetyWarning: string;
   insuranceInfo: string;
-  refundPolicy: string;
   isActive: boolean;
   images: string[];
 }
