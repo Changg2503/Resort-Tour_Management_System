@@ -29,12 +29,12 @@ export default function PhongFormModal({ open, editing, hangPhongOptions, onClos
     setForm(
       editing
         ? {
-            hangPhongId: editing.hangPhongId ?? '',
-            roomNumber: editing.roomNumber ?? '',
-            floorNo: String(editing.floorNo ?? 1),
-            bedType: editing.bedType ?? 'KING',
-            note: editing.note ?? '',
-          }
+          hangPhongId: editing.hangPhongId ?? '',
+          roomNumber: editing.roomNumber ?? '',
+          floorNo: String(editing.floorNo ?? 1),
+          bedType: editing.bedType ?? 'KING',
+          note: editing.note ?? '',
+        }
         : { ...EMPTY, hangPhongId: hangPhongOptions[0]?.id ?? '' }
     );
   }, [open, editing, hangPhongOptions]);

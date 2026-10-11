@@ -10,6 +10,8 @@ const PATH = {
   CHANGE_PASSWORD: "/change-password",
   VERIFY_EMAIL: "/verify-email",
   MY_BOOKINGS: "/my-bookings",
+  /** PAY-10: tra cứu đơn bằng mã đơn + email (khách không có tài khoản) */
+  BOOKING_LOOKUP: "/booking-lookup",
   FORBIDDEN: "/403",
   NOT_FOUND: "/404",
   ABOUT_ME: "/about-me",

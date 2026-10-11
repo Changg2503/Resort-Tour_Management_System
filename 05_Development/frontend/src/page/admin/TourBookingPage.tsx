@@ -92,8 +92,8 @@ export default function TourBookingPage() {
     const accepted = await confirm({
       title: `Chuyển booking ${booking.bookingCode} sang "${label}"?`,
       description: next === 'CANCELLED'
-        ? 'Số chỗ sẽ được hoàn lại cho lịch khởi hành. Nếu khách đã ghi nợ vào phòng, hệ thống ghi dòng hoàn tiền vào folio.'
-        : undefined,
+        ? 'Chỉ hủy được booking chưa thanh toán. Số chỗ sẽ được trả lại cho lịch khởi hành.'
+        : 'Chỉ áp dụng cho booking ghi vào hóa đơn phòng — booking online được xác nhận tự động khi nhận đủ tiền.',
       confirmLabel: label,
       tone: next === 'CANCELLED' ? 'danger' : 'primary',
     });

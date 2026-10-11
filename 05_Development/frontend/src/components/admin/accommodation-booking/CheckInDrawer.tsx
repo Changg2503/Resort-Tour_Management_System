@@ -397,7 +397,7 @@ export default function CheckInDrawer({
                 <span className="font-bold text-white">{formatVnd(booking.estimatedTotal || 0)}</span>
               </div>
               <div className="flex justify-between text-emerald-400">
-                <span>Đã cọc trực tuyến (Online Paid):</span>
+                <span>Đã thanh toán trước (SePay / tại quầy):</span>
                 <span className="font-bold">-{formatVnd(booking.depositAmount || 0)}</span>
               </div>
               <div className="border-t border-white/20 pt-2 flex items-center justify-between">

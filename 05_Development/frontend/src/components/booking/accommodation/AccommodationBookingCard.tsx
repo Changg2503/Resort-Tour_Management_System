@@ -1,4 +1,4 @@
-import { Calendar, Clock, FileText, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Calendar, Clock, FileText, QrCode, ShieldAlert, ShieldCheck } from 'lucide-react';
 import Badge from '@/components/common/Badge';
 import Button from '@/components/common/Button';
 import type { DatPhongResponse } from '../../../types';
@@ -9,14 +9,15 @@ export interface AccommodationBookingCardProps {
   isRequestedErasure: boolean;
   isRequestingErasure: boolean;
   onOpenDetail: (booking: DatPhongResponse) => void;
-  onCancel: (id: string) => void;
+  /** Đơn chờ thanh toán: mở lại QR SePay (dự án không hỗ trợ hủy đơn) */
+  onPay: (booking: DatPhongResponse) => void;
   onRequestErasure: (id: string) => void;
 }
 
 const getBookingStatusBadge = (status: string) => {
   switch (status) {
     case 'PENDING':
-      return <Badge tone="gold">Chờ xác nhận</Badge>;
+      return <Badge tone="gold">Chờ thanh toán</Badge>;
     case 'CONFIRMED':
       return <Badge tone="blue">Đã xác nhận</Badge>;
     case 'CHECKED_IN':
@@ -24,7 +25,9 @@ const getBookingStatusBadge = (status: string) => {
     case 'CHECKED_OUT':
       return <Badge tone="slate">Đã hoàn thành</Badge>;
     case 'CANCELLED':
-      return <Badge tone="red">Đã hủy</Badge>;
+      return <Badge tone="red">Đã hủy (quá hạn thanh toán)</Badge>;
+    case 'NO_SHOW':
+      return <Badge tone="slate">Không đến nhận phòng</Badge>;
     default:
       return <Badge tone="slate">{status}</Badge>;
   }
@@ -35,7 +38,7 @@ export const AccommodationBookingCard: React.FC<AccommodationBookingCardProps> =
   isRequestedErasure,
   isRequestingErasure,
   onOpenDetail,
-  onCancel,
+  onPay,
   onRequestErasure,
 }) => {
   const isAnonymized =
@@ -109,26 +112,12 @@ export const AccommodationBookingCard: React.FC<AccommodationBookingCardProps> =
 
         <div className="flex items-center gap-2 flex-wrap">
           {booking.status === 'PENDING' && (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => onCancel(booking.id)}
-                className="text-red-600 border-red-200 hover:bg-red-50 text-xs"
-              >
-                Hủy đơn
-              </Button>
-            </>
-          )}
-
-          {booking.status === 'CONFIRMED' && (
             <Button
               size="sm"
-              variant="danger"
-              onClick={() => onCancel(booking.id)}
-              className="text-xs"
+              onClick={() => onPay(booking)}
+              className="flex items-center gap-1 text-xs"
             >
-              Hủy đơn
+              <QrCode size={13} /> Thanh toán
             </Button>
           )}
 

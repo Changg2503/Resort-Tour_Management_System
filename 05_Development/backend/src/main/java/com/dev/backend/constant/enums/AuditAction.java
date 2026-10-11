@@ -41,5 +41,13 @@ public enum AuditAction {
     DATA_ERASURE_ESCALATED,
     ID_DOCUMENT_RETENTION_PURGE,
     /** Thực thi ẩn danh hóa thất bại (giữ PROCESSING, job thử lại — BR-LEGAL-03). */
-    DATA_ERASURE_EXECUTION_FAILED
+    DATA_ERASURE_EXECUTION_FAILED,
+
+    // Thanh toán SePay (PAY-01..11)
+    PAYMENT_SUCCEEDED,
+    PAYMENT_EXPIRED,
+    /** Khách tự bỏ đơn CHƯA thanh toán (nhả phòng / chỗ tour ngay). Đơn đã thanh toán không hủy được. */
+    PAYMENT_CANCELLED_BY_CUSTOMER,
+    PAYMENT_COUNTER_CONFIRMED,
+    BOOKING_LOOKUP
 }

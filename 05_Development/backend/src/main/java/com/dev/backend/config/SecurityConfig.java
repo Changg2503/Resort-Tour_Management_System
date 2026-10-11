@@ -70,6 +70,7 @@ public class SecurityConfig {
     private static final String[] PUBLIC_ENDPOINTS = {
             "/api/auth/**",
             "/api/weather/**",
+            "/api/webhooks/**",          // SePay — xác thực bằng API Key trong SepayWebhookController
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",
@@ -150,10 +151,13 @@ public class SecurityConfig {
                                 "/api/hang-phong/**",
                                 "/api/tours/**",
                                 "/api/mon-an/**").permitAll()
-                        // Khach vang lai (khong dang nhap) van dat phong duoc.
-                        // W1-C1: xac nhan coc (/api/dat-phong/*/thanh-toan-coc) KHONG con permitAll — phai dang nhap;
-                        // khach vang lai thanh toan tai quay do nhan vien xac nhan.
+                        // PAY-08: khach khong co tai khoan van dat phong / tour va thanh toan 100% qua SePay.
+                        // Trang thai thanh toan dung paymentCode ngau nhien lam "ve" (response khong co PII);
+                        // tra cuu don can ma don + email. Cac endpoint nay da bi RateLimitFilter gioi han.
                         .requestMatchers(HttpMethod.POST, "/api/dat-phong", "/api/dat-tour").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/thanh-toan/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/thanh-toan/*/kiem-tra", "/api/thanh-toan/*/huy",
+                                "/api/tra-cuu-don").permitAll()
                         .anyRequest().authenticated()
                 );
 

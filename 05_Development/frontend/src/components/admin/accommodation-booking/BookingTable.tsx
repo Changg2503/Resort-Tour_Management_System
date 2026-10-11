@@ -12,7 +12,6 @@ interface BookingTableProps {
   onCheckOutBooking: (id: string) => void;
   onNoShowBooking: (id: string) => void;
   onViewDetail: (b: DatPhongResponse) => void;
-  onCancelBooking: (id: string) => void;
 }
 
 export default function BookingTable({
@@ -23,7 +22,6 @@ export default function BookingTable({
   onCheckOutBooking,
   onNoShowBooking,
   onViewDetail,
-  onCancelBooking,
 }: BookingTableProps) {
   const renderStatusBadge = (status: string) => {
     const cfg = BOOKING_STATUS_CONFIG[status] || {
@@ -94,24 +92,17 @@ export default function BookingTable({
                     <td className="px-3 py-2.5 text-right whitespace-nowrap">
                       <div className="flex justify-end items-center gap-2">
                         {/* Status PENDING */}
+                        {/* PAY-07: chỉ xác nhận khi lễ tân đã thu đủ tiền tại quầy; đơn online tự xác nhận khi SePay báo nhận tiền.
+                            Không có nút hủy — đơn chờ thanh toán quá hạn do hệ thống tự hủy. */}
                         {b.status === 'PENDING' && (
-                          <>
-                            <Button
-                              size="sm"
-                              onClick={() => onConfirmBooking(b.id)}
-                              className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1"
-                            >
-                              <CheckCircle2 size={13} /> Xác nhận
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => onCancelBooking(b.id)}
-                              className="text-red-600 border-red-200 hover:bg-red-50"
-                            >
-                              Hủy
-                            </Button>
-                          </>
+                          <Button
+                            size="sm"
+                            onClick={() => onConfirmBooking(b.id)}
+                            className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1"
+                            title="Khách thanh toán tiền mặt / thẻ tại quầy"
+                          >
+                            <CheckCircle2 size={13} /> Đã thu tiền tại quầy
+                          </Button>
                         )}
 
                         {/* Status CONFIRMED */}
