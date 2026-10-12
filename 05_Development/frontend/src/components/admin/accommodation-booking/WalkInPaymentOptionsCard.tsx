@@ -1,4 +1,3 @@
-import React from 'react';
 import { Banknote, QrCode, Wallet } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { Input } from '@/components/common/Field';
