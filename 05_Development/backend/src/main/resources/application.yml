@@ -70,7 +70,7 @@ app:
     refresh-expiration-ms: 604800000 # BR-BIZ-03: refresh token 7 ngày
   cors:
     # W1-m3: danh sách origin cụ thể (không dùng "*" vì cookie refresh_token gửi kèm credentials)
-    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174}
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173}
   # Trang frontend — dùng để dựng link xác thực email
   frontend-url: ${APP_FRONTEND_URL:http://localhost:5173}
   crypto:

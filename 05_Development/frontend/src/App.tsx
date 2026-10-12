@@ -6,6 +6,7 @@ import RequireAuth from '@/components/auth/RequireAuth';
 import Home from './page/Home';
 import Rooms from './page/Rooms';
 import RoomDetail from './page/RoomDetail';
+import BookingCheckoutPage from './page/BookingCheckoutPage';
 import Tours from './page/Tours';
 import TourDetail from './page/TourDetail';
 import Profile from './page/Profile';
@@ -60,6 +61,7 @@ export default function App() {
           <Route index element={<Home />} />
           <Route path={PATH.ROOMS} element={<Rooms />} />
           <Route path={PATH.ROOM_DETAIL} element={<RoomDetail />} />
+          <Route path={PATH.BOOKING_CHECKOUT} element={<BookingCheckoutPage />} />
           <Route path={PATH.TOURS} element={<Tours />} />
           <Route path={PATH.TOUR_DETAIL} element={<TourDetail />} />
           <Route path={PATH.ABOUT_ME} element={<AboutMe />} />

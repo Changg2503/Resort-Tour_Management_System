@@ -1,4 +1,3 @@
-import React from 'react';
 import { Check, DoorOpen, Layers, Trash2 } from 'lucide-react';
 import { formatVnd } from '@/lib/format';
 import type { SelectedRoomItem, PhongResponse } from '@/types';
