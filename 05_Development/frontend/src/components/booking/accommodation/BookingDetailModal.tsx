@@ -152,7 +152,7 @@ export default function BookingDetailModal({ booking, onClose }: BookingDetailMo
                 <span className="font-bold text-navy-900">{formatVnd(total)}</span>
               </div>
               <div className="flex items-center justify-between gap-4 text-ink-600">
-                <span>Đã thanh toán (tiền cọc)</span>
+                <span>Đã thanh toán trước</span>
                 <span className="font-bold text-emerald-700">− {formatVnd(deposit)}</span>
               </div>
               <div className="flex items-center justify-between gap-4 border-t border-gold-500/25 pt-3 text-base font-extrabold text-navy-900">

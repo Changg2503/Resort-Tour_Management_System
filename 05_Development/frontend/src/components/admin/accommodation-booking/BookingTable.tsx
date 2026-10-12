@@ -1,30 +1,27 @@
-import { LogIn, ShieldCheck, CheckCircle2, ArrowLeftRight, LogOut, UserX, FileText } from 'lucide-react';
+import { LogIn, CheckCircle2, LogOut, UserX, FileText, Edit } from 'lucide-react';
 import Button from '@/components/common/Button';
 import type { DatPhongResponse } from '../../../types';
 import { BOOKING_STATUS_CONFIG } from '../../../constants/datPhong.constant';
-import MaskedIdNumber from '../../booking/accommodation/MaskedIdNumber';
 import { Table, TableBody, TableHeader } from '../../ui/table';
 
 interface BookingTableProps {
   bookings: DatPhongResponse[];
   onOpenCheckIn: (b: DatPhongResponse) => void;
   onConfirmBooking: (id: string) => void;
-  onRoomTransfer: (b: DatPhongResponse) => void;
+  onEditBooking: (b: DatPhongResponse) => void;
   onCheckOutBooking: (id: string) => void;
   onNoShowBooking: (id: string) => void;
   onViewDetail: (b: DatPhongResponse) => void;
-  onCancelBooking: (id: string) => void;
 }
 
 export default function BookingTable({
   bookings,
   onOpenCheckIn,
   onConfirmBooking,
-  onRoomTransfer,
+  onEditBooking,
   onCheckOutBooking,
   onNoShowBooking,
   onViewDetail,
-  onCancelBooking,
 }: BookingTableProps) {
   const renderStatusBadge = (status: string) => {
     const cfg = BOOKING_STATUS_CONFIG[status] || {
@@ -46,7 +43,6 @@ export default function BookingTable({
             <tr>
               <th className="px-3 py-2.5">Mã Đơn</th>
               <th className="px-3 py-2.5">Khách hàng</th>
-              <th className="px-3 py-2.5">Số CCCD</th>
               <th className="px-3 py-2.5">Hạng phòng</th>
               <th className="px-3 py-2.5">Phòng</th>
               <th className="px-3 py-2.5">Trạng thái</th>
@@ -56,7 +52,7 @@ export default function BookingTable({
           <TableBody className="divide-y divide-gray-100 text-gray-700">
             {bookings.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-gray-400">
+                <td colSpan={6} className="p-8 text-center text-gray-400">
                   Chưa có đơn đặt phòng nào phù hợp.
                 </td>
               </tr>
@@ -80,12 +76,6 @@ export default function BookingTable({
                         <div className="text-[11px] text-gray-400 max-w-37.5 truncate">{b.contactEmail}</div>
                       )}
                     </td>
-                    <td className="px-3 py-2.5">
-                      <div className="inline-flex items-center gap-1.5 bg-gray-100 px-2 py-0.5 rounded-md border border-gray-200">
-                        <ShieldCheck size={13} className="text-emerald-600" />
-                        <MaskedIdNumber value={b.idNumberMasked} className="text-xs font-bold text-gray-700" />
-                      </div>
-                    </td>
                     <td className="px-3 py-2.5 font-medium text-gray-900">{b.hangPhongName || 'Chưa chọn'}</td>
                     <td className="px-3 py-2.5">
                       {b.roomNumber ? (
@@ -102,24 +92,17 @@ export default function BookingTable({
                     <td className="px-3 py-2.5 text-right whitespace-nowrap">
                       <div className="flex justify-end items-center gap-2">
                         {/* Status PENDING */}
+                        {/* PAY-07: chỉ xác nhận khi lễ tân đã thu đủ tiền tại quầy; đơn online tự xác nhận khi SePay báo nhận tiền.
+                            Không có nút hủy — đơn chờ thanh toán quá hạn do hệ thống tự hủy. */}
                         {b.status === 'PENDING' && (
-                          <>
-                            <Button
-                              size="sm"
-                              onClick={() => onConfirmBooking(b.id)}
-                              className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1"
-                            >
-                              <CheckCircle2 size={13} /> Xác nhận
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => onCancelBooking(b.id)}
-                              className="text-red-600 border-red-200 hover:bg-red-50"
-                            >
-                              Hủy
-                            </Button>
-                          </>
+                          <Button
+                            size="sm"
+                            onClick={() => onConfirmBooking(b.id)}
+                            className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1"
+                            title="Khách thanh toán tiền mặt / thẻ tại quầy"
+                          >
+                            <CheckCircle2 size={13} /> Đã thu tiền tại quầy
+                          </Button>
                         )}
 
                         {/* Status CONFIRMED */}
@@ -131,6 +114,14 @@ export default function BookingTable({
                               className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1"
                             >
                               <LogIn size={13} /> Check-in
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => onEditBooking(b)}
+                              className="text-amber-700 border-amber-300 hover:bg-amber-50 flex items-center gap-1"
+                            >
+                              <Edit size={13} /> Chỉnh sửa
                             </Button>
                             <Button
                               size="sm"
@@ -148,10 +139,10 @@ export default function BookingTable({
                           <>
                             <Button
                               size="sm"
-                              onClick={() => onRoomTransfer(b)}
+                              onClick={() => onEditBooking(b)}
                               className="bg-amber-600 hover:bg-amber-700 text-white flex items-center gap-1"
                             >
-                              <ArrowLeftRight size={13} /> Đổi phòng
+                              <Edit size={13} /> Chỉnh sửa
                             </Button>
                             <Button
                               size="sm"

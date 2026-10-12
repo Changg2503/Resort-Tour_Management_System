@@ -18,11 +18,14 @@ interface TourBookingTableProps {
   onStatusChange: (booking: DatTourResponse, status: BookingStatus) => void;
 }
 
+/**
+ * PAY-02: booking online tự xác nhận khi SePay báo nhận đủ tiền — admin chỉ xác nhận tay booking ghi vào phòng.
+ * Chỉ hủy được booking chưa thanh toán (PENDING); booking đã xác nhận không hủy / hoàn tiền.
+ */
 function actionsFor(booking: DatTourResponse, canManage: boolean) {
-  if (!canManage) return [] as const;
-  if (booking.status === 'PENDING') return [['CONFIRMED', 'Xác nhận'], ['CANCELLED', 'Hủy']] as const;
-  if (booking.status === 'CONFIRMED') return [['CANCELLED', 'Hủy']] as const;
-  return [] as const;
+  if (!canManage || booking.status !== 'PENDING') return [] as const;
+  if (booking.chargeToRoom) return [['CONFIRMED', 'Xác nhận'], ['CANCELLED', 'Hủy']] as const;
+  return [['CANCELLED', 'Hủy']] as const;
 }
 
 export default function TourBookingTable({

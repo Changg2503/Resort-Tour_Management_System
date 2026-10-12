@@ -1,12 +1,15 @@
 package com.dev.backend.service;
 
+import com.dev.backend.constant.enums.PaymentMethod;
 import com.dev.backend.dto.request.CheckInRequest;
 import com.dev.backend.dto.request.DatPhongCreateRequest;
 import com.dev.backend.dto.response.DatPhongResponse;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public interface DatPhongService {
+    /** Tạo đơn PENDING (giữ phòng). Đơn online trả kèm QR SePay để thanh toán 100% (PAY-01). */
     DatPhongResponse taoDatPhong(DatPhongCreateRequest request, String username);
 
     List<DatPhongResponse> layDanhSachDatPhongCuaToi(String username);
@@ -15,9 +18,8 @@ public interface DatPhongService {
 
     DatPhongResponse layChiTietDatPhong(String id);
 
-    DatPhongResponse xacNhanDatPhong(String datPhongId);
-
-    DatPhongResponse thanhToanCoc(String datPhongId);
+    /** PAY-07: lễ tân xác nhận đã thu đủ tiền tại quầy (tiền mặt / thẻ) → ghi thanh_toan + CONFIRMED. */
+    DatPhongResponse xacNhanThanhToanTaiQuay(String datPhongId, PaymentMethod method);
 
     DatPhongResponse checkInLuuTru(String datPhongId, CheckInRequest request);
 
@@ -29,7 +31,13 @@ public interface DatPhongService {
 
     DatPhongResponse suaDatPhongPending(String datPhongId, DatPhongCreateRequest request);
 
-    DatPhongResponse huyDatPhongWithPolicy(String datPhongId);
+    DatPhongResponse capNhatDatPhongAdmin(String datPhongId, DatPhongCreateRequest request);
 
-    DatPhongResponse huyDatPhong(String datPhongId);
+    // ── Chỉ gọi nội bộ từ luồng thanh toán (PaymentConfirmer / PaymentExpirer), không mở ra controller ──
+
+    /** Đã nhận đủ tiền qua SePay → CONFIRMED, ghi nhận số tiền đã trả trước. */
+    void xacNhanDaThanhToan(String datPhongId, BigDecimal soTienDaTra);
+
+    /** PAY-03: hủy đơn PENDING quá hạn thanh toán và nhả phòng. Khách không tự hủy đơn. */
+    void huyDoQuaHanThanhToan(String datPhongId);
 }

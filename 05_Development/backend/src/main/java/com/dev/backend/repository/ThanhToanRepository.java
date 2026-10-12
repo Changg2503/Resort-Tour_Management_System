@@ -1,0 +1,37 @@
+package com.dev.backend.repository;
+
+import com.dev.backend.constant.enums.PaymentStatus;
+import com.dev.backend.entity.ThanhToan;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface ThanhToanRepository extends JpaRepository<ThanhToan, String> {
+
+    Optional<ThanhToan> findByPaymentCode(String paymentCode);
+
+    /** Khóa dòng khi xác nhận / hết hạn — webhook, nút "Tôi đã chuyển khoản" và job không giẫm lên nhau. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from ThanhToan t where t.paymentCode = :code")
+    Optional<ThanhToan> lockByPaymentCode(@Param("code") String code);
+
+    /** Chống xử lý trùng khi SePay gửi lại cùng một giao dịch. */
+    boolean existsByGatewayTxnId(String gatewayTxnId);
+
+    Optional<ThanhToan> findFirstByDatPhong_IdAndStatusOrderByCreatedAtDesc(String datPhongId, PaymentStatus status);
+
+    Optional<ThanhToan> findFirstByDatTour_IdAndStatusOrderByCreatedAtDesc(String datTourId, PaymentStatus status);
+
+    boolean existsByDatTour_IdAndStatus(String datTourId, PaymentStatus status);
+
+    /** PAY-03: yêu cầu thanh toán quá hạn giữ chỗ. */
+    List<ThanhToan> findByStatusAndCreatedAtBefore(PaymentStatus status, LocalDateTime before);
+}

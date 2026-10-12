@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Users } from 'lucide-react';
 import { formatVnd, parseAmenities } from '../../lib/format';
 import type { HangPhongResponse } from '../../types';
+import { getAmenitySummary } from '@/constants/amenity.constant';
 
 /** Ảnh dự phòng khi hạng phòng chưa có ảnh trong bảng anh_hang_phong */
 const FALLBACK_IMAGES = [
@@ -20,7 +21,7 @@ interface Props {
 
 export default function RoomCard({ room, index = 0 }: Props) {
   const image = room.images?.[0]?.imageUrl || FALLBACK_IMAGES[index % FALLBACK_IMAGES.length];
-  const amenities = parseAmenities(room.amenities).slice(0, 3);
+  const amenities = getAmenitySummary(parseAmenities(room.amenities), 3);
   const guests = (room.maxAdults ?? 2) + (room.maxChildren ?? 0);
 
   return (

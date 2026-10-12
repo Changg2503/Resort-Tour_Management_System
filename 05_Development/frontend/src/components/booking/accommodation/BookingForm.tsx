@@ -1,11 +1,13 @@
 /* eslint-disable react-hooks/purity */
 import React, { useState } from 'react';
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { Input } from '@/components/common/Field';
+import { useAuth } from '../../../context/useAuth';
 import { datPhongFormSchema, type DatPhongFormData } from '../../../validations/datPhongValidation';
 import type { DatPhongCreateRequest, HangPhongResponse } from '../../../types';
-import { useAuth } from '../../../context/useAuth';
+import LegalLink from '@/components/common/LegalLink';
+import PATH from '@/configs/path';
 
 interface BookingFormProps {
   hangPhong: HangPhongResponse;
@@ -15,6 +17,7 @@ interface BookingFormProps {
 }
 
 export default function BookingForm({ hangPhong, initialValues, onSubmit, onCancel }: BookingFormProps) {
+  const { user } = useAuth();
   const todayStr = new Date().toISOString().split('T')[0];
   const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split('T')[0];
 
@@ -22,9 +25,10 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
   const [formData, setFormData] = useState<DatPhongFormData>(
     () =>
       initialValues ?? {
-        contactName: '',
-        contactPhone: '',
-        contactEmail: '',
+        contactName: user?.fullName ?? '',
+        contactPhone: user?.phone ?? '',
+        contactEmail: user?.email ?? '',
+        confirmEmail: user?.email ?? '',
         idNumber: '',
         checkInDate: todayStr,
         checkOutDate: tomorrowStr,
@@ -36,7 +40,6 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
   );
 
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof DatPhongFormData, string>>>({});
-  const [showIdNumber, setShowIdNumber] = useState(false);
 
   // BR-LEGAL-02 (review W1-M6): chỉ khách đã đăng nhập (GUEST) mới được nhập CCCD khi đặt online —
   // consent cần gắn với tài khoản (timestamp + IP). Khách vãng lai / nhân viên: xuất trình tại quầy khi nhận phòng.
@@ -77,7 +80,7 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
     const payload: DatPhongCreateRequest = {
       hangPhongId: hangPhong.id,
       contactName: validData.contactName,
-      contactEmail: validData.contactEmail || '',
+      contactEmail: validData.contactEmail,
       contactPhone: validData.contactPhone,
       idNumber: canEnterIdNumber && validData.idNumber ? validData.idNumber : undefined,
       checkInDate: validData.checkInDate,
@@ -110,47 +113,26 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
         />
       </div>
 
+      {/* Email + mã đơn dùng để tra cứu đơn (PAY-10) — kể cả khi không có tài khoản. Gửi email xác nhận: tích hợp sau */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
-          label="Email nhận xác nhận"
+          label="Email liên hệ *"
           type="email"
+          autoComplete="email"
           placeholder="example@gmail.com"
           value={formData.contactEmail}
           onChange={handleChange('contactEmail')}
           error={fieldErrors.contactEmail}
         />
-
-        {canEnterIdNumber ? (
-          /* Ô nhập số CCCD tích hợp nút Toggle Eye/EyeOff ẩn hiện riêng tư - không bắt buộc */
-          <div className="relative">
-            <Input
-              label="Số CCCD / Hộ chiếu"
-              type={showIdNumber ? 'text' : 'password'}
-              placeholder="Lễ tân sẽ xác minh khi check-in"
-              value={formData.idNumber}
-              onChange={handleChange('idNumber')}
-              error={fieldErrors.idNumber}
-              autoComplete="off"
-            />
-            <button
-              type="button"
-              onClick={() => setShowIdNumber(!showIdNumber)}
-              className="absolute right-3 top-9 text-gray-400 hover:text-gray-600"
-              title={showIdNumber ? 'Ẩn số CCCD' : 'Hiện số CCCD'}
-            >
-              {showIdNumber ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
-          </div>
-        ) : (
-          <div className="rounded-xl border border-cream-300 bg-cream-50 p-3 text-xs text-ink-600">
-            <p className="font-bold text-navy-900">CCCD / Hộ chiếu</p>
-            <p className="mt-1">
-              {isAuthenticated
-                ? 'Số giấy tờ của khách được nhập khi làm thủ tục nhận phòng (khai báo lưu trú).'
-                : 'Vui lòng đăng nhập để lưu giấy tờ, hoặc xuất trình CCCD/Hộ chiếu tại quầy khi nhận phòng.'}
-            </p>
-          </div>
-        )}
+        <Input
+          label="Nhập lại email *"
+          type="email"
+          autoComplete="off"
+          placeholder="example@gmail.com"
+          value={formData.confirmEmail}
+          onChange={handleChange('confirmEmail')}
+          error={fieldErrors.confirmEmail}
+        />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -193,19 +175,19 @@ export default function BookingForm({ hangPhong, initialValues, onSubmit, onCanc
       </div>
 
       {/* Điều khoản Bảo vệ dữ liệu cá nhân theo Nghị định 356/2025 */}
-      <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3.5 text-xs text-emerald-900">
-        <div className="flex items-start gap-2.5">
-          <ShieldCheck size={20} className="text-emerald-700 shrink-0 mt-0.5" />
+      <div className="rounded-xl border border-cream-300 bg-cream-50 p-3.5 text-xs">
+        <div className="flex items-center gap-2.5">
+          <ShieldCheck size={20} className="shrink-0 mt-0.5" />
           <div>
             <label className="flex items-center gap-2 font-medium cursor-pointer">
               <input
                 type="checkbox"
                 checked={formData.consentAccepted}
                 onChange={handleChange('consentAccepted')}
-                className="h-4 w-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500"
+                className='border-cream-300'
               />
               <span>
-                Tôi đồng ý cho phép Khách sạn xử lý và bảo vệ dữ liệu cá nhân / CCCD theo quy định tại Nghị định 356/2025/NĐ-CP & Luật Cư trú.
+                Tôi đã đọc và đồng ý <LegalLink to={PATH.TERMS_OF_USE}>Điều khoản chung</LegalLink> & <LegalLink to={PATH.PRIVACY_POLICY}>Chính sách bảo mật thông tin</LegalLink>.
               </span>
             </label>
             {fieldErrors.consentAccepted && (

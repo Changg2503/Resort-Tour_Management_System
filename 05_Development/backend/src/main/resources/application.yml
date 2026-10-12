@@ -14,8 +14,8 @@ spring:
 
   datasource:
     url: jdbc:mysql://localhost:3306/hotel_management?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8
-    username: root
-    password: 123456
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:12345678}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 20   # M5: dư chỗ cho ghi audit log
@@ -70,7 +70,7 @@ app:
     refresh-expiration-ms: 604800000 # BR-BIZ-03: refresh token 7 ngày
   cors:
     # W1-m3: danh sách origin cụ thể (không dùng "*" vì cookie refresh_token gửi kèm credentials)
-    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174}
   # Trang frontend — dùng để dựng link xác thực email
   frontend-url: ${APP_FRONTEND_URL:http://localhost:5173}
   crypto:
@@ -112,6 +112,21 @@ app:
     id-document-days-after-checkout: 30   # BR-LEGAL-08
     erasure-sla-hours: 72                 # BR-LEGAL-03
     job-cron: "0 0 2 * * *"               # 02:00 hằng ngày
+  payment:
+    # PAY-03: thời gian giữ phòng / chỗ tour chờ khách chuyển khoản; quá hạn -> hệ thống tự hủy đơn
+    hold-minutes: 8
+    sepay:
+      # Giá trị thật đặt trong backend/.env (không commit) — xem 04_Implement/06_SePay_Integration_Guide.md
+      webhook-api-key: ${SEPAY_WEBHOOK_API_KEY:}
+      api-token: ${SEPAY_API_TOKEN:}
+      bank-code: ${SEPAY_BANK_CODE:}
+      account-number: ${SEPAY_ACCOUNT_NUMBER:}
+      account-holder: ${SEPAY_ACCOUNT_HOLDER:}
+      payment-code-prefix: PN
+      # CHỈ DÙNG KHI DEMO: > 0 (vd 2000) thì QR chỉ thu đúng số tiền này nhưng đơn vẫn tính là trả đủ 100%.
+      # Production / mặc định: 0 (thu đúng tổng tiền đơn).
+      test-amount: ${SEPAY_TEST_AMOUNT:0}
+      api-base-url: https://my.sepay.vn
 openweather:
   api-key: b156ac20544fde13a867459c307bca8c
   url: https://api.openweathermap.org/data/2.5/weather

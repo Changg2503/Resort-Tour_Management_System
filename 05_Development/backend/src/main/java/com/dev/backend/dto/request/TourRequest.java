@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * UC04 — Tạo / cập nhật tour (Tour Catalog Management).
- * BR-LEGAL-16: bắt buộc đủ Cảnh báo an toàn + Bảo hiểm + Chính sách hoàn tiền.
+ * BR-LEGAL-16: bắt buộc đủ Cảnh báo an toàn + Bảo hiểm (không có chính sách hoàn tiền: booking đã thanh toán không hủy/hoàn).
  * BR-BIZ-07 / BR04-3: giá > 0. BR-BIZ-08: tour đang mở bán phải có ít nhất 1 ảnh (kiểm tra ở service).
  */
 @Data
@@ -57,9 +57,6 @@ public class TourRequest {
 
     @NotBlank(message = "Thông tin bảo hiểm là bắt buộc (Luật Du lịch 2017, Chương VI)")
     private String insuranceInfo;
-
-    @NotBlank(message = "Chính sách hoàn tiền là bắt buộc")
-    private String refundPolicy;
 
     private Boolean isActive = true;
 

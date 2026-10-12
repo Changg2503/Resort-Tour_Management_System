@@ -1,5 +1,6 @@
 package com.dev.backend.dto.request;
 
+import com.dev.backend.constant.enums.BedType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -24,6 +25,8 @@ public class PhongRequest {
 
     @NotNull(message = "Tầng không được để trống")
     Integer floorNo;
+
+    BedType bedType;
 
     @Size(max = 255)
     String note;

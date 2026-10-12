@@ -26,13 +26,11 @@ export const datPhongService = {
     return res.data;
   },
 
-  async xacNhanDatPhong(id: string): Promise<DatPhongResponse> {
-    const res = await http.post<DatPhongResponse>(`/dat-phong/admin/${id}/xac-nhan`);
-    return res.data;
-  },
-
-  async thanhToanCoc(id: string): Promise<DatPhongResponse> {
-    const res = await http.post<DatPhongResponse>(`/dat-phong/${id}/thanh-toan-coc`);
+  /** PAY-07: lễ tân xác nhận đã thu đủ 100% tại quầy (tiền mặt / thẻ). */
+  async xacNhanThanhToanTaiQuay(id: string, method: "CASH" | "CARD" = "CASH"): Promise<DatPhongResponse> {
+    const res = await http.post<DatPhongResponse>(`/dat-phong/admin/${id}/xac-nhan`, null, {
+      params: { method },
+    });
     return res.data;
   },
 
@@ -74,10 +72,11 @@ export const datPhongService = {
     return res.data;
   },
 
-  async huyDatPhong(id: string): Promise<DatPhongResponse> {
-    const res = await http.put<DatPhongResponse>(`/dat-phong/${id}/cancel`);
+  async capNhatDatPhongAdmin(id: string, data: DatPhongCreateRequest): Promise<DatPhongResponse> {
+    const res = await http.put<DatPhongResponse>(`/dat-phong/admin/${id}`, data);
     return res.data;
   },
+  // Không có API hủy đơn: dự án không hỗ trợ hủy / hoàn tiền (đơn chờ thanh toán quá hạn do hệ thống tự hủy).
 };
 
 export default datPhongService;

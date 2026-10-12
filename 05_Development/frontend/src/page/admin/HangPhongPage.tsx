@@ -10,6 +10,7 @@ import { hangPhongService } from '../../services/hangPhongService';
 import { getErrorMessage } from '../../services/http';
 import { formatNumber, formatVnd, parseAmenities } from '../../lib/format';
 import { useAuth } from '../../context/useAuth';
+import { getAmenitySummary } from '@/constants/amenity.constant';
 import type { FilterCriteria, HangPhongResponse } from '../../types';
 import { Table, TableBody, TableHeader } from '../../components/ui/table';
 
@@ -180,7 +181,7 @@ export default function HangPhongPage() {
                       <p className="font-bold text-navy-900">{row.name}</p>
                       {parseAmenities(row.amenities).length > 0 && (
                         <p className="mt-0.5 truncate text-xs text-ink-400">
-                          {parseAmenities(row.amenities).slice(0, 4).join(' · ')}
+                          {getAmenitySummary(parseAmenities(row.amenities), 4).join(' · ')}
                         </p>
                       )}
                     </Td>

@@ -1,16 +1,19 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { Dialog, DialogContent } from '../../ui/dialog';
 import BookingForm from './BookingForm';
 import BookingReviewStep from './BookingReviewStep';
-import BookingDepositStep from './BookingDepositStep';
+import BookingPaymentStep from './BookingPaymentStep';
 import BookingSuccessView from './BookingSuccessView';
 import { toast } from 'sonner';
+import { useAuth } from '../../../context/useAuth';
 import { datPhongService } from '../../../services';
 import { getErrorMessage } from '../../../services/http';
+import PATH from '@/configs/path';
+import PendingPaymentNotice from '@/components/payment/PendingPaymentNotice';
 import type { DatPhongFormData } from '../../../validations/datPhongValidation';
 import type { DatPhongCreateRequest, DatPhongResponse, HangPhongResponse } from '../../../types';
-import { useAuth } from '../../../context/useAuth';
 
 interface BookingModalProps {
   isOpen: boolean;
@@ -18,17 +21,20 @@ interface BookingModalProps {
   hangPhong: HangPhongResponse | null;
 }
 
-type Step = 'form' | 'review' | 'deposit' | 'success';
+type Step = 'form' | 'review' | 'payment' | 'success';
 
+/**
+ * PAY-08: khách có hoặc không có tài khoản đều đặt được.
+ * Luồng: form → review → (tạo đơn PENDING + QR SePay) → thanh toán 100% → thành công (hiện mã đơn để khách tra cứu).
+ */
 export default function BookingModal({ isOpen, onClose, hangPhong }: BookingModalProps) {
+  const { isAuthenticated } = useAuth();
+
   const [step, setStep] = useState<Step>('form');
   const [formSnapshot, setFormSnapshot] = useState<DatPhongFormData | undefined>(undefined);
   const [payload, setPayload] = useState<DatPhongCreateRequest | null>(null);
-  const [successBooking, setSuccessBooking] = useState<DatPhongResponse | null>(null);
+  const [createdBooking, setCreatedBooking] = useState<DatPhongResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // W2-m3: khách vãng lai không thanh toán cọc online được (API cọc yêu cầu chủ đơn đã đăng nhập hoặc lễ tân)
-  const { isAuthenticated } = useAuth();
-  const guestCheckout = !isAuthenticated;
 
   if (!isOpen || !hangPhong) return null;
 
@@ -37,24 +43,34 @@ export default function BookingModal({ isOpen, onClose, hangPhong }: BookingModa
     setStep('form');
     setFormSnapshot(undefined);
     setPayload(null);
-    setSuccessBooking(null);
+    setCreatedBooking(null);
     onClose();
   };
 
-  const handleConfirmPaid = async () => {
+  // Tạo đơn PENDING (giữ phòng) + nhận QR SePay trong cùng response
+  const handleProceedToPayment = async () => {
     if (!payload) return;
     try {
       setSubmitting(true);
-      // Đơn luôn tạo ở trạng thái PENDING - lễ tân xác nhận đã nhận cọc thì mới chuyển sang CONFIRMED.
-      // Chưa tích hợp SePay thật nên bước "Thanh toán đã hoàn tất" chỉ là khách tự khai đã chuyển khoản,
       const created = await datPhongService.taoDatPhong(payload);
-      setSuccessBooking(created);
-      setStep('success');
+      setCreatedBooking(created);
+      setStep('payment');
     } catch (err: unknown) {
       toast.error(getErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handlePaid = () => {
+    toast.success('Thanh toán thành công — đặt phòng đã được xác nhận!');
+    setCreatedBooking((prev) => (prev ? { ...prev, status: 'CONFIRMED', depositAmount: prev.estimatedTotal } : prev));
+    setStep('success');
+  };
+
+  const handleExpired = () => {
+    toast.error('Đơn đã hết thời gian giữ phòng và bị hủy tự động. Vui lòng đặt lại.');
+    handleClose();
   };
 
   return (
@@ -73,7 +89,18 @@ export default function BookingModal({ isOpen, onClose, hangPhong }: BookingModa
             <div className="mb-4">
               <h2 className="text-2xl font-bold text-gray-900">Đặt phòng {hangPhong.name}</h2>
               <p className="text-sm text-gray-500">Vui lòng điền thông tin để giữ phòng của bạn tại Phúc Nguyên Luxury Resort.</p>
+              {!isAuthenticated && (
+                <p className="mt-2 text-xs text-gray-500">
+                  Không cần tài khoản — dùng mã đơn và email để tra cứu đơn.{' '}
+                  <Link to={PATH.LOGIN} onClick={handleClose} className="font-semibold text-emerald-700 underline">
+                    Đăng nhập
+                  </Link>{' '}
+                  để theo dõi đơn trong "Đặt chỗ của tôi".
+                </p>
+              )}
             </div>
+
+            <PendingPaymentNotice onResume={handleClose} />
 
             <BookingForm
               hangPhong={hangPhong}
@@ -93,23 +120,17 @@ export default function BookingModal({ isOpen, onClose, hangPhong }: BookingModa
             payload={payload}
             hangPhong={hangPhong}
             onBack={() => setStep('form')}
-            onProceedToPayment={() => setStep('deposit')}
-          />
-        )}
-
-        {step === 'deposit' && payload && (
-          <BookingDepositStep
-            payload={payload}
-            hangPhong={hangPhong}
-            onBack={() => setStep('review')}
-            onConfirmPaid={handleConfirmPaid}
+            onProceedToPayment={handleProceedToPayment}
             loading={submitting}
-            guestCheckout={guestCheckout}
           />
         )}
 
-        {step === 'success' && successBooking && (
-          <BookingSuccessView booking={successBooking} onClose={handleClose} guestCheckout={guestCheckout} />
+        {step === 'payment' && createdBooking && (
+          <BookingPaymentStep booking={createdBooking} onPaid={handlePaid} onExpired={handleExpired} />
+        )}
+
+        {step === 'success' && createdBooking && (
+          <BookingSuccessView booking={createdBooking} onClose={handleClose} />
         )}
       </DialogContent>
     </Dialog>

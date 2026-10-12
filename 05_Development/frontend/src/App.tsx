@@ -23,6 +23,8 @@ import HangPhongPage from './page/admin/HangPhongPage';
 import PhongPage from './page/admin/PhongPage';
 import TaiKhoanPage from './page/admin/TaiKhoanPage';
 import DatPhongPage from './page/admin/DatPhongPage';
+import DatPhongTaiQuayPage from './page/admin/DatPhongTaiQuayPage';
+import FolioPage from './page/admin/FolioPage';
 import YeuCauDuLieuPage from './page/admin/YeuCauDuLieuPage';
 import KitchenDashboard from './page/admin/KitchenDashboard';
 import ReservationBoard from './page/admin/ReservationBoard';
@@ -32,7 +34,10 @@ import TourBookingPage from './page/admin/TourBookingPage';
 import TourReviewPage from './page/admin/TourReviewPage';
 import MyAssignedTours from './page/guide/MyAssignedTours';
 import MyBookings from './page/MyBookings';
+import BookingLookup from './page/BookingLookup';
 import AboutMe from './page/AboutMe';
+import TermsOfUse from './page/TermsOfUse';
+import PrivacyPolicy from './page/PrivacyPolicy';
 import PATH from './configs/path';
 
 const adminChildPath = (path: string) => path.replace(`${PATH.ADMIN}/`, '');
@@ -58,7 +63,11 @@ export default function App() {
           <Route path={PATH.TOURS} element={<Tours />} />
           <Route path={PATH.TOUR_DETAIL} element={<TourDetail />} />
           <Route path={PATH.ABOUT_ME} element={<AboutMe />} />
+          <Route path={PATH.TERMS_OF_USE} element={<TermsOfUse />} />
+          <Route path={PATH.PRIVACY_POLICY} element={<PrivacyPolicy />} />
           <Route path={PATH.RESTAURANT_MENU} element={<RestaurantMenuPage />} />
+          {/* PAY-10: tra cứu đơn không cần đăng nhập (mã đơn + email) */}
+          <Route path={PATH.BOOKING_LOOKUP} element={<BookingLookup />} />
 
           {/* Không có quyền truy cập */}
           <Route path={PATH.FORBIDDEN} element={<Forbidden />} />
@@ -88,6 +97,8 @@ export default function App() {
             <Route path={adminChildPath(PATH.ADMIN_ROOM_TYPES)} element={<HangPhongPage />} />
             <Route path={adminChildPath(PATH.ADMIN_ROOMS)} element={<PhongPage />} />
             <Route path={adminChildPath(PATH.ADMIN_RESERVATIONS)} element={<DatPhongPage />} />
+            <Route path={adminChildPath(PATH.ADMIN_WALK_IN_BOOKING)} element={<DatPhongTaiQuayPage />} />
+            <Route path={adminChildPath(PATH.ADMIN_FOLIO)} element={<FolioPage />} />
             <Route path={adminChildPath(PATH.ADMIN_DATA_REQUESTS)} element={<YeuCauDuLieuPage />} />
             {/* UC03: quản lý tài khoản nhân viên — chỉ ADMIN, MANAGER (khớp @PreAuthorize backend) */}
             <Route element={<RequireAuth roles={['ADMIN', 'MANAGER']} />}>

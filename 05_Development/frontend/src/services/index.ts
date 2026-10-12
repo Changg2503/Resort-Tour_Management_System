@@ -4,6 +4,7 @@ export { nguoiDungService } from './nguoiDungService';
 export { hangPhongService } from './hangPhongService';
 export { phongService } from './phongService';
 export { datPhongService } from './datPhongService';
+export { thanhToanService } from './thanhToanService';
 export { restaurantService } from './restaurantService';
 export { tourService } from './tourService';
 export { adminTourService } from './adminTourService';
