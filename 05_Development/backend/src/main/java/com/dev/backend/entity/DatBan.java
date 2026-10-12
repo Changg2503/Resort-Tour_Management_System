@@ -31,9 +31,12 @@ public class DatBan extends BaseEntity {
     @JoinColumn(name = "dat_phong_id")
     private DatPhong datPhong;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "ban_an_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ban_an_id")
     private BanAn banAn;
+
+    @Column(name = "preferred_zone", length = 50)
+    private String preferredZone;
 
     @Column(name = "reservation_date", nullable = false)
     private LocalDate reservationDate;

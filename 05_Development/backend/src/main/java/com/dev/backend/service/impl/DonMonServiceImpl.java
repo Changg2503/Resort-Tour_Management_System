@@ -16,6 +16,7 @@ import com.dev.backend.dto.response.DonMonResponse;
 import com.dev.backend.entity.BanAn;
 import com.dev.backend.entity.ChiTietDonMon;
 import com.dev.backend.entity.DatPhong;
+import com.dev.backend.entity.DatBan;
 import com.dev.backend.entity.DonMon;
 import com.dev.backend.entity.LichSuTrangThaiDon;
 import com.dev.backend.entity.MonAn;
@@ -34,24 +35,38 @@ import com.dev.backend.service.KotRealtimeService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class DonMonServiceImpl implements DonMonService {
 
-    private static final DateTimeFormatter ORDER_CODE_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter ORDER_CODE_DATE = DateTimeFormatter.ofPattern("yyMMdd");
+    private static final String ORDER_CODE_PREFIX = "KOT";
+    private static final int ORDER_CODE_LOCK_TIMEOUT_SECONDS = 5;
+    private static final int DEFAULT_KITCHEN_PAGE_SIZE = 9;
+    private static final int MAX_KITCHEN_PAGE_SIZE = 100;
     private static final Map<OrderStatus, List<OrderStatus>> ALLOWED_TRANSITIONS = new EnumMap<>(OrderStatus.class);
 
     static {
@@ -85,6 +100,7 @@ public class DonMonServiceImpl implements DonMonService {
         DatPhongRepository.Module3BookingInfo bookingInfo = null;
         DatPhong datPhong = null;
         BanAn banAn = null;
+        DatBan datBan = null;
 
         if (request.getOrderType() == OrderType.ROOM_SERVICE) {
             // PAY-11: nhân viên order hộ theo mã đơn / số phòng — áp dụng cả khách không có tài khoản
@@ -103,13 +119,29 @@ public class DonMonServiceImpl implements DonMonService {
             if (request.getBanAnId() == null || request.getBanAnId().isBlank()) {
                 return BaseResponse.error(400, "Dine-in phai chon ban an");
             }
-            banAn = banAnRepository.findById(request.getBanAnId()).orElse(null);
+            if (request.getDatBanId() == null || request.getDatBanId().isBlank()) {
+                return BaseResponse.error(400, "Dine-in phai gan voi phien dat ban dang phuc vu");
+            }
+            datBan = datBanRepository.findByIdForUpdate(request.getDatBanId()).orElse(null);
+            if (datBan == null) {
+                return BaseResponse.error(404, "Khong tim thay phien dat ban");
+            }
+            if (datBan.getStatus() != TableReservationStatus.SEATED) {
+                return BaseResponse.error(409, "Phien dat ban chua san sang phuc vu");
+            }
+            if (datBan.getBanAn() == null || !request.getBanAnId().equals(datBan.getBanAn().getId())) {
+                return BaseResponse.error(409, "Ban an khong thuoc phien dat ban dang phuc vu");
+            }
+            if (!Boolean.TRUE.equals(datBan.getBanAn().getIsActive())) {
+                return BaseResponse.error(409, "Ban an hien khong kha dung");
+            }
+            banAn = banAnRepository.findByIdForUpdate(request.getBanAnId()).orElse(null);
             if (banAn == null || !Boolean.TRUE.equals(banAn.getIsActive())) {
                 return BaseResponse.error(404, "Khong tim thay ban an dang hoat dong");
             }
-            if (!isTableServingNow(banAn.getId())) {
+            if (!isReservationServingNow(datBan)) {
                 return BaseResponse.error(409, staffOrder
-                        ? "Ban chua co reservation dang SEATED. Vui long tao walk-in hoac seat guest truoc khi tao order tai ban."
+                        ? "Bàn chưa có lượt đặt bàn đang sử dụng. Vui lòng tạo đặt bàn hoặc xếp khách vào bàn trước khi tạo đơn tại bàn."
                         : "Ban chua san sang phuc vu. Vui long dat ban hoac lien he nhan vien nha hang.");
             }
         }
@@ -149,6 +181,7 @@ public class DonMonServiceImpl implements DonMonService {
                 .orderType(request.getOrderType())
                 .datPhong(datPhong)
                 .banAn(banAn)
+                .datBan(datBan)
                 .nguoiDung(resolveNguoiDung(nguoiDungId))
                 .status(OrderStatus.PENDING)
                 .chargeToRoom(Boolean.TRUE.equals(request.getChargeToRoom()) && datPhong != null)
@@ -170,11 +203,69 @@ public class DonMonServiceImpl implements DonMonService {
 
     @Override
     @Transactional(readOnly = true)
-    public BaseResponse<List<DonMonResponse>> getKitchenOrders(OrderStatus status) {
-        List<DonMon> orders = status == null
-                ? donMonRepository.findAllByOrderByOrderedAtDesc()
-                : donMonRepository.findByStatusOrderByOrderedAtDesc(status);
-        return BaseResponse.success(orders.stream().map(this::toResponse).toList());
+    public BaseResponse<Page<DonMonResponse>> getKitchenOrders(
+            OrderStatus status,
+            OrderType orderType,
+            String keyword,
+            int page,
+            int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = safePageSize(size);
+        Pageable pageable = PageRequest.of(safePage, safeSize);
+        Page<DonMon> pageResult = donMonRepository.findKitchenOrdersPage(status, orderType, trimToNull(keyword), pageable);
+        List<String> ids = pageResult.getContent().stream().map(DonMon::getId).toList();
+
+        List<DonMonResponse> responses;
+        if (ids.isEmpty()) {
+            responses = List.of();
+        } else {
+            Map<String, DonMon> ordersById = donMonRepository.findKitchenOrdersWithDetails(ids).stream()
+                    .collect(Collectors.toMap(DonMon::getId, Function.identity(), (first, second) -> first));
+            responses = ids.stream()
+                    .map(ordersById::get)
+                    .filter(Objects::nonNull)
+                    .map(this::toResponse)
+                    .toList();
+        }
+
+        return BaseResponse.success(new PageImpl<>(responses, pageable, pageResult.getTotalElements()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BaseResponse<Page<DonMonResponse>> getBillingOrders(
+            OrderType orderType,
+            Boolean folioCharged,
+            String keyword,
+            int page,
+            int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = safePageSize(size);
+        Pageable pageable = PageRequest.of(safePage, safeSize);
+        Page<DonMon> pageResult = donMonRepository.findBillingOrdersPage(orderType, folioCharged, trimToNull(keyword), pageable);
+        List<String> ids = pageResult.getContent().stream().map(DonMon::getId).toList();
+
+        List<DonMonResponse> responses;
+        if (ids.isEmpty()) {
+            responses = List.of();
+        } else {
+            Map<String, DonMon> ordersById = donMonRepository.findKitchenOrdersWithDetails(ids).stream()
+                    .collect(Collectors.toMap(DonMon::getId, Function.identity(), (first, second) -> first));
+            responses = ids.stream()
+                    .map(ordersById::get)
+                    .filter(Objects::nonNull)
+                    .map(this::toResponse)
+                    .toList();
+        }
+
+        return BaseResponse.success(new PageImpl<>(responses, pageable, pageResult.getTotalElements()));
+    }
+
+    private int safePageSize(int size) {
+        if (size <= 0) {
+            return DEFAULT_KITCHEN_PAGE_SIZE;
+        }
+        return Math.min(size, MAX_KITCHEN_PAGE_SIZE);
     }
 
     @Override
@@ -332,23 +423,56 @@ public class DonMonServiceImpl implements DonMonService {
         return nguoiDungRepository.findById(nguoiDungId).orElse(null);
     }
 
-    private boolean isTableServingNow(String banAnId) {
-        return datBanRepository.existsServingReservationAt(
-                banAnId,
-                LocalDate.now(),
-                LocalDateTime.now().toLocalTime(),
-                TableReservationStatus.SEATED);
+    private boolean isReservationServingNow(DatBan datBan) {
+        if (datBan.getReservationDate() == null
+                || !LocalDate.now().equals(datBan.getReservationDate())
+                || datBan.getSlotStart() == null
+                || datBan.getSlotEnd() == null) {
+            return false;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime start = LocalDateTime.of(datBan.getReservationDate(), datBan.getSlotStart());
+        LocalDateTime end = LocalDateTime.of(datBan.getReservationDate(), datBan.getSlotEnd());
+        return !now.isBefore(start) && now.isBefore(end);
     }
 
     private String generateOrderCode() {
-        for (int i = 0; i < 5; i++) {
-            String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 4).toUpperCase();
-            String code = "FO" + LocalDateTime.now().format(ORDER_CODE_TIME) + suffix;
-            if (!donMonRepository.existsByOrderCode(code)) {
-                return code;
+        String datePart = LocalDate.now(VIETNAM_ZONE).format(ORDER_CODE_DATE);
+        String prefix = ORDER_CODE_PREFIX + "-" + datePart + "-";
+        String lockName = "don_mon_order_code_" + datePart;
+        Integer locked = donMonRepository.acquireOrderCodeLock(lockName, ORDER_CODE_LOCK_TIMEOUT_SECONDS);
+        if (!Integer.valueOf(1).equals(locked)) {
+            throw new IllegalStateException("Khong the khoa bo dem ma KOT");
+        }
+        boolean releaseImmediately = !TransactionSynchronizationManager.isSynchronizationActive();
+        if (!releaseImmediately) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    donMonRepository.releaseOrderCodeLock(lockName);
+                }
+            });
+        }
+        try {
+            String maxCode = donMonRepository.findMaxOrderCodeByPrefix(prefix);
+            int nextSequence = parseDailySequence(maxCode, prefix) + 1;
+            return prefix + String.format("%03d", nextSequence);
+        } finally {
+            if (releaseImmediately) {
+                donMonRepository.releaseOrderCodeLock(lockName);
             }
         }
-        throw new IllegalStateException("Khong the tao ma don mon");
+    }
+
+    private int parseDailySequence(String code, String prefix) {
+        if (code == null || !code.startsWith(prefix)) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(code.substring(prefix.length()));
+        } catch (NumberFormatException ex) {
+            return 0;
+        }
     }
 
     private DonMonResponse toResponse(DonMon donMon) {
@@ -377,6 +501,7 @@ public class DonMonServiceImpl implements DonMonService {
                 .bookingCode(bookingInfo != null ? bookingInfo.getBookingCode() : null)
                 .roomNumber(resolveRoomNumber(datPhongId))
                 .banAnId(donMon.getBanAn() != null ? donMon.getBanAn().getId() : null)
+                .datBanId(donMon.getDatBan() != null ? donMon.getDatBan().getId() : null)
                 .tableNumber(donMon.getBanAn() != null ? donMon.getBanAn().getTableNumber() : null)
                 .items(donMon.getItems().stream().map(this::toItemResponse).toList())
                 .build();

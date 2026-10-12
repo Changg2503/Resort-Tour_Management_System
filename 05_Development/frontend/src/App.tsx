@@ -16,6 +16,7 @@ import NotFound from './page/NotFound';
 import Login from './page/auth/Login';
 import Register from './page/auth/Register';
 import VerifyEmail from './page/auth/VerifyEmail';
+import RestaurantLandingPage from './page/RestaurantLandingPage';
 import RestaurantMenuPage from './page/RestaurantMenuPage';
 import RestaurantReservationPage from './page/RestaurantReservationPage';
 
@@ -30,6 +31,7 @@ import YeuCauDuLieuPage from './page/admin/YeuCauDuLieuPage';
 import KitchenDashboard from './page/admin/KitchenDashboard';
 import ReservationBoard from './page/admin/ReservationBoard';
 import RestaurantBillingPage from './page/admin/RestaurantBillingPage';
+import RestaurantManagementPage from './page/admin/RestaurantManagementPage';
 import TourPage from './page/admin/TourPage';
 import TourBookingPage from './page/admin/TourBookingPage';
 import TourReviewPage from './page/admin/TourReviewPage';
@@ -67,7 +69,9 @@ export default function App() {
           <Route path={PATH.ABOUT_ME} element={<AboutMe />} />
           <Route path={PATH.TERMS_OF_USE} element={<TermsOfUse />} />
           <Route path={PATH.PRIVACY_POLICY} element={<PrivacyPolicy />} />
+          <Route path={PATH.RESTAURANT} element={<RestaurantLandingPage />} />
           <Route path={PATH.RESTAURANT_MENU} element={<RestaurantMenuPage />} />
+          <Route path={PATH.RESTAURANT_RESERVATION} element={<RestaurantReservationPage />} />
           {/* PAY-10: tra cứu đơn không cần đăng nhập (mã đơn + email) */}
           <Route path={PATH.BOOKING_LOOKUP} element={<BookingLookup />} />
 
@@ -78,7 +82,6 @@ export default function App() {
           <Route element={<RequireAuth />}>
             <Route path={PATH.PROFILE} element={<Profile />} />
             <Route path={PATH.MY_BOOKINGS} element={<MyBookings />} />
-            <Route path={PATH.RESTAURANT_RESERVATION} element={<RestaurantReservationPage />} />
           </Route>
 
           {/* Dành riêng cho Hướng dẫn viên */}
@@ -96,6 +99,9 @@ export default function App() {
             <Route path={adminChildPath(PATH.ADMIN_KITCHEN)} element={<KitchenDashboard />} />
             <Route path={adminChildPath(PATH.ADMIN_TABLE_RESERVATIONS)} element={<ReservationBoard />} />
             <Route path={adminChildPath(PATH.ADMIN_RESTAURANT_BILLING)} element={<RestaurantBillingPage />} />
+            <Route element={<RequireAuth roles={['ADMIN', 'MANAGER']} />}>
+              <Route path={adminChildPath(PATH.ADMIN_RESTAURANT)} element={<RestaurantManagementPage />} />
+            </Route>
             <Route path={adminChildPath(PATH.ADMIN_ROOM_TYPES)} element={<HangPhongPage />} />
             <Route path={adminChildPath(PATH.ADMIN_ROOMS)} element={<PhongPage />} />
             <Route path={adminChildPath(PATH.ADMIN_RESERVATIONS)} element={<DatPhongPage />} />

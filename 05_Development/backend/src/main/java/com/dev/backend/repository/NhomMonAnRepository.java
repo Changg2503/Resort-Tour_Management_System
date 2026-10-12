@@ -8,5 +8,11 @@ import java.util.List;
 
 @Repository
 public interface NhomMonAnRepository extends JpaRepository<NhomMonAn, String> {
+    List<NhomMonAn> findAllByOrderBySortOrderAscNameAsc();
+
     List<NhomMonAn> findByIsActiveTrueOrderBySortOrderAscNameAsc();
+
+    boolean existsByName(String name);
+
+    boolean existsByNameAndIdNot(String name, String id);
 }

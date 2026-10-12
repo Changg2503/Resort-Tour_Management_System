@@ -1,14 +1,19 @@
 import { request, TOKEN_KEY } from './http';
 import type {
   BanAnResponse,
+  BanAnRequest,
   DatBanRequest,
   DatBanResponse,
   DonMonRequest,
   DonMonResponse,
+  HoaDonPhienBanResponse,
   KitchenStreamEventName,
+  MonAnRequest,
   MonAnResponse,
+  NhomMonAnRequest,
   NhomMonAnResponse,
   OrderStatus,
+  OrderType,
   PageResponse,
   TableReservationStatus,
 } from '../types';
@@ -20,6 +25,29 @@ type KitchenStreamHandlers = {
   onCreated?: (order: DonMonResponse) => void;
   onUpdated?: (order: DonMonResponse) => void;
   onError?: (error: unknown) => void;
+};
+
+type KitchenOrderParams = {
+  status?: OrderStatus;
+  orderType?: Extract<OrderType, 'DINE_IN' | 'ROOM_SERVICE'>;
+  keyword?: string;
+  page?: number;
+  size?: number;
+};
+
+type BillingOrderParams = {
+  orderType?: Extract<OrderType, 'DINE_IN' | 'ROOM_SERVICE'>;
+  folioCharged?: boolean;
+  keyword?: string;
+  page?: number;
+  size?: number;
+};
+
+type AdminMenuItemParams = {
+  keyword?: string;
+  groupId?: string;
+  page?: number;
+  size?: number;
 };
 
 function readSseBlock(block: string) {
@@ -42,6 +70,22 @@ export const restaurantService = {
     return request<NhomMonAnResponse[]>({ url: '/mon-an/nhom', method: 'GET' });
   },
 
+  listAdminCategories() {
+    return request<NhomMonAnResponse[]>({ url: '/mon-an/admin/nhom', method: 'GET' });
+  },
+
+  createCategory(payload: NhomMonAnRequest) {
+    return request<NhomMonAnResponse>({ url: '/mon-an/admin/nhom', method: 'POST', data: payload });
+  },
+
+  updateCategory(id: string, payload: NhomMonAnRequest) {
+    return request<NhomMonAnResponse>({ url: `/mon-an/admin/nhom/${id}`, method: 'PUT', data: payload });
+  },
+
+  deleteCategory(id: string) {
+    return request<void>({ url: `/mon-an/admin/nhom/${id}`, method: 'DELETE' });
+  },
+
   listMenuItems(nhomMonAnId?: string, page = 0) {
     return request<PageResponse<MonAnResponse> | MonAnResponse[]>({
       url: '/mon-an',
@@ -53,8 +97,50 @@ export const restaurantService = {
     });
   },
 
+  listAdminMenuItems(params: AdminMenuItemParams = {}) {
+    const keyword = params.keyword?.trim();
+    return request<PageResponse<MonAnResponse>>({
+      url: '/mon-an/admin',
+      method: 'GET',
+      params: {
+        ...(keyword ? { keyword } : {}),
+        ...(params.groupId ? { groupId: params.groupId } : {}),
+        page: params.page ?? 0,
+        size: params.size ?? 9,
+      },
+    });
+  },
+
+  createMenuItem(payload: MonAnRequest) {
+    return request<MonAnResponse>({ url: '/mon-an/admin', method: 'POST', data: payload });
+  },
+
+  updateMenuItem(id: string, payload: MonAnRequest) {
+    return request<MonAnResponse>({ url: `/mon-an/admin/${id}`, method: 'PUT', data: payload });
+  },
+
+  deleteMenuItem(id: string) {
+    return request<void>({ url: `/mon-an/admin/${id}`, method: 'DELETE' });
+  },
+
   listTables() {
     return request<BanAnResponse[]>({ url: '/ban-an', method: 'GET' });
+  },
+
+  listAdminTables() {
+    return request<BanAnResponse[]>({ url: '/ban-an/admin', method: 'GET' });
+  },
+
+  createTable(payload: BanAnRequest) {
+    return request<BanAnResponse>({ url: '/ban-an', method: 'POST', data: payload });
+  },
+
+  updateTable(id: string, payload: BanAnRequest) {
+    return request<BanAnResponse>({ url: `/ban-an/${id}`, method: 'PUT', data: payload });
+  },
+
+  deleteTable(id: string) {
+    return request<void>({ url: `/ban-an/${id}`, method: 'DELETE' });
   },
 
   listAvailableTables(params: {
@@ -62,11 +148,15 @@ export const restaurantService = {
     slotStart: string;
     slotEnd: string;
     partySize: number;
+    preferredZone?: string;
   }) {
     return request<BanAnResponse[]>({
       url: '/ban-an/kha-dung',
       method: 'GET',
-      params,
+      params: {
+        ...params,
+        ...(params.preferredZone?.trim() ? { preferredZone: params.preferredZone.trim() } : {}),
+      },
     });
   },
 
@@ -82,14 +172,39 @@ export const restaurantService = {
     return request<DatBanResponse>({ url: `/dat-ban/${id}/cancel`, method: 'PATCH' });
   },
 
-  getStaffReservations(params: { reservationDate?: string; status?: TableReservationStatus }) {
-    return request<DatBanResponse[]>({
+  getStaffReservations(params: {
+    reservationDate?: string;
+    status?: TableReservationStatus;
+    keyword?: string;
+    page?: number;
+    size?: number;
+  }) {
+    const keyword = params.keyword?.trim();
+    return request<PageResponse<DatBanResponse>>({
       url: '/dat-ban/staff',
       method: 'GET',
       params: {
         ...(params.reservationDate ? { reservationDate: params.reservationDate } : {}),
         ...(params.status ? { status: params.status } : {}),
+        ...(keyword ? { keyword } : {}),
+        page: params.page ?? 0,
+        size: params.size ?? 9,
       },
+    });
+  },
+
+  getPendingReservationsPage(page = 0, size = 9) {
+    return request<PageResponse<DatBanResponse>>({
+      url: '/dat-ban/staff/pending',
+      method: 'GET',
+      params: { page, size },
+    });
+  },
+
+  getSessionInvoice(datBanId: string) {
+    return request<HoaDonPhienBanResponse>({
+      url: `/dat-ban/${datBanId}/invoice`,
+      method: 'GET',
     });
   },
 
@@ -101,6 +216,14 @@ export const restaurantService = {
     });
   },
 
+  confirmReservation(id: string, banAnId: string) {
+    return request<DatBanResponse>({
+      url: `/dat-ban/${id}/confirm`,
+      method: 'PATCH',
+      data: { banAnId },
+    });
+  },
+
   changeReservationTable(id: string, banAnId: string) {
     return request<DatBanResponse>({
       url: `/dat-ban/${id}/table`,
@@ -109,15 +232,38 @@ export const restaurantService = {
     });
   },
 
-  createWalkInReservation(payload: DatBanRequest) {
-    return request<DatBanResponse>({ url: '/dat-ban/staff/walk-in', method: 'POST', data: payload });
-  },
-
-  getKitchenOrders(status?: OrderStatus) {
-    return request<DonMonResponse[]>({
+  getKitchenOrdersPage(params: KitchenOrderParams = {}) {
+    const keyword = params.keyword?.trim();
+    return request<PageResponse<DonMonResponse>>({
       url: '/don-mon/kitchen',
       method: 'GET',
-      params: status ? { status } : undefined,
+      params: {
+        ...(params.status ? { status: params.status } : {}),
+        ...(params.orderType ? { orderType: params.orderType } : {}),
+        ...(keyword ? { keyword } : {}),
+        page: params.page ?? 0,
+        size: params.size ?? 9,
+      },
+    });
+  },
+
+  async getKitchenOrders(status?: OrderStatus) {
+    const page = await restaurantService.getKitchenOrdersPage({ status, page: 0, size: 100 });
+    return page.content;
+  },
+
+  getBillingOrdersPage(params: BillingOrderParams = {}) {
+    const keyword = params.keyword?.trim();
+    return request<PageResponse<DonMonResponse>>({
+      url: '/don-mon/billing',
+      method: 'GET',
+      params: {
+        ...(params.orderType ? { orderType: params.orderType } : {}),
+        ...(params.folioCharged !== undefined ? { folioCharged: params.folioCharged } : {}),
+        ...(keyword ? { keyword } : {}),
+        page: params.page ?? 0,
+        size: params.size ?? 9,
+      },
     });
   },
 
@@ -151,7 +297,7 @@ export const restaurantService = {
       });
 
       if (!response.ok || !response.body) {
-        throw new Error('Khong ket noi duoc Kitchen realtime.');
+        throw new Error('Không kết nối được realtime bếp.');
       }
 
       const reader = response.body.getReader();

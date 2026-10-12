@@ -33,6 +33,10 @@ public class DonMon extends BaseEntity {
     private BanAn banAn;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "dat_ban_id")
+    private DatBan datBan;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "nguoi_dung_id")
     private NguoiDung nguoiDung;
 

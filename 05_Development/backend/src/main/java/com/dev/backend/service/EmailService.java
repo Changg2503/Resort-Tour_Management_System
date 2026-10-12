@@ -2,10 +2,11 @@ package com.dev.backend.service;
 
 /**
  * Email Service API (tác nhân phụ trong UC01/UC03/UC05).
- * Hiện tại cài đặt LoggingEmailService (app.mail.mode=log): chỉ ghi nội dung email ra log ứng dụng
- * để demo/kiểm thử. Khi có SMTP/SendGrid, thêm 1 implementation mới và đổi app.mail.mode.
+ * Cài đặt theo app.mail.mode:
+ *   - log  : LoggingEmailService — chỉ ghi nội dung email ra log (demo/kiểm thử).
+ *   - smtp : SmtpEmailService    — gửi thật qua SMTP (spring.mail.*).
  *
- * KHÔNG ném exception ra ngoài làm hỏng nghiệp vụ: implementation tự retry/log (EF01-C).
+ * send() ném RuntimeException khi gửi thất bại; nơi gọi tự bắt để lỗi email không làm hỏng nghiệp vụ (EF01-C).
  */
 public interface EmailService {
 
