@@ -15,7 +15,7 @@ const ITEMS = [
   {
     title: 'Ẩm thực',
     desc: 'Nhà hàng, Room Service tận phòng và thực đơn tinh hoa Á – Âu phục vụ suốt ngày.',
-    to: PATH.RESTAURANT_MENU,
+    to: PATH.RESTAURANT,
     image: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=900&q=70',
   },
   {

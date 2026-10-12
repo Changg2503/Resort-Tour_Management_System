@@ -17,6 +17,7 @@ import java.time.LocalTime;
 public class DatBanResponse {
     String id;
     String banAnId;
+    String preferredZone;
     String tableNumber;
     Integer capacity;
     String zone;

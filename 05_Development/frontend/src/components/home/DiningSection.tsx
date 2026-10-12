@@ -5,7 +5,7 @@ import PATH from '../../configs/path';
 const SERVICES = [
   { title: 'Gọi món tận phòng', sub: 'Room Service cho khách đang lưu trú', to: PATH.RESTAURANT_MENU },
   { title: 'Đặt bàn nhà hàng', sub: 'Kiểm tra bàn trống theo ngày và khung giờ', to: PATH.RESTAURANT_RESERVATION },
-  { title: 'Thực đơn hôm nay', sub: 'Tinh hoa ẩm thực Á – Âu do bếp trưởng tuyển chọn', to: PATH.RESTAURANT_MENU },
+  { title: 'Không gian ẩm thực', sub: 'Tinh hoa ẩm thực Á – Âu do bếp trưởng tuyển chọn', to: PATH.RESTAURANT },
 ];
 
 /** Banner 2 cột ảnh + nội dung trên nền navy (giống khối thành viên của Vinpearl). */

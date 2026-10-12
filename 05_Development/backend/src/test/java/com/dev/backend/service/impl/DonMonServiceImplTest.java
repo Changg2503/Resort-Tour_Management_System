@@ -1,0 +1,215 @@
+package com.dev.backend.service.impl;
+
+import com.dev.backend.constant.enums.OrderType;
+import com.dev.backend.constant.enums.TableReservationStatus;
+import com.dev.backend.dto.request.DonMonItemRequest;
+import com.dev.backend.dto.request.DonMonRequest;
+import com.dev.backend.dto.response.BaseResponse;
+import com.dev.backend.dto.response.DonMonResponse;
+import com.dev.backend.entity.BanAn;
+import com.dev.backend.entity.DatBan;
+import com.dev.backend.entity.MonAn;
+import com.dev.backend.entity.NhomMonAn;
+import com.dev.backend.repository.BanAnRepository;
+import com.dev.backend.repository.DatBanRepository;
+import com.dev.backend.repository.DatPhongRepository;
+import com.dev.backend.repository.DonMonRepository;
+import com.dev.backend.repository.GiaoDichSoKhachRepository;
+import com.dev.backend.repository.MonAnRepository;
+import com.dev.backend.repository.NguoiDungRepository;
+import com.dev.backend.repository.SoKhachRepository;
+import com.dev.backend.service.KotRealtimeService;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class DonMonServiceImplTest {
+
+    @Mock private DonMonRepository donMonRepository;
+    @Mock private MonAnRepository monAnRepository;
+    @Mock private DatPhongRepository datPhongRepository;
+    @Mock private DatBanRepository datBanRepository;
+    @Mock private BanAnRepository banAnRepository;
+    @Mock private NguoiDungRepository nguoiDungRepository;
+    @Mock private SoKhachRepository soKhachRepository;
+    @Mock private GiaoDichSoKhachRepository giaoDichSoKhachRepository;
+    @Mock private KotRealtimeService kotRealtimeService;
+    @Mock private EntityManager entityManager;
+
+    @InjectMocks
+    private DonMonServiceImpl service;
+
+    @Test
+    void dineInWithoutDatBanId_isRejected() {
+        BaseResponse<DonMonResponse> result = service.placeOrder(
+                request(null, "table-id"), "staff-id", true);
+
+        assertThat(result.getCode()).isEqualTo(400);
+        verify(donMonRepository, never()).save(any());
+    }
+
+    @Test
+    void dineInWithWrongTable_isRejected() {
+        DatBan reservation = seatedReservation("reservation-id", "other-table");
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+
+        BaseResponse<DonMonResponse> result = service.placeOrder(
+                request("reservation-id", "table-id"), "staff-id", true);
+
+        assertThat(result.getCode()).isEqualTo(409);
+        verify(donMonRepository, never()).save(any());
+    }
+
+    @Test
+    void dineInSeatedReservation_createsKotLinkedToSessionAndTable() {
+        BanAn table = table("table-id");
+        DatBan reservation = seatedReservation("reservation-id", "table-id");
+        MonAn item = menuItem();
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+        when(banAnRepository.findByIdForUpdate("table-id")).thenReturn(Optional.of(table));
+        when(monAnRepository.findById("menu-id")).thenReturn(Optional.of(item));
+        when(donMonRepository.acquireOrderCodeLock(anyString(), anyInt())).thenReturn(1);
+        when(donMonRepository.findMaxOrderCodeByPrefix(anyString())).thenReturn(null);
+        when(donMonRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BaseResponse<DonMonResponse> result = service.placeOrder(
+                request("reservation-id", "table-id"), "staff-id", true);
+
+        assertThat(result.getCode()).isEqualTo(201);
+        ArgumentCaptor<com.dev.backend.entity.DonMon> captor =
+                ArgumentCaptor.forClass(com.dev.backend.entity.DonMon.class);
+        verify(donMonRepository).save(captor.capture());
+        assertThat(captor.getValue().getDatBan()).isSameAs(reservation);
+        assertThat(captor.getValue().getBanAn()).isSameAs(table);
+    }
+
+    @Test
+    void dineInCompletedReservation_isRejected() {
+        DatBan reservation = seatedReservation("reservation-id", "table-id");
+        reservation.setStatus(TableReservationStatus.COMPLETED);
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+
+        BaseResponse<DonMonResponse> result = service.placeOrder(
+                request("reservation-id", "table-id"), "staff-id", true);
+
+        assertThat(result.getCode()).isEqualTo(409);
+        verify(donMonRepository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = TableReservationStatus.class, names = {"CANCELLED", "NO_SHOW"})
+    void dineInTerminalReservation_isRejected(TableReservationStatus status) {
+        DatBan reservation = seatedReservation("reservation-id", "table-id");
+        reservation.setStatus(status);
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+
+        BaseResponse<DonMonResponse> result = service.placeOrder(
+                request("reservation-id", "table-id"), "staff-id", true);
+
+        assertThat(result.getCode()).isEqualTo(409);
+        verify(donMonRepository, never()).save(any());
+    }
+
+    @Test
+    void dineInCanCreateMultipleKotsForSameSession() {
+        BanAn table = table("table-id");
+        DatBan reservation = seatedReservation("reservation-id", "table-id");
+        MonAn item = menuItem();
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+        when(banAnRepository.findByIdForUpdate("table-id")).thenReturn(Optional.of(table));
+        when(monAnRepository.findById("menu-id")).thenReturn(Optional.of(item));
+        when(donMonRepository.acquireOrderCodeLock(anyString(), anyInt())).thenReturn(1);
+        when(donMonRepository.findMaxOrderCodeByPrefix(anyString())).thenReturn(null);
+        when(donMonRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.placeOrder(request("reservation-id", "table-id"), "staff-id", true);
+        service.placeOrder(request("reservation-id", "table-id"), "staff-id", true);
+
+        ArgumentCaptor<com.dev.backend.entity.DonMon> captor =
+                ArgumentCaptor.forClass(com.dev.backend.entity.DonMon.class);
+        verify(donMonRepository, org.mockito.Mockito.times(2)).save(captor.capture());
+        assertThat(captor.getAllValues()).allMatch(order -> order.getDatBan() == reservation);
+    }
+
+    @Test
+    void roomServiceDoesNotRequireDatBanId() {
+        DonMonRequest request = DonMonRequest.builder()
+                .orderType(OrderType.ROOM_SERVICE)
+                .items(java.util.List.of(DonMonItemRequest.builder()
+                        .monAnId("menu-id")
+                        .quantity(1)
+                        .build()))
+                .build();
+
+        BaseResponse<DonMonResponse> result = service.placeOrder(request, "staff-id", false);
+
+        assertThat(result.getCode()).isEqualTo(400);
+        verify(datBanRepository, never()).findByIdForUpdate(anyString());
+    }
+
+    private DonMonRequest request(String datBanId, String banAnId) {
+        return DonMonRequest.builder()
+                .orderType(OrderType.DINE_IN)
+                .datBanId(datBanId)
+                .banAnId(banAnId)
+                .items(java.util.List.of(DonMonItemRequest.builder()
+                        .monAnId("menu-id")
+                        .quantity(1)
+                        .build()))
+                .build();
+    }
+
+    private DatBan seatedReservation(String id, String tableId) {
+        DatBan reservation = DatBan.builder()
+                .reservationDate(LocalDate.now())
+                .slotStart(LocalTime.now().minusMinutes(10))
+                .slotEnd(LocalTime.now().plusHours(1))
+                .partySize(2)
+                .contactName("Khach")
+                .status(TableReservationStatus.SEATED)
+                .banAn(table(tableId))
+                .build();
+        reservation.setId(id);
+        return reservation;
+    }
+
+    private BanAn table(String id) {
+        BanAn table = BanAn.builder()
+                .tableNumber("T01")
+                .capacity(4)
+                .isActive(true)
+                .build();
+        table.setId(id);
+        return table;
+    }
+
+    private MonAn menuItem() {
+        return MonAn.builder()
+                .code("M001")
+                .name("Mon mau")
+                .price(BigDecimal.TEN)
+                .isAvailable(true)
+                .nhomMonAn(NhomMonAn.builder().name("Nhom").isActive(true).build())
+                .build();
+    }
+}

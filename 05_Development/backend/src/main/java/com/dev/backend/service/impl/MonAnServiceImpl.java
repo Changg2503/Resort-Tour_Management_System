@@ -1,5 +1,7 @@
 package com.dev.backend.service.impl;
 
+import com.dev.backend.dto.request.MonAnRequest;
+import com.dev.backend.dto.request.NhomMonAnRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.MonAnResponse;
 import com.dev.backend.dto.response.NhomMonAnResponse;
@@ -7,6 +9,7 @@ import com.dev.backend.entity.MonAn;
 import com.dev.backend.entity.NhomMonAn;
 import com.dev.backend.mapper.MonAnMapper;
 import com.dev.backend.mapper.NhomMonAnMapper;
+import com.dev.backend.repository.ChiTietDonMonRepository;
 import com.dev.backend.repository.MonAnRepository;
 import com.dev.backend.repository.NhomMonAnRepository;
 import com.dev.backend.service.MonAnService;
@@ -28,6 +31,7 @@ public class MonAnServiceImpl implements MonAnService {
 
     private final NhomMonAnRepository nhomMonAnRepository;
     private final MonAnRepository monAnRepository;
+    private final ChiTietDonMonRepository chiTietDonMonRepository;
     private final NhomMonAnMapper nhomMonAnMapper;
     private final MonAnMapper monAnMapper;
 
@@ -36,6 +40,74 @@ public class MonAnServiceImpl implements MonAnService {
     public BaseResponse<List<NhomMonAnResponse>> getActiveCategories() {
         List<NhomMonAn> categories = nhomMonAnRepository.findByIsActiveTrueOrderBySortOrderAscNameAsc();
         return BaseResponse.success(categories.stream().map(nhomMonAnMapper::toResponse).toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BaseResponse<List<NhomMonAnResponse>> getAdminCategories() {
+        List<NhomMonAn> categories = nhomMonAnRepository.findAllByOrderBySortOrderAscNameAsc();
+        return BaseResponse.success(categories.stream().map(nhomMonAnMapper::toResponse).toList());
+    }
+
+    @Override
+    @Transactional
+    public BaseResponse<NhomMonAnResponse> createCategory(NhomMonAnRequest request) {
+        String name = request.getName().trim();
+        if (nhomMonAnRepository.existsByName(name)) {
+            return BaseResponse.error(400, "Tên nhóm món đã tồn tại");
+        }
+
+        NhomMonAn category = NhomMonAn.builder()
+                .name(name)
+                .sortOrder(request.getSortOrder() != null ? request.getSortOrder() : 0)
+                .isActive(request.getIsActive() == null || Boolean.TRUE.equals(request.getIsActive()))
+                .build();
+
+        return BaseResponse.<NhomMonAnResponse>builder()
+                .code(201)
+                .msg("Tạo nhóm món thành công")
+                .data(nhomMonAnMapper.toResponse(nhomMonAnRepository.save(category)))
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public BaseResponse<NhomMonAnResponse> updateCategory(String id, NhomMonAnRequest request) {
+        NhomMonAn category = nhomMonAnRepository.findById(id).orElse(null);
+        if (category == null) {
+            return BaseResponse.error(404, "Không tìm thấy nhóm món");
+        }
+
+        String name = request.getName().trim();
+        if (nhomMonAnRepository.existsByNameAndIdNot(name, id)) {
+            return BaseResponse.error(400, "Tên nhóm món đã được dùng cho nhóm khác");
+        }
+
+        category.setName(name);
+        category.setSortOrder(request.getSortOrder() != null ? request.getSortOrder() : 0);
+        if (request.getIsActive() != null) {
+            category.setIsActive(request.getIsActive());
+        }
+
+        return BaseResponse.success(nhomMonAnMapper.toResponse(nhomMonAnRepository.save(category)));
+    }
+
+    @Override
+    @Transactional
+    public BaseResponse<Void> deleteCategory(String id) {
+        NhomMonAn category = nhomMonAnRepository.findById(id).orElse(null);
+        if (category == null) {
+            return BaseResponse.error(404, "Không tìm thấy nhóm món");
+        }
+        if (monAnRepository.existsByNhomMonAn_Id(id)) {
+            return BaseResponse.error(400, "Nhóm món đã có món ăn liên quan, không thể xóa. Hãy cập nhật isActive=false để ngừng sử dụng");
+        }
+
+        nhomMonAnRepository.delete(category);
+        return BaseResponse.<Void>builder()
+                .code(200)
+                .msg("Xóa nhóm món thành công")
+                .build();
     }
 
     @Override
@@ -59,5 +131,115 @@ public class MonAnServiceImpl implements MonAnService {
             return BaseResponse.error(404, "Khong tim thay mon an dang kha dung");
         }
         return BaseResponse.success(monAnMapper.toResponse(item));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BaseResponse<Page<MonAnResponse>> getAdminItems(String keyword, String groupId, int page, int size) {
+        Pageable pageable = PageRequest.of(page, sanitizePageSize(size));
+        Page<MonAn> items = monAnRepository.searchAdminItems(trimToNull(keyword), trimToNull(groupId), pageable);
+        return BaseResponse.success(items.map(monAnMapper::toResponse));
+    }
+
+    @Override
+    @Transactional
+    public BaseResponse<MonAnResponse> createItem(MonAnRequest request) {
+        NhomMonAn category = resolveCategory(request.getNhomMonAnId());
+        if (category == null) {
+            return BaseResponse.error(404, "Không tìm thấy nhóm món");
+        }
+
+        String code = request.getCode().trim();
+        if (monAnRepository.existsByCode(code)) {
+            return BaseResponse.error(400, "Mã món đã tồn tại");
+        }
+
+        MonAn item = MonAn.builder()
+                .nhomMonAn(category)
+                .code(code)
+                .name(request.getName().trim())
+                .description(trimToNull(request.getDescription()))
+                .price(request.getPrice())
+                .imageUrl(trimToNull(request.getImageUrl()))
+                .prepMinutes(request.getPrepMinutes())
+                .isAvailable(request.getIsAvailable() == null || Boolean.TRUE.equals(request.getIsAvailable()))
+                .build();
+
+        return BaseResponse.<MonAnResponse>builder()
+                .code(201)
+                .msg("Tạo món ăn thành công")
+                .data(monAnMapper.toResponse(monAnRepository.save(item)))
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public BaseResponse<MonAnResponse> updateItem(String id, MonAnRequest request) {
+        MonAn item = monAnRepository.findById(id).orElse(null);
+        if (item == null) {
+            return BaseResponse.error(404, "Không tìm thấy món ăn");
+        }
+
+        NhomMonAn category = resolveCategory(request.getNhomMonAnId());
+        if (category == null) {
+            return BaseResponse.error(404, "Không tìm thấy nhóm món");
+        }
+
+        String code = request.getCode().trim();
+        if (monAnRepository.existsByCodeAndIdNot(code, id)) {
+            return BaseResponse.error(400, "Mã món đã được dùng cho món khác");
+        }
+
+        item.setNhomMonAn(category);
+        item.setCode(code);
+        item.setName(request.getName().trim());
+        item.setDescription(trimToNull(request.getDescription()));
+        item.setPrice(request.getPrice());
+        item.setImageUrl(trimToNull(request.getImageUrl()));
+        item.setPrepMinutes(request.getPrepMinutes());
+        if (request.getIsAvailable() != null) {
+            item.setIsAvailable(request.getIsAvailable());
+        }
+
+        return BaseResponse.success(monAnMapper.toResponse(monAnRepository.save(item)));
+    }
+
+    @Override
+    @Transactional
+    public BaseResponse<Void> deleteItem(String id) {
+        MonAn item = monAnRepository.findById(id).orElse(null);
+        if (item == null) {
+            return BaseResponse.error(404, "Không tìm thấy món ăn");
+        }
+        if (chiTietDonMonRepository.existsByMonAn_Id(id)) {
+            return BaseResponse.error(400, "Món ăn đã có trong đơn cũ, không thể xóa. Hãy cập nhật isAvailable=false để ngừng bán");
+        }
+
+        monAnRepository.delete(item);
+        return BaseResponse.<Void>builder()
+                .code(200)
+                .msg("Xóa món ăn thành công")
+                .build();
+    }
+
+    private NhomMonAn resolveCategory(String id) {
+        if (id == null || id.isBlank()) {
+            return null;
+        }
+        return nhomMonAnRepository.findById(id).orElse(null);
+    }
+
+    private String trimToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    private int sanitizePageSize(int size) {
+        if (size <= 0) {
+            return MENU_PAGE_SIZE;
+        }
+        return Math.min(size, 100);
     }
 }
