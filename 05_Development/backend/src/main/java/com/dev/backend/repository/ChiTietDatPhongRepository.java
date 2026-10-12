@@ -11,4 +11,6 @@ public interface ChiTietDatPhongRepository extends JpaRepository<ChiTietDatPhong
 
     // Phòng đã từng được gán cho một lượt lưu trú nào chưa -> quyết định có được xóa không
     boolean existsByPhong_Id(String phongId);
+
+    java.util.List<ChiTietDatPhong> findByDatPhongId(String datPhongId);
 }
