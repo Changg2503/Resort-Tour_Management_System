@@ -57,7 +57,56 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
                    OR LOWER(ba.zone) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(db.preferredZone) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(db.note) LIKE LOWER(CONCAT('%', :keyword, '%')))
-            ORDER BY db.slotStart ASC, db.slotEnd ASC, db.createdAt ASC, db.id ASC
+            ORDER BY CASE
+                       WHEN db.status = com.dev.backend.constant.enums.TableReservationStatus.PENDING
+                            AND (db.reservationDate < CURRENT_DATE
+                                 OR (db.reservationDate = CURRENT_DATE AND db.slotStart < CURRENT_TIME)) THEN 0
+                       WHEN db.status = com.dev.backend.constant.enums.TableReservationStatus.PENDING THEN 1
+                       WHEN db.status = com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED THEN 2
+                       WHEN db.status = com.dev.backend.constant.enums.TableReservationStatus.SEATED THEN 3
+                       WHEN db.status IN (
+                         com.dev.backend.constant.enums.TableReservationStatus.COMPLETED,
+                         com.dev.backend.constant.enums.TableReservationStatus.NO_SHOW,
+                         com.dev.backend.constant.enums.TableReservationStatus.CANCELLED
+                       ) THEN 4
+                       ELSE 5
+                     END ASC,
+                     CASE WHEN db.status IN (
+                       com.dev.backend.constant.enums.TableReservationStatus.PENDING,
+                       com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
+                       com.dev.backend.constant.enums.TableReservationStatus.SEATED
+                     ) THEN db.reservationDate END ASC,
+                     CASE WHEN db.status IN (
+                       com.dev.backend.constant.enums.TableReservationStatus.PENDING,
+                       com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
+                       com.dev.backend.constant.enums.TableReservationStatus.SEATED
+                     ) THEN db.slotStart END ASC,
+                     CASE WHEN db.status IN (
+                       com.dev.backend.constant.enums.TableReservationStatus.PENDING,
+                       com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
+                       com.dev.backend.constant.enums.TableReservationStatus.SEATED
+                     ) THEN db.createdAt END ASC,
+                     CASE WHEN db.status IN (
+                       com.dev.backend.constant.enums.TableReservationStatus.PENDING,
+                       com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
+                       com.dev.backend.constant.enums.TableReservationStatus.SEATED
+                     ) THEN db.id END ASC,
+                     CASE WHEN db.status IN (
+                       com.dev.backend.constant.enums.TableReservationStatus.COMPLETED,
+                       com.dev.backend.constant.enums.TableReservationStatus.NO_SHOW,
+                       com.dev.backend.constant.enums.TableReservationStatus.CANCELLED
+                     ) THEN db.reservationDate END DESC,
+                     CASE WHEN db.status IN (
+                       com.dev.backend.constant.enums.TableReservationStatus.COMPLETED,
+                       com.dev.backend.constant.enums.TableReservationStatus.NO_SHOW,
+                       com.dev.backend.constant.enums.TableReservationStatus.CANCELLED
+                     ) THEN db.slotStart END DESC,
+                     CASE WHEN db.status IN (
+                       com.dev.backend.constant.enums.TableReservationStatus.COMPLETED,
+                       com.dev.backend.constant.enums.TableReservationStatus.NO_SHOW,
+                       com.dev.backend.constant.enums.TableReservationStatus.CANCELLED
+                     ) THEN db.createdAt END DESC,
+                     db.id DESC
             """,
             countQuery = """
             SELECT COUNT(db) FROM DatBan db
@@ -82,7 +131,8 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
     @Query(value = """
             SELECT db FROM DatBan db
             WHERE db.status = com.dev.backend.constant.enums.TableReservationStatus.PENDING
-            ORDER BY db.createdAt ASC, db.id ASC
+            ORDER BY db.reservationDate ASC, db.slotStart ASC,
+                     db.createdAt ASC, db.id ASC
             """,
             countQuery = """
             SELECT COUNT(db) FROM DatBan db

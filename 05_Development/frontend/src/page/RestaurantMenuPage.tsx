@@ -1,59 +1,20 @@
-import { ArrowDown, ChefHat, Clock3, Leaf } from 'lucide-react';
+import { ArrowRight, ChefHat, Leaf } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import MenuOrderPanel from '../components/restaurant/MenuOrderPanel';
+import RestaurantHero from '../components/restaurant/RestaurantHero';
+import PATH from '../configs/path';
+import { RESTAURANT_PROFILE } from '../constants/restaurant.constant';
 
 export default function RestaurantMenuPage() {
-  const scrollToMenu = () => {
-    document.getElementById('restaurant-menu')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
   return (
     <>
-      {/* Section hero giới thiệu trải nghiệm ẩm thực */}
-      <section className="relative isolate min-h-107.5 overflow-hidden bg-navy-950 sm:min-h-125">
-        <img
-          src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=2000&q=85"
-          alt="Không gian nhà hàng Phúc Nguyên"
-          className="absolute inset-0 -z-20 h-full w-full object-cover"
-        />
-        <div className="absolute inset-0 -z-10 bg-linear-to-r from-navy-950/95 via-navy-950/70 to-navy-950/25" />
-        <div className="absolute inset-0 -z-10 bg-linear-to-t from-navy-950/70 via-transparent to-transparent" />
+      <RestaurantHero eyebrow="Thực đơn · Nhà hàng Hải Vân" title="Tinh hoa vị giác, ngay tại không gian nghỉ dưỡng" description="Khám phá những món ăn được chuẩn bị theo mùa, cân bằng giữa hương vị Á Đông quen thuộc và cách trình bày hiện đại." image={RESTAURANT_PROFILE.heroImage} />
 
-        <div className="container-page flex min-h-107.5 items-center py-14 sm:min-h-125">
-          <div className="max-w-3xl">
-            <p className="inline-flex items-center gap-2 rounded-full border border-gold-400/35 bg-navy-950/35 px-4 py-2 text-xs font-bold uppercase tracking-[0.22em] text-gold-300 backdrop-blur-sm">
-              <ChefHat size={15} /> Ẩm thực Phúc Nguyên
-            </p>
-            <h1 className="mt-5 max-w-2xl font-serif text-4xl font-semibold leading-tight text-white sm:text-6xl">
-              Hương vị địa phương,
-              <span className="block text-gold-400">phục vụ tại nơi bạn nghỉ.</span>
-            </h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-cream-100/80 sm:text-lg">
-              Khám phá thực đơn được chuẩn bị từ nguyên liệu theo mùa và đặt món trực tiếp vào phòng chỉ trong vài thao tác.
-            </p>
+      <section className="bg-cream-50 py-10 sm:py-14"><div className="container-page grid gap-6 sm:grid-cols-3"><div className="flex items-start gap-3"><Leaf className="mt-0.5 shrink-0 text-gold-600" size={19} /><div><p className="font-bold text-navy-900">Nguyên liệu chọn lọc</p><p className="mt-1 text-sm leading-6 text-ink-500">Ưu tiên hương vị tự nhiên và nguyên liệu theo mùa.</p></div></div><div className="flex items-start gap-3"><ChefHat className="mt-0.5 shrink-0 text-gold-600" size={19} /><div><p className="font-bold text-navy-900">Chế biến chỉn chu</p><p className="mt-1 text-sm leading-6 text-ink-500">Mỗi món được trình bày để bạn thưởng thức trọn vẹn.</p></div></div><div className="flex items-start gap-3"><ArrowRight className="mt-0.5 shrink-0 text-gold-600" size={19} /><div><p className="font-bold text-navy-900">Đặt món thuận tiện</p><p className="mt-1 text-sm leading-6 text-ink-500">Xem chi tiết món và thêm lựa chọn vào giỏ.</p></div></div></div></section>
 
-            {/* Section đặc điểm dịch vụ */}
-            <div className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-sm font-semibold text-cream-100/85">
-              <span className="inline-flex items-center gap-2"><Leaf size={17} className="text-gold-400" /> Nguyên liệu chọn lọc</span>
-              <span className="inline-flex items-center gap-2"><Clock3 size={17} className="text-gold-400" /> Phục vụ mỗi ngày</span>
-              <span className="inline-flex items-center gap-2"><ChefHat size={17} className="text-gold-400" /> Chế biến khi gọi món</span>
-            </div>
+      <section id="restaurant-menu" className="container-page scroll-mt-20 py-14 sm:py-20"><div className="mb-9 max-w-2xl"><p className="eyebrow">Thực đơn hiện tại</p><h2 className="mt-3 text-4xl leading-tight text-navy-900 sm:text-5xl">Chọn món theo khẩu vị của bạn</h2><p className="mt-4 text-base leading-7 text-ink-600">Lọc theo nhóm món, xem thông tin chi tiết và thêm vào giỏ. Dữ liệu món ăn, giá và tình trạng phục vụ được lấy từ thực đơn hiện tại.</p></div><MenuOrderPanel mode="ROOM_SERVICE" /></section>
 
-            <button type="button" onClick={scrollToMenu} className="mt-8 inline-flex cursor-pointer items-center gap-2 bg-gold-500 px-6 py-3 text-sm font-bold text-navy-950 transition hover:bg-gold-400">
-              Khám phá thực đơn <ArrowDown size={17} />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Section danh sách thực đơn và đặt món */}
-      <section id="restaurant-menu" className="container-page scroll-mt-20 py-12 sm:py-16">
-        <div className="mb-8 max-w-2xl">
-          <p className="text-xs font-bold uppercase tracking-[0.22em] text-gold-700">Thực đơn hôm nay</p>
-          <h2 className="mt-2 font-serif text-3xl font-semibold text-navy-900 sm:text-4xl">Chọn món theo khẩu vị của bạn</h2>
-          <p className="mt-3 text-sm leading-6 text-ink-500">Lọc theo nhóm món, xem thông tin chi tiết và thêm vào giỏ.</p>
-        </div>
-        <MenuOrderPanel mode="ROOM_SERVICE" />
-      </section>
+      <section className="bg-navy-950 py-14 text-center text-white"><div className="container-page"><p className="eyebrow text-gold-300">Một trải nghiệm trọn vẹn</p><h2 className="mx-auto mt-3 max-w-2xl text-4xl sm:text-5xl">Muốn thưởng thức tại nhà hàng?</h2><p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-cream-100/75">Gửi yêu cầu đặt bàn để nhân viên hỗ trợ bạn lựa chọn không gian phù hợp.</p><Link to={PATH.RESTAURANT_RESERVATION} className="btn-cta mt-7">Đặt bàn <ArrowRight size={18} /></Link></div></section>
     </>
   );
 }

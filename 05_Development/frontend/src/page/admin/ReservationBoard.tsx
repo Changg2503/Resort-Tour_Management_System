@@ -727,6 +727,7 @@ export default function ReservationBoard() {
                   <TableHead>Ngày/giờ đặt</TableHead>
                   <TableHead>Số khách</TableHead>
                   <TableHead>Khu vực mong muốn</TableHead>
+                  <TableHead>Ghi chú của khách</TableHead>
                   <TableHead>Gửi lúc</TableHead>
                   <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
@@ -734,17 +735,19 @@ export default function ReservationBoard() {
               <TableBody>
                 {pendingReservations.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-10 text-center text-sm font-semibold text-ink-400">
+                    <TableCell colSpan={7} className="py-10 text-center text-sm font-semibold text-ink-400">
                       Không có yêu cầu chờ xác nhận.
                     </TableCell>
                   </TableRow>
                 ) : (
                   pendingReservations.map((reservation) => {
                     const reservationStart = new Date(`${reservation.reservationDate}T${normalizeTime(reservation.slotStart)}:00`);
-                    const nearArrival = !Number.isNaN(reservationStart.getTime())
-                      && Math.abs(reservationStart.getTime() - renderedAt) <= 30 * 60 * 1000;
+                    const isOverdue = !Number.isNaN(reservationStart.getTime()) && reservationStart.getTime() < renderedAt;
+                    const nearArrival = !isOverdue
+                      && !Number.isNaN(reservationStart.getTime())
+                      && reservationStart.getTime() - renderedAt <= 30 * 60 * 1000;
                     return (
-                      <TableRow key={reservation.id} className={nearArrival ? 'bg-amber-50/70' : undefined}>
+                      <TableRow key={reservation.id} className={isOverdue ? 'bg-red-50/70' : nearArrival ? 'bg-amber-50/70' : undefined}>
                         <TableCell>
                           <div className="font-bold text-navy-900">{reservation.contactName}</div>
                           <div className="text-xs font-semibold text-ink-400">{reservation.contactPhone || '-'}</div>
@@ -752,10 +755,16 @@ export default function ReservationBoard() {
                         <TableCell>
                           <div className="font-semibold text-navy-900">{formatDate(reservation.reservationDate)}</div>
                           <div className="text-xs font-semibold text-ink-500">{normalizeTime(reservation.slotStart)} - {normalizeTime(reservation.slotEnd)}</div>
+                          {isOverdue && <Badge tone="red">Đã quá giờ</Badge>}
                           {nearArrival && <Badge tone="amber">Sắp đến giờ</Badge>}
                         </TableCell>
                         <TableCell className="font-semibold text-ink-700">{reservation.partySize} khách</TableCell>
                         <TableCell className="font-semibold text-ink-700">{reservation.preferredZone || 'Không yêu cầu'}</TableCell>
+                        <TableCell className="max-w-64">
+                          <p className="line-clamp-2 whitespace-normal text-sm text-ink-600" title={reservation.note ?? undefined}>
+                            {reservation.note || 'Không có'}
+                          </p>
+                        </TableCell>
                         <TableCell className="text-sm font-semibold text-ink-500">{formatDateTime(reservation.createdAt)}</TableCell>
                         <TableCell>
                           <div className="flex flex-wrap justify-end gap-2">
@@ -933,6 +942,14 @@ export default function ReservationBoard() {
         }
       >
         {tableModalError && <Alert onClose={() => setTableModalError('')}>{tableModalError}</Alert>}
+        {tableModalReservation && tableAction === 'confirm' && (
+          <div className="mb-4 grid gap-3 rounded-xl bg-cream-50 p-4 text-sm sm:grid-cols-2">
+            <div><p className="text-xs font-bold uppercase tracking-wider text-ink-400">Khách hàng</p><p className="mt-1 font-semibold text-navy-900">{tableModalReservation.contactName} · {tableModalReservation.contactPhone || 'Không có số điện thoại'}</p></div>
+            <div><p className="text-xs font-bold uppercase tracking-wider text-ink-400">Số khách</p><p className="mt-1 font-semibold text-navy-900">{tableModalReservation.partySize} khách</p></div>
+            <div><p className="text-xs font-bold uppercase tracking-wider text-ink-400">Dự kiến đến</p><p className="mt-1 font-semibold text-navy-900">{formatDate(tableModalReservation.reservationDate)} · {normalizeTime(tableModalReservation.slotStart)} - {normalizeTime(tableModalReservation.slotEnd)}</p></div>
+            <div><p className="text-xs font-bold uppercase tracking-wider text-ink-400">Ghi chú của khách</p><p className="mt-1 whitespace-pre-wrap font-semibold text-navy-900">{tableModalReservation.note || 'Không có'}</p></div>
+          </div>
+        )}
         {tableAction === 'confirm' && reservationZones.length > 0 && (
           <Select
             label="Khu vực mong muốn"
