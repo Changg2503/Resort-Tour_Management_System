@@ -6,7 +6,7 @@ import Badge from '@/components/common/Badge';
 import Button from '@/components/common/Button';
 import { EmptyState, Loading } from '@/components/common/Feedback';
 import { useConfirm } from '@/components/common/ConfirmModal';
-import TourTicketModal from '../../tour/TourTicketModal';
+import TourItineraryModal from '../../tour/TourItineraryModal';
 import ReviewModal from '../../tour/ReviewModal';
 import { StarDisplay } from '../../tour/StarRating';
 import { formatTime } from '@/lib/tourFormat';
@@ -28,7 +28,7 @@ const STATUS: Partial<Record<BookingStatus, { text: string; tone: 'gold' | 'gree
 export const TourBookingsTab: React.FC = () => {
   const [bookings, setBookings] = useState<DatTourResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [ticket, setTicket] = useState<DatTourResponse | null>(null);
+  const [lichTrinh, setLichTrinh] = useState<DatTourResponse | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState<DatTourResponse | null>(null);
   const { confirm, confirmModal } = useConfirm();
@@ -87,12 +87,16 @@ export const TourBookingsTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {confirmModal}
-      <TourTicketModal booking={ticket} onClose={() => setTicket(null)} />
+      <TourItineraryModal booking={lichTrinh} onClose={() => setLichTrinh(null)} />
       <ReviewModal booking={reviewing} onClose={() => setReviewing(null)} onSubmitted={() => void load()} />
 
       <div className="grid gap-6 md:grid-cols-2">
         {bookings.map((b) => {
-          const status = STATUS[b.status] ?? { text: b.status, tone: 'slate' as const };
+          // UC17: khách đã điểm danh có mặt nhưng HDV chưa kết thúc tour
+          const tourDaHoanThanh = (b.departureStatus ?? 'COMPLETED') === 'COMPLETED';
+          const status = b.status === 'COMPLETED' && !tourDaHoanThanh
+            ? { text: 'Đã điểm danh', tone: 'green' as const }
+            : STATUS[b.status] ?? { text: b.status, tone: 'slate' as const };
           const canCancel = b.status === 'PENDING' || b.status === 'CONFIRMED';
           return (
             <div key={b.id} className="rounded-2xl border border-cream-200 bg-white p-6 shadow-sm">
@@ -117,12 +121,12 @@ export const TourBookingsTab: React.FC = () => {
               </div>
               <div className="mt-4 flex items-center justify-end gap-2">
                 {/* UC18: mời đánh giá sau khi tour hoàn thành (BR-BIZ-35, 36) */}
-                {b.status === 'COMPLETED' && b.reviewed && (
+                {b.status === 'COMPLETED' && tourDaHoanThanh && b.reviewed && (
                   <span className="mr-auto inline-flex items-center gap-1.5 text-xs text-ink-400">
                     Bạn đã đánh giá <StarDisplay value={b.myRating ?? 0} size={12} />
                   </span>
                 )}
-                {b.status === 'COMPLETED' && !b.reviewed && (
+                {b.status === 'COMPLETED' && tourDaHoanThanh && !b.reviewed && (
                   <Button size="sm" variant="outline" onClick={() => setReviewing(b)}>
                     Đánh giá tour
                   </Button>
@@ -137,9 +141,10 @@ export const TourBookingsTab: React.FC = () => {
                     Hủy booking
                   </Button>
                 )}
-                {b.qrPayload && (
-                  <Button size="sm" onClick={() => setTicket(b)}>
-                    Xem vé QR
+                {/* UC16 (BR16-3): tour không có vé QR — khách xem lịch trình và liên hệ HDV */}
+                {(b.status === 'CONFIRMED' || b.status === 'COMPLETED') && (
+                  <Button size="sm" onClick={() => setLichTrinh(b)}>
+                    Xem lịch trình
                   </Button>
                 )}
               </div>

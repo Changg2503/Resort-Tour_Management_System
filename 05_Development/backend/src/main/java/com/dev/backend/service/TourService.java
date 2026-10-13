@@ -58,23 +58,50 @@ public interface TourService {
      */
     List<com.dev.backend.dto.response.LichKhoiHanhResponse> getMyAssignedTours(String guideEmail, java.time.LocalDate date);
 
+    /** UC17 — các chuyến được phân công cho HDV từ hôm nay đến {@code soNgay} ngày tới (mục "Sắp tới"). */
+    List<com.dev.backend.dto.response.LichKhoiHanhResponse> getMyUpcomingTours(String guideEmail, int soNgay);
+
     /**
      * Lấy manifest (danh sách khách) của 1 lịch khởi hành (chỉ Tour Guide được phân công mới xem được).
      */
     List<DatTourResponse> getTourManifest(String departureId, String guideEmail);
 
     /**
-     * Hướng dẫn viên cập nhật kết quả sau chuyến đi:
-     *   CONFIRMED → COMPLETED (tour kết thúc tốt)
-     *   CONFIRMED → NO_SHOW   (khách vắng mặt)
-     * Chỉ cho phép với các booking thuộc lịch mà HDV được phân công.
+     * UC17 — HDV điểm danh một đơn đặt tour bằng nút Có mặt / Vắng mặt:
+     *   Có mặt   → COMPLETED
+     *   Vắng mặt → NO_SHOW
+     * Được đổi qua lại cho tới khi đóng danh sách điểm danh (chuyến còn SCHEDULED / FULL).
+     * Chỉ HDV được phân công cho chuyến mới được thao tác (BR-BIZ-34).
      */
     DatTourResponse huongDanVienCapNhatTrangThai(String bookingId, BookingStatus status, String hdvEmail);
 
     /**
-     * Hướng dẫn viên kết thúc toàn bộ chuyến đi.
-     * Cập nhật trạng thái chuyến đi thành COMPLETED,
-     * gửi email mời đánh giá cho tất cả khách hàng đã hoàn thành tour.
+     * UC17 — HDV ghi chú điểm danh cho một đơn (tối đa 500 ký tự; rỗng = xóa ghi chú).
+     * Chỉ được sửa khi danh sách điểm danh chưa đóng.
+     */
+    DatTourResponse capNhatGhiChuDiemDanh(String bookingId, String attendanceNote, String hdvEmail);
+
+    /**
+     * UC17 — HDV đóng danh sách điểm danh & khởi hành:
+     * yêu cầu mọi đơn hợp lệ đã được điểm danh; chuyển chuyến sang DEPARTED và ghi actual_departure_at.
+     */
+    com.dev.backend.dto.response.LichKhoiHanhResponse dongDanhSachDiemDanh(String departureId, String guideEmail);
+
+    /**
+     * UC17 — HDV kết thúc tour: chỉ khi chuyến đang DEPARTED; chuyển sang COMPLETED, ghi actual_completion_at
+     * và gửi lời mời đánh giá cho các đơn Có mặt (COMPLETED) — UC18-EX2.
      */
     com.dev.backend.dto.response.LichKhoiHanhResponse hoanThanhChuyenDi(String departureId, String guideEmail);
+
+    /** UC17 (BR17-12): id các chuyến đã quá hạn điểm danh (giờ khởi hành + 30 phút) mà danh sách chưa đóng. */
+    java.util.List<String> timLichQuaHanDiemDanh();
+
+    /**
+     * UC17 (BR17-12, BR17-13): hệ thống tự đóng danh sách điểm danh của 1 chuyến đã quá hạn.
+     * Có ít nhất 1 khách Có mặt → đơn chưa điểm danh thành Vắng mặt, chuyến sang DEPARTED.
+     * Không có khách Có mặt → giữ nguyên, chờ Quản trị viên hủy chuyến.
+     *
+     * @return true nếu đã đóng danh sách
+     */
+    boolean tuDongDongDiemDanh(String departureId);
 }

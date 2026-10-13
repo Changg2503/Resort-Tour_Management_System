@@ -32,6 +32,23 @@ public interface DatTourRepository extends JpaRepository<DatTour, String> {
             @Param("excludedStatuses") List<BookingStatus> excludedStatuses
     );
 
+    /**
+     * UC17: đếm số đơn trong danh sách điểm danh của 1 lịch khởi hành, nhóm theo trạng thái.
+     * Trả về từng dòng {status, soDon} — dùng để xác định lý do chuyến quá hạn điểm danh
+     * (không có khách / chưa điểm danh hết / tất cả vắng mặt).
+     */
+    @Query("""
+            SELECT dt.status, COUNT(dt)
+            FROM DatTour dt
+            WHERE dt.lichKhoiHanh.id = :lichId
+              AND dt.status NOT IN :excludedStatuses
+            GROUP BY dt.status
+            """)
+    List<Object[]> countByStatusForLich(
+            @Param("lichId") String lichId,
+            @Param("excludedStatuses") List<BookingStatus> excludedStatuses
+    );
+
     boolean existsByLichKhoiHanh_Tour_Id(String tourId);
 
     boolean existsByLichKhoiHanh_Tour_IdAndStatusIn(String tourId, List<BookingStatus> statuses);

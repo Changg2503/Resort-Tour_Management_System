@@ -1,6 +1,7 @@
 package com.dev.backend.service.impl;
 
 import com.dev.backend.constant.enums.BookingStatus;
+import com.dev.backend.constant.enums.DepartureStatus;
 import com.dev.backend.constant.enums.ReviewTargetType;
 import com.dev.backend.constant.enums.UserStatus;
 import com.dev.backend.dto.request.DanhGiaRequest;
@@ -64,8 +65,10 @@ public class DanhGiaServiceImpl implements DanhGiaService {
             throw error(HttpStatus.FORBIDDEN, "Bạn không có quyền đánh giá booking này");
         }
 
-        // BR-BIZ-35: chỉ đánh giá sau khi tour hoàn thành
-        if (datTour.getStatus() != BookingStatus.COMPLETED) {
+        // BR-BIZ-35: chỉ đánh giá sau khi tour hoàn thành — khách có mặt (COMPLETED)
+        // và HDV đã kết thúc tour (chuyến đi COMPLETED, UC17)
+        if (datTour.getStatus() != BookingStatus.COMPLETED
+                || datTour.getLichKhoiHanh().getStatus() != DepartureStatus.COMPLETED) {
             throw error(HttpStatus.BAD_REQUEST, "Bạn chỉ có thể đánh giá sau khi tour đã hoàn thành");
         }
 

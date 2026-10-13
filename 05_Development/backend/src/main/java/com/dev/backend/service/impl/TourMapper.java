@@ -1,23 +1,21 @@
 package com.dev.backend.service.impl;
 
+import com.dev.backend.constant.enums.AttendanceOverdueReason;
 import com.dev.backend.constant.enums.BookingStatus;
+import com.dev.backend.constant.enums.DepartureStatus;
 import com.dev.backend.dto.response.DatTourResponse;
 import com.dev.backend.dto.response.LichKhoiHanhResponse;
 import com.dev.backend.dto.response.TourResponse;
 import com.dev.backend.entity.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.util.Arrays;
-import java.util.Base64;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Chuyển entity Tour / LichKhoiHanhTour / DatTour → DTO, dùng chung cho
@@ -30,13 +28,19 @@ public class TourMapper {
     static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     /** BR-BIZ-32: không nhận đặt tour khởi hành trong vòng 2 giờ tới. */
     static final int MIN_HOURS_BEFORE_DEPARTURE = 2;
-
-    /** Khóa ký QR vé tour (BR-BIZ-33) — dùng chung secret của hệ thống. */
-    @Value("${app.jwt.secret}")
-    private String qrSigningSecret;
+    /** UC17 (BR17-12): danh sách điểm danh tự đóng sau giờ khởi hành 30 phút. */
+    public static final int ATTENDANCE_GRACE_MINUTES = 30;
+    /** Lịch chưa nhập giờ khởi hành: hạn điểm danh là cuối ngày khởi hành. */
+    private static final LocalTime END_OF_DAY = LocalTime.of(23, 59, 59);
+    /** UC17: đơn nằm ngoài danh sách đoàn khách — danh sách điểm danh chỉ gồm CONFIRMED / COMPLETED / NO_SHOW. */
+    private static final List<BookingStatus> MANIFEST_EXCLUDED_STATUSES = List.of(
+            BookingStatus.PENDING, BookingStatus.CANCELLED);
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.dev.backend.repository.DatPhongRepository datPhongRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.dev.backend.repository.DatTourRepository datTourRepository;
 
     public TourResponse toTourResponse(Tour tour, List<LichKhoiHanhTour> departures) {
         return TourResponse.builder()
@@ -63,9 +67,14 @@ public class TourMapper {
     }
 
     public LichKhoiHanhResponse toLichKhoiHanhResponse(LichKhoiHanhTour l) {
+        boolean quaHan = isAttendanceOverdue(l, LocalDateTime.now(VN_ZONE));
+        // UC17: chỉ đếm danh sách điểm danh khi chuyến thực sự quá hạn — tránh query thừa cho lịch bình thường
+        Map<BookingStatus, Integer> soDon = quaHan ? demDonTheoTrangThai(l.getId()) : null;
         return LichKhoiHanhResponse.builder()
                 .id(l.getId())
                 .tourName(l.getTour() != null ? l.getTour().getName() : null)
+                .tourId(l.getTour() != null ? l.getTour().getId() : null)
+                .tourCode(l.getTour() != null ? l.getTour().getCode() : null)
                 .departureDate(l.getDepartureDate())
                 .departureTime(l.getDepartureTime())
                 .capacity(l.getCapacity())
@@ -74,7 +83,80 @@ public class TourMapper {
                 .status(l.getStatus())
                 .guideName(l.getGuide() != null ? l.getGuide().getFullName() : null)   // BR-LEGAL-17
                 .guideId(l.getGuide() != null ? l.getGuide().getId() : null)
+                .actualDepartureAt(l.getActualDepartureAt())      // UC17
+                .actualCompletionAt(l.getActualCompletionAt())    // UC17
+                .attendanceDeadline(attendanceDeadline(l))        // UC17 (BR17-12)
+                .attendanceOverdue(quaHan)
+                .attendanceOverdueReason(soDon == null ? null : overdueReason(soDon))  // UC17 (BR17-13)
+                .attendanceTotal(soDon == null ? null : tong(soDon))
+                .attendancePresent(soDon == null ? null : soDon.getOrDefault(BookingStatus.COMPLETED, 0))
+                .attendanceAbsent(soDon == null ? null : soDon.getOrDefault(BookingStatus.NO_SHOW, 0))
+                .attendancePending(soDon == null ? null : soDon.getOrDefault(BookingStatus.CONFIRMED, 0))
                 .build();
+    }
+
+    /** UC17: số đơn trong danh sách điểm danh của 1 lịch khởi hành, nhóm theo trạng thái. */
+    private Map<BookingStatus, Integer> demDonTheoTrangThai(String lichId) {
+        Map<BookingStatus, Integer> ketqua = new EnumMap<>(BookingStatus.class);
+        for (Object[] dong : datTourRepository.countByStatusForLich(lichId, MANIFEST_EXCLUDED_STATUSES)) {
+            ketqua.put((BookingStatus) dong[0], ((Number) dong[1]).intValue());
+        }
+        return ketqua;
+    }
+
+    private static int tong(Map<BookingStatus, Integer> soDon) {
+        return soDon.values().stream().mapToInt(Integer::intValue).sum();
+    }
+
+    /**
+     * UC17 (BR17-13): phân loại lý do chuyến quá hạn điểm danh để giao diện báo đúng tình huống.
+     *
+     * <ul>
+     *   <li>{@code AUTO_CLOSING} — có khách Có mặt, job sẽ tự đóng danh sách và chuyển "Đã khởi hành";</li>
+     *   <li>{@code NO_BOOKING} — danh sách điểm danh trống (chuyến không có khách);</li>
+     *   <li>{@code NOT_CHECKED_IN} — còn đơn chưa điểm danh và không có đơn nào Có mặt;</li>
+     *   <li>{@code ALL_ABSENT} — đã điểm danh hết nhưng tất cả đều Vắng mặt.</li>
+     * </ul>
+     */
+    public static AttendanceOverdueReason overdueReason(Map<BookingStatus, Integer> soDon) {
+        if (soDon.getOrDefault(BookingStatus.COMPLETED, 0) > 0) {
+            return AttendanceOverdueReason.AUTO_CLOSING;
+        }
+        if (tong(soDon) == 0) {
+            return AttendanceOverdueReason.NO_BOOKING;
+        }
+        return soDon.getOrDefault(BookingStatus.CONFIRMED, 0) > 0
+                ? AttendanceOverdueReason.NOT_CHECKED_IN
+                : AttendanceOverdueReason.ALL_ABSENT;
+    }
+
+    // ── UC17: quy tắc điểm danh dùng chung cho service và job ─────────────
+
+    /**
+     * Danh sách điểm danh còn mở: chuyến SCHEDULED / FULL.
+     * Tương thích dữ liệu cũ: chuyến DEPARTED nhưng chưa có actual_departure_at (do job tự động chuyển trạng thái
+     * trước đây) vẫn coi là chưa đóng danh sách.
+     */
+    public static boolean isAttendanceOpen(LichKhoiHanhTour l) {
+        DepartureStatus st = l.getStatus();
+        return st == DepartureStatus.SCHEDULED || st == DepartureStatus.FULL
+                || (st == DepartureStatus.DEPARTED && l.getActualDepartureAt() == null);
+    }
+
+    /** BR17-12: hạn chót điểm danh = ngày giờ khởi hành + 30 phút; lịch chưa có giờ khởi hành → 23:59:59 ngày khởi hành. */
+    public static LocalDateTime attendanceDeadline(LichKhoiHanhTour l) {
+        if (l.getDepartureDate() == null) {
+            return null;
+        }
+        return l.getDepartureTime() != null
+                ? l.getDepartureDate().atTime(l.getDepartureTime()).plusMinutes(ATTENDANCE_GRACE_MINUTES)
+                : l.getDepartureDate().atTime(END_OF_DAY);
+    }
+
+    /** Đã quá hạn điểm danh mà danh sách vẫn chưa đóng. */
+    public static boolean isAttendanceOverdue(LichKhoiHanhTour l, LocalDateTime now) {
+        LocalDateTime deadline = attendanceDeadline(l);
+        return deadline != null && isAttendanceOpen(l) && now.isAfter(deadline);
     }
 
     public DatTourResponse toDatTourResponse(DatTour dt) {
@@ -85,8 +167,6 @@ public class TourMapper {
         BigDecimal total = dt.getTotalAmount() != null
                 ? dt.getTotalAmount()
                 : dt.getUnitPrice().multiply(BigDecimal.valueOf(dt.getNumParticipants()));
-        boolean hasTicket = dt.getStatus() == BookingStatus.CONFIRMED || dt.getStatus() == BookingStatus.COMPLETED;
-
         String roomNumber = null;
         if (datPhong != null) {
             roomNumber = datPhongRepository.findModule3RoomNumberByBookingId(datPhong.getId()).orElse(null);
@@ -98,11 +178,16 @@ public class TourMapper {
                 .tourId(tour.getId())
                 .tourName(tour.getName())
                 .tourCode(tour.getCode())
+                .itinerary(tour.getItinerary())                   // UC16: gửi kèm email xác nhận
+                .durationHours(tour.getDurationHours())
                 .meetingPoint(tour.getMeetingPoint())
                 .lichKhoiHanhId(lich.getId())
                 .departureDate(lich.getDepartureDate())
                 .departureTime(lich.getDepartureTime())
-                .guideName(lich.getGuide() != null ? lich.getGuide().getFullName() : null)
+                .guideName(lich.getGuide() != null ? lich.getGuide().getFullName() : null)   // BR-LEGAL-17
+                .guidePhone(lich.getGuide() != null ? lich.getGuide().getPhone() : null)
+                .guideEmail(lich.getGuide() != null ? lich.getGuide().getEmail() : null)
+                .departureStatus(lich.getStatus())                // UC17
                 .numParticipants(dt.getNumParticipants())
                 .unitPrice(dt.getUnitPrice())
                 .totalAmount(total)
@@ -119,18 +204,11 @@ public class TourMapper {
                 .roomNumber(roomNumber)
                 .specialRequests(dt.getSpecialRequests())
                 .insuranceInfo(tour.getInsuranceInfo())
+                .attendanceNote(dt.getAttendanceNote())           // UC17
                 .status(dt.getStatus())
-                .qrTicketCode(hasTicket ? dt.getQrTicketCode() : null)
-                .qrPayload(hasTicket && dt.getQrTicketCode() != null ? buildQrPayload(dt) : null)
                 .createdAt(dt.getCreatedAt())
                 .cancelledAt(dt.getCancelledAt())
                 .build();
-    }
-
-    /** Nội dung QR: PNTOUR|TourBookingID|TourDate|ParticipantCount|Signature (BR-BIZ-33). */
-    public String buildQrPayload(DatTour dt) {
-        String data = dt.getId() + "|" + dt.getLichKhoiHanh().getDepartureDate() + "|" + dt.getNumParticipants();
-        return "PNTOUR|" + data + "|" + sign(data + "|" + dt.getQrTicketCode());
     }
 
     /** Lịch còn nhận đặt: khởi hành sau thời điểm hiện tại + 2 giờ (BR-BIZ-32). */
@@ -140,14 +218,4 @@ public class TourMapper {
                 .isAfter(LocalDateTime.now(VN_ZONE).plusHours(MIN_HOURS_BEFORE_DEPARTURE));
     }
 
-    private String sign(String data) {
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(qrSigningSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] digest = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(Arrays.copyOf(digest, 16));
-        } catch (Exception ex) {
-            throw new IllegalStateException("Không thể ký mã QR vé tour", ex);
-        }
-    }
 }

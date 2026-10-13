@@ -60,7 +60,12 @@ ALTER TABLE ho_so_khach
 -- id_number_raw được giữ tạm để ứng dụng tự mã hóa dữ liệu cũ khi khởi động
 -- (LegacyIdNumberMigrator), sau đó cột này luôn NULL. Có thể DROP ở V3.
 ALTER TABLE dat_phong
-    ADD COLUMN id_number_encrypted VARBINARY(512) NULL AFTER id_number_raw,
+    ADD COLUMN id_number_raw       VARCHAR(50)    NULL AFTER contact_phone;
+
+ALTER TABLE dat_phong
+    ADD COLUMN id_number_encrypted VARBINARY(512) NULL AFTER id_number_raw;
+
+ALTER TABLE dat_phong
     ADD COLUMN id_number_hash      CHAR(64)       NULL AFTER id_number_encrypted;
 
 -- ---------- yeu_cau_du_lieu: SLA 72h + từ chối ----------

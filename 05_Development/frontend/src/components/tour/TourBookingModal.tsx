@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import Modal from '@/components/common/Modal';
 import Button from '@/components/common/Button';
 import { Alert } from '@/components/common/Feedback';
-import { Input, Select, Textarea } from '@/components/common/Field';
+import { ErrorText, Input, Label, Textarea } from '@/components/common/Field';
 import BankTransferDetails from '@/components/common/BankTransferDetails';
 import { useAuth } from '../../context/useAuth';
 import { tourService } from '../../services/tourService';
@@ -32,7 +32,8 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
   const { user, isAuthenticated } = useAuth();
   const [step, setStep] = useState<Step>('schedule');
   const [departureId, setDepartureId] = useState('');
-  const [participants, setParticipants] = useState(1);
+  /** Giữ nguyên chuỗi đang gõ: nếu ép về number, "0010" vẫn hiện vì giá trị số không đổi nên React không ghi lại DOM. */
+  const [soKhachText, setSoKhachText] = useState('1');
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [contactPhone, setContactPhone] = useState('');
@@ -48,7 +49,7 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
     if (!open) return;
     setStep('schedule');
     setDepartureId(initialDepartureId ?? tour.departures[0]?.id ?? '');
-    setParticipants(Math.max(1, tour.minParticipants ?? 1));
+    setSoKhachText(String(Math.max(1, tour.minParticipants ?? 1)));
     setContactName(user?.fullName ?? '');
     setContactEmail(user?.email ?? '');
     setContactPhone(user?.phone ?? '');
@@ -71,15 +72,22 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
     () => tour.departures.find((item) => item.id === departureId),
     [tour.departures, departureId]
   );
+  const minKhach = Math.max(1, tour.minParticipants ?? 1);
+  const maxKhach = departure?.availableSlots ?? 100;
+  const participants = Math.floor(Number(soKhachText)) || 0;
   const total = Number(tour.pricePerPerson) * participants;
+
+  /** Chỉ nhận chữ số và bỏ số 0 ở đầu ngay khi gõ. */
+  const nhapSoKhach = (value: string) => setSoKhachText(value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 3));
+  /** Rời ô nhập hoặc bấm +/− thì đưa về khoảng hợp lệ. */
+  const chotSoKhach = (value: number) => setSoKhachText(String(Math.min(Math.max(value, minKhach), maxKhach)));
   const stepIndex = step === 'success' ? STEPS.length : STEPS.indexOf(step);
 
   const validateStep = () => {
     const next: Record<string, string> = {};
     if (step === 'schedule') {
       if (!departure) next.lichKhoiHanhId = 'Vui lòng chọn lịch khởi hành';
-      const min = tour.minParticipants ?? 1;
-      if (!Number.isInteger(participants) || participants < min) next.numParticipants = `Tối thiểu ${min} người`;
+      if (participants < minKhach) next.numParticipants = `Tối thiểu ${minKhach} người`;
       else if (departure && participants > departure.availableSlots) next.numParticipants = `Chỉ còn ${departure.availableSlots} chỗ`;
     }
     if (step === 'contact') {
@@ -162,13 +170,67 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
       )}
 
       {step === 'schedule' && (
-        <div className="space-y-4">
-          <Select label="Lịch khởi hành" required value={departureId} onChange={(e) => setDepartureId(e.target.value)} error={errors.lichKhoiHanhId}>
-            {tour.departures.map((item) => <option key={item.id} value={item.id}>{formatDate(item.departureDate)} {formatTime(item.departureTime)} — còn {item.availableSlots} chỗ</option>)}
-          </Select>
-          <Input label="Số người tham gia" required type="number" min={tour.minParticipants ?? 1} max={departure?.availableSlots ?? 100}
-            value={participants} onChange={(e) => setParticipants(Math.floor(Number(e.target.value) || 0))} error={errors.numParticipants} />
-          <div className="flex justify-end items-center gap-2 text-sm">Tạm tính: <strong className="text-gold-500 text-lg">{formatVnd(total)}</strong></div>
+        <div className="space-y-5">
+          <div>
+            <Label required>Lịch khởi hành</Label>
+            {tour.departures.length === 0 ? (
+              <Alert tone="warning">Tour chưa có lịch khởi hành nào đang mở bán.</Alert>
+            ) : (
+              <div role="radiogroup" aria-label="Lịch khởi hành" className="grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">
+                {tour.departures.map((item) => {
+                  const dangChon = item.id === departureId;
+                  const duCho = item.availableSlots >= minKhach;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={dangChon}
+                      disabled={!duCho}
+                      onClick={() => setDepartureId(item.id)}
+                      className={`rounded-xl p-3 text-left ring-2 transition disabled:cursor-not-allowed disabled:opacity-60 ${dangChon ? 'bg-gold-500/10 ring-gold-500' : 'bg-white ring-cream-200 hover:ring-cream-300'
+                        }`}
+                    >
+                      <p className="text-sm font-bold text-navy-900">{formatDate(item.departureDate)}</p>
+                      <p className="mt-0.5 text-xs text-ink-600">Khởi hành {formatTime(item.departureTime) || '--:--'}</p>
+                      <p className={`mt-1 text-xs font-semibold ${!duCho ? 'text-red-600' : item.availableSlots <= 5 ? 'text-amber-700' : 'text-emerald-700'
+                        }`}>
+                        {duCho ? `Còn ${item.availableSlots} chỗ` : `Còn ${item.availableSlots} chỗ — dưới mức tối thiểu ${minKhach} khách`}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <ErrorText>{errors.lichKhoiHanhId}</ErrorText>
+          </div>
+
+          <div>
+            <Label required>Số người tham gia</Label>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex items-center rounded-xl border border-cream-300 bg-white">
+                <StepButton label="Giảm số người" disabled={participants <= minKhach} onClick={() => chotSoKhach(participants - 1)}>−</StepButton>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="Số người tham gia"
+                  value={soKhachText}
+                  onChange={(e) => nhapSoKhach(e.target.value)}
+                  onBlur={() => chotSoKhach(participants)}
+                  className="w-14 border-x border-cream-300 py-2.5 text-center text-sm font-bold text-navy-900 focus:outline-none"
+                />
+                <StepButton label="Tăng số người" disabled={participants >= maxKhach} onClick={() => chotSoKhach(participants + 1)}>+</StepButton>
+              </div>
+              <p className="text-xs text-ink-400">
+                Tối thiểu {minKhach} khách{departure && ` · lịch này còn ${departure.availableSlots} chỗ`}
+              </p>
+            </div>
+            <ErrorText>{errors.numParticipants}</ErrorText>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 border-t border-cream-200 pt-4 text-sm">
+            Tạm tính: <strong className="text-lg text-gold-500">{formatVnd(total)}</strong>
+          </div>
         </div>
       )}
 
@@ -240,6 +302,20 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
         </div>
       )}
     </Modal>
+  );
+}
+
+function StepButton({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="px-3.5 py-2.5 text-lg font-bold leading-none text-navy-900 transition hover:bg-cream-100 disabled:cursor-not-allowed disabled:text-ink-400/50 disabled:hover:bg-transparent"
+    >
+      {children}
+    </button>
   );
 }
 

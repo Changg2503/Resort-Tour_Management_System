@@ -94,6 +94,36 @@ public interface LichKhoiHanhTourRepository extends JpaRepository<LichKhoiHanhTo
     );
 
     /**
+     * UC17 — lịch được phân công cho HDV trong khoảng ngày (dùng cho mục "Sắp tới").
+     */
+    @Query("""
+            SELECT l FROM LichKhoiHanhTour l
+            JOIN FETCH l.tour
+            WHERE l.guide.id = :guideId
+              AND l.departureDate BETWEEN :fromDate AND :toDate
+            ORDER BY l.departureDate ASC, l.departureTime ASC
+            """)
+    List<LichKhoiHanhTour> findByGuideBetween(
+            @Param("guideId") String guideId,
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toDate") LocalDate toDate
+    );
+
+    /**
+     * UC17 (BR17-12): các chuyến có danh sách điểm danh còn mở (SCHEDULED / FULL, hoặc DEPARTED cũ chưa có
+     * actual_departure_at) và ngày khởi hành không sau {@code toDate}. Lọc hạn chót điểm danh ở tầng service.
+     */
+    @Query("""
+            SELECT l FROM LichKhoiHanhTour l
+            WHERE l.departureDate <= :toDate
+              AND (l.status IN (com.dev.backend.constant.enums.DepartureStatus.SCHEDULED,
+                                com.dev.backend.constant.enums.DepartureStatus.FULL)
+                   OR (l.status = com.dev.backend.constant.enums.DepartureStatus.DEPARTED
+                       AND l.actualDepartureAt IS NULL))
+            """)
+    List<LichKhoiHanhTour> findAttendanceOpenUpTo(@Param("toDate") LocalDate toDate);
+
+    /**
      * Auto-transition SCHEDULED/FULL → DEPARTED cho các lịch đã qua thời điểm khởi hành.
      * departure_time NULL coi là 00:00:00 (đầu ngày).
      * Dùng native query vì cần so sánh kết hợp date + time.

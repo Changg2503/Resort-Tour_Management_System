@@ -15,7 +15,7 @@ spring:
   datasource:
     url: jdbc:mysql://localhost:3306/hotel_management?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:12345}
+    password: ${DB_PASSWORD:123456}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 20   # M5: dư chỗ cho ghi audit log
@@ -51,7 +51,7 @@ app:
     refresh-expiration-ms: 604800000 # BR-BIZ-03: refresh token 7 ngày
   cors:
     # W1-m3: danh sách origin cụ thể (không dùng "*" vì cookie refresh_token gửi kèm credentials)
-    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175}
   # Trang frontend — dùng để dựng link xác thực email
   frontend-url: ${APP_FRONTEND_URL:http://localhost:5173}
   crypto:

@@ -1,5 +1,6 @@
 package com.dev.backend.service.impl;
 
+import com.dev.backend.constant.enums.AuditAction;
 import com.dev.backend.constant.enums.BookingStatus;
 import com.dev.backend.constant.enums.DepartureStatus;
 import com.dev.backend.constant.enums.Direction;
@@ -17,6 +18,7 @@ import com.dev.backend.dto.response.TourResponse;
 import com.dev.backend.entity.*;
 import com.dev.backend.exception.customize.CommonException;
 import com.dev.backend.repository.*;
+import com.dev.backend.service.AuditLogService;
 import com.dev.backend.service.TourService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,9 +49,19 @@ public class TourServiceImpl implements TourService {
     /** Admin/Manager chỉ được xác nhận hoặc hủy — KHÔNG được đặt COMPLETED/NO_SHOW. */
     private static final List<BookingStatus> ADMIN_ALLOWED_STATUSES = List.of(
             BookingStatus.CONFIRMED, BookingStatus.CANCELLED);
-    /** Hướng dẫn viên chỉ được cập nhật kết quả sau chuyến đi. */
+    /** UC17: HDV điểm danh — Có mặt = COMPLETED, Vắng mặt = NO_SHOW. */
     private static final List<BookingStatus> HDV_ALLOWED_STATUSES = List.of(
             BookingStatus.COMPLETED, BookingStatus.NO_SHOW);
+    /** UC17: đơn hiển thị trên danh sách đoàn khách = CONFIRMED / COMPLETED / NO_SHOW. */
+    private static final List<BookingStatus> MANIFEST_EXCLUDED_STATUSES = List.of(
+            BookingStatus.PENDING, BookingStatus.CANCELLED);
+    private static final String AUDIT_TARGET_DEPARTURE = "LICH_KHOI_HANH_TOUR";
+    /** UC17: mục "Sắp tới" của HDV xem tối đa 90 ngày. */
+    private static final int MAX_UPCOMING_DAYS = 90;
+    private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter VN_DATE_TIME = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+    private static final DateTimeFormatter VN_TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private static final String SYSTEM_ROLE = "SYSTEM";
 
     private final TourRepository tourRepository;
     private final LichKhoiHanhTourRepository lichKhoiHanhRepository;
@@ -61,6 +73,7 @@ public class TourServiceImpl implements TourService {
     private final NhatKyThongBaoRepository nhatKyThongBaoRepository;
     private final DanhGiaRepository danhGiaRepository;
     private final TourMapper tourMapper;
+    private final AuditLogService auditLogService;
 
     // ─────────────────────────────────────────────────────────────────────
     // UC15: Duyệt Tour & Xem Thời tiết/Bản đồ
@@ -296,10 +309,9 @@ public class TourServiceImpl implements TourService {
                         truncate("Tour " + datTour.getLichKhoiHanh().getTour().getName() + " - " + datTour.getBookingCode(), 255),
                         SourceRefType.TOUR_BOOKING.name(), datTour.getId(), LocalDate.now(VN_ZONE), null);
             }
-            datTour.setQrTicketCode(UUID.randomUUID().toString().replace("-", "").toUpperCase());
             datTour.setStatus(BookingStatus.CONFIRMED);
             datTourRepository.saveAndFlush(datTour);
-            queueTicketNotification(datTour, datTour.getLichKhoiHanh().getTour(),
+            queueItineraryNotification(datTour, datTour.getLichKhoiHanh().getTour(),
                     datTour.getLichKhoiHanh(), totalAmount);
         }
         return toDatTourResponse(datTour);
@@ -310,33 +322,43 @@ public class TourServiceImpl implements TourService {
     public DatTourResponse huongDanVienCapNhatTrangThai(String bookingId, BookingStatus status, String hdvEmail) {
         if (status == null || !HDV_ALLOWED_STATUSES.contains(status)) {
             throw error(HttpStatus.BAD_REQUEST,
-                    "Hướng dẫn viên chỉ được cập nhật: HOÀN THÀNH (COMPLETED) hoặc VẮNG MẶT (NO_SHOW).");
+                    "Hướng dẫn viên chỉ được điểm danh: CÓ MẶT (COMPLETED) hoặc VẮNG MẶT (NO_SHOW).");
         }
         DatTour datTour = datTourRepository.findById(bookingId)
-                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy booking tour"));
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy đơn đặt tour"));
 
-        // Kiểm tra HDV có được phân công lịch này không
-        LichKhoiHanhTour lich = datTour.getLichKhoiHanh();
-        boolean laHdvDuocPhanCong = lich.getGuide() != null
-                && lich.getGuide().getEmail().equalsIgnoreCase(hdvEmail);
-        if (!laHdvDuocPhanCong) {
-            throw error(HttpStatus.FORBIDDEN,
-                    "Bạn không được phân công hướng dẫn lịch khởi hành này");
+        // Khóa dòng lịch khởi hành: điểm danh và đóng danh sách không chạy xen nhau (EF17-F)
+        LichKhoiHanhTour lich = lockDepartureOfGuide(datTour.getLichKhoiHanh().getId(), hdvEmail);
+        ensureAttendanceOpen(lich);
+        ensureDepartureDayReached(lich);
+        ensureBeforeAttendanceDeadline(lich);
+        ensureAttendable(datTour);
+
+        if (datTour.getStatus() != status) {
+            datTour.setStatus(status);
+            datTourRepository.save(datTour);
+            log.info("HDV {} điểm danh đơn {} → {}", hdvEmail, bookingId, status);
         }
+        return toDatTourResponse(datTour);
+    }
 
-        if (datTour.getStatus() != BookingStatus.CONFIRMED) {
-            throw error(HttpStatus.BAD_REQUEST,
-                    "Chỉ có thể cập nhật kết quả cho booking đang ở trạng thái XÁC NHẬN (CONFIRMED). "
-                    + "Trạng thái hiện tại: " + datTour.getStatus());
+    @Override
+    @Transactional
+    public DatTourResponse capNhatGhiChuDiemDanh(String bookingId, String attendanceNote, String hdvEmail) {
+        DatTour datTour = datTourRepository.findById(bookingId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy đơn đặt tour"));
+        LichKhoiHanhTour lich = lockDepartureOfGuide(datTour.getLichKhoiHanh().getId(), hdvEmail);
+        ensureAttendanceOpen(lich);
+        ensureDepartureDayReached(lich);
+        ensureBeforeAttendanceDeadline(lich);
+        ensureAttendable(datTour);
+
+        String note = attendanceNote != null ? attendanceNote.trim() : null;
+        if (note != null && note.length() > 500) {
+            throw error(HttpStatus.BAD_REQUEST, "Ghi chú điểm danh tối đa 500 ký tự");
         }
-
-        datTour.setStatus(status);
+        datTour.setAttendanceNote(note == null || note.isEmpty() ? null : note);
         datTourRepository.save(datTour);
-
-        // Gửi thông báo mời đánh giá sẽ được thực hiện khi HDV hoàn thành toàn bộ chuyến đi
-        // Không gửi ở đây nữa.
-
-        log.info("HDV {} cập nhật booking {} → {}", hdvEmail, bookingId, status);
         return toDatTourResponse(datTour);
     }
 
@@ -384,28 +406,43 @@ public class TourServiceImpl implements TourService {
     }
 
     /**
-     * BR-BIZ-33: ghi nhận yêu cầu gửi QR vé qua Email vào nhat_ky_thong_bao (QUEUED).
-     * Việc gửi thực tế do Email/SMS provider đảm nhận; lỗi ghi log không làm hỏng booking.
+     * UC16 (BR16-3): tour không phát hành vé QR. Sau khi booking được xác nhận, hệ thống ghi nhận yêu cầu gửi
+     * <b>lịch trình tour</b> và <b>thông tin liên hệ của Hướng dẫn viên được phân công</b> (BR-LEGAL-17)
+     * vào nhat_ky_thong_bao (QUEUED). Việc gửi thực tế do Email/SMS provider đảm nhận.
+     *
+     * <p>Chuyến chưa phân công HDV: các trường guide* để null, email ghi rõ sẽ thông báo trước ngày khởi hành.
      */
-    private void queueTicketNotification(DatTour datTour, Tour tour,
-                                         LichKhoiHanhTour lich, BigDecimal totalAmount) {
+    private void queueItineraryNotification(DatTour datTour, Tour tour,
+                                            LichKhoiHanhTour lich, BigDecimal totalAmount) {
+        NguoiDung guide = lich.getGuide();
         String payload = "{"
                 + "\"bookingCode\":\"" + json(datTour.getBookingCode()) + "\","
                 + "\"tourName\":\"" + json(tour.getName()) + "\","
+                + "\"tourCode\":\"" + json(tour.getCode()) + "\","
+                + "\"itinerary\":" + jsonOrNull(tour.getItinerary()) + ","
+                + "\"durationHours\":" + tour.getDurationHours().toPlainString() + ","
+                + "\"meetingPoint\":" + jsonOrNull(tour.getMeetingPoint()) + ","
                 + "\"departureDate\":\"" + lich.getDepartureDate() + "\","
                 + "\"departureTime\":" + (lich.getDepartureTime() != null ? "\"" + lich.getDepartureTime() + "\"" : "null") + ","
                 + "\"participants\":" + datTour.getNumParticipants() + ","
                 + "\"totalAmount\":" + totalAmount.toPlainString() + ","
-                + "\"qrPayload\":\"" + json(tourMapper.buildQrPayload(datTour)) + "\""
+                + "\"guideName\":" + jsonOrNull(guide != null ? guide.getFullName() : null) + ","
+                + "\"guidePhone\":" + jsonOrNull(guide != null ? guide.getPhone() : null) + ","
+                + "\"guideEmail\":" + jsonOrNull(guide != null ? guide.getEmail() : null)
                 + "}";
         nhatKyThongBaoRepository.save(NhatKyThongBao.builder()
                 .channel("EMAIL")
-                .templateCode("TOUR_TICKET_QR")
+                .templateCode("TOUR_ITINERARY")
                 .recipient(datTour.getContactEmail())
-                .subject(truncate("Vé tour " + tour.getName() + " - " + datTour.getBookingCode(), 200))
+                .subject(truncate("Lịch trình tour " + tour.getName() + " - " + datTour.getBookingCode(), 200))
                 .payload(payload)
                 .status("QUEUED")
                 .build());
+    }
+
+    /** Chuỗi JSON đã escape, hoặc literal null khi không có dữ liệu. */
+    private static String jsonOrNull(String value) {
+        return value == null ? "null" : "\"" + json(value) + "\"";
     }
 
     /** UC18-EX2: ghi nhận email mời khách đánh giá sau khi tour hoàn thành. */
@@ -499,51 +536,241 @@ public class TourServiceImpl implements TourService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<com.dev.backend.dto.response.LichKhoiHanhResponse> getMyUpcomingTours(String guideEmail, int soNgay) {
+        NguoiDung guide = nguoiDungRepository.findByEmail(guideEmail)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy hướng dẫn viên"));
+        LocalDate homNay = LocalDate.now(VN_ZONE);
+        int khoang = Math.min(Math.max(soNgay, 1), MAX_UPCOMING_DAYS);
+        return lichKhoiHanhRepository.findByGuideBetween(guide.getId(), homNay, homNay.plusDays(khoang))
+                .stream().map(tourMapper::toLichKhoiHanhResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<DatTourResponse> getTourManifest(String departureId, String guideEmail) {
         LichKhoiHanhTour lich = lichKhoiHanhRepository.findById(departureId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy lịch khởi hành"));
-        if (lich.getGuide() == null || !lich.getGuide().getEmail().equals(guideEmail)) {
-            throw error(HttpStatus.FORBIDDEN, "Bạn không được phân công cho chuyến đi này (BR-BIZ-34).");
-        }
+        ensureAssignedGuide(lich, guideEmail);
         List<DatTour> dsKhach = datTourRepository.findByLichKhoiHanhExcludingStatuses(
-                departureId,
-                List.of(BookingStatus.PENDING, BookingStatus.CANCELLED) // Only show CONFIRMED, COMPLETED, NO_SHOW
-        );
+                departureId, MANIFEST_EXCLUDED_STATUSES); // chỉ CONFIRMED, COMPLETED, NO_SHOW
         return dsKhach.stream().map(this::toDatTourResponse).toList();
     }
 
     @Override
     @Transactional
-    public com.dev.backend.dto.response.LichKhoiHanhResponse hoanThanhChuyenDi(String departureId, String guideEmail) {
-        LichKhoiHanhTour lich = lichKhoiHanhRepository.findById(departureId)
-                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy lịch khởi hành"));
+    public com.dev.backend.dto.response.LichKhoiHanhResponse dongDanhSachDiemDanh(String departureId, String guideEmail) {
+        LichKhoiHanhTour lich = lockDepartureOfGuide(departureId, guideEmail);
+        if (lich.getStatus() == DepartureStatus.CANCELLED) {
+            throw error(HttpStatus.CONFLICT, "Chuyến đi đã bị hủy, không thể đóng danh sách điểm danh.");
+        }
+        if (!isAttendanceOpen(lich)) {
+            // EF17-F: thao tác gửi trùng — không ghi đè thời gian khởi hành thực tế
+            throw error(HttpStatus.CONFLICT, "Danh sách điểm danh của chuyến đi này đã được đóng trước đó.");
+        }
+        ensureDepartureDayReached(lich);
+        ensureBeforeAttendanceDeadline(lich);
 
-        if (lich.getGuide() == null || !lich.getGuide().getEmail().equalsIgnoreCase(guideEmail)) {
-            throw error(HttpStatus.FORBIDDEN, "Bạn không được phân công hướng dẫn lịch khởi hành này");
+        List<DatTour> dsKhach = datTourRepository.findByLichKhoiHanhExcludingStatuses(
+                departureId, MANIFEST_EXCLUDED_STATUSES);
+        List<String> chuaDiemDanh = dsKhach.stream()
+                .filter(dt -> dt.getStatus() == BookingStatus.CONFIRMED)
+                .map(DatTour::getId)
+                .toList();
+        if (!chuaDiemDanh.isEmpty()) {
+            // EF17-B: trả kèm danh sách id đơn chưa điểm danh để giao diện làm nổi bật
+            CommonException ex = error(HttpStatus.CONFLICT,
+                    "Chuyến đi " + moTaChuyen(lich) + " còn " + chuaDiemDanh.size() + "/" + dsKhach.size()
+                            + " đơn chưa điểm danh. Vui lòng điểm danh tất cả khách trước khi đóng danh sách.");
+            ex.setData(chuaDiemDanh);
+            throw ex;
+        }
+        long coMat = dsKhach.stream().filter(dt -> dt.getStatus() == BookingStatus.COMPLETED).count();
+        if (coMat == 0) {
+            // BR17-13 / EF17-I: không có khách Có mặt thì không thể khởi hành — báo rõ lý do của chuyến này
+            throw error(HttpStatus.CONFLICT, dsKhach.isEmpty()
+                    ? "Không thể khởi hành: chuyến đi " + moTaChuyen(lich) + " không có khách nào trong danh sách điểm danh."
+                            + " Vui lòng liên hệ Quản trị viên để hủy chuyến."
+                    : "Không thể khởi hành: cả " + dsKhach.size() + " đơn của chuyến đi " + moTaChuyen(lich)
+                            + " đều Vắng mặt, không có khách Có mặt. Vui lòng liên hệ Quản trị viên để hủy chuyến.");
         }
 
-        if (lich.getStatus() == DepartureStatus.COMPLETED || lich.getStatus() == DepartureStatus.CANCELLED) {
-            throw error(HttpStatus.BAD_REQUEST, "Chuyến đi này đã hoàn tất hoặc đã bị hủy.");
-        }
-
-        lich.setStatus(DepartureStatus.COMPLETED);
+        lich.setStatus(DepartureStatus.DEPARTED);
+        lich.setActualDepartureAt(LocalDateTime.now(VN_ZONE));
         lichKhoiHanhRepository.save(lich);
 
-        // Auto-complete các khách còn lại đang CONFIRMED và trigger email cho các khách COMPLETED
-        List<DatTour> dsKhach = datTourRepository.findByLichKhoiHanhExcludingStatuses(
-                departureId,
-                List.of(BookingStatus.PENDING, BookingStatus.CANCELLED)
-        );
+        long vangMat = dsKhach.size() - coMat;
+        auditLogService.log(AuditAction.TOUR_ATTENDANCE_CLOSED, AUDIT_TARGET_DEPARTURE, lich.getId(),
+                "coMat=" + coMat + ";vangMat=" + vangMat);
+        log.info("HDV {} đóng danh sách điểm danh chuyến {} (có mặt {}, vắng {})", guideEmail, departureId, coMat, vangMat);
+        return tourMapper.toLichKhoiHanhResponse(lich);
+    }
 
+    @Override
+    @Transactional
+    public com.dev.backend.dto.response.LichKhoiHanhResponse hoanThanhChuyenDi(String departureId, String guideEmail) {
+        LichKhoiHanhTour lich = lockDepartureOfGuide(departureId, guideEmail);
+        switch (lich.getStatus()) {
+            case COMPLETED -> throw error(HttpStatus.CONFLICT, "Tour đã được kết thúc trước đó.");
+            case CANCELLED -> throw error(HttpStatus.CONFLICT, "Chuyến đi đã bị hủy, không thể kết thúc tour.");
+            default -> { /* kiểm tra tiếp bên dưới */ }
+        }
+        if (lich.getStatus() != DepartureStatus.DEPARTED || lich.getActualDepartureAt() == null) {
+            throw error(HttpStatus.CONFLICT, "Phải đóng danh sách điểm danh trước khi kết thúc tour.");
+        }
+        ensureDepartureDayReached(lich);
+
+        lich.setStatus(DepartureStatus.COMPLETED);
+        lich.setActualCompletionAt(LocalDateTime.now(VN_ZONE));
+        lichKhoiHanhRepository.save(lich);
+
+        // UC18-EX2: chỉ mời đánh giá các đơn Có mặt (BR17-9)
+        List<DatTour> dsKhach = datTourRepository.findByLichKhoiHanhExcludingStatuses(
+                departureId, MANIFEST_EXCLUDED_STATUSES);
+        int soLoiMoi = 0;
         for (DatTour dt : dsKhach) {
-            if (dt.getStatus() == BookingStatus.CONFIRMED) {
-                dt.setStatus(BookingStatus.COMPLETED); // Default to COMPLETED if guide didn't explicitly mark
-                datTourRepository.save(dt);
+            if (dt.getStatus() == BookingStatus.COMPLETED) {
                 queueReviewInvitation(dt);
-            } else if (dt.getStatus() == BookingStatus.COMPLETED) {
-                queueReviewInvitation(dt);
+                soLoiMoi++;
             }
         }
+        auditLogService.log(AuditAction.TOUR_COMPLETED, AUDIT_TARGET_DEPARTURE, lich.getId(),
+                "loiMoiDanhGia=" + soLoiMoi);
+        log.info("HDV {} kết thúc tour, chuyến {} — gửi {} lời mời đánh giá", guideEmail, departureId, soLoiMoi);
         return tourMapper.toLichKhoiHanhResponse(lich);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> timLichQuaHanDiemDanh() {
+        LocalDateTime now = LocalDateTime.now(VN_ZONE);
+        return lichKhoiHanhRepository.findAttendanceOpenUpTo(now.toLocalDate()).stream()
+                .filter(l -> TourMapper.isAttendanceOverdue(l, now))
+                .map(LichKhoiHanhTour::getId)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public boolean tuDongDongDiemDanh(String departureId) {
+        LichKhoiHanhTour lich = lichKhoiHanhRepository.findByIdForUpdate(departureId).orElse(null);
+        LocalDateTime now = LocalDateTime.now(VN_ZONE);
+        // Kiểm tra lại sau khi khóa dòng: HDV có thể vừa đóng danh sách
+        if (lich == null || !TourMapper.isAttendanceOverdue(lich, now)) {
+            return false;
+        }
+        List<DatTour> dsKhach = datTourRepository.findByLichKhoiHanhExcludingStatuses(
+                departureId, MANIFEST_EXCLUDED_STATUSES);
+        long coMat = dsKhach.stream().filter(dt -> dt.getStatus() == BookingStatus.COMPLETED).count();
+        if (coMat == 0) {
+            // BR17-13: không có khách Có mặt → giữ nguyên trạng thái, chờ Quản trị viên hủy chuyến
+            long chuaDiemDanhHet = dsKhach.stream().filter(dt -> dt.getStatus() == BookingStatus.CONFIRMED).count();
+            log.info("Chuyến {} ({}) quá hạn điểm danh, giữ nguyên trạng thái — lý do: {}", departureId, moTaChuyen(lich),
+                    dsKhach.isEmpty() ? "không có khách trong danh sách điểm danh"
+                            : chuaDiemDanhHet > 0
+                                    ? "HDV chưa điểm danh " + chuaDiemDanhHet + "/" + dsKhach.size() + " đơn và không có khách Có mặt"
+                                    : "tất cả " + dsKhach.size() + " đơn đều Vắng mặt");
+            return false;
+        }
+
+        // BR17-12: đơn chưa điểm danh khi hết hạn được ghi nhận Vắng mặt
+        int tuDongVang = 0;
+        for (DatTour dt : dsKhach) {
+            if (dt.getStatus() == BookingStatus.CONFIRMED) {
+                dt.setStatus(BookingStatus.NO_SHOW);
+                tuDongVang++;
+            }
+        }
+        datTourRepository.saveAll(dsKhach);
+
+        // Thời gian khởi hành thực tế = thời điểm danh sách đóng theo quy tắc (hạn chót điểm danh)
+        lich.setStatus(DepartureStatus.DEPARTED);
+        lich.setActualDepartureAt(TourMapper.attendanceDeadline(lich));
+        lichKhoiHanhRepository.save(lich);
+
+        long vangMat = dsKhach.size() - coMat;
+        auditLogService.logAs(null, SYSTEM_ROLE, AuditAction.TOUR_ATTENDANCE_AUTO_CLOSED, AUDIT_TARGET_DEPARTURE,
+                lich.getId(), "coMat=" + coMat + ";vangMat=" + vangMat + ";tuDongVangMat=" + tuDongVang);
+        log.info("Hệ thống tự đóng danh sách điểm danh chuyến {} (có mặt {}, vắng {}, tự ghi vắng {})",
+                departureId, coMat, vangMat, tuDongVang);
+        return true;
+    }
+
+    // ── UC17 helpers ──────────────────────────────────────────────────────
+
+    /** UC17: mô tả ngắn 1 chuyến đi ("Tour A — 20/10/2025 07:30") để thông báo nêu rõ chuyến nào. */
+    private String moTaChuyen(LichKhoiHanhTour lich) {
+        String tenTour = lich.getTour() != null ? lich.getTour().getName() : "không rõ tour";
+        String ngay = lich.getDepartureDate() != null ? lich.getDepartureDate().format(VN_DATE) : "chưa có ngày";
+        String gio = lich.getDepartureTime() != null ? " " + lich.getDepartureTime().format(VN_TIME) : "";
+        return "“" + tenTour + "” khởi hành " + ngay + gio;
+    }
+
+    /** Khóa dòng lịch khởi hành (SELECT … FOR UPDATE) và kiểm tra đúng HDV được phân công. */
+    private LichKhoiHanhTour lockDepartureOfGuide(String departureId, String guideEmail) {
+        LichKhoiHanhTour lich = lichKhoiHanhRepository.findByIdForUpdate(departureId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy lịch khởi hành"));
+        ensureAssignedGuide(lich, guideEmail);
+        return lich;
+    }
+
+    /** BR-BIZ-34 / BR17-1: chỉ HDV được phân công cho chuyến mới được thao tác. */
+    private void ensureAssignedGuide(LichKhoiHanhTour lich, String guideEmail) {
+        boolean duocPhanCong = lich.getGuide() != null && guideEmail != null
+                && lich.getGuide().getEmail().equalsIgnoreCase(guideEmail);
+        if (!duocPhanCong) {
+            throw error(HttpStatus.FORBIDDEN, "Bạn không được phân công cho chuyến đi này (BR-BIZ-34).");
+        }
+    }
+
+    /**
+     * Danh sách điểm danh còn mở: chuyến SCHEDULED / FULL.
+     * Tương thích dữ liệu cũ: chuyến DEPARTED nhưng chưa có actual_departure_at (do job tự động chuyển trạng thái
+     * trước đây) vẫn cho HDV điểm danh và đóng danh sách.
+     */
+    private boolean isAttendanceOpen(LichKhoiHanhTour lich) {
+        return TourMapper.isAttendanceOpen(lich);
+    }
+
+    /** EF17-C / EF17-E: chặn điểm danh khi danh sách đã đóng hoặc chuyến đã hủy. */
+    private void ensureAttendanceOpen(LichKhoiHanhTour lich) {
+        if (lich.getStatus() == DepartureStatus.CANCELLED) {
+            throw error(HttpStatus.CONFLICT, "Chuyến đi đã bị hủy, không thể điểm danh.");
+        }
+        if (!isAttendanceOpen(lich)) {
+            throw error(HttpStatus.CONFLICT, "Danh sách điểm danh đã đóng, không thể thay đổi kết quả điểm danh.");
+        }
+    }
+
+    /**
+     * UC17 (BR17-11): điểm danh và cập nhật trạng thái chuyến chỉ mở từ 00:00 ngày khởi hành (giờ Việt Nam).
+     * Trước đó HDV chỉ xem được danh sách đoàn khách.
+     */
+    private void ensureDepartureDayReached(LichKhoiHanhTour lich) {
+        if (LocalDate.now(VN_ZONE).isBefore(lich.getDepartureDate())) {
+            throw error(HttpStatus.CONFLICT, "Chưa đến ngày khởi hành (" + lich.getDepartureDate().format(VN_DATE)
+                    + "). Điểm danh và cập nhật tour được mở từ 00:00 ngày khởi hành.");
+        }
+    }
+
+    /**
+     * UC17 (BR17-12): điểm danh, ghi chú và đóng danh sách chỉ được thực hiện đến giờ khởi hành + 30 phút.
+     * Sau thời điểm này hệ thống tự đóng danh sách (TourDepartureScheduler).
+     */
+    private void ensureBeforeAttendanceDeadline(LichKhoiHanhTour lich) {
+        LocalDateTime deadline = TourMapper.attendanceDeadline(lich);
+        if (deadline != null && LocalDateTime.now(VN_ZONE).isAfter(deadline)) {
+            throw error(HttpStatus.CONFLICT, "Chuyến đi " + moTaChuyen(lich) + " đã quá hạn điểm danh ("
+                    + deadline.format(VN_DATE_TIME) + "). Danh sách điểm danh được đóng sau giờ khởi hành "
+                    + TourMapper.ATTENDANCE_GRACE_MINUTES + " phút.");
+        }
+    }
+
+    /** Chỉ điểm danh các đơn đã xác nhận (CONFIRMED) hoặc đã điểm danh (COMPLETED / NO_SHOW). */
+    private void ensureAttendable(DatTour datTour) {
+        BookingStatus st = datTour.getStatus();
+        if (st != BookingStatus.CONFIRMED && st != BookingStatus.COMPLETED && st != BookingStatus.NO_SHOW) {
+            throw error(HttpStatus.BAD_REQUEST,
+                    "Chỉ điểm danh được đơn đã xác nhận. Trạng thái hiện tại của đơn: " + st);
+        }
     }
 }
