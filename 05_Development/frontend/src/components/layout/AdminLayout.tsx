@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
-import { useAuth } from '../../context/useAuth';
-import { classNames } from '../../lib/format';
-import { ADMIN_SIDE_BAR_GROUPS, ADMIN_SIDE_BAR_TOP, type SidebarItem } from '@/constants/sidebar.constants';
+import { useAuth } from '@/context/useAuth';
+import { classNames } from '@/lib/format';
+import { ADMIN_SIDE_BAR_GROUPS, ADMIN_SIDE_BAR_TOP } from '@/constants/sidebar.constants';
+import type { SidebarItem } from '@/types';
 import { RESORT_NAME } from '@/constants/system.constant';
 
 export default function AdminLayout() {
@@ -15,11 +16,11 @@ export default function AdminLayout() {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   const canSee = ({ roles }: SidebarItem) => !roles?.length || hasRole(...roles);
-  const visibleGroups = ADMIN_SIDE_BAR_GROUPS.map((g) => ({ ...g, items: g.items.filter(canSee) })).filter(
-    (g) => g.items.length > 0
+  const visibleGroups = ADMIN_SIDE_BAR_GROUPS.map((group) => ({ ...group, items: group.items.filter(canSee) })).filter(
+    (group) => group.items.length > 0
   );
   const isActiveItem = (item: SidebarItem) => !!matchPath({ path: item.to, end: !!item.end }, pathname);
-  const toggleGroup = (key: string) => setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
+  const toggleGroup = (key: string) => setCollapsed((collapsedGroups) => ({ ...collapsedGroups, [key]: !collapsedGroups[key] }));
 
   const itemClass = ({ isActive }: { isActive: boolean }) =>
     classNames(
@@ -97,9 +98,9 @@ export default function AdminLayout() {
                 </button>
                 {expanded && (
                   <div id={panelId} className="mt-1 space-y-0.5 border-l border-white/10 ml-5 pl-2">
-                    {group.items.map((m) => (
-                      <NavLink key={m.to} to={m.to} end={m.end} onClick={() => setOpen(false)} className={itemClass}>
-                        {m.label}
+                    {group.items.map((item) => (
+                      <NavLink key={item.to} to={item.to} end={item.end} onClick={() => setOpen(false)} className={itemClass}>
+                        {item.label}
                       </NavLink>
                     ))}
                   </div>

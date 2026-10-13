@@ -127,7 +127,7 @@ src/
 ### Data và helper
 
 - Services: `services/{adminTourService,authService,danhGiaService,datPhongService,hangPhongService,http,index,nguoiDungService,phongService,restaurantService,tourGuideService,tourService,weatherService,yeuCauDuLieuService}.ts`.
-- Types: `types/{auth.interface,booking.interface,common.interface,hang-phong.interface,index,legal.interface,phong.interface,restaurant.interface,tour.interface,weather.interface}.ts`.
+- Types: `types/{auth.interface,booking.interface,common.interface,hang-phong.interface,index,legal.interface,phong.interface,restaurant.interface,sidebar.interface,tour.interface,weather.interface}.ts`.
 - Constants: `constants/{amenity.constant,bep.constant,datPhong.constant,datTour.constants,payment.constants,phong.constant,roomStatus.constants,sidebar.constants,system.constant}.ts`, `constants/legal/{termsOfUse,privacyPolicy}.constant.ts`.
 - Context/hooks: `context/{AuthContext,useAuth}.tsx|ts`, `hooks/useWeather.ts`.
 - Lib/utils/validation: `lib/{format,jwt,tourFormat,utils}.ts`, `utils/bookingEstimate.ts`, `validations/datPhongValidation.ts`.

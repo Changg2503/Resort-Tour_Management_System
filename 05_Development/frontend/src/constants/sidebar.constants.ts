@@ -1,25 +1,9 @@
-import type { LucideIcon } from "lucide-react";
 import { BedDouble, Compass, LayoutDashboard, ShieldCheck, UtensilsCrossed } from "lucide-react";
 import PATH from "@/configs/path";
-import type { RoleCode } from "@/types";
-
-export interface SidebarItem {
-  to: string;
-  label: string;
-  end?: boolean; // true khi no path con
-  roles?: RoleCode[]; //  không khai báo roles thì tất cả nhân viên đều có thể xem.
-}
-
-/** Nhóm menu trên sidebar admin (Phòng / Nhà hàng / Tour du lịch / Hệ thống). */
-export interface SidebarGroup {
-  key: string;
-  label: string;
-  icon: LucideIcon;
-  items: SidebarItem[];
-}
+import type { SidebarGroup, SidebarItem, SidebarTopItem } from "@/types";
 
 /** Mục đứng riêng, luôn ở đầu sidebar. */
-export const ADMIN_SIDE_BAR_TOP: SidebarItem & { icon: LucideIcon } = {
+export const ADMIN_SIDE_BAR_TOP: SidebarTopItem = {
   to: PATH.ADMIN,
   end: true,
   label: "Tổng quan",
@@ -122,5 +106,5 @@ export const ADMIN_SIDE_BAR_GROUPS: SidebarGroup[] = [
 /** Danh sách phẳng (giữ để tương thích nếu nơi khác cần duyệt toàn bộ menu). */
 export const ADMIN_SIDE_BAR: SidebarItem[] = [
   ADMIN_SIDE_BAR_TOP,
-  ...ADMIN_SIDE_BAR_GROUPS.flatMap((g) => g.items),
+  ...ADMIN_SIDE_BAR_GROUPS.flatMap((group) => group.items),
 ];
