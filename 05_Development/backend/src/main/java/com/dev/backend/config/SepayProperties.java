@@ -44,6 +44,13 @@ public class SepayProperties {
         return testAmount > 0;
     }
 
+    /**
+     * CHỈ DÙNG KHI DEV/TEST (tạm thời): true thì "Tôi đã chuyển khoản" / polling kiểm tra coi như đã nhận đủ tiền,
+     * không gọi SePay API. Chỉ khai báo trong application-dev.yml nên profile prod luôn là false.
+     */
+    @Value("${app.payment.mock-success:false}")
+    private boolean mockSuccess;
+
     /** PAY-03: số phút giữ chỗ chờ thanh toán. */
     @Value("${app.payment.hold-minutes:8}")
     private int holdMinutes;

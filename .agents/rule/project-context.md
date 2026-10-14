@@ -22,7 +22,8 @@ FA26_ISP392_IS2005-EIS_G2/
 ├── .agents/                               # Cấu hình & context cho các AI coding agent (Claude, Antigravity, Cursor...)
 │   └── rule/
 │       ├── project-context.md              # File này: bối cảnh toàn diện, kiến trúc & cấu trúc project
-│       └── coding-rule.md                  # Quy tắc lập trình chi tiết (Backend + Frontend conventions)
+│       ├── coding-rule.md                  # Quy tắc lập trình chi tiết (Backend + Frontend conventions)
+│       └── mvc-architecture-rules.md       # ⭐ CHECKPOINT MVC: 10 ràng buộc enforce ADR-001, luôn áp dụng
 ├── 00_Policy/                              # Văn bản pháp lý, căn cứ luật & chính sách tuân thủ của hệ thống
 │   ├── Luat_Bao_ve_du_lieu_ca_nhan.md      # Luật bảo vệ dữ liệu cá nhân (căn cứ cho Consent, Data Request)
 │   ├── Luat_Cu_Tru.md                      # Căn cứ pháp lý cho module Khai báo lưu trú của khách
@@ -37,6 +38,9 @@ FA26_ISP392_IS2005-EIS_G2/
 │   ├── Requirements_Traceability_Matrix.md # Ma trận truy vết yêu cầu phần mềm (RTM)
 │   └── RTM_Main_Flows_Analysis.md          # Phân tích luồng chính khớp theo RTM
 ├── 03_Design/                              # Tài liệu thiết kế kiến trúc & giao diện (UI/UX)
+│   ├── ADR/                                # ⭐ Quyết định kiến trúc (Architecture Decision Records)
+│   │   ├── ADR-001_MVC-Architecture.md     # ADR-001: Lựa chọn MVC Layered Pattern (nguồn gốc của mvc-architecture-rules.md)
+│   │   └── CODING-CONVENTION_MVC.md        # Coding convention đầy đủ với code truy vết thực tế
 │   ├── front-end-template.md               # Template gốc tiếng Việt từ Figma design token
 │   └── DESIGN.md                           # Design specification chuẩn tiếng Anh (Colors, Typography, Components, Templates)
 ├── 04_Implement/                           # Kế hoạch triển khai, tracking tích hợp, checklist kiểm thử (Test Plan)
@@ -156,6 +160,8 @@ Backend (Spring Boot)
    - Mọi trang UI mới phải bám sát hướng dẫn trong [DESIGN.md](file:///e:/Semester_8/ISP392/FA26_ISP392_IS2005-EIS_G2/DESIGN.md) hoặc [03_Design/front-end-template.md](file:///e:/Semester_8/ISP392/FA26_ISP392_IS2005-EIS_G2/03_Design/front-end-template.md).
    - Bảng màu: Chỉ dùng `navy`, `ink`, `gold`, `cream` cùng các trạng thái `emerald`, `red`, `amber`, `sky`.
    - Định dạng tiền tệ bắt buộc dùng `formatVnd(price)` ra format `"2.800.000 ₫"`.
-3. **Quy tắc Code Backend**:
-   - Đọc kỹ [coding-rule.md](file:///e:/Semester_8/ISP392/FA26_ISP392_IS2005-EIS_G2/.agents/rule/coding-rule.md) trước khi tạo mới Entity/DTO/Service/Controller.
+3. **Quy tắc Code Backend — BẮT BUỘC**:
+   - ⭐ File `.agents/rule/mvc-architecture-rules.md` chứa **10 CHECKPOINT** được enforce tự động mọi phiên làm việc.
+   - Tài liệu gốc đầy đủ: [ADR-001_MVC-Architecture.md](file:///e:/ISP392-SU26/03_Design/ADR/ADR-001_MVC-Architecture.md) và [CODING-CONVENTION_MVC.md](file:///e:/ISP392-SU26/03_Design/ADR/CODING-CONVENTION_MVC.md).
+   - Đọc kỹ [coding-rule.md](file:///e:/ISP392-SU26/.agents/rule/coding-rule.md) trước khi tạo mới Entity/DTO/Service/Controller.
    - Luôn sử dụng `BaseServiceImpl` để kế thừa các hàm filter, phân trang và CRUD chuẩn.

@@ -59,9 +59,6 @@ public class DatTour extends BaseEntity {
     @Builder.Default
     private BookingStatus status = BookingStatus.PENDING;
 
-    @Column(name = "qr_ticket_code", length = 100)
-    private String qrTicketCode;
-
     @Column(name = "special_requests", length = 500)
     private String specialRequests;
 
@@ -71,4 +68,8 @@ public class DatTour extends BaseEntity {
 
     @Column(name = "cancelled_at")
     private LocalDateTime cancelledAt;
+
+    /** UC17: ghi chú của HDV khi điểm danh (trường hợp đặc biệt), tối đa 500 ký tự. */
+    @Column(name = "attendance_note", length = 500)
+    private String attendanceNote;
 }

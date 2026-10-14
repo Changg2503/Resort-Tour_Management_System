@@ -25,13 +25,19 @@ export default function TourBookingDetailModal({ booking, onClose }: { booking: 
           <DetailRow label="Khởi hành">{formatDate(booking.departureDate)} {formatTime(booking.departureTime)}</DetailRow>
           <DetailRow label="Điểm hẹn">{booking.meetingPoint ?? '—'}</DetailRow>
           <DetailRow label="HDV">{booking.guideName ?? 'Chưa phân công'}</DetailRow>
+          {booking.guidePhone || booking.guideEmail ? (
+            <DetailRow label="Liên hệ HDV">
+              <span className="break-all">{[booking.guidePhone, booking.guideEmail].filter(Boolean).join(' · ')}</span>
+            </DetailRow>
+          ) : null}
           <DetailRow label="Số khách">{booking.numParticipants} × {formatVnd(booking.unitPrice)}</DetailRow>
           <DetailRow label="Tổng tiền"><span className="font-black text-gold-700">{formatVnd(booking.totalAmount)}</span></DetailRow>
           <DetailRow label="Thanh toán">{booking.chargeToRoom ? `Ghi nợ phòng ${booking.datPhongBookingCode ?? ''}` : 'Trực tuyến'}</DetailRow>
           <DetailRow label="Trạng thái"><Badge tone={TOUR_BOOKING_STATUS[booking.status]?.tone ?? 'slate'}>{TOUR_BOOKING_STATUS[booking.status]?.text ?? booking.status}</Badge></DetailRow>
           <DetailRow label="Ngày đặt">{formatDateTime(booking.createdAt)}</DetailRow>
           {booking.cancelledAt ? <DetailRow label="Ngày hủy">{formatDateTime(booking.cancelledAt)}</DetailRow> : null}
-          {booking.qrTicketCode ? <DetailRow label="Mã vé"><span className="break-all font-mono text-xs">{booking.qrTicketCode}</span></DetailRow> : null}
+          {booking.specialRequests ? <DetailRow label="Ghi chú của khách">{booking.specialRequests}</DetailRow> : null}
+          {booking.attendanceNote ? <DetailRow label="Ghi chú điểm danh (HDV)">{booking.attendanceNote}</DetailRow> : null}
         </DetailGroup>
       </div>
     </Modal>

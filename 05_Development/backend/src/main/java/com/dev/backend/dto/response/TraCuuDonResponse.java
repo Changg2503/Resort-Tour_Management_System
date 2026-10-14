@@ -28,6 +28,4 @@ public class TraCuuDonResponse {
     private String contactPhoneMasked;
     /** Còn khi đơn đang chờ thanh toán — để khách quét QR tiếp. */
     private String paymentCode;
-    /** Mã vé QR tour (khi đã xác nhận). */
-    private String qrTicketCode;
 }

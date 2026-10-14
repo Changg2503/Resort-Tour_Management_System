@@ -3,8 +3,8 @@
 **Dự án:** SWP391-HOS-02 — PhucNguyen Resort & Tour Hub  
 **Phương pháp:** Use Case Modeling theo chuẩn UML 2.5.1 (Fully-Dressed Format)  
 **Tác giả:** Senior Business Analyst & Solution Architect  
-**Ngày cập nhật:** 22/09/2026  
-**Version:** 2.0 (Đồng bộ hóa 6 Human Actors, 3 External Systems & 6 Business Flows)
+**Ngày cập nhật:** 13/10/2026  
+**Version:** 2.2 (Đồng bộ hóa 6 Human Actors, 3 External Systems & 6 Business Flows; bổ sung luồng điểm danh & trạng thái chuyến đi UC17; hạn điểm danh 30 phút và điều kiện khởi hành UC17)
 
 > **Quy ước đọc tài liệu:**
 > - **Actor (Tác nhân):** Thực thể nằm ngoài hệ thống tương tác với UC. Áp dụng chuẩn kế thừa UML: `Customer <|- Guest`.
@@ -24,10 +24,10 @@
 | | **Customer** (Khách thành viên) | Khách đã đăng ký & đăng nhập. Thực hiện các giao dịch cá nhân & tài chính: Đặt phòng, cọc 50%, gọi món Room Service, nợ Folio, đặt tour, gửi review, quản lý hồ sơ CCCD, yêu cầu xóa dữ liệu NĐ 356. | Kế thừa `Customer <\|- Guest` |
 | | **Receptionist** (Lễ tân) | Quản lý tiền sảnh (Front Desk): Check-In, gán phòng vật lý, mã hóa CCCD/Passport AES-256, kích hoạt Master Folio, tiếp nhận walk-in booking, Check-Out, thu ngân cấn trừ nợ Folio, xuất hóa đơn VAT điện tử. | Front-Desk Staff |
 | | **F&B Staff** (Nhân viên F&B/Bếp) | Vận hành nhà hàng/bếp: Tiếp nhận order queue, duyệt/từ chối món (kèm lý do), cập nhật trạng thái chế biến (Cooking/Delivered), quản lý đặt bàn, quẹt nợ hóa đơn phòng (Charge to Room Folio). | Service Staff |
-| | **Tour Guide** (Hướng dẫn viên) | Quản lý tour thực địa: Xem lịch trình được phân công, xem danh sách đoàn khách (Passenger Manifest), quét mã QR điểm danh, xác nhận hoàn tất tour. | Service Staff |
+| | **Tour Guide** (Hướng dẫn viên) | Quản lý tour thực địa: Xem lịch trình được phân công, xem danh sách đoàn khách (Passenger Manifest) kèm ghi chú của khách, điểm danh Có mặt / Vắng mặt, đóng danh sách điểm danh & xác nhận khởi hành, xác nhận hoàn tất tour. | Service Staff |
 | | **Admin** (Quản trị & Night Auditor) | Quản trị toàn diện: Phân quyền nhân viên (RBAC), quản lý Master Data (phòng, menu, tour), duyệt xóa dữ liệu trong 72h theo NĐ 356, kiểm duyệt review, chốt ca đêm (Night Audit - Daily Closing), xem dashboard USALI và xuất báo cáo. | System Manager |
 | **External Systems** | **Payment Gateway API** | Cổng thanh toán trực tuyến (VNPay / SePay Sandbox): Xử lý tiền cọc và thanh toán hóa đơn tổng hợp qua Webhook IPN an toàn (HMAC SHA256). | Secondary System |
-| | **Email Service API** | Mail Server (SendGrid / Gmail SMTP): Gửi email kích hoạt tài khoản OTP, xác nhận booking phòng, vé tour QR Code, và hóa đơn điện tử PDF. | Secondary System |
+| | **Email Service API** | Mail Server (SendGrid / Gmail SMTP): Gửi email kích hoạt tài khoản OTP, xác nhận booking phòng, lịch trình tour kèm thông tin liên hệ Hướng dẫn viên (BR16-3), và hóa đơn điện tử PDF. | Secondary System |
 | | **Weather & Map API** | Cổng tích hợp thời tiết & bản đồ (OpenWeather / Google Maps): Cung cấp dự báo thời tiết 7 ngày cảnh báo an toàn tour biển đảo và bản đồ số resort. | Secondary System |
 | **Legal Entity** | **Cơ quan Công an** | Tiếp nhận dữ liệu khai báo tạm trú trích xuất từ hệ thống theo đúng quy định của Luật Cư trú 2020 và Thông tư 55/2021/TT-BCA. | Legal Observer |
 
@@ -615,7 +615,7 @@ PENDING → COOKING → DELIVERED
 | **Priority**                | 🟠 High                                                             |
 | **«include»**               | UC01 (Xác thực), UC15 (Duyệt Tour)                                  |
 | **Precondition**            | Customer đã đăng nhập; Tour còn chỗ (`available_slots > 0`)         |
-| **Postcondition (Success)** | `TourBooking.status = CONFIRMED`; QR vé tour được gửi qua Email/SMS |
+| **Postcondition (Success)** | `TourBooking.status = CONFIRMED`; **lịch trình tour và thông tin liên hệ của Hướng dẫn viên được phân công** được gửi cho khách qua Email/SMS (tour **không** phát hành vé QR) |
 
 ### Main Flow:
 
@@ -627,37 +627,138 @@ PENDING → COOKING → DELIVERED
 6. Guest xác nhận và thanh toán (hoặc Charge to Room nếu đang `CHECKED_IN`).
 7. Hệ thống tạo `TourBooking` với `status = CONFIRMED`.
 8. Hệ thống cập nhật `available_slots -= participants_count`.
-9. Hệ thống gọi Email/SMS API gửi **QR Code vé tour** cho Guest.
+9. Hệ thống gọi Email/SMS API gửi cho Guest **lịch trình tour** (tên tour, ngày giờ khởi hành, thời lượng, điểm hẹn, nội dung lịch trình) kèm **thông tin liên hệ của Hướng dẫn viên được phân công** (họ tên, số điện thoại, email).
+
+### Alternative Flow:
+
+**AF16-A — Chuyến đi chưa phân công Hướng dẫn viên tại thời điểm xác nhận**
+
+- 9a. Hệ thống vẫn gửi lịch trình tour, phần thông tin Hướng dẫn viên ghi rõ *"sẽ được thông báo trước ngày khởi hành"*.
+- 9b. Khách tra cứu lại thông tin Hướng dẫn viên ở mục **Dịch vụ đã đặt của tôi → Xem lịch trình** sau khi Quản trị viên phân công (UC04).
 
 ### Business Rules:
 
 - BR16-1: Chống double-booking slot: Dùng DB transaction khi trừ `available_slots`.
 - BR16-2: Guest đang CHECKED_IN có thể Charge tour cost vào Room Folio.
+- BR16-3: **Tour không áp dụng vé QR.** Điểm danh đoàn khách do Hướng dẫn viên thực hiện trên danh sách đoàn khách (UC17), không quét mã vé. Email xác nhận vì vậy gửi lịch trình tour và thông tin liên hệ Hướng dẫn viên thay cho mã QR. Quy định này thay thế phần sinh/gửi QR Code của BR-BIZ-33; phần "khách thanh toán 100% giá trị tour" của BR-BIZ-33 vẫn giữ nguyên.
+- BR16-4: Thông tin Hướng dẫn viên gửi cho khách gồm họ tên, số điện thoại và email (BR-LEGAL-17 — khách có quyền biết Hướng dẫn viên của mình trước khi khởi hành). Chuyến chưa phân công thì để trống và thông báo bổ sung sau.
 
 ---
 
 ## UC17: Xem Danh sách Điểm danh Tour (Manifest)
 
-| Thuộc tính                  | Nội dung                                                                      |
-| :-------------------------- | :---------------------------------------------------------------------------- |
-| **Use Case ID**             | UC17                                                                          |
-| **Use Case Name**           | Xem Danh sách Điểm danh Tour (Manifest)                                       |
-| **Actor(s)**                | Tour Guide (Primary)                                                          |
-| **Module**                  | Module 4 — Tour Booking & Feedback                                            |
-| **Priority**                | 🟡 Medium                                                                     |
-| **Precondition**            | Tour Guide đã đăng nhập với Role = TOUR_GUIDE; Hôm nay có tour được phân công |
-| **Postcondition (Success)** | Tour Guide xem được danh sách đầy đủ, hoàn tất điểm danh và kết thúc tour     |
+| Thuộc tính                  | Nội dung                                                                                                                                                                                                                     |
+| :-------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Use Case ID**             | UC17                                                                                                                                                                                                                         |
+| **Use Case Name**           | Xem Danh sách Điểm danh Tour (Manifest)                                                                                                                                                                                      |
+| **Actor(s)**                | Hướng dẫn viên (tác nhân chính); Quản trị viên (tác nhân phụ — theo dõi trạng thái và thời gian thực tế của chuyến đi, hủy chuyến không có khách Có mặt); Hệ thống — tác vụ định kỳ (tác nhân phụ — tự đóng danh sách điểm danh khi quá hạn); Dịch vụ Email (tác nhân phụ) |
+| **Module**                  | Module 4 — Tour Booking & Feedback                                                                                                                                                                                           |
+| **Priority**                | 🟡 Medium                                                                                                                                                                                                                    |
+| **«extend»**                | UC18-EX2 (Mời khách đánh giá sau khi tour hoàn thành)                                                                                                                                                                        |
+| **Precondition**            | Hướng dẫn viên đã đăng nhập với vai trò `TOUR_GUIDE`; có chuyến đi được phân công cho Hướng dẫn viên (`lich_khoi_hanh_tour.guide_id`) đang ở trạng thái `SCHEDULED` hoặc `FULL`                                             |
+| **Postcondition (Success)** | HDV xem được thông tin tour và danh sách đoàn khách; mọi đơn đặt tour hợp lệ của chuyến đi đã được điểm danh (`COMPLETED` / `NO_SHOW`); chuyến đi chuyển sang `DEPARTED` (lưu `actual_departure_at`) rồi `COMPLETED` (lưu `actual_completion_at`); Quản trị viên xem được trạng thái và thời gian thực tế; khách có mặt nhận lời mời đánh giá |
+
+### Sơ đồ trạng thái chuyến đi:
+
+```
+Chờ khởi hành (SCHEDULED / FULL) ──(HDV đóng danh sách điểm danh, hoặc hệ thống tự đóng khi quá hạn)──→ Đã khởi hành (DEPARTED) ──(HDV kết thúc tour)──→ Đã hoàn thành (COMPLETED)
+        │            [điều kiện: ≥ 1 khách Có mặt]                         ghi actual_departure_at                         ghi actual_completion_at
+        └──(Quản trị viên hủy chuyến — VD: quá hạn điểm danh mà không có khách Có mặt)──→ Đã hủy (CANCELLED)
+```
+
+### Sơ đồ trạng thái điểm danh của từng đơn đặt tour:
+
+```
+Đã xác nhận (CONFIRMED) ──(Có mặt)───→ Có mặt (COMPLETED)
+          └──────────────(Vắng mặt)──→ Vắng mặt (NO_SHOW)
+(HDV được đổi qua lại Có mặt ↔ Vắng mặt cho tới khi đóng danh sách điểm danh hoặc hết hạn điểm danh;
+ khi hệ thống tự đóng danh sách, đơn còn CONFIRMED được ghi nhận NO_SHOW)
+```
+
+| Trạng thái trong CSDL                | Nhãn hiển thị cho HDV và Quản trị viên |
+| :----------------------------------- | :------------------------------------- |
+| `SCHEDULED` / `FULL`                 | Chờ khởi hành / Đã đủ chỗ              |
+| `DEPARTED` + `actual_departure_at`   | **Đã khởi hành** lúc giờ:phút          |
+| `COMPLETED` + `actual_completion_at` | **Đã hoàn thành** lúc giờ:phút         |
+| `CANCELLED`                          | Đã hủy                                 |
 
 ### Main Flow:
 
-1. Tour Guide truy cập `/guide/my-tours` để xem **Lịch trình tour được phân công (View assigned tour schedule)**.
-2. Hệ thống lọc các tour `tour_date = TODAY` được phân công cho Guide này.
-3. Guide chọn tour cụ thể để mở **Danh sách đoàn khách (View tour guest manifest)**.
-4. Hệ thống hiển thị Manifest: STT, Tên khách, Số người, Phòng đang ở, Trạng thái đặt vé, Thông tin bảo hiểm và Ghi chú đặc biệt.
-5. **Điểm danh khách (Take attendance):** Guide thực hiện quét mã QR vé tour của khách trên điện thoại hoặc tích chọn điểm danh thủ công.
-6. Hệ thống cập nhật trạng thái `attended = true` cho khách tương ứng.
-7. Sau khi hoàn thành hành trình tour, Guide nhấn **"Mark tour as completed" (Đóng Manifest & Xác nhận hoàn tất)**.
-8. Hệ thống trigger tự động gửi email/SMS mời khách tham gia đánh giá chất lượng tour (UC18-EX2).
+**A. Xem lịch trình, thông tin tour và danh sách đoàn khách**
+
+1. Hướng dẫn viên truy cập `/guide/my-tours` để xem **lịch trình tour được phân công**.
+2. Hệ thống hiển thị các chuyến đi được phân công cho Hướng dẫn viên đang đăng nhập (BR-BIZ-34) theo bộ lọc **Hôm nay / Ngày mai / 30 ngày tới / Chọn ngày**; mỗi chuyến gồm Ngày và giờ khởi hành, Tên tour, Số khách, Trạng thái.
+3. Hướng dẫn viên bấm vào **tên tour** để mở trang chi tiết tour (`/tours/{tourId}`) và xem thông tin tour: Mô tả, Lịch trình, Thời lượng, Điểm hẹn, Cảnh báo an toàn, Thông tin bảo hiểm, Chính sách hoàn tiền, Bản đồ.
+3a. Hướng dẫn viên chọn một chuyến để mở **danh sách đoàn khách**. Trước ngày khởi hành, danh sách chỉ để xem (BR17-11).
+4. Hệ thống hiển thị danh sách đoàn khách gồm các đơn đặt tour đã xác nhận (`CONFIRMED`) và các đơn đã điểm danh (`COMPLETED` / `NO_SHOW`): Mã đơn, Tên khách, Số điện thoại, Số người, Phòng đang ở, Thông tin bảo hiểm, **Ghi chú của khách khi đặt tour** (`dat_tour.special_requests` — hiển thị đầy đủ, không cắt chữ), Ghi chú điểm danh của HDV (`dat_tour.attendance_note`), Trạng thái điểm danh; kèm thanh tiến độ **"Đã điểm danh x/y đơn"**.
+
+**B. Điểm danh khách** (mở từ 00:00 ngày khởi hành đến giờ khởi hành + 30 phút — BR17-11, BR17-12)
+
+4a. Từ ngày khởi hành, hệ thống hiển thị **hạn điểm danh** (giờ khởi hành + 30 phút) và thời gian còn lại trên thẻ chuyến đi và trong danh sách đoàn khách.
+
+5. Hướng dẫn viên điểm danh từng đơn bằng cách bấm **"Có mặt"** hoặc **"Vắng mặt"**.
+6. Hệ thống cập nhật `dat_tour.status`: Có mặt → `COMPLETED`; Vắng mặt → `NO_SHOW`; cập nhật thanh tiến độ.
+7. (Không bắt buộc) Hướng dẫn viên nhập ghi chú điểm danh cho đơn (VD: "Khách đến trễ 10 phút", "Đi 3/4 người") → hệ thống lưu vào `dat_tour.attendance_note`.
+
+**C. Đóng danh sách điểm danh và khởi hành**
+
+8. Khi **tất cả** đơn của chuyến đã được điểm danh **và có ít nhất 1 đơn Có mặt** (BR17-13), hệ thống kích hoạt nút **"Đóng danh sách điểm danh & Khởi hành"**. Chuyến không có đơn nào, hoặc tất cả đơn đều Vắng mặt, thì nút không được kích hoạt (EF17-I).
+9. Hướng dẫn viên bấm nút; hệ thống hiển thị hộp xác nhận tóm tắt: số đơn / số khách có mặt, số đơn vắng mặt, kèm cảnh báo *"Sau khi đóng, không thể sửa kết quả điểm danh"*.
+10. Hướng dẫn viên xác nhận. Hệ thống thực hiện trong **cùng một giao dịch CSDL**:
+    - Khóa điểm danh của chuyến đi (danh sách đoàn khách chuyển sang chế độ chỉ xem).
+    - Cập nhật `lich_khoi_hanh_tour.status = DEPARTED`.
+    - Ghi `lich_khoi_hanh_tour.actual_departure_at` = thời điểm hiện tại theo giờ máy chủ.
+11. Màn hình quản lý lịch khởi hành của Quản trị viên (`/admin/tours`) hiển thị chuyến đi ở trạng thái **"Đã khởi hành"** kèm **thời gian khởi hành thực tế**.
+
+**D. Kết thúc tour**
+
+12. Khi kết thúc hành trình, Hướng dẫn viên mở lại chuyến đi (đang ở trạng thái Đã khởi hành) và bấm **"Kết thúc tour"**.
+13. Hệ thống hiển thị hộp xác nhận; Hướng dẫn viên đồng ý.
+14. Hệ thống cập nhật `lich_khoi_hanh_tour.status = COMPLETED` và ghi `actual_completion_at` = thời điểm hiện tại theo giờ máy chủ.
+15. Màn hình của Quản trị viên hiển thị chuyến đi **"Đã hoàn thành"** kèm **thời gian hoàn thành thực tế** và thời lượng thực tế của tour (`actual_completion_at − actual_departure_at`).
+16. Hệ thống «extend» **UC18-EX2**: gửi email mời đánh giá chất lượng tour cho các đơn Có mặt (`COMPLETED`); không gửi cho đơn Vắng mặt (`NO_SHOW`).
+
+### Alternative Flows:
+
+| AF     | Điểm kích hoạt                                         | Hành động                                                                                                          |
+| :----- | :----------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| AF17-A | HDV điểm danh nhầm (bước 5–6), danh sách chưa đóng      | Cho phép đổi lại Có mặt ↔ Vắng mặt; thanh tiến độ cập nhật theo                                                    |
+| AF17-B | HDV mở chuyến đã khởi hành hoặc đã hoàn thành           | Hiển thị danh sách đoàn khách ở chế độ chỉ xem: kết quả điểm danh, ghi chú của khách, ghi chú HDV, thời gian thực tế |
+| AF17-C | HDV mở danh sách đoàn khách trước ngày khởi hành        | Hiển thị danh sách ở chế độ chỉ xem kèm thông báo *"Điểm danh và cập nhật tour mở từ 00:00 ngày khởi hành"* |
+| AF17-D | HDV bấm **"Có mặt tất cả"** (bước 5)                     | Đánh dấu Có mặt cho mọi đơn chưa điểm danh sau khi xác nhận; HDV vẫn đổi được từng đơn trước khi đóng danh sách |
+| AF17-E | HDV lọc / tìm kiếm trong danh sách đoàn khách           | Lọc theo Tất cả / Chưa điểm danh / Có mặt / Vắng mặt; tìm theo tên, số điện thoại, mã đơn, số phòng |
+| AF17-F | Quá giờ khởi hành + 30 phút mà HDV chưa đóng danh sách, chuyến có **≥ 1 khách Có mặt** | Tác vụ định kỳ của hệ thống (chạy mỗi phút) tự đóng danh sách trong cùng một giao dịch: đơn chưa điểm danh → Vắng mặt (`NO_SHOW`); chuyến → `DEPARTED`; `actual_departure_at` = hạn điểm danh; ghi nhật ký kiểm toán với người thực hiện là Hệ thống. Sau đó HDV tiếp tục bước 12 (Kết thúc tour) |
+| AF17-G | Quá giờ khởi hành + 30 phút, chuyến **không có khách Có mặt** | Hệ thống giữ nguyên trạng thái chuyến; HDV và Quản trị viên thấy cảnh báo *"Quá hạn điểm danh — không có khách Có mặt"*; Quản trị viên hủy các booking còn lại (nếu có) rồi chuyển lịch sang **Đã hủy** |
+
+### Exception Flows:
+
+| EF     | Điều kiện                                                          | Xử lý                                                                                                              |
+| :----- | :----------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| EF17-A | HDV truy cập hoặc thao tác trên chuyến không được phân công cho mình | Hệ thống trả mã lỗi 403 (không có quyền) theo BR-BIZ-34; không trả dữ liệu danh sách đoàn khách                  |
+| EF17-B | Đóng danh sách khi còn đơn chưa điểm danh                          | Chặn thao tác; thông báo *"Còn N đơn chưa điểm danh"* và làm nổi bật các dòng đó                                   |
+| EF17-C | Điểm danh hoặc sửa ghi chú điểm danh sau khi đã đóng danh sách     | Hệ thống trả mã lỗi 409 (xung đột trạng thái) — *"Danh sách điểm danh đã đóng"*; không thay đổi dữ liệu           |
+| EF17-D | Bấm "Kết thúc tour" khi chuyến chưa ở trạng thái Đã khởi hành      | Chặn thao tác; thông báo *"Phải đóng danh sách điểm danh trước khi kết thúc tour"*                                 |
+| EF17-E | Chuyến đi đã bị hủy (`CANCELLED`)                                   | Không cho điểm danh, đóng danh sách hay kết thúc tour; danh sách đoàn khách ở chế độ chỉ xem                       |
+| EF17-F | Thao tác bị gửi trùng (bấm 2 lần hoặc 2 thiết bị cùng lúc)          | Chỉ chuyển trạng thái khi chuyến đang ở trạng thái hợp lệ (cập nhật có điều kiện); lần gửi sau báo "Đã cập nhật trước đó", **không ghi đè** thời gian thực tế |
+| EF17-G | Điểm danh, ghi chú, đóng danh sách hoặc kết thúc tour trước 00:00 ngày khởi hành | Hệ thống trả mã lỗi 409 — *"Chưa đến ngày khởi hành. Điểm danh và cập nhật tour được mở từ 00:00 ngày khởi hành"*; không thay đổi dữ liệu |
+| EF17-H | HDV điểm danh, ghi chú điểm danh hoặc đóng danh sách sau giờ khởi hành + 30 phút | Hệ thống trả mã lỗi 409 — *"Đã quá hạn điểm danh (giờ:phút ngày). Danh sách điểm danh được đóng sau giờ khởi hành 30 phút"*; không thay đổi dữ liệu; danh sách đoàn khách chuyển sang chế độ chỉ xem |
+| EF17-I | HDV đóng danh sách khi chuyến không có khách Có mặt (không có đơn, hoặc tất cả Vắng mặt) | Hệ thống trả mã lỗi 409 — *"Không thể khởi hành: chuyến đi chưa có khách nào Có mặt. Vui lòng liên hệ Quản trị viên để hủy chuyến"*; chuyến giữ nguyên trạng thái |
+
+### Business Rules:
+
+- BR17-1: Chỉ Hướng dẫn viên được phân công cho chuyến mới được xem danh sách đoàn khách, điểm danh, đóng danh sách và kết thúc tour (BR-BIZ-34) — kiểm tra bắt buộc ở tầng API.
+- BR17-2: HDV điểm danh thủ công bằng nút **Có mặt** / **Vắng mặt**; không dùng quét mã QR.
+- BR17-3: Chỉ được **đóng danh sách điểm danh** khi mọi đơn hợp lệ của chuyến đã được điểm danh (`COMPLETED` hoặc `NO_SHOW`).
+- BR17-4: Sau khi đóng danh sách, kết quả điểm danh và ghi chú điểm danh bị **khóa** (chỉ xem).
+- BR17-5: Thứ tự trạng thái chuyến đi bắt buộc: Chờ khởi hành → Đã khởi hành → Đã hoàn thành; không được bỏ bước hoặc quay ngược.
+- BR17-6: `actual_departure_at` và `actual_completion_at` do **máy chủ** ghi tự động (múi giờ Asia/Ho_Chi_Minh) và chỉ ghi **một lần**; HDV không nhập tay, Quản trị viên chỉ xem.
+- BR17-7: HDV xem được đầy đủ **ghi chú của khách khi đặt tour** (`special_requests`) nhưng không được sửa; HDV chỉ ghi `attendance_note` (tối đa 500 ký tự).
+- BR17-8: Danh sách đoàn khách không hiển thị số CCCD/Hộ chiếu của khách (BR-LEGAL-06).
+- BR17-9: Khi tour hoàn thành, chỉ đơn Có mặt (`COMPLETED`) được mời đánh giá (BR-BIZ-35).
+- BR17-10: Thao tác đóng danh sách điểm danh và kết thúc tour được ghi nhật ký kiểm toán (`nhat_ky_kiem_toan`: người thực hiện, thời điểm, chuyến đi) (BR-LEGAL-05).
+- BR17-11: Trước ngày khởi hành, HDV chỉ **xem** thông tin tour và danh sách đoàn khách. Điểm danh, ghi chú điểm danh, đóng danh sách và kết thúc tour chỉ mở từ **00:00 ngày khởi hành** (múi giờ Asia/Ho_Chi_Minh) — kiểm tra bắt buộc ở tầng API.
+- BR17-12: **Hạn điểm danh** = ngày giờ khởi hành + **30 phút** (lịch chưa nhập giờ khởi hành: 23:59 ngày khởi hành). Sau hạn này HDV không được điểm danh, sửa ghi chú điểm danh hay đóng danh sách (kiểm tra ở tầng API); hệ thống tự đóng danh sách theo AF17-F — đơn chưa điểm danh được ghi nhận Vắng mặt, `actual_departure_at` = hạn điểm danh.
+- BR17-13: Chuyến đi chỉ được chuyển sang **Đã khởi hành** khi có **ít nhất 1 đơn Có mặt** (`COMPLETED`) — áp dụng cho cả HDV đóng danh sách và hệ thống tự đóng. Chuyến không có khách Có mặt giữ nguyên trạng thái để Quản trị viên hủy chuyến (AF17-G). Áp dụng thay cho quy ước cũ "chuyến không có đơn nào được đóng danh sách ngay".
 
 ---
 

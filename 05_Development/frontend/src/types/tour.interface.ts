@@ -6,9 +6,21 @@ import type { ThanhToanResponse } from './payment.interface';
 
 export type DepartureStatus = 'SCHEDULED' | 'FULL' | 'DEPARTED' | 'COMPLETED' | 'CANCELLED';
 
+/**
+ * UC17 (BR17-13): lý do 1 chuyến đã quá hạn điểm danh mà danh sách vẫn chưa đóng.
+ * - AUTO_CLOSING: có khách Có mặt, hệ thống đang tự đóng danh sách
+ * - NO_BOOKING: chuyến không có khách trong danh sách điểm danh
+ * - NOT_CHECKED_IN: còn đơn chưa điểm danh và không có khách Có mặt
+ * - ALL_ABSENT: đã điểm danh hết nhưng tất cả khách đều Vắng mặt
+ */
+export type AttendanceOverdueReason = 'AUTO_CLOSING' | 'NO_BOOKING' | 'NOT_CHECKED_IN' | 'ALL_ABSENT';
+
 export interface LichKhoiHanhResponse {
   id: string;
   tourName?: string | null;
+  /** UC17: HDV mở thông tin tour của chuyến được phân công */
+  tourId?: string | null;
+  tourCode?: string | null;
   departureDate: string;
   departureTime: string | null;
   capacity: number;
@@ -18,6 +30,24 @@ export interface LichKhoiHanhResponse {
   /** BR-LEGAL-17: thông tin HDV được phân công */
   guideName?: string | null;
   guideId?: string | null;
+  /** UC17: thời gian khởi hành thực tế — HDV đóng danh sách điểm danh */
+  actualDepartureAt?: string | null;
+  /** UC17: thời gian hoàn thành thực tế — HDV kết thúc tour */
+  actualCompletionAt?: string | null;
+  /** UC17 (BR17-12): hạn chót điểm danh = giờ khởi hành + 30 phút (lịch chưa có giờ: 23:59 ngày khởi hành) */
+  attendanceDeadline?: string | null;
+  /** UC17 (BR17-12): đã quá hạn điểm danh mà danh sách vẫn chưa đóng */
+  attendanceOverdue?: boolean | null;
+  /** UC17 (BR17-13): lý do cụ thể chuyến quá hạn điểm danh — null khi chuyến không quá hạn */
+  attendanceOverdueReason?: AttendanceOverdueReason | null;
+  /** UC17: tổng số đơn trong danh sách điểm danh (chỉ có khi chuyến quá hạn) */
+  attendanceTotal?: number | null;
+  /** UC17: số đơn Có mặt (chỉ có khi chuyến quá hạn) */
+  attendancePresent?: number | null;
+  /** UC17: số đơn Vắng mặt (chỉ có khi chuyến quá hạn) */
+  attendanceAbsent?: number | null;
+  /** UC17: số đơn chưa điểm danh (chỉ có khi chuyến quá hạn) */
+  attendancePending?: number | null;
 }
 
 export interface TourResponse {
@@ -72,11 +102,19 @@ export interface DatTourResponse {
   tourId: string;
   tourName: string;
   tourCode: string;
+  /** UC16: lịch trình tour gửi cho khách sau khi xác nhận (thay cho vé QR) */
+  itinerary?: string | null;
+  durationHours?: number | null;
   meetingPoint?: string | null;
   lichKhoiHanhId: string;
   departureDate: string;
   departureTime?: string | null;
   guideName?: string | null;
+  /** UC16 (BR-LEGAL-17): liên hệ HDV được phân công — gửi cho khách sau khi xác nhận */
+  guidePhone?: string | null;
+  guideEmail?: string | null;
+  /** UC17: trạng thái chuyến đi — khách chỉ đánh giá khi chuyến đã COMPLETED (BR-BIZ-35) */
+  departureStatus?: DepartureStatus | null;
   numParticipants: number;
   unitPrice: number;
   totalAmount: number;
@@ -94,10 +132,9 @@ export interface DatTourResponse {
   roomNumber?: string | null;
   specialRequests?: string | null;
   insuranceInfo?: string | null;
+  /** UC17: ghi chú điểm danh của HDV */
+  attendanceNote?: string | null;
   status: BookingStatus;
-  qrTicketCode?: string | null;
-  /** BR-BIZ-33: nội dung mã QR vé tour (có chữ ký) */
-  qrPayload?: string | null;
   /** UC18: khách đã đánh giá booking này chưa */
   reviewed?: boolean;
   myRating?: number | null;
