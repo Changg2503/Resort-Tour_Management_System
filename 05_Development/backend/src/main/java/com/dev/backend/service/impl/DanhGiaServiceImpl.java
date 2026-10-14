@@ -1,6 +1,7 @@
 package com.dev.backend.service.impl;
 
 import com.dev.backend.constant.enums.BookingStatus;
+import com.dev.backend.constant.enums.DepartureStatus;
 import com.dev.backend.constant.enums.ReviewTargetType;
 import com.dev.backend.constant.enums.UserStatus;
 import com.dev.backend.dto.request.DanhGiaRequest;
@@ -64,8 +65,10 @@ public class DanhGiaServiceImpl implements DanhGiaService {
             throw error(HttpStatus.FORBIDDEN, "Bạn không có quyền đánh giá booking này");
         }
 
-        // BR-BIZ-35: chỉ đánh giá sau khi tour hoàn thành
-        if (datTour.getStatus() != BookingStatus.COMPLETED) {
+        // BR-BIZ-35: chỉ đánh giá sau khi tour hoàn thành — khách có mặt (COMPLETED)
+        // và HDV đã kết thúc tour (chuyến đi COMPLETED, UC17)
+        if (datTour.getStatus() != BookingStatus.COMPLETED
+                || datTour.getLichKhoiHanh().getStatus() != DepartureStatus.COMPLETED) {
             throw error(HttpStatus.BAD_REQUEST, "Bạn chỉ có thể đánh giá sau khi tour đã hoàn thành");
         }
 
@@ -233,7 +236,26 @@ public class DanhGiaServiceImpl implements DanhGiaService {
         return value.length() <= max ? value : value.substring(0, max);
     }
 
+    /** Escape chuỗi để nhúng vào JSON (RFC 8259): \\, ", và ký tự điều khiển như xuống dòng trong lịch trình tour. */
     private static String json(String value) {
-        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"");
+        if (value == null) return "";
+        StringBuilder sb = new StringBuilder(value.length() + 16);
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '\\' -> sb.append("\\\\");
+                case '"' -> sb.append("\\\"");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                case '\b' -> sb.append("\\b");
+                case '\f' -> sb.append("\\f");
+                default -> {
+                    if (c < 0x20) sb.append(String.format("\\u%04x", (int) c));
+                    else sb.append(c);
+                }
+            }
+        }
+        return sb.toString();
     }
 }

@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, Ticket } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { toast } from 'sonner';
 import Button from '@/components/common/Button';
 import Badge from '@/components/common/Badge';
-import { Alert } from '@/components/common/Feedback';
 import { Input } from '@/components/common/Field';
 import SepayPaymentPanel from '@/components/payment/SepayPaymentPanel';
 import PaymentSuccessModal from '@/components/payment/PaymentSuccessModal';
@@ -108,12 +107,6 @@ export default function BookingLookup() {
               <Row label="Tổng tiền">{formatVnd(result.tongTien)}</Row>
               <Row label="Đã thanh toán"><span className="text-emerald-700">{formatVnd(result.daThanhToan)}</span></Row>
             </dl>
-
-            {result.qrTicketCode && (
-              <Alert tone="success">
-                <span className="flex items-center gap-2"><Ticket size={16} /> Mã vé: <b className="font-mono">{result.qrTicketCode}</b></span>
-              </Alert>
-            )}
 
             {payment && payment.status === 'INITIATED' && (
               <div className="border-t border-cream-100 pt-4">

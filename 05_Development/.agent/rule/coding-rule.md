@@ -1,3 +1,5 @@
+ru
+
 # Coding Rule — Hotel Management
 
 > Quy tắc code cho dự án này. Rút ra từ pattern **đã tồn tại thật trong code** (module `NguoiDung` + `Auth`) — khi code module mới (phòng, tour, nhà hàng, hoá đơn...) phải theo đúng khuôn này để toàn bộ backend đồng nhất. Phần nào nhóm muốn đổi thì sửa trực tiếp trong file này.

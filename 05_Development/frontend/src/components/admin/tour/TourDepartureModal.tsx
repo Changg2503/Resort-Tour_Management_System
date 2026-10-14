@@ -9,6 +9,13 @@ import { Loading } from '@/components/common/Feedback';
 import { Input, Select } from '@/components/common/Field';
 import { useConfirm } from '@/components/common/ConfirmModal';
 import { formatTime } from '@/lib/tourFormat';
+import {
+  attendanceOverdueAdminText,
+  describeAttendanceOverdue,
+  formatActualDuration,
+  formatActualTime,
+  todayIso,
+} from '@/lib/departureStatus';
 import { adminTourService } from '../../../services/adminTourService';
 import { getErrorMessage } from '../../../services/http';
 import { formatDate } from '../../../lib/format';
@@ -25,9 +32,50 @@ const DEPARTURE_STATUS: Record<DepartureStatus, { text: string; tone: 'green' | 
   SCHEDULED: { text: 'Mở bán', tone: 'green' },
   FULL: { text: 'Hết chỗ', tone: 'amber' },
   DEPARTED: { text: 'Đã khởi hành', tone: 'blue' },
-  COMPLETED: { text: 'Hoàn thành', tone: 'slate' },
+  COMPLETED: { text: 'Đã hoàn thành', tone: 'slate' },
   CANCELLED: { text: 'Đã hủy', tone: 'red' },
 };
+
+// Trạng thái bán của tour là trạng thái hiệu lực cho toàn bộ lịch khởi hành.
+const TOUR_INACTIVE_STATUS = { text: 'Ngừng bán', tone: 'slate' as const };
+
+/**
+ * UC04: thời điểm khởi hành đang chọn trên form (ngày + giờ) theo đồng hồ máy.
+ * Trả null khi chưa chọn ngày hoặc giá trị không hợp lệ.
+ */
+function departureMoment(date: string, time: string): Date | null {
+  if (!date) return null;
+  const d = new Date(`${date}T${time || '00:00'}:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Kiểm tra lịch khởi hành đã quá giờ khởi hành chưa. */
+function isDepartureExpired(departureDate: string, departureTime: string | null): boolean {
+  const timeStr = departureTime ?? '00:00:00';
+  return new Date(`${departureDate}T${timeStr}`) < new Date();
+}
+
+/** Trả về badge hiển thị phù hợp cho 1 lịch khởi hành. */
+function getDepartureBadge(
+  d: LichKhoiHanhResponse,
+  isActive: boolean,
+): { text: string; tone: 'green' | 'amber' | 'blue' | 'slate' | 'red' } {
+  if (!isActive) return TOUR_INACTIVE_STATUS;
+  // UC17 (BR17-12, BR17-13): quá hạn điểm danh — nhãn nêu rõ lý do (không có khách / chưa điểm danh / tất cả vắng)
+  const quaHan = describeAttendanceOverdue(d);
+  if (quaHan) {
+    return quaHan.badge as { text: string; tone: 'green' | 'amber' | 'blue' | 'slate' | 'red' };
+  }
+  // Các status đã chốt giữ nguyên nhãn thật
+  if (d.status === 'DEPARTED' || d.status === 'COMPLETED' || d.status === 'CANCELLED') {
+    return DEPARTURE_STATUS[d.status];
+  }
+  // SCHEDULED / FULL nhưng đã qua giờ khởi hành → HDV chưa đóng danh sách điểm danh (UC17)
+  if (isDepartureExpired(d.departureDate, d.departureTime ?? null)) {
+    return { text: 'Quá giờ, chưa khởi hành', tone: 'amber' };
+  }
+  return DEPARTURE_STATUS[d.status];
+}
 
 interface FormState {
   departureDate: string;
@@ -95,6 +143,24 @@ export default function TourDepartureModal({ tour, onClose, onChanged }: Props) 
     if (!tour || !editingId) return;
     if (!form.departureDate) return toast.error('Chọn ngày khởi hành');
     if (!(Number(form.capacity) >= 1)) return toast.error('Sức chứa tối thiểu 1');
+    // UC04: lịch mới / lịch vừa đổi ngày-giờ phải khởi hành ở tương lai (19:00 ngày 15/10 không tạo được chuyến 08:00 cùng ngày)
+    const truocDo = editingId !== 'new' ? departures.find((d) => d.id === editingId) : undefined;
+    const doiNgayGio = !truocDo
+      || form.departureDate !== truocDo.departureDate
+      || form.departureTime !== formatTime(truocDo.departureTime);
+    if (doiNgayGio) {
+      const batDau = departureMoment(form.departureDate, form.departureTime);
+      const khongLuuDuoc = editingId === 'new' ? 'Không thể thêm lịch mới' : 'Không thể lưu lịch khởi hành';
+      if (form.departureTime && batDau && batDau.getTime() <= Date.now()) {
+        return toast.error(`${khongLuuDuoc}, hãy chọn giờ muộn hơn hoặc đổi sang ngày khác.`);
+      }
+      if (!form.departureTime && form.departureDate < todayIso()) {
+        return toast.error(`${khongLuuDuoc}, hãy chọn ngày từ hôm nay trở đi.`);
+      }
+    }
+    if (editingId === 'new' && !form.guideId) {
+      return toast.error('Vui lòng phân công hướng dẫn viên trước khi tạo lịch khởi hành');
+    }
     const payload = {
       departureDate: form.departureDate,
       departureTime: form.departureTime ? `${form.departureTime}:00` : null,
@@ -141,8 +207,23 @@ export default function TourDepartureModal({ tour, onClose, onChanged }: Props) 
 
   if (!tour) return null;
 
+  const dangSua = editingId && editingId !== 'new' ? departures.find((d) => d.id === editingId) : undefined;
+  /** HDV đã khởi hành / kết thúc tour. Chuyến "Đã khởi hành" cũ chưa có giờ thực tế vẫn cho hủy (BR17-13). */
+  const daKhoiHanh =
+    (dangSua?.status === 'DEPARTED' && !!dangSua.actualDepartureAt) || dangSua?.status === 'COMPLETED';
+  /** UC17 (BR17-13): lý do cụ thể chuyến đang sửa quá hạn điểm danh. */
+  const dangSuaQuaHan = dangSua ? describeAttendanceOverdue(dangSua) : null;
   const now = new Date();
-  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const today = todayIso();
+  /** UC04: lịch mới hoặc lịch đang đổi ngày-giờ — chỉ khi đó mới cần thời điểm khởi hành ở tương lai. */
+  const doiNgayGio = !dangSua
+    || form.departureDate !== dangSua.departureDate
+    || form.departureTime !== formatTime(dangSua.departureTime);
+  const batDau = departureMoment(form.departureDate, form.departureTime);
+  /** Thời điểm khởi hành đã chọn nằm trong quá khứ → không cho lưu. */
+  const khoiHanhDaQua = !daKhoiHanh && doiNgayGio && (form.departureTime
+    ? !!batDau && batDau.getTime() <= now.getTime()
+    : !!form.departureDate && form.departureDate < today);
 
   return (
     <Modal
@@ -163,35 +244,66 @@ export default function TourDepartureModal({ tour, onClose, onChanged }: Props) 
           <p className="mb-3 text-sm font-bold text-navy-900">
             {editingId === 'new' ? 'Thêm lịch khởi hành' : 'Sửa lịch khởi hành'}
           </p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Input label="Ngày" required type="date" min={editingId === 'new' ? today : undefined}
+          {/* Lưới 3 cột: mỗi ô đủ rộng cho ngày/giờ và tên HDV dài, không bị cắt chữ */}
+          <div className="grid gap-x-3 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Input label="Ngày khởi hành" required type="date" min={editingId === 'new' ? today : undefined}
               value={form.departureDate} onChange={(e) => setForm({ ...form, departureDate: e.target.value })} />
-            <Input label="Giờ" type="time" value={form.departureTime}
+            <Input label="Giờ khởi hành" type="time" value={form.departureTime}
+              min={doiNgayGio && form.departureDate === today ? now.toTimeString().slice(0, 5) : undefined}
               onChange={(e) => setForm({ ...form, departureTime: e.target.value })} />
-            <Input label="Sức chứa" required type="number" min={1} value={form.capacity}
+            <Input label="Sức chứa" required type="number" min={1} max={500} value={form.capacity}
               onChange={(e) => setForm({ ...form, capacity: e.target.value })} />
-            <Select label="Hướng dẫn viên" value={form.guideId}
+            <Select label="Hướng dẫn viên" required={editingId === 'new'} value={form.guideId}
+              wrapperClassName="lg:col-span-2"
               onChange={(e) => setForm({ ...form, guideId: e.target.value })}>
-              <option value="">— Chưa phân công —</option>
+              <option value="">{editingId === 'new' ? '— Chọn hướng dẫn viên —' : '— Chưa phân công —'}</option>
               {guides.map((g) => (
                 <option key={g.id} value={g.id}>{g.fullName}</option>
               ))}
             </Select>
-            <Select label="Trạng thái" value={form.status} disabled={editingId === 'new'}
+            <Select label="Trạng thái" value={tour.isActive ? form.status : 'INACTIVE'}
+              disabled={editingId === 'new' || !tour.isActive || daKhoiHanh}
               onChange={(e) => setForm({ ...form, status: e.target.value as DepartureStatus })}>
+              {!tour.isActive && <option value="INACTIVE">Ngừng bán</option>}
               <option value="SCHEDULED">Mở bán</option>
               {form.status === 'FULL' && <option value="FULL">Hết chỗ (tự động)</option>}
-              <option value="DEPARTED">Đã khởi hành</option>
-              <option value="COMPLETED">Hoàn thành</option>
+              {/* UC17: "Đã khởi hành" / "Đã hoàn thành" do HDV cập nhật — chỉ hiển thị, không chọn được */}
+              {dangSua?.status === 'DEPARTED' && <option value="DEPARTED">Đã khởi hành (HDV)</option>}
+              {dangSua?.status === 'COMPLETED' && <option value="COMPLETED">Đã hoàn thành (HDV)</option>}
               <option value="CANCELLED">Đã hủy</option>
             </Select>
           </div>
-          {guides.length === 0 && (
-            <p className="mt-2 text-xs text-ink-400">Chưa có tài khoản TOUR_GUIDE đang hoạt động để phân công.</p>
+          {(khoiHanhDaQua || dangSuaQuaHan || daKhoiHanh || guides.length === 0 || !tour.isActive) && (
+            <div className="mt-3 space-y-1.5 text-xs leading-relaxed">
+              {khoiHanhDaQua && (
+                <p className="font-semibold text-red-600">
+                  {editingId === 'new' ? 'Không thể thêm lịch mới' : 'Không thể lưu lịch khởi hành'}
+                  {form.departureTime ? ', hãy chọn giờ muộn hơn hoặc đổi sang ngày khác.' : ', hãy chọn ngày từ hôm nay trở đi.'}
+                </p>
+              )}
+              {dangSuaQuaHan && (
+                <p className={`font-semibold ${dangSuaQuaHan.autoClosing ? 'text-ink-600' : 'text-red-700'}`}>
+                  {attendanceOverdueAdminText(dangSuaQuaHan)}
+                </p>
+              )}
+              {daKhoiHanh && (
+                <p className="text-ink-400">
+                  Chuyến đi đã khởi hành/hoàn thành — trạng thái do hướng dẫn viên cập nhật khi điểm danh, không đổi được ngày giờ.
+                </p>
+              )}
+              {guides.length === 0 && (
+                <p className="text-red-600">Chưa có tài khoản TOUR_GUIDE đang hoạt động để phân công; chưa thể tạo lịch mới.</p>
+              )}
+              {!tour.isActive && (
+                <p className="text-ink-400">Lịch khởi hành đang theo trạng thái “Ngừng bán” của tour.</p>
+              )}
+            </div>
           )}
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button size="sm" variant="ghost" onClick={() => setEditingId(null)} disabled={saving}>Hủy</Button>
-            <Button size="sm" onClick={save} loading={saving}>Lưu</Button>
+            <Button size="sm" onClick={save} loading={saving} disabled={khoiHanhDaQua}>
+              {editingId === 'new' ? 'Thêm lịch khởi hành' : 'Lưu thay đổi'}
+            </Button>
           </div>
         </div>
       )}
@@ -209,12 +321,14 @@ export default function TourDepartureModal({ tour, onClose, onChanged }: Props) 
                 <th className="px-3 py-2.5">Đã đặt / Sức chứa</th>
                 <th className="px-3 py-2.5">HDV</th>
                 <th className="px-3 py-2.5">Trạng thái</th>
+                <th className="px-3 py-2.5">Cập nhật từ HDV</th>
                 <th className="px-3 py-2.5 text-right">Thao tác</th>
               </tr>
             </TableHeader>
             <TableBody className="divide-y divide-cream-200">
               {departures.map((d) => {
-                const st = DEPARTURE_STATUS[d.status];
+                const st = getDepartureBadge(d, tour.isActive);
+                const quaHan = describeAttendanceOverdue(d);
                 return (
                   <tr key={d.id} className="hover:bg-cream-50">
                     <td className="px-3 py-2.5 font-bold text-navy-900">
@@ -229,6 +343,34 @@ export default function TourDepartureModal({ tour, onClose, onChanged }: Props) 
                     </td>
                     <td className="px-3 py-2.5 text-ink-600">{d.guideName ?? <span className="text-ink-400">—</span>}</td>
                     <td className="px-3 py-2.5"><Badge tone={st.tone}>{st.text}</Badge></td>
+                    <td className="px-3 py-2.5 text-xs text-ink-600">
+                      {d.actualDepartureAt || d.actualCompletionAt ? (
+                        <div className="space-y-0.5">
+                          {d.actualDepartureAt && (
+                            <p>Khởi hành: <b className="text-navy-900">{formatActualTime(d.actualDepartureAt)}</b></p>
+                          )}
+                          {d.actualCompletionAt && (
+                            <p>Hoàn thành: <b className="text-navy-900">{formatActualTime(d.actualCompletionAt)}</b></p>
+                          )}
+                          {d.actualDepartureAt && d.actualCompletionAt && (
+                            <p className="text-ink-400">
+                              Thời lượng: {formatActualDuration(d.actualDepartureAt, d.actualCompletionAt)}
+                            </p>
+                          )}
+                        </div>
+                      ) : quaHan ? (
+                        <span
+                          title={attendanceOverdueAdminText(quaHan)}
+                          className={quaHan.autoClosing ? 'text-ink-600' : 'font-semibold text-red-700'}
+                        >
+                          {quaHan.shortNote}
+                        </span>
+                      ) : d.status === 'DEPARTED' ? (
+                        <span className="text-ink-400">Chờ HDV đóng danh sách điểm danh</span>
+                      ) : (
+                        <span className="text-ink-400">—</span>
+                      )}
+                    </td>
                     <td className="px-3 py-2.5">
                       <div className="flex justify-end gap-1.5 text-xs font-bold">
                         <Link

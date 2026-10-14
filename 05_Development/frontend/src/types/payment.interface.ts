@@ -45,5 +45,4 @@ export interface TraCuuDonResponse {
   contactPhoneMasked: string | null;
   /** Còn khi đơn đang chờ thanh toán */
   paymentCode?: string | null;
-  qrTicketCode?: string | null;
 }

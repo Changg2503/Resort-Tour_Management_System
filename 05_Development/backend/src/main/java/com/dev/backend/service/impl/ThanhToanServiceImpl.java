@@ -26,6 +26,7 @@ import com.dev.backend.service.payment.PaymentConfirmer;
 import com.dev.backend.service.payment.PaymentExpirer;
 import com.dev.backend.service.payment.SepayApiClient;
 import com.dev.backend.service.payment.ThanhToanFactory;
+import com.dev.backend.config.SepayProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -52,6 +53,7 @@ public class ThanhToanServiceImpl implements ThanhToanService {
     private final PaymentConfirmer paymentConfirmer;
     private final PaymentExpirer paymentExpirer;
     private final SepayApiClient sepayApiClient;
+    private final SepayProperties sepayProperties;
     private final AuditLogService auditLogService;
 
     @Override
@@ -93,6 +95,12 @@ public class ThanhToanServiceImpl implements ThanhToanService {
         String code = normalizeCode(paymentCode);
         ThanhToan tt = thanhToanRepository.findByPaymentCode(code)
                 .orElseThrow(() -> new CommonException(HttpStatus.NOT_FOUND, "Không tìm thấy giao dịch"));
+        if (tt.getStatus() == PaymentStatus.INITIATED && sepayProperties.isMockSuccess()) {
+            // TẠM THỜI (dev): giả lập SePay báo nhận đủ tiền — vẫn đi qua PaymentConfirmer để xác nhận đơn như thật
+            log.warn("[MOCK PAYMENT] Giả lập thanh toán thành công cho mã {} ({} VND)", code, tt.getAmount());
+            paymentConfirmer.confirm(code, tt.getAmount(), "MOCK-" + code, null);
+            return layTrangThai(code);
+        }
         if (tt.getStatus() == PaymentStatus.INITIATED) {
             for (SepayTransactionListResponse.Transaction t : sepayApiClient.layGiaoDichGanDay()) {
                 BigDecimal amountIn = parseAmount(t.amountIn());
@@ -199,7 +207,6 @@ public class ThanhToanServiceImpl implements ThanhToanService {
                         ? thanhToanRepository.findFirstByDatTour_IdAndStatusOrderByCreatedAtDesc(dt.getId(), PaymentStatus.INITIATED)
                                 .map(ThanhToan::getPaymentCode).orElse(null)
                         : null)
-                .qrTicketCode(dt.getStatus() == BookingStatus.CONFIRMED ? dt.getQrTicketCode() : null)
                 .build();
     }
 
