@@ -11,10 +11,14 @@ export type HousekeepingStatus = (typeof HOUSEKEEPING_STATUS)[number];
 export const SERVICE_STATUS = ['IN_SERVICE', 'OUT_OF_ORDER', 'OUT_OF_SERVICE'] as const;
 export type ServiceStatus = (typeof SERVICE_STATUS)[number];
 
+export const BED_TYPE = ['KING', 'TWIN'] as const;
+export type BedType = (typeof BED_TYPE)[number];
+
 export interface PhongRequest {
   hangPhongId: string;
   roomNumber: string;
   floorNo: number;
+  bedType?: BedType;
   note?: string;
 }
 
@@ -28,6 +32,7 @@ export interface PhongResponse {
   id: string;
   roomNumber: string;
   floorNo: number;
+  bedType?: BedType;
   occupancyStatus: OccupancyStatus;
   housekeepingStatus: HousekeepingStatus;
   serviceStatus: ServiceStatus;

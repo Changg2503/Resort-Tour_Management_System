@@ -71,7 +71,7 @@ export default function CheckOutInvoiceModal({ booking, onClose, onConfirm, load
               <span className="font-semibold text-gray-900">{formatVnd(total)}</span>
             </div>
             <div className="flex justify-between text-gray-600">
-              <span>Đã thanh toán (cọc):</span>
+              <span>Đã thanh toán trước:</span>
               <span className="font-semibold text-emerald-700">- {formatVnd(deposit)}</span>
             </div>
             <div className="flex justify-between border-t border-amber-200/60 pt-2 text-base font-bold text-amber-800">

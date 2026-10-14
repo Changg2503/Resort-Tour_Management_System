@@ -2,6 +2,7 @@ package com.dev.backend.controller;
 
 import com.dev.backend.constant.enums.BookingStatus;
 import com.dev.backend.dto.request.DatTourRequest;
+import com.dev.backend.dto.request.GhiChuDiemDanhRequest;
 import com.dev.backend.dto.request.TourSearchRequest;
 import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.DatTourResponse;
@@ -47,7 +48,7 @@ public class TourController {
 
     /**
      * GET /api/tours/{id} — Chi tiết tour kèm lịch khởi hành còn chỗ.
-     * Trả đủ safetyWarning + insuranceInfo + refundPolicy (BR-LEGAL-16, 18).
+     * Trả đủ safetyWarning + insuranceInfo (BR-LEGAL-16).
      */
     @GetMapping("/api/tours/{id}")
     @Operation(summary = "UC15 - Chi tiet tour, lich khoi hanh con cho")
@@ -61,7 +62,7 @@ public class TourController {
 
     /**
      * POST /api/dat-tour — Đặt tour.
-     * - Kiểm tra refundPolicyAcknowledged = true (BR-LEGAL-18)
+     * - Booking online trả kèm QR SePay để thanh toán 100% (PAY-01); quá thời gian giữ chỗ (app.payment.hold-minutes) chưa trả thì tự hủy
      * - Trừ chỗ nguyên tử chống over-booking (BR-BIZ-31)
      * - Kiểm tra capacity (BR-LEGAL-19), thời điểm khởi hành (BR-BIZ-32)
      * - Ngăn đặt trùng lịch khởi hành đã có booking PENDING/CONFIRMED
@@ -137,9 +138,18 @@ public class TourController {
             @RequestParam(required = false) java.time.LocalDate date,
             Authentication authentication) {
         if (date == null) {
-            date = java.time.LocalDate.now();
+            date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
         }
         return ResponseEntity.ok(tourService.getMyAssignedTours(authentication.getName(), date));
+    }
+
+    @GetMapping("/api/guide/my-departures/upcoming")
+    @PreAuthorize("hasRole('TOUR_GUIDE')")
+    @Operation(summary = "UC17 - Cac chuyen duoc phan cong tu hom nay den N ngay toi (toi da 90)")
+    public ResponseEntity<List<com.dev.backend.dto.response.LichKhoiHanhResponse>> getMyUpcomingDepartures(
+            @RequestParam(defaultValue = "30") int days,
+            Authentication authentication) {
+        return ResponseEntity.ok(tourService.getMyUpcomingTours(authentication.getName(), days));
     }
 
     @GetMapping("/api/guide/departures/{id}/manifest")
@@ -152,14 +162,13 @@ public class TourController {
     }
 
     /**
-     * PUT /api/dat-tour/{id}/guide-update
-     * Hướng dẫn viên cập nhật kết quả sau chuyến đi: COMPLETED hoặc NO_SHOW.
-     * Chỉ áp dụng cho booking thuộc lịch khởi hành mà HDV được phân công.
-     * Admin/Manager cũng được dùng để hỗ trợ khi HDV không có thiết bị.
+     * PUT /api/dat-tour/{id}/guide-update?status=COMPLETED|NO_SHOW
+     * UC17 — HDV điểm danh: Có mặt (COMPLETED) / Vắng mặt (NO_SHOW).
+     * Được đổi qua lại cho tới khi đóng danh sách điểm danh; chỉ HDV được phân công (BR-BIZ-34).
      */
     @PutMapping("/api/dat-tour/{id}/guide-update")
-    @PreAuthorize("hasAnyRole('TOUR_GUIDE', 'ADMIN', 'MANAGER')")
-    @Operation(summary = "HDV cap nhat ket qua tour: COMPLETED hoac NO_SHOW")
+    @PreAuthorize("hasRole('TOUR_GUIDE')")
+    @Operation(summary = "UC17 - HDV diem danh: Co mat (COMPLETED) / Vang mat (NO_SHOW)")
     public ResponseEntity<DatTourResponse> guideCapNhatKetQua(
             @PathVariable String id,
             @RequestParam BookingStatus status,
@@ -169,12 +178,41 @@ public class TourController {
     }
 
     /**
+     * PUT /api/dat-tour/{id}/attendance-note
+     * UC17 — HDV ghi chú điểm danh cho một đơn (tối đa 500 ký tự), chỉ khi danh sách chưa đóng.
+     */
+    @PutMapping("/api/dat-tour/{id}/attendance-note")
+    @PreAuthorize("hasRole('TOUR_GUIDE')")
+    @Operation(summary = "UC17 - HDV ghi chu diem danh")
+    public ResponseEntity<DatTourResponse> capNhatGhiChuDiemDanh(
+            @PathVariable String id,
+            @Valid @RequestBody GhiChuDiemDanhRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(
+                tourService.capNhatGhiChuDiemDanh(id, request.getAttendanceNote(), authentication.getName()));
+    }
+
+    /**
+     * PUT /api/guide/departures/{id}/close-attendance
+     * UC17 — HDV đóng danh sách điểm danh & khởi hành: chuyến → DEPARTED, ghi thời gian khởi hành thực tế.
+     */
+    @PutMapping("/api/guide/departures/{id}/close-attendance")
+    @PreAuthorize("hasRole('TOUR_GUIDE')")
+    @Operation(summary = "UC17 - HDV dong danh sach diem danh & khoi hanh")
+    public ResponseEntity<com.dev.backend.dto.response.LichKhoiHanhResponse> dongDanhSachDiemDanh(
+            @PathVariable String id,
+            Authentication authentication) {
+        return ResponseEntity.ok(tourService.dongDanhSachDiemDanh(id, authentication.getName()));
+    }
+
+    /**
      * PUT /api/guide/departures/{id}/complete
-     * Hướng dẫn viên kết thúc toàn bộ chuyến đi, hệ thống cập nhật khách CONFIRMED thành COMPLETED và gửi email.
+     * UC17 — HDV kết thúc tour (chuyến phải đang DEPARTED): chuyến → COMPLETED, ghi thời gian hoàn thành thực tế,
+     * gửi lời mời đánh giá cho khách có mặt (UC18-EX2).
      */
     @PutMapping("/api/guide/departures/{id}/complete")
     @PreAuthorize("hasRole('TOUR_GUIDE')")
-    @Operation(summary = "HDV kết thúc chuyến đi, trigger email đánh giá")
+    @Operation(summary = "UC17 - HDV ket thuc tour, moi khach co mat danh gia")
     public ResponseEntity<com.dev.backend.dto.response.LichKhoiHanhResponse> hoanThanhChuyenDi(
             @PathVariable String id,
             Authentication authentication) {
@@ -196,14 +234,5 @@ public class TourController {
         return ResponseEntity.ok(tourService.getChiTietBooking(code, authentication.getName(), isStaff));
     }
 
-    /**
-     * PUT /api/dat-tour/{code}/cancel — Hủy booking tour (chủ booking tự hủy).
-     */
-    @PutMapping("/api/dat-tour/{code}/cancel")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<DatTourResponse> huyDatTour(
-            @PathVariable String code,
-            Authentication authentication) {
-        return ResponseEntity.ok(tourService.huyDatTour(code, authentication.getName()));
-    }
+    // Không có endpoint khách tự hủy booking: dự án không hỗ trợ hủy / hoàn tiền.
 }

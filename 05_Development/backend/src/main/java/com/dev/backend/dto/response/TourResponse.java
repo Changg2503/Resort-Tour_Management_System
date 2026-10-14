@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * UC15 — Duyệt Tour & Xem Thời tiết/Bản đồ.
- * Phải trả đủ safetyWarning + insuranceInfo + refundPolicy (BR-LEGAL-16, BR-LEGAL-18).
+ * Phải trả đủ safetyWarning + insuranceInfo (BR-LEGAL-16).
  */
 @Data
 @Builder
@@ -31,9 +31,6 @@ public class TourResponse {
 
     /** BR-LEGAL-16: Thông tin bảo hiểm */
     private String insuranceInfo;
-
-    /** BR-LEGAL-18: Chính sách hoàn tiền bắt buộc */
-    private String refundPolicy;
 
     private Boolean isActive;
     private List<String> images;

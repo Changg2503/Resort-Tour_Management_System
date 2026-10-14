@@ -103,9 +103,14 @@ public class DonMonServiceImpl implements DonMonService {
         DatBan datBan = null;
 
         if (request.getOrderType() == OrderType.ROOM_SERVICE) {
-            bookingInfo = resolveCheckedInBooking(request, nguoiDungId);
+            // PAY-11: nhân viên order hộ theo mã đơn / số phòng — áp dụng cả khách không có tài khoản
+            bookingInfo = staffOrder
+                    ? resolveCheckedInBookingForStaff(request)
+                    : resolveCheckedInBooking(request, nguoiDungId);
             if (bookingInfo == null) {
-                return BaseResponse.error(400, "Room Service chi ap dung cho booking CHECKED_IN cua tai khoan hien tai");
+                return BaseResponse.error(400, staffOrder
+                        ? "Khong tim thay luot luu tru CHECKED_IN theo ma don / so phong da nhap"
+                        : "Room Service chi ap dung cho booking CHECKED_IN cua tai khoan hien tai");
             }
             datPhong = entityManager.getReference(DatPhong.class, bookingInfo.getId());
         }
@@ -390,6 +395,25 @@ public class DonMonServiceImpl implements DonMonService {
         return datPhongRepository.findModule3LatestBookingByUserAndStatus(
                 nguoiDungId,
                 BookingStatus.CHECKED_IN.name()).orElse(null);
+    }
+
+    /** PAY-11: lượt lưu trú CHECKED_IN theo id / mã đơn / số phòng, không lọc theo tài khoản người gọi. */
+    private DatPhongRepository.Module3BookingInfo resolveCheckedInBookingForStaff(DonMonRequest request) {
+        String checkedIn = BookingStatus.CHECKED_IN.name();
+        if (request.getDatPhongId() != null && !request.getDatPhongId().isBlank()) {
+            return datPhongRepository.findModule3BookingInfoById(request.getDatPhongId())
+                    .filter(info -> checkedIn.equals(info.getStatus()))
+                    .orElse(null);
+        }
+        if (request.getBookingCode() != null && !request.getBookingCode().isBlank()) {
+            return datPhongRepository.findModule3BookingByCodeAndStatus(request.getBookingCode().trim(), checkedIn)
+                    .orElse(null);
+        }
+        if (request.getRoomNumber() != null && !request.getRoomNumber().isBlank()) {
+            return datPhongRepository.findModule3BookingByRoomNumberAndStatus(request.getRoomNumber().trim(), checkedIn)
+                    .orElse(null);
+        }
+        return null;
     }
 
     private NguoiDung resolveNguoiDung(String nguoiDungId) {

@@ -81,11 +81,22 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) return true;   // CORS preflight không tính
-        return !isLimitedPath(normalizePath(request));
+        String path = normalizePath(request);
+        return !isLimitedPath(path) && !isPublicBookingWrite(request.getMethod(), path);
     }
 
     static boolean isLimitedPath(String path) {
         return path.startsWith(AUTH_PREFIX) && !path.equals(LOGOUT_PATH);
+    }
+
+    /**
+     * PAY-12: endpoint public mở cho khách không có tài khoản — tạo đơn, bấm "Tôi đã chuyển khoản"
+     * (gọi SePay API), tra cứu đơn. GET trạng thái thanh toán KHÔNG giới hạn vì FE poll mỗi 3 giây.
+     */
+    static boolean isPublicBookingWrite(String method, String path) {
+        if (!"POST".equalsIgnoreCase(method)) return false;
+        return path.equals("/api/dat-phong") || path.equals("/api/dat-tour") || path.equals("/api/tra-cuu-don")
+                || (path.startsWith("/api/thanh-toan/") && (path.endsWith("/kiem-tra") || path.endsWith("/huy")));
     }
 
     @Override

@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import Modal from '@/components/common/Modal';
@@ -7,6 +8,7 @@ import { hangPhongService } from '../../../services/hangPhongService';
 import { getErrorMessage, getFieldErrors } from '../../../services/http';
 import { parseAmenities, stringifyAmenities } from '../../../lib/format';
 import type { HangPhongRequest, HangPhongResponse } from '../../../types';
+import AmenityChecklist from './AmenityChecklist';
 
 interface Props {
   open: boolean;
@@ -25,7 +27,7 @@ interface FormState {
   maxChildren: string;
   bedType: string;
   areaSqm: string;
-  amenities: string;
+  amenities: string[];
 }
 
 const EMPTY: FormState = {
@@ -37,7 +39,7 @@ const EMPTY: FormState = {
   maxChildren: '1',
   bedType: '',
   areaSqm: '',
-  amenities: '',
+  amenities: [],
 };
 
 export default function HangPhongFormModal({ open, editing, onClose, onSaved }: Props) {
@@ -51,16 +53,16 @@ export default function HangPhongFormModal({ open, editing, onClose, onSaved }: 
     setForm(
       editing
         ? {
-            code: editing.code ?? '',
-            name: editing.name ?? '',
-            description: editing.description ?? '',
-            basePrice: editing.basePrice != null ? String(editing.basePrice) : '',
-            maxAdults: String(editing.maxAdults ?? 2),
-            maxChildren: String(editing.maxChildren ?? 1),
-            bedType: editing.bedType ?? '',
-            areaSqm: editing.areaSqm != null ? String(editing.areaSqm) : '',
-            amenities: parseAmenities(editing.amenities).join(', '),
-          }
+          code: editing.code ?? '',
+          name: editing.name ?? '',
+          description: editing.description ?? '',
+          basePrice: editing.basePrice != null ? String(editing.basePrice) : '',
+          maxAdults: String(editing.maxAdults ?? 2),
+          maxChildren: String(editing.maxChildren ?? 1),
+          bedType: editing.bedType ?? '',
+          areaSqm: editing.areaSqm != null ? String(editing.areaSqm) : '',
+          amenities: parseAmenities(editing.amenities),
+        }
         : EMPTY
     );
   }, [open, editing]);
@@ -104,9 +106,8 @@ export default function HangPhongFormModal({ open, editing, onClose, onSaved }: 
       maxChildren: form.maxChildren ? Number(form.maxChildren) : undefined,
       bedType: form.bedType.trim() || undefined,
       areaSqm: form.areaSqm ? Number(form.areaSqm) : undefined,
-      amenities: form.amenities.trim()
-        ? stringifyAmenities(form.amenities.split(','))
-        : undefined,
+      // Gửi '[]' thay vì undefined để thao tác bỏ chọn hết vẫn được lưu
+      amenities: stringifyAmenities(form.amenities),
     };
 
     setSaving(true);
@@ -133,7 +134,7 @@ export default function HangPhongFormModal({ open, editing, onClose, onSaved }: 
       open={open}
       onClose={onClose}
       title={editing ? 'Cập nhật hạng phòng' : 'Thêm hạng phòng'}
-      subtitle={editing ? editing.code : 'POST /api/hang-phong'}
+      size={"lg"}
       footer={
         <>
           <Button variant="outline" onClick={onClose} type="button">
@@ -162,17 +163,19 @@ export default function HangPhongFormModal({ open, editing, onClose, onSaved }: 
         />
         <Input label="Loại giường" placeholder="King Bed" value={form.bedType} onChange={set('bedType')} error={errors.bedType} />
 
-        <Input label="Tối đa người lớn" type="number" min={1} max={10} value={form.maxAdults} onChange={set('maxAdults')} error={errors.maxAdults} />
-        <Input label="Tối đa trẻ em" type="number" min={0} max={10} value={form.maxChildren} onChange={set('maxChildren')} error={errors.maxChildren} />
+        <div className='grid grid-cols-3 gap-4'>
+          <Input label="Tối đa người lớn" type="number" min={1} max={10} value={form.maxAdults} onChange={set('maxAdults')} error={errors.maxAdults} />
+          <Input label="Tối đa trẻ em" type="number" min={0} max={10} value={form.maxChildren} onChange={set('maxChildren')} error={errors.maxChildren} />
 
-        <Input label="Diện tích (m²)" type="number" min={0} step={0.5} placeholder="45" value={form.areaSqm} onChange={set('areaSqm')} error={errors.areaSqm} />
-        <Input
-          label="Tiện nghi (phân cách bởi dấu phẩy)"
-          placeholder="wifi, tv, minibar"
-          value={form.amenities}
-          onChange={set('amenities')}
-          error={errors.amenities}
-        />
+          <Input label="Diện tích (m²)" type="number" min={0} step={0.5} placeholder="45" value={form.areaSqm} onChange={set('areaSqm')} error={errors.areaSqm} />
+        </div>
+
+        <div className="sm:col-span-2">
+          <AmenityChecklist
+            value={form.amenities}
+            onChange={(amenities) => setForm((f) => ({ ...f, amenities }))}
+          />
+        </div>
 
         <div className="sm:col-span-2">
           <Textarea label="Mô tả" placeholder="Mô tả chi tiết hạng phòng…" value={form.description} onChange={set('description')} error={errors.description} />

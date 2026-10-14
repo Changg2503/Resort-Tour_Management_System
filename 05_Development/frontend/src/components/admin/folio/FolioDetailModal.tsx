@@ -64,7 +64,7 @@ export function FolioDetailModal({
               {formatVnd(balance)}
             </p>
             <p className="text-[11px] text-ink-300">
-              {isClosed ? 'Đã thanh toán đủ' : balance > 0 ? 'Cần thanh toán khi Check-out' : 'Đã cọc đủ / Dư tiền'}
+              {isClosed ? 'Đã thanh toán đủ' : balance > 0 ? 'Cần thanh toán khi Check-out' : 'Đã thanh toán trước đủ / Dư tiền'}
             </p>
           </div>
         </div>

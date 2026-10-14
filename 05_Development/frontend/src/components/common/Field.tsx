@@ -24,11 +24,13 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
   icon?: ReactNode;
+  /** Class cho thẻ bọc — dùng khi field nằm trong lưới và cần col-span riêng. */
+  wrapperClassName?: string;
 }
 
-export function Input({ label, error, icon, className, required, ...rest }: InputProps) {
+export function Input({ label, error, icon, className, wrapperClassName, required, ...rest }: InputProps) {
   return (
-    <div>
+    <div className={wrapperClassName}>
       {label && <Label required={required}>{label}</Label>}
       <div className="relative">
         {icon && (
@@ -49,11 +51,13 @@ export function Input({ label, error, icon, className, required, ...rest }: Inpu
 interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   label?: string;
   error?: string;
+  /** Class cho thẻ bọc — dùng khi field nằm trong lưới và cần col-span riêng. */
+  wrapperClassName?: string;
 }
 
-export function Select({ label, error, className, required, children, ...rest }: SelectProps) {
+export function Select({ label, error, className, wrapperClassName, required, children, ...rest }: SelectProps) {
   return (
-    <div>
+    <div className={wrapperClassName}>
       {label && <Label required={required}>{label}</Label>}
       <select {...rest} className={classNames(BASE, 'pr-9', error && 'border-red-400', className)}>
         {children}

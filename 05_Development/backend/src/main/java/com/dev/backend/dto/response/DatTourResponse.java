@@ -1,6 +1,7 @@
 package com.dev.backend.dto.response;
 
 import com.dev.backend.constant.enums.BookingStatus;
+import com.dev.backend.constant.enums.DepartureStatus;
 import lombok.Builder;
 import lombok.Data;
 
@@ -22,12 +23,21 @@ public class DatTourResponse {
     private String tourId;
     private String tourName;
     private String tourCode;
+    /** UC16: lịch trình tour gửi kèm email xác nhận (thay cho vé QR). */
+    private String itinerary;
+    private BigDecimal durationHours;
 
     // Thông tin lịch khởi hành
     private String lichKhoiHanhId;
     private LocalDate departureDate;
     private LocalTime departureTime;
     private String guideName;          // BR-LEGAL-17
+    /** UC16: số điện thoại HDV được phân công — gửi cho khách sau khi xác nhận booking. */
+    private String guidePhone;
+    /** UC16: email HDV được phân công. */
+    private String guideEmail;
+    /** UC17: trạng thái chuyến đi (khách chỉ được đánh giá khi chuyến đã COMPLETED — BR-BIZ-35). */
+    private DepartureStatus departureStatus;
     private String meetingPoint;
 
     // Thông tin booking
@@ -53,12 +63,11 @@ public class DatTourResponse {
     private String roomNumber;
     private String specialRequests;
     private String insuranceInfo;
+    /** UC17: ghi chú điểm danh của HDV. */
+    private String attendanceNote;
 
-    // Trạng thái & QR
+    // Trạng thái
     private BookingStatus status;
-    private String qrTicketCode;       // BR-BIZ-33
-    /** Nội dung mã QR: TourBookingID | TourDate | ParticipantCount | chữ ký HMAC (BR-BIZ-33). */
-    private String qrPayload;
 
     // UC18: khách đã gửi đánh giá cho booking này chưa
     private Boolean reviewed;
@@ -66,4 +75,7 @@ public class DatTourResponse {
 
     private LocalDateTime createdAt;
     private LocalDateTime cancelledAt;
+
+    /** Có khi booking online vừa tạo (không Charge to Room): QR SePay để thanh toán 100%. */
+    private ThanhToanResponse payment;
 }

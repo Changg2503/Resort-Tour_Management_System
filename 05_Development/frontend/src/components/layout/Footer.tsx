@@ -18,19 +18,20 @@ const COLUMNS = [
     title: 'Dịch vụ',
     links: [
       { label: 'Đặt phòng', to: PATH.ROOMS },
-      { label: 'Thực đơn & Room Service', to: PATH.RESTAURANT_MENU },
       { label: 'Đặt bàn nhà hàng', to: PATH.RESTAURANT_RESERVATION },
       { label: 'Tour & Trải nghiệm', to: PATH.TOURS },
+      { label: 'Tra cứu đơn', to: PATH.BOOKING_LOOKUP },
     ],
   },
   {
     title: 'Điều khoản & Quy định',
     links: [
-      { label: 'Điều khoản chung', to: PATH.ABOUT_ME },
-      { label: 'Chính sách hủy phòng', to: PATH.ABOUT_ME },
-      { label: 'Quy định về thanh toán', to: PATH.ABOUT_ME },
-      { label: 'Nghị định 356/2025 & Luật Cư trú', to: PATH.ABOUT_ME },
-      { label: 'Cookie Policy', to: PATH.ABOUT_ME },
+      { label: 'Điều khoản chung', to: PATH.TERMS_OF_USE },
+      { label: 'Chính sách bảo mật thông tin', to: PATH.PRIVACY_POLICY },
+      { label: 'Chính sách đặt phòng', to: `${PATH.TERMS_OF_USE}#dat-phong` },
+      { label: 'Quy định về thanh toán', to: `${PATH.TERMS_OF_USE}#thanh-toan` },
+      // { label: 'Nghị định 356/2025 & Luật Cư trú', to: PATH.ABOUT_ME },
+      // { label: 'Cookie Policy', to: PATH.ABOUT_ME },
     ],
   },
 ];

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { CalendarDays, Clock, MapPin, ShieldAlert, ShieldCheck, Undo2, Users } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Clock, MapPin, ShieldAlert, ShieldCheck, Users } from 'lucide-react';
 import Button from '@/components/common/Button';
 import Badge from '@/components/common/Badge';
 import { Loading } from '@/components/common/Feedback';
@@ -16,24 +16,37 @@ import { tourService } from '../services/tourService';
 import { getErrorMessage } from '../services/http';
 import { formatDate, formatVnd } from '../lib/format';
 import PATH from '../configs/path';
+import { useAuth } from '../context/useAuth';
 import type { TourResponse } from '../types';
 
-/** UC15 — Chi tiết tour: mô tả, lịch trình, giá, số chỗ, cảnh báo an toàn, hoàn tiền, thời tiết, bản đồ. */
+/** UC15 — Chi tiết tour: mô tả, lịch trình, giá, số chỗ, cảnh báo an toàn, bảo hiểm, thời tiết, bản đồ. */
 export default function TourDetail() {
   const { id = '' } = useParams();
+  const { isAuthenticated } = useAuth();
   const [tour, setTour] = useState<TourResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeImage, setActiveImage] = useState(0);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [selectedDeparture, setSelectedDeparture] = useState<string | undefined>();
   const bookedRef = useRef(false);
+  /** Set lichKhoiHanhId mà khách đã đặt (status !== CANCELLED) */
+  const [bookedDepartureIds, setBookedDepartureIds] = useState<Set<string>>(new Set());
 
   const load = useCallback(
     async (silent = false) => {
       if (!silent) setLoading(true);
       try {
-        const tourData = await tourService.getChiTiet(id);
+        const [tourData, myBookings] = await Promise.all([
+          tourService.getChiTiet(id),
+          isAuthenticated ? tourService.getBookingCuaToi() : Promise.resolve([]),
+        ]);
         setTour(tourData);
+        const bookedIds = new Set(
+          myBookings
+            .filter((b) => b.status !== 'CANCELLED')
+            .map((b) => b.lichKhoiHanhId),
+        );
+        setBookedDepartureIds(bookedIds);
       } catch (err) {
         toast.error(getErrorMessage(err));
         if (!silent) setTour(null);
@@ -41,7 +54,7 @@ export default function TourDetail() {
         if (!silent) setLoading(false);
       }
     },
-    [id]
+    [id, isAuthenticated],
   );
 
   useEffect(() => {
@@ -158,17 +171,14 @@ export default function TourDetail() {
             </Section>
           )}
 
-          {/* BR15-1 / BR-LEGAL-16: cảnh báo an toàn + bảo hiểm + hoàn tiền bắt buộc hiển thị */}
-          <Section title="Thông tin an toàn & chính sách">
+          {/* BR15-1 / BR-LEGAL-16: cảnh báo an toàn + bảo hiểm bắt buộc hiển thị */}
+          <Section title="Thông tin an toàn & bảo hiểm">
             <div className="space-y-3">
               <InfoBlock tone="red" icon={<ShieldAlert size={18} />} title="Cảnh báo an toàn">
                 {tour.safetyWarning}
               </InfoBlock>
               <InfoBlock tone="green" icon={<ShieldCheck size={18} />} title="Bảo hiểm">
                 {tour.insuranceInfo}
-              </InfoBlock>
-              <InfoBlock tone="amber" icon={<Undo2 size={18} />} title="Chính sách hoàn tiền">
-                {tour.refundPolicy}
               </InfoBlock>
             </div>
           </Section>
@@ -198,11 +208,18 @@ export default function TourDetail() {
             ) : (
               <ul className="mt-3 max-h-80 space-y-2 overflow-y-auto scroll-thin pr-1">
                 {tour.departures.map((d) => {
+                  const isBooked = bookedDepartureIds.has(d.id);
                   return (
                     <li key={d.id}>
                       <button
-                        onClick={() => openBooking(d.id)}
-                        className="flex w-full items-center justify-between gap-3 rounded-xl bg-cream-50 p-3 text-left ring-1 ring-cream-200 transition hover:ring-gold-500"
+                        onClick={() => !isBooked && openBooking(d.id)}
+                        disabled={isBooked}
+                        className={
+                          'flex w-full items-center justify-between gap-3 rounded-xl p-3 text-left ring-1 transition ' +
+                          (isBooked
+                            ? 'cursor-default bg-blue-50 ring-blue-200'
+                            : 'bg-cream-50 ring-cream-200 hover:ring-gold-500')
+                        }
                       >
                         <div>
                           <p className="flex items-center gap-1.5 text-sm font-bold text-navy-900">
@@ -211,7 +228,13 @@ export default function TourDetail() {
                           {/* BR-LEGAL-17: khách biết HDV trước khi khởi hành */}
                           <p className="mt-0.5 text-xs text-ink-400">HDV: {d.guideName ?? 'Đang phân công'}</p>
                         </div>
-                        <Badge tone={d.availableSlots <= 3 ? 'amber' : 'green'}>còn {d.availableSlots} chỗ</Badge>
+                        {isBooked ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-700">
+                            <CheckCircle2 size={12} /> Đã đặt
+                          </span>
+                        ) : (
+                          <Badge tone={d.availableSlots <= 3 ? 'amber' : 'green'}>còn {d.availableSlots} chỗ</Badge>
+                        )}
                       </button>
                     </li>
                   );
@@ -225,7 +248,7 @@ export default function TourDetail() {
               disabled={tour.departures.length === 0}
               onClick={() => openBooking()}
             >
-              Book Now
+              Đặt ngay
             </Button>
           </div>
         </aside>

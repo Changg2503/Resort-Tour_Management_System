@@ -35,11 +35,7 @@ export const tourService = {
     const res = await http.get<DatTourResponse[]>('/dat-tour/my-bookings');
     return res.data;
   },
-
-  async huyDatTour(code: string): Promise<DatTourResponse> {
-    const res = await http.put<DatTourResponse>(`/dat-tour/${code}/cancel`);
-    return res.data;
-  },
+  // Không có API khách tự hủy booking: dự án không hỗ trợ hủy / hoàn tiền.
 };
 
 export default tourService;

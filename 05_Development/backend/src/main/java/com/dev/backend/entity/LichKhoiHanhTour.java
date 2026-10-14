@@ -6,6 +6,7 @@ import lombok.*;
 
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +41,14 @@ public class LichKhoiHanhTour extends BaseEntity {
     @Column(nullable = false, length = 20)
     @Builder.Default
     private DepartureStatus status = DepartureStatus.SCHEDULED;
+
+    /** UC17: thời điểm thực tế HDV đóng danh sách điểm danh và khởi hành (máy chủ ghi, chỉ ghi 1 lần). */
+    @Column(name = "actual_departure_at")
+    private LocalDateTime actualDepartureAt;
+
+    /** UC17: thời điểm thực tế HDV kết thúc tour (máy chủ ghi, chỉ ghi 1 lần). */
+    @Column(name = "actual_completion_at")
+    private LocalDateTime actualCompletionAt;
 
     @OneToMany(mappedBy = "lichKhoiHanh")
     @Builder.Default

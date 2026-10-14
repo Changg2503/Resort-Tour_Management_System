@@ -6,6 +6,7 @@ import RequireAuth from '@/components/auth/RequireAuth';
 import Home from './page/Home';
 import Rooms from './page/Rooms';
 import RoomDetail from './page/RoomDetail';
+import BookingCheckoutPage from './page/BookingCheckoutPage';
 import Tours from './page/Tours';
 import TourDetail from './page/TourDetail';
 import Profile from './page/Profile';
@@ -36,7 +37,10 @@ import TourBookingPage from './page/admin/TourBookingPage';
 import TourReviewPage from './page/admin/TourReviewPage';
 import MyAssignedTours from './page/guide/MyAssignedTours';
 import MyBookings from './page/MyBookings';
+import BookingLookup from './page/BookingLookup';
 import AboutMe from './page/AboutMe';
+import TermsOfUse from './page/TermsOfUse';
+import PrivacyPolicy from './page/PrivacyPolicy';
 import PATH from './configs/path';
 
 const adminChildPath = (path: string) => path.replace(`${PATH.ADMIN}/`, '');
@@ -59,12 +63,17 @@ export default function App() {
           <Route index element={<Home />} />
           <Route path={PATH.ROOMS} element={<Rooms />} />
           <Route path={PATH.ROOM_DETAIL} element={<RoomDetail />} />
+          <Route path={PATH.BOOKING_CHECKOUT} element={<BookingCheckoutPage />} />
           <Route path={PATH.TOURS} element={<Tours />} />
           <Route path={PATH.TOUR_DETAIL} element={<TourDetail />} />
           <Route path={PATH.ABOUT_ME} element={<AboutMe />} />
+          <Route path={PATH.TERMS_OF_USE} element={<TermsOfUse />} />
+          <Route path={PATH.PRIVACY_POLICY} element={<PrivacyPolicy />} />
           <Route path={PATH.RESTAURANT} element={<RestaurantLandingPage />} />
           <Route path={PATH.RESTAURANT_MENU} element={<RestaurantMenuPage />} />
           <Route path={PATH.RESTAURANT_RESERVATION} element={<RestaurantReservationPage />} />
+          {/* PAY-10: tra cứu đơn không cần đăng nhập (mã đơn + email) */}
+          <Route path={PATH.BOOKING_LOOKUP} element={<BookingLookup />} />
 
           {/* Không có quyền truy cập */}
           <Route path={PATH.FORBIDDEN} element={<Forbidden />} />

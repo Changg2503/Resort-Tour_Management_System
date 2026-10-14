@@ -6,7 +6,7 @@ import PATH from '../../configs/path';
 const OFFERS = [
   {
     title: 'Đặt phòng thông minh — xác nhận tức thì',
-    desc: 'Chống trùng lịch, xác nhận ngay và hoàn tiền minh bạch theo chính sách 48h.',
+    desc: 'Chống trùng lịch, thanh toán VietQR và xác nhận tự động ngay khi nhận tiền — không cần tài khoản.',
     to: PATH.ROOMS,
     image: 'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=900&q=70',
   },

@@ -115,7 +115,7 @@ export default function UserDropdownMenu({ transparent = false }: UserDropdownMe
                   className="flex items-center gap-2.5 rounded-xs px-3 py-2 text-[13.5px] font-medium text-ink-800 hover:bg-cream-100 hover:text-gold-600 transition-colors"
                 >
                   <CalendarCheck size={16} className="text-orange-600 shrink-0" />
-                  <span>Lịch dẫn tour (Manifest)</span>
+                  <span>Lịch dẫn tour</span>
                 </Link>
               )}
 

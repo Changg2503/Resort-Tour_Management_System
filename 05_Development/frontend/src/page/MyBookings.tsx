@@ -3,14 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import { BedDouble, Compass, Utensils, ChevronLeft, ChevronRight } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { Loading } from '@/components/common/Feedback';
-import { useConfirm } from '@/components/common/ConfirmModal';
 import { toast } from 'sonner';
 import { datPhongService, tourService } from '../services';
 import { getErrorMessage } from '../services/http';
 import { useNavigate } from 'react-router-dom';
 import type { DatPhongResponse, DatTourResponse } from '../types';
 import BookingDetailModal from '../components/booking/accommodation/BookingDetailModal';
-import DepositPaymentModal from '../components/booking/accommodation/DepositPaymentModal';
+import PaymentModal from '../components/payment/PaymentModal';
 import AccommodationBookingCard from '../components/booking/accommodation/AccommodationBookingCard';
 import TourBookingsTab from '../components/booking/tour/TourBookingsTab';
 import DiningBookingsTab from '../components/booking/restaurant/DiningBookingsTab';
@@ -19,7 +18,6 @@ import { RESORT_NAME } from '@/constants/system.constant';
 type ServiceTab = 'ROOMS' | 'TOURS' | 'DINING';
 
 export const MyBookings: React.FC = () => {
-  const { confirm, confirmModal } = useConfirm();
   // ?tab=tour — link mời đánh giá sau khi tour hoàn thành (UC18-EX2) mở thẳng tab Tour
   const [searchParams] = useSearchParams();
   const initialTab = searchParams.get('tab')?.toUpperCase();
@@ -37,7 +35,7 @@ export const MyBookings: React.FC = () => {
 
   // Modals & Request state
   const [detailBooking, setDetailBooking] = useState<DatPhongResponse | null>(null);
-  const [depositBooking, setDepositBooking] = useState<DatPhongResponse | null>(null);
+  const [payingBooking, setPayingBooking] = useState<DatPhongResponse | null>(null);
   const navigate = useNavigate();
 
   const fetchMyBookings = async () => {
@@ -75,30 +73,12 @@ export const MyBookings: React.FC = () => {
     navigate('/profile#quyen-rieng-tu');
   };
 
-  const handleCancel = async (id: string) => {
-    const ok = await confirm({
-      title: 'Hủy đơn đặt phòng?',
-      description: 'Hủy trước hơn 48 giờ được hoàn 100% tiền cọc; trong vòng 48 giờ tiền cọc sẽ không được hoàn.',
-      confirmLabel: 'Hủy đơn',
-      tone: 'danger',
-    });
-    if (!ok) return;
-    try {
-      await datPhongService.huyDatPhong(id);
-      toast.success('Đã hủy đơn đặt phòng');
-      await fetchMyBookings();
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err));
-    }
-  };
-
   // Pagination logic
   const totalPages = Math.ceil(roomBookings.length / pageSize) || 1;
   const paginatedBookings = roomBookings.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
     <div className="container-page py-10 min-h-screen">
-      {confirmModal}
       {/* Page Title */}
       <div className="mb-8">
         <h1 className="text-3xl font-black text-navy-900 sm:text-4xl">Dịch vụ đã đặt của tôi</h1>
@@ -180,7 +160,7 @@ export const MyBookings: React.FC = () => {
                     isRequestedErasure={false}
                     isRequestingErasure={false}
                     onOpenDetail={(b) => setDetailBooking(b)}
-                    onCancel={handleCancel}
+                    onPay={(b) => setPayingBooking(b)}
                     onRequestErasure={handleRequestErasure}
                   />
                 ))}
@@ -228,14 +208,13 @@ export const MyBookings: React.FC = () => {
         <BookingDetailModal booking={detailBooking} onClose={() => setDetailBooking(null)} />
       )}
 
-      {depositBooking && (
-        <DepositPaymentModal
-          booking={depositBooking}
-          onClose={() => setDepositBooking(null)}
-          onSuccess={() => {
-            setDepositBooking(null);
-            fetchMyBookings();
-          }}
+      {payingBooking && (
+        <PaymentModal
+          loai="DAT_PHONG"
+          doiTuongId={payingBooking.id}
+          bookingCode={payingBooking.bookingCode}
+          onClose={() => setPayingBooking(null)}
+          onFinished={fetchMyBookings}
         />
       )}
     </div>

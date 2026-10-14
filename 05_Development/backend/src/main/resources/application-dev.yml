@@ -6,6 +6,10 @@ app:
   crypto:
     aes-key: ${APP_CRYPTO_AES_KEY:qEVRWeSKfwOSFmM/5FTZr2lJPFipDEnre46D1SSarUY=}
   migration:
-    # Tự chạy database/migrations/V2__module1_security_fix.sql nếu DB local còn schema cũ
+    # Tự chạy classpath:db/migration/V2__module1_security_fix.sql (src/main/resources) nếu DB local còn schema cũ
     # (tránh lỗi 500 "Unknown column" khi đăng nhập). Production: KHÔNG bật — app sẽ dừng và báo thiếu migration.
     auto-apply: true
+  payment:
+    # TẠM THỜI — CHỈ DEV: PAYMENT_MOCK_SUCCESS=true trong backend/.env thì thanh toán SePay tự coi là thành công
+    # (bấm "Tôi đã chuyển khoản" hoặc chờ ~15s polling). Mặc định false = gọi SePay thật.
+    mock-success: ${PAYMENT_MOCK_SUCCESS:false}

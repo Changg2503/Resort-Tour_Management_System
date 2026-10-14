@@ -26,12 +26,8 @@ interface FormState {
   durationHours: string;
   pricePerPerson: string;
   minParticipants: string;
-  meetingPoint: string;
-  latitude: string;
-  longitude: string;
   safetyWarning: string;
   insuranceInfo: string;
-  refundPolicy: string;
   isActive: boolean;
   images: string[];
 }
@@ -44,12 +40,8 @@ const EMPTY: FormState = {
   durationHours: '',
   pricePerPerson: '',
   minParticipants: '1',
-  meetingPoint: '',
-  latitude: '',
-  longitude: '',
   safetyWarning: '',
   insuranceInfo: '',
-  refundPolicy: '',
   isActive: true,
   images: [],
 };
@@ -78,13 +70,9 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
           itinerary: editing.itinerary ?? '',
           durationHours: String(editing.durationHours ?? ''),
           pricePerPerson: String(editing.pricePerPerson ?? ''),
-          minParticipants: '1',
-          meetingPoint: editing.meetingPoint ?? '',
-          latitude: editing.latitude != null ? String(editing.latitude) : '',
-          longitude: editing.longitude != null ? String(editing.longitude) : '',
+          minParticipants: String(editing.minParticipants ?? 1),
           safetyWarning: editing.safetyWarning ?? '',
           insuranceInfo: editing.insuranceInfo ?? '',
-          refundPolicy: editing.refundPolicy ?? '',
           isActive: editing.isActive,
           images: editing.images ?? [],
         }
@@ -122,16 +110,17 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
     if (!form.name.trim()) e.name = 'Tên tour là bắt buộc';
     if (!(Number(form.durationHours) >= 0.5)) e.durationHours = 'Thời lượng tối thiểu 0,5 giờ';
     if (!(Number(form.pricePerPerson) > 0)) e.pricePerPerson = 'Giá tour phải lớn hơn 0';
+    if (!Number.isInteger(Number(form.minParticipants)) || Number(form.minParticipants) < 1) {
+      e.minParticipants = 'Số khách tối thiểu phải lớn hơn hoặc bằng 1';
+    }
     for (const departure of editing?.departures ?? []) {
       const capacity = Number(departureCapacities[departure.id]);
       if (!Number.isInteger(capacity) || capacity < departure.bookedSeats) {
         e[`capacity-${departure.id}`] = `Sức chứa không được thấp hơn ${departure.bookedSeats} chỗ đã đặt`;
       }
     }
-    if (!!form.latitude !== !!form.longitude) e.latitude = 'Nhập đủ cả vĩ độ và kinh độ, hoặc bỏ trống cả hai';
     if (!form.safetyWarning.trim()) e.safetyWarning = 'Bắt buộc theo Luật Du lịch 2017, Chương VI';
     if (!form.insuranceInfo.trim()) e.insuranceInfo = 'Bắt buộc theo Luật Du lịch 2017, Chương VI';
-    if (!form.refundPolicy.trim()) e.refundPolicy = 'Chính sách hoàn tiền là bắt buộc';
     if (form.isActive && form.images.length === 0) e.images = 'Tour đang mở bán phải có ít nhất 1 ảnh';
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -146,13 +135,9 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
       itinerary: form.itinerary,
       durationHours: Number(form.durationHours),
       pricePerPerson: Number(form.pricePerPerson),
-      minParticipants: 1,
-      meetingPoint: form.meetingPoint,
-      latitude: form.latitude ? Number(form.latitude) : null,
-      longitude: form.longitude ? Number(form.longitude) : null,
+      minParticipants: Number(form.minParticipants),
       safetyWarning: form.safetyWarning,
       insuranceInfo: form.insuranceInfo,
-      refundPolicy: form.refundPolicy,
       isActive: form.isActive,
       images: form.images,
     };
@@ -211,29 +196,13 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
               onChange={(e) => set('pricePerPerson', e.target.value)} error={errors.pricePerPerson} />
             <Input label="Thời lượng (giờ)" required type="number" min={0.5} step={0.5} value={form.durationHours}
               onChange={(e) => set('durationHours', e.target.value)} error={errors.durationHours} />
-            {/* <div className="rounded-xl bg-white px-4 py-2.5 ring-1 ring-cream-300">
-              <p className="text-xs font-bold uppercase tracking-wider text-ink-600">Số khách tối thiểu</p>
-              <p className="mt-1 font-bold text-navy-900">1 người</p>
-            </div> */}
-            <Input label="Số khách tối thiểu" required type="number" min={0.5} step={0.5} value={form.minParticipants}
+            <Input label="Số khách tối thiểu" required type="number" min={1} step={1} value={form.minParticipants}
               onChange={(e) => set('minParticipants', e.target.value)} error={errors.minParticipants} />
           </div>
 
-          <Textarea label="Mô tả" className="min-h-32" value={form.description} onChange={(e) => set('description', e.target.value)} />
-          <Textarea label="Lịch trình (mỗi dòng một chặng)" className="min-h-40 font-mono" value={form.itinerary}
+          <Textarea label="Mô tả" className="min-h-24" value={form.description} onChange={(e) => set('description', e.target.value)} />
+          <Textarea label="Lịch trình (mỗi dòng một chặng)" className="min-h-28 font-mono" value={form.itinerary}
             onChange={(e) => set('itinerary', e.target.value)} placeholder={'06:30 Đón tại resort\n08:00 Di chuyển đến điểm tham quan\n12:00 Ăn trưa\n16:30 Về resort'} />
-        </section>
-
-        <section className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-cream-200">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-navy-900">Điểm hẹn và vị trí</h3>
-          <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
-            <Input label="Điểm hẹn" value={form.meetingPoint} maxLength={255}
-              onChange={(e) => set('meetingPoint', e.target.value)} />
-            <Input label="Vĩ độ" type="number" step="any" value={form.latitude}
-              onChange={(e) => set('latitude', e.target.value)} error={errors.latitude} placeholder="15.9990" />
-            <Input label="Kinh độ" type="number" step="any" value={form.longitude}
-              onChange={(e) => set('longitude', e.target.value)} error={errors.longitude} placeholder="107.9889" />
-          </div>
         </section>
 
         {editing && editing.departures.length > 0 && (
@@ -270,13 +239,10 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
             Thông tin bắt buộc — Luật Du lịch 2017, Chương VI
           </p>
           <div className="space-y-3">
-            <Textarea label="Cảnh báo an toàn" required value={form.safetyWarning}
+            <Textarea label="Cảnh báo an toàn" required className="min-h-16 max-h-32" value={form.safetyWarning}
               onChange={(e) => set('safetyWarning', e.target.value)} error={errors.safetyWarning} />
-            <Textarea label="Thông tin bảo hiểm" required value={form.insuranceInfo}
+            <Textarea label="Thông tin bảo hiểm" required className="min-h-16 max-h-32" value={form.insuranceInfo}
               onChange={(e) => set('insuranceInfo', e.target.value)} error={errors.insuranceInfo} />
-            <Textarea label="Chính sách hoàn tiền (tiếng Việt & tiếng Anh)" required value={form.refundPolicy}
-              onChange={(e) => set('refundPolicy', e.target.value)} error={errors.refundPolicy}
-              placeholder={'VI: Hủy trước 24 giờ hoàn 100%...\nEN: Cancel 24h+ before departure: 100% refund...'} />
           </div>
         </div>
 

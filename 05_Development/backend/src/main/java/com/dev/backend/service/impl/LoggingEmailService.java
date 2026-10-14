@@ -3,10 +3,12 @@ package com.dev.backend.service.impl;
 import com.dev.backend.service.EmailService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Service;
 
-/** Cài đặt EmailService cho môi trường dev: in email ra log thay vì gửi thật. */
+/** Cài đặt EmailService cho môi trường dev: in email ra log thay vì gửi thật. Dùng khi app.mail.mode khác "smtp". */
 @Service
+@ConditionalOnExpression("!'${app.mail.mode:log}'.equalsIgnoreCase('smtp')")
 @Slf4j
 public class LoggingEmailService implements EmailService {
 
@@ -23,7 +25,7 @@ public class LoggingEmailService implements EmailService {
         } else {
             // BUG-P0-05: chưa có SMTP -> KHÔNG ghi nội dung (mật khẩu tạm, token) ra log ở môi trường thật
             log.warn("[EMAIL] Chưa cấu hình gửi email thật (app.mail.mode={}) — email '{}' tới {} KHÔNG được gửi. "
-                    + "Cần thêm implementation EmailService (SMTP/SendGrid).", "non-log", subject, maskEmail(to));
+                    + "Đặt APP_MAIL_MODE=smtp để gửi thật.", "non-log", subject, maskEmail(to));
         }
     }
 

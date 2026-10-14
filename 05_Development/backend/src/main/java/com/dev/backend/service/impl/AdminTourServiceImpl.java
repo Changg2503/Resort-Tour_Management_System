@@ -30,6 +30,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -138,9 +140,7 @@ public class AdminTourServiceImpl implements AdminTourService {
     @Transactional
     public LichKhoiHanhResponse taoLichKhoiHanh(String tourId, LichKhoiHanhRequest request) {
         Tour tour = findTour(tourId);
-        if (request.getDepartureDate().isBefore(LocalDate.now(TourMapper.VN_ZONE))) {
-            throw error(HttpStatus.BAD_REQUEST, "Ngày khởi hành không được ở quá khứ");
-        }
+        ensureDepartureInFuture(request.getDepartureDate(), request.getDepartureTime());
         if (lichKhoiHanhRepository.existsByTour_IdAndDepartureDateAndDepartureTime(
                 tourId, request.getDepartureDate(), request.getDepartureTime())) {
             throw error(HttpStatus.CONFLICT, "Tour đã có lịch khởi hành vào ngày giờ này");
@@ -168,13 +168,33 @@ public class AdminTourServiceImpl implements AdminTourService {
         // Đổi ngày giờ khi đã có khách sẽ làm sai vé QR đã gửi
         boolean scheduleChanged = !request.getDepartureDate().equals(lich.getDepartureDate())
                 || !Objects.equals(request.getDepartureTime(), lich.getDepartureTime());
+
+        // UC17 (BR17-5): "Đã khởi hành" / "Đã hoàn thành" do Hướng dẫn viên cập nhật qua điểm danh;
+        // Quản trị viên chỉ xem, không tự chuyển sang hoặc đổi khỏi 2 trạng thái này.
+        // Chuyến DEPARTED cũ chưa có giờ khởi hành thực tế (do job tự động cũ) chưa thật sự được HDV khởi hành:
+        // vẫn cho Quản trị viên hủy khi quá hạn điểm danh mà không có khách Có mặt (BR17-13).
+        boolean daKhoiHanh = (lich.getStatus() == DepartureStatus.DEPARTED && lich.getActualDepartureAt() != null)
+                || lich.getStatus() == DepartureStatus.COMPLETED;
+        boolean doiTrangThai = request.getStatus() != null && request.getStatus() != lich.getStatus();
+        if (daKhoiHanh) {
+            if (request.getStatus() != null && request.getStatus() != lich.getStatus()) {
+                throw error(HttpStatus.CONFLICT,
+                        "Chuyến đi đã khởi hành/hoàn thành — trạng thái do Hướng dẫn viên cập nhật, không thể thay đổi.");
+            }
+            if (scheduleChanged) {
+                throw error(HttpStatus.CONFLICT, "Chuyến đi đã khởi hành/hoàn thành, không thể đổi ngày/giờ khởi hành");
+            }
+        } else if (doiTrangThai
+                && (request.getStatus() == DepartureStatus.DEPARTED || request.getStatus() == DepartureStatus.COMPLETED)) {
+            throw error(HttpStatus.BAD_REQUEST,
+                    "Trạng thái \"Đã khởi hành\" / \"Đã hoàn thành\" do Hướng dẫn viên cập nhật khi đóng danh sách điểm danh và kết thúc tour.");
+        }
+
         if (scheduleChanged) {
             if (hasBookings) {
                 throw error(HttpStatus.CONFLICT, "Lịch đã có khách đặt, không thể đổi ngày/giờ khởi hành");
             }
-            if (request.getDepartureDate().isBefore(LocalDate.now(TourMapper.VN_ZONE))) {
-                throw error(HttpStatus.BAD_REQUEST, "Ngày khởi hành không được ở quá khứ");
-            }
+            ensureDepartureInFuture(request.getDepartureDate(), request.getDepartureTime());
             if (lichKhoiHanhRepository.existsByTour_IdAndDepartureDateAndDepartureTime(
                     lich.getTour().getId(), request.getDepartureDate(), request.getDepartureTime())) {
                 throw error(HttpStatus.CONFLICT, "Tour đã có lịch khởi hành vào ngày giờ này");
@@ -278,7 +298,6 @@ public class AdminTourServiceImpl implements AdminTourService {
         tour.setLongitude(request.getLongitude());
         tour.setSafetyWarning(request.getSafetyWarning().trim());
         tour.setInsuranceInfo(request.getInsuranceInfo().trim());
-        tour.setRefundPolicy(request.getRefundPolicy().trim());
 
         // Thay toàn bộ ảnh theo thứ tự gửi lên (orphanRemoval xóa ảnh cũ)
         tour.getImages().clear();
@@ -295,11 +314,11 @@ public class AdminTourServiceImpl implements AdminTourService {
         tour.setIsActive(active);
     }
 
-    /** BR-LEGAL-16 + BR-BIZ-08: đủ 3 thông tin pháp lý và có ít nhất 1 ảnh mới được mở bán. */
+    /** BR-LEGAL-16 + BR-BIZ-08: đủ thông tin an toàn + bảo hiểm và có ít nhất 1 ảnh mới được mở bán. */
     private void requireSellable(Tour tour) {
-        if (isBlank(tour.getSafetyWarning()) || isBlank(tour.getInsuranceInfo()) || isBlank(tour.getRefundPolicy())) {
+        if (isBlank(tour.getSafetyWarning()) || isBlank(tour.getInsuranceInfo())) {
             throw error(HttpStatus.BAD_REQUEST,
-                    "Tour phải có đủ Cảnh báo an toàn, Bảo hiểm và Chính sách hoàn tiền mới được mở bán");
+                    "Tour phải có đủ Cảnh báo an toàn và Bảo hiểm mới được mở bán");
         }
         if (tour.getImages().isEmpty()) {
             throw error(HttpStatus.BAD_REQUEST, "Tour phải có ít nhất 1 ảnh mới được mở bán");
@@ -341,6 +360,22 @@ public class AdminTourServiceImpl implements AdminTourService {
 
     private static String blankToNull(String value) {
         return isBlank(value) ? null : value.trim();
+    }
+
+    /**
+     * UC04: thời điểm khởi hành của lịch mới (hoặc lịch vừa đổi ngày/giờ) phải ở tương lai theo giờ Việt Nam.
+     *
+     * <p>Kiểm tra cả ngày <b>và</b> giờ: 19:00 ngày 15/10 không thể tạo lịch khởi hành 08:00 cùng ngày 15/10.
+     * Lịch chưa nhập giờ khởi hành chỉ kiểm tra theo ngày (giờ sẽ bổ sung sau).
+     */
+    private void ensureDepartureInFuture(LocalDate ngay, LocalTime gio) {
+        LocalDateTime now = LocalDateTime.now(TourMapper.VN_ZONE);
+        if (ngay.isBefore(now.toLocalDate())) {
+            throw error(HttpStatus.BAD_REQUEST, "Không thể lưu lịch khởi hành, hãy chọn ngày từ hôm nay trở đi.");
+        }
+        if (gio != null && !ngay.atTime(gio).isAfter(now)) {
+            throw error(HttpStatus.BAD_REQUEST, "Không thể lưu lịch khởi hành, hãy chọn giờ muộn hơn hoặc đổi sang ngày khác.");
+        }
     }
 
     private static CommonException error(HttpStatus status, String message) {

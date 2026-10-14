@@ -6,9 +6,13 @@ import lombok.Data;
 import lombok.ToString;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Data
 public class DatPhongCreateRequest {
+    /** Bổ sung danh sách hạng phòng khi khách đặt gộp nhiều phòng online */
+    private List<String> hangPhongIds;
+
     @NotBlank(message = "Hạng phòng không được để trống")
     private String hangPhongId;
 
