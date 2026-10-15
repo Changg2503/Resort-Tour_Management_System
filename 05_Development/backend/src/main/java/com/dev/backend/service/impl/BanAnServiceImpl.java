@@ -69,13 +69,13 @@ public class BanAnServiceImpl implements BanAnService {
 
         String preferredZone = trimToNull(request.getPreferredZone());
         List<BanAnResponse> data = tables.stream()
-                .filter(table -> preferredZone == null
-                        || preferredZone.equalsIgnoreCase(trimToNull(table.getZone())))
-                .map(banAnMapper::toResponse)
-                .toList();
+            .filter(table -> preferredZone == null
+                || preferredZone.equalsIgnoreCase(trimToNull(table.getZone())))
+            .map(banAnMapper::toResponse)
+            .toList();
         BaseResponse<List<BanAnResponse>> response = BaseResponse.success(data);
         if (data.isEmpty()) {
-            response.setMsg("Khong co ban phu hop");
+            response.setMsg("Không có bàn phù hợp");
         }
         return response;
     }
@@ -87,10 +87,10 @@ public class BanAnServiceImpl implements BanAnService {
             return false;
         }
         List<String> occupiedIds = datBanRepository.findOccupiedTableIds(
-                request.getReservationDate(),
-                request.getSlotStart(),
-                request.getSlotEnd(),
-                OCCUPYING_STATUSES);
+            request.getReservationDate(),
+            request.getSlotStart(),
+            request.getSlotEnd(),
+            OCCUPYING_STATUSES);
         return !occupiedIds.contains(banAnId);
     }
 
@@ -103,17 +103,17 @@ public class BanAnServiceImpl implements BanAnService {
         }
 
         BanAn banAn = BanAn.builder()
-                .tableNumber(tableNumber)
-                .capacity(request.getCapacity())
-                .zone(trimToNull(request.getZone()))
-                .isActive(request.getIsActive() == null || Boolean.TRUE.equals(request.getIsActive()))
-                .build();
+            .tableNumber(tableNumber)
+            .capacity(request.getCapacity())
+            .zone(trimToNull(request.getZone()))
+            .isActive(request.getIsActive() == null || Boolean.TRUE.equals(request.getIsActive()))
+            .build();
 
         return BaseResponse.<BanAnResponse>builder()
-                .code(201)
-                .msg("Tạo bàn ăn thành công")
-                .data(banAnMapper.toResponse(banAnRepository.save(banAn)))
-                .build();
+            .code(201)
+            .msg("Tạo bàn ăn thành công")
+            .data(banAnMapper.toResponse(banAnRepository.save(banAn)))
+            .build();
     }
 
     @Override
@@ -152,26 +152,26 @@ public class BanAnServiceImpl implements BanAnService {
 
         banAnRepository.delete(banAn);
         return BaseResponse.<Void>builder()
-                .code(200)
-                .msg("Xóa bàn ăn thành công")
-                .build();
+            .code(200)
+            .msg("Xóa bàn ăn thành công")
+            .build();
     }
 
     private BaseResponse<List<BanAnResponse>> validateAvailabilityRequest(BanAnAvailabilityRequest request) {
         if (request == null) {
-            return BaseResponse.error(400, "Thong tin kiem tra ban khong duoc de trong");
+            return BaseResponse.error(400, "Thông tin kiểm tra bàn không được để trống");
         }
         if (request.getReservationDate() == null) {
-            return BaseResponse.error(400, "Ngay dat ban khong duoc de trong");
+            return BaseResponse.error(400, "Ngày đặt bàn không được để trống");
         }
-        if (request.getSlotStart() == null || request.getSlotEnd() == null) {
-            return BaseResponse.error(400, "Thoi gian bat dau va ket thuc khong duoc de trong");
+        if (request.getSlotStart() == null) {
+            return BaseResponse.error(400, "Thời gian bắt đầu không được để trống");
         }
-        if (!request.getSlotStart().isBefore(request.getSlotEnd())) {
-            return BaseResponse.error(400, "Thoi gian bat dau phai nho hon thoi gian ket thuc");
+        if (request.getSlotEnd() == null) {
+            request.setSlotEnd(request.getSlotStart().plusHours(2));
         }
         if (request.getPartySize() == null || request.getPartySize() <= 0) {
-            return BaseResponse.error(400, "So luong khach phai lon hon 0");
+            return BaseResponse.error(400, "Số lượng khách phải lớn hơn 0");
         }
         return null;
     }

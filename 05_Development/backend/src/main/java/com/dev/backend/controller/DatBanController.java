@@ -91,7 +91,11 @@ public class DatBanController {
             @PathVariable String id,
             @RequestBody DatBanStatusRequest request) {
         TableReservationStatus targetStatus = request != null ? request.getStatus() : null;
-        BaseResponse<DatBanResponse> response = datBanService.updateReservationStatus(id, targetStatus);
+        String cancellationReason = request != null ? request.getCancellationReason() : null;
+        BaseResponse<DatBanResponse> response = datBanService.updateReservationStatus(
+                id,
+                targetStatus,
+                cancellationReason);
         return ResponseEntity.status(response.getCode()).body(response);
     }
 

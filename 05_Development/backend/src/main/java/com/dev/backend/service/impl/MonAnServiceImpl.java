@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -28,6 +29,8 @@ import org.springframework.data.domain.Sort;
 public class MonAnServiceImpl implements MonAnService {
 
     private static final int MENU_PAGE_SIZE = 9;
+    private static final BigDecimal MAX_MENU_PRICE = new BigDecimal("9999999999999");
+    private static final String INVALID_PRICE_MESSAGE = "Giá món phải là số nguyên lớn hơn 0.";
 
     private final NhomMonAnRepository nhomMonAnRepository;
     private final MonAnRepository monAnRepository;
@@ -144,6 +147,11 @@ public class MonAnServiceImpl implements MonAnService {
     @Override
     @Transactional
     public BaseResponse<MonAnResponse> createItem(MonAnRequest request) {
+        BaseResponse<MonAnResponse> invalidPrice = validatePrice(request.getPrice());
+        if (invalidPrice != null) {
+            return invalidPrice;
+        }
+
         NhomMonAn category = resolveCategory(request.getNhomMonAnId());
         if (category == null) {
             return BaseResponse.error(404, "Không tìm thấy nhóm món");
@@ -178,6 +186,11 @@ public class MonAnServiceImpl implements MonAnService {
         MonAn item = monAnRepository.findById(id).orElse(null);
         if (item == null) {
             return BaseResponse.error(404, "Không tìm thấy món ăn");
+        }
+
+        BaseResponse<MonAnResponse> invalidPrice = validatePrice(request.getPrice());
+        if (invalidPrice != null) {
+            return invalidPrice;
         }
 
         NhomMonAn category = resolveCategory(request.getNhomMonAnId());
@@ -227,6 +240,16 @@ public class MonAnServiceImpl implements MonAnService {
             return null;
         }
         return nhomMonAnRepository.findById(id).orElse(null);
+    }
+
+    private BaseResponse<MonAnResponse> validatePrice(BigDecimal price) {
+        if (price == null
+                || price.signum() <= 0
+                || price.stripTrailingZeros().scale() > 0
+                || price.compareTo(MAX_MENU_PRICE) > 0) {
+            return BaseResponse.error(400, INVALID_PRICE_MESSAGE);
+        }
+        return null;
     }
 
     private String trimToNull(String value) {

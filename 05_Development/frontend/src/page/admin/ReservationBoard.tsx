@@ -26,6 +26,7 @@ import { toast } from 'sonner';
 const PAGE_SIZE = 9;
 const STAFF_PHONE_PATTERN = /^[0-9+()\s.-]{8,20}$/;
 type ReservationView = 'manage' | 'pending';
+type CancellationReasonOption = '' | 'Hết bàn' | 'OTHER';
 
 const STATUS_OPTIONS: Array<{ value: '' | TableReservationStatus; label: string }> = [
   { value: '', label: 'Tất cả' },
@@ -121,6 +122,11 @@ function reservationTime(reservationDate: string, time: string) {
   return new Date(`${reservationDate}T${normalizeTime(time)}:00`);
 }
 
+function isNoShowWindowReached(reservation: DatBanResponse, now: number) {
+  const start = reservationTime(reservation.reservationDate, reservation.slotStart);
+  return !Number.isNaN(start.getTime()) && now >= start.getTime() + 30 * 60 * 1000;
+}
+
 function getTimeWarning(reservation: DatBanResponse, now: number) {
   const start = reservationTime(reservation.reservationDate, reservation.slotStart).getTime();
   const end = reservationTime(reservation.reservationDate, reservation.slotEnd).getTime();
@@ -193,6 +199,14 @@ export default function ReservationBoard() {
   const [seatingReservation, setSeatingReservation] = useState<DatBanResponse | null>(null);
   const [seatingError, setSeatingError] = useState('');
   const [seatingLoading, setSeatingLoading] = useState(false);
+  const [cancellationReservation, setCancellationReservation] = useState<DatBanResponse | null>(null);
+  const [cancellationReasonOption, setCancellationReasonOption] = useState<CancellationReasonOption>('');
+  const [customCancellationReason, setCustomCancellationReason] = useState('');
+  const [cancellationError, setCancellationError] = useState('');
+  const [cancellationLoading, setCancellationLoading] = useState(false);
+  const [noShowReservation, setNoShowReservation] = useState<DatBanResponse | null>(null);
+  const [noShowError, setNoShowError] = useState('');
+  const [noShowLoading, setNoShowLoading] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -415,6 +429,69 @@ export default function ReservationBoard() {
     }
   };
 
+  const openCancellation = (reservation: DatBanResponse) => {
+    setCancellationReservation(reservation);
+    setCancellationReasonOption('');
+    setCustomCancellationReason('');
+    setCancellationError('');
+  };
+
+  const submitCancellation = async () => {
+    if (!cancellationReservation) return;
+    const cancellationReason = cancellationReasonOption === 'OTHER'
+      ? customCancellationReason.trim()
+      : cancellationReasonOption;
+    if (!cancellationReason) {
+      setCancellationError('Vui lòng chọn hoặc nhập lý do hủy đặt bàn.');
+      return;
+    }
+    setCancellationLoading(true);
+    setCancellationError('');
+    setError('');
+    try {
+      await restaurantService.updateReservationStatus(
+        cancellationReservation.id,
+        'CANCELLED',
+        cancellationReason,
+      );
+      setCancellationReservation(null);
+      setSuccess('Đã hủy yêu cầu đặt bàn và lưu lý do hủy.');
+      await loadReservations();
+      await loadPendingReservations(true, false);
+    } catch (err) {
+      setCancellationError(getErrorMessage(err));
+    } finally {
+      setCancellationLoading(false);
+    }
+  };
+
+  const openNoShowConfirmation = (reservation: DatBanResponse) => {
+    if (!isNoShowWindowReached(reservation, Date.now())) {
+      toast.error('Chỉ được đánh dấu khách không đến sau 30 phút kể từ giờ bắt đầu đặt bàn.');
+      return;
+    }
+    setNoShowReservation(reservation);
+    setNoShowError('');
+  };
+
+  const submitNoShow = async () => {
+    if (!noShowReservation) return;
+    setNoShowLoading(true);
+    setNoShowError('');
+    setError('');
+    try {
+      await restaurantService.updateReservationStatus(noShowReservation.id, 'NO_SHOW');
+      setNoShowReservation(null);
+      setSuccess('Đã đánh dấu khách không đến. Bàn đã được giải phóng.');
+      await loadReservations();
+      await loadPendingReservations(true, false);
+    } catch (err) {
+      setNoShowError(getErrorMessage(err));
+    } finally {
+      setNoShowLoading(false);
+    }
+  };
+
   const openTableManager = () => {
     setManagerOpen(true);
     void loadManagerTables();
@@ -620,17 +697,23 @@ export default function ReservationBoard() {
                     <TableCell>
                       <div className="flex flex-wrap justify-end gap-2">
                         {reservation.status === 'PENDING' && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            title="Xác nhận đặt bàn"
-                            aria-label="Xác nhận đặt bàn"
-                            loading={tableLoading && tableModalReservation?.id === reservation.id}
-                            onClick={() => openTableSelection(reservation, 'confirm')}
-                          >
-                            <CheckCircle2 className="h-4 w-4" />
-                            Xác nhận
-                          </Button>
+                          <>
+                            <Button
+                              type="button"
+                              size="sm"
+                              title="Xác nhận đặt bàn"
+                              aria-label="Xác nhận đặt bàn"
+                              loading={tableLoading && tableModalReservation?.id === reservation.id}
+                              onClick={() => openTableSelection(reservation, 'confirm')}
+                            >
+                              <CheckCircle2 className="h-4 w-4" />
+                              Xác nhận
+                            </Button>
+                            <Button type="button" size="sm" variant="danger" onClick={() => openCancellation(reservation)}>
+                              <XCircle className="h-4 w-4" />
+                              Hủy
+                            </Button>
+                          </>
                         )}
                         {reservation.status === 'CONFIRMED' && (
                           <>
@@ -649,31 +732,16 @@ export default function ReservationBoard() {
                               <ArrowLeftRight className="h-4 w-4" />
                               Đổi bàn
                             </Button>
-                            {timeWarning?.action === 'NO_SHOW' && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                title="Đánh dấu không đến"
-                                aria-label="Đánh dấu không đến"
-                                loading={updatingId === reservation.id}
-                                onClick={() => updateStatus(reservation.id, 'NO_SHOW')}
-                              >
-                                <UserX className="h-4 w-4" />
-                                Không đến
-                              </Button>
-                            )}
                             <Button
                               type="button"
                               size="sm"
-                              variant="danger"
-                              title="Hủy đặt bàn"
-                              aria-label="Hủy đặt bàn"
-                              loading={updatingId === reservation.id}
-                              onClick={() => updateStatus(reservation.id, 'CANCELLED')}
+                              variant="outline"
+                              title="Đánh dấu khách không đến"
+                              aria-label="Đánh dấu khách không đến"
+                              onClick={() => openNoShowConfirmation(reservation)}
                             >
-                              <XCircle className="h-4 w-4" />
-                              Hủy
+                              <UserX className="h-4 w-4" />
+                              Không đến
                             </Button>
                           </>
                         )}
@@ -772,7 +840,7 @@ export default function ReservationBoard() {
                               <CheckCircle2 className="h-4 w-4" />
                               Xác nhận
                             </Button>
-                            <Button type="button" size="sm" variant="danger" loading={updatingId === reservation.id} onClick={() => updateStatus(reservation.id, 'CANCELLED')}>
+                            <Button type="button" size="sm" variant="danger" onClick={() => openCancellation(reservation)}>
                               <XCircle className="h-4 w-4" />
                               Hủy
                             </Button>
@@ -988,6 +1056,75 @@ export default function ReservationBoard() {
             )}
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={Boolean(cancellationReservation)}
+        title="Hủy yêu cầu đặt bàn"
+        subtitle={cancellationReservation ? `${cancellationReservation.contactName} - ${formatReservationTime(cancellationReservation)}` : undefined}
+        onClose={() => setCancellationReservation(null)}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setCancellationReservation(null)}>
+              Đóng
+            </Button>
+            <Button variant="danger" loading={cancellationLoading} onClick={submitCancellation}>
+              <XCircle className="h-4 w-4" />
+              Xác nhận hủy
+            </Button>
+          </>
+        }
+      >
+        {cancellationError && <Alert onClose={() => setCancellationError('')}>{cancellationError}</Alert>}
+        <div className="space-y-4">
+          <Select
+            label="Lý do hủy"
+            value={cancellationReasonOption}
+            onChange={(event) => {
+              setCancellationReasonOption(event.target.value as CancellationReasonOption);
+              setCancellationError('');
+            }}
+          >
+            <option value="">Chọn lý do hủy</option>
+            <option value="Hết bàn">Hết bàn</option>
+            <option value="OTHER">Lý do khác</option>
+          </Select>
+          {cancellationReasonOption === 'OTHER' && (
+            <Textarea
+              label="Lý do khác"
+              value={customCancellationReason}
+              maxLength={200}
+              onChange={(event) => {
+                setCustomCancellationReason(event.target.value);
+                setCancellationError('');
+              }}
+            />
+          )}
+          <p className="text-sm text-ink-500">Lý do hủy sẽ được lưu trong ghi chú của đặt bàn.</p>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(noShowReservation)}
+        title="Xác nhận khách không đến"
+        subtitle={noShowReservation ? `${noShowReservation.contactName} - ${formatReservationTime(noShowReservation)}` : undefined}
+        onClose={() => setNoShowReservation(null)}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setNoShowReservation(null)}>
+              Quay lại
+            </Button>
+            <Button loading={noShowLoading} onClick={submitNoShow}>
+              <UserX className="h-4 w-4" />
+              Xác nhận không đến
+            </Button>
+          </>
+        }
+      >
+        {noShowError && <Alert onClose={() => setNoShowError('')}>{noShowError}</Alert>}
+        <p className="text-sm text-ink-600">
+          Chỉ xác nhận khi khách chưa đến sau 30 phút kể từ giờ bắt đầu. Sau thao tác này, bàn sẽ được giải phóng.
+        </p>
       </Modal>
 
       <Modal

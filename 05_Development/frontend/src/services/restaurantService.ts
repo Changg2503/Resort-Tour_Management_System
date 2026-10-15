@@ -208,11 +208,11 @@ export const restaurantService = {
     });
   },
 
-  updateReservationStatus(id: string, status: TableReservationStatus) {
+  updateReservationStatus(id: string, status: TableReservationStatus, cancellationReason?: string) {
     return request<DatBanResponse>({
       url: `/dat-ban/${id}/status`,
       method: 'PATCH',
-      data: { status },
+      data: { status, ...(cancellationReason ? { cancellationReason } : {}) },
     });
   },
 

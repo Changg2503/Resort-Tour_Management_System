@@ -33,6 +33,8 @@ public class DatBanServiceImpl implements DatBanService {
 
     private static final int NO_SHOW_GRACE_MINUTES = 30;
     private static final int DEFAULT_RESERVATION_HOURS = 2;
+    private static final int NOTE_MAX_LENGTH = 300;
+    private static final String CANCELLATION_NOTE_PREFIX = "Lý do hủy: ";
 
     private static final String SLOT_CONFLICT_MESSAGE =
             "Bàn này không còn khả dụng trong khung giờ đã chọn.";
@@ -43,7 +45,7 @@ public class DatBanServiceImpl implements DatBanService {
     static {
         ALLOWED_TRANSITIONS.put(TableReservationStatus.PENDING, List.of(TableReservationStatus.CANCELLED));
         ALLOWED_TRANSITIONS.put(TableReservationStatus.CONFIRMED,
-                List.of(TableReservationStatus.SEATED, TableReservationStatus.CANCELLED, TableReservationStatus.NO_SHOW));
+                List.of(TableReservationStatus.SEATED, TableReservationStatus.NO_SHOW));
         ALLOWED_TRANSITIONS.put(TableReservationStatus.SEATED, List.of(TableReservationStatus.COMPLETED));
         ALLOWED_TRANSITIONS.put(TableReservationStatus.COMPLETED, List.of());
         ALLOWED_TRANSITIONS.put(TableReservationStatus.CANCELLED, List.of());
@@ -149,9 +151,8 @@ public class DatBanServiceImpl implements DatBanService {
                 && !datBan.getNguoiDung().getId().equals(nguoiDungId)) {
             return BaseResponse.error(403, "Bạn không có quyền hủy đặt bàn này");
         }
-        if (datBan.getStatus() != TableReservationStatus.CONFIRMED
-                && datBan.getStatus() != TableReservationStatus.PENDING) {
-            return BaseResponse.error(400, "Chỉ đặt bàn PENDING hoặc CONFIRMED mới được hủy");
+        if (datBan.getStatus() != TableReservationStatus.PENDING) {
+            return BaseResponse.error(422, "Chỉ yêu cầu đặt bàn đang chờ xác nhận mới được hủy");
         }
 
         datBan.setStatus(TableReservationStatus.CANCELLED);
@@ -189,7 +190,10 @@ public class DatBanServiceImpl implements DatBanService {
 
     @Override
     @Transactional
-    public BaseResponse<DatBanResponse> updateReservationStatus(String id, TableReservationStatus targetStatus) {
+    public BaseResponse<DatBanResponse> updateReservationStatus(
+            String id,
+            TableReservationStatus targetStatus,
+            String cancellationReason) {
         if (targetStatus == null) {
             return BaseResponse.error(400, "Trạng thái đích không được để trống");
         }
@@ -200,8 +204,23 @@ public class DatBanServiceImpl implements DatBanService {
         }
 
         TableReservationStatus currentStatus = datBan.getStatus();
+        if (currentStatus == TableReservationStatus.CONFIRMED
+                && targetStatus == TableReservationStatus.CANCELLED) {
+            return BaseResponse.error(422, "Đặt bàn đã xác nhận không thể hủy");
+        }
         if (!ALLOWED_TRANSITIONS.getOrDefault(currentStatus, List.of()).contains(targetStatus)) {
             return BaseResponse.error(422, "Không thể chuyển trạng thái đặt bàn từ " + currentStatus + " sang " + targetStatus);
+        }
+        if (targetStatus == TableReservationStatus.CANCELLED) {
+            String normalizedReason = trimToNull(cancellationReason);
+            if (normalizedReason == null) {
+                return BaseResponse.error(400, "Lý do hủy đặt bàn không được để trống");
+            }
+            String updatedNote = appendCancellationReason(datBan.getNote(), normalizedReason);
+            if (updatedNote.length() > NOTE_MAX_LENGTH) {
+                return BaseResponse.error(400, "Ghi chú và lý do hủy không được vượt quá 300 ký tự");
+            }
+            datBan.setNote(updatedNote);
         }
         if (targetStatus == TableReservationStatus.NO_SHOW && !isNoShowWindowReached(datBan)) {
             return BaseResponse.error(422, "Chỉ được đánh dấu khách không đến sau "
@@ -235,7 +254,7 @@ public class DatBanServiceImpl implements DatBanService {
             return BaseResponse.error(404, "Không tìm thấy bàn ăn đang hoạt động");
         }
         if (banAn.getCapacity() < datBan.getPartySize()) {
-            return BaseResponse.error(400, "Suc chua cua ban khong du cho so khach");
+            return BaseResponse.error(400, "Sức chứa của bàn không đủ cho số khách");
         }
 
         BanAnAvailabilityRequest availabilityRequest = BanAnAvailabilityRequest.builder()
@@ -277,7 +296,7 @@ public class DatBanServiceImpl implements DatBanService {
             return BaseResponse.error(404, "Không tìm thấy bàn mới đang hoạt động");
         }
         if (newTable.getCapacity() < datBan.getPartySize()) {
-            return BaseResponse.error(400, "Suc chua cua ban moi khong du cho so khach");
+            return BaseResponse.error(400, "Sức chứa của bàn mới không đủ cho số khách");
         }
 
         BanAnAvailabilityRequest availabilityRequest = BanAnAvailabilityRequest.builder()
@@ -302,10 +321,10 @@ public class DatBanServiceImpl implements DatBanService {
             return BaseResponse.error(400, "Bàn ăn không được để trống");
         }
         if (!staffRequest && request.getBanAnId() != null && !request.getBanAnId().isBlank()) {
-            return BaseResponse.error(400, "Khach dat ban khong duoc tu chon ban an");
+            return BaseResponse.error(400, "Khách đặt bàn không được tự chọn bàn ăn");
         }
         if (!staffRequest && trimToNull(request.getPreferredZone()) == null) {
-            return BaseResponse.error(400, "Khu vuc mong muon khong duoc de trong");
+            return BaseResponse.error(400, "Khu vực mong muốn không được để trống");
         }
         if (request.getReservationDate() == null) {
             return BaseResponse.error(400, "Ngày đặt bàn không được để trống");
@@ -388,5 +407,11 @@ public class DatBanServiceImpl implements DatBanService {
             return null;
         }
         return value.trim();
+    }
+
+    private String appendCancellationReason(String note, String cancellationReason) {
+        String reasonNote = CANCELLATION_NOTE_PREFIX + cancellationReason;
+        String normalizedNote = trimToNull(note);
+        return normalizedNote == null ? reasonNote : normalizedNote + System.lineSeparator() + reasonNote;
     }
 }

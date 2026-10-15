@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
@@ -23,20 +24,47 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
     @Query("select db from DatBan db left join fetch db.banAn where db.id = :id")
     java.util.Optional<DatBan> findByIdForUpdate(@Param("id") String id);
 
-    @Query("""
-            select distinct db.banAn.id
-            from DatBan db
-            where db.reservationDate = :reservationDate
-              and db.banAn is not null
-              and db.status in :statuses
-              and db.slotStart < :slotEnd
-              and db.slotEnd > :slotStart
-            """)
-    List<String> findOccupiedTableIds(
-            @Param("reservationDate") LocalDate reservationDate,
-            @Param("slotStart") LocalTime slotStart,
-            @Param("slotEnd") LocalTime slotEnd,
-            @Param("statuses") Collection<TableReservationStatus> statuses);
+    @Query(value = """
+            SELECT DISTINCT db.ban_an_id
+            FROM dat_ban db
+            WHERE db.ban_an_id IS NOT NULL
+              AND db.status IN (:statuses)
+              AND db.reservation_date BETWEEN :candidateStartDate AND :candidateEndDate
+              AND TIMESTAMP(db.reservation_date, db.slot_start) < :requestedEnd
+              AND TIMESTAMP(
+                    CASE
+                      WHEN db.slot_end <= db.slot_start
+                        THEN DATE_ADD(db.reservation_date, INTERVAL 1 DAY)
+                      ELSE db.reservation_date
+                    END,
+                    db.slot_end
+                  ) > :requestedStart
+            """, nativeQuery = true)
+    List<String> findOccupiedTableIdsInWindow(
+            @Param("candidateStartDate") LocalDate candidateStartDate,
+            @Param("candidateEndDate") LocalDate candidateEndDate,
+            @Param("requestedStart") LocalDateTime requestedStart,
+            @Param("requestedEnd") LocalDateTime requestedEnd,
+            @Param("statuses") Collection<String> statuses);
+
+    default List<String> findOccupiedTableIds(
+            LocalDate reservationDate,
+            LocalTime slotStart,
+            LocalTime slotEnd,
+            Collection<TableReservationStatus> statuses) {
+        LocalDateTime requestedStart = LocalDateTime.of(reservationDate, slotStart);
+        LocalDateTime requestedEnd = LocalDateTime.of(reservationDate, slotEnd);
+        if (!slotEnd.isAfter(slotStart)) {
+            requestedEnd = requestedEnd.plusDays(1);
+        }
+
+        return findOccupiedTableIdsInWindow(
+                reservationDate.minusDays(1),
+                requestedEnd.toLocalDate(),
+                requestedStart,
+                requestedEnd,
+                statuses.stream().map(TableReservationStatus::name).toList());
+    }
 
     List<DatBan> findByReservationDateOrderBySlotStartAsc(LocalDate reservationDate);
 
