@@ -24,6 +24,7 @@ import type { BanAnResponse, DatBanResponse, PageResponse, TableReservationStatu
 import { toast } from 'sonner';
 
 const PAGE_SIZE = 9;
+const SERVER_FETCH_SIZE = 50;
 const STAFF_PHONE_PATTERN = /^[0-9+()\s.-]{8,20}$/;
 type ReservationView = 'manage' | 'pending';
 type CancellationReasonOption = '' | 'Hết bàn' | 'OTHER';
@@ -122,6 +123,46 @@ function reservationTime(reservationDate: string, time: string) {
   return new Date(`${reservationDate}T${normalizeTime(time)}:00`);
 }
 
+function reservationStartTimestamp(reservation: DatBanResponse) {
+  const value = reservationTime(reservation.reservationDate, reservation.slotStart).getTime();
+  return Number.isNaN(value) ? Number.MAX_SAFE_INTEGER : value;
+}
+
+function createdTimestamp(reservation: DatBanResponse) {
+  if (!reservation.createdAt) return Number.MAX_SAFE_INTEGER;
+  const value = new Date(reservation.createdAt).getTime();
+  return Number.isNaN(value) ? Number.MAX_SAFE_INTEGER : value;
+}
+
+function reservationPriority(status: TableReservationStatus) {
+  if (status === 'PENDING') return 1;
+  if (status === 'CONFIRMED' || status === 'SEATED') return 2;
+  return 3;
+}
+
+function sortReservationsByPriority(reservations: DatBanResponse[], now: number) {
+  return [...reservations].sort((left, right) => {
+    const priorityDifference = reservationPriority(left.status) - reservationPriority(right.status);
+    if (priorityDifference !== 0) return priorityDifference;
+
+    if (left.status === 'PENDING' && right.status === 'PENDING') {
+      const createdDifference = createdTimestamp(left) - createdTimestamp(right);
+      return createdDifference || left.id.localeCompare(right.id);
+    }
+
+    const leftStart = reservationStartTimestamp(left);
+    const rightStart = reservationStartTimestamp(right);
+    if (reservationPriority(left.status) === 2) {
+      const distanceDifference = Math.abs(leftStart - now) - Math.abs(rightStart - now);
+      return distanceDifference || leftStart - rightStart || left.id.localeCompare(right.id);
+    }
+
+    const leftTerminalStart = leftStart === Number.MAX_SAFE_INTEGER ? Number.MIN_SAFE_INTEGER : leftStart;
+    const rightTerminalStart = rightStart === Number.MAX_SAFE_INTEGER ? Number.MIN_SAFE_INTEGER : rightStart;
+    return rightTerminalStart - leftTerminalStart || left.id.localeCompare(right.id);
+  });
+}
+
 function isNoShowWindowReached(reservation: DatBanResponse, now: number) {
   const start = reservationTime(reservation.reservationDate, reservation.slotStart);
   return !Number.isNaN(start.getTime()) && now >= start.getTime() + 30 * 60 * 1000;
@@ -149,8 +190,7 @@ export default function ReservationBoard() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(0);
-  const [reservationPage, setReservationPage] = useState<PageResponse<DatBanResponse>>(emptyPage);
-  const reservations = reservationPage.content;
+  const [allReservations, setAllReservations] = useState<DatBanResponse[]>([]);
   const [activeView, setActiveView] = useState<ReservationView>('manage');
   const [pendingPage, setPendingPage] = useState<PageResponse<DatBanResponse>>(emptyPage);
   const pendingReservations = pendingPage.content;
@@ -161,6 +201,7 @@ export default function ReservationBoard() {
   const pendingRequestInFlight = useRef(false);
   const pendingPageNumberRef = useRef(0);
   const pendingCountRef = useRef<number | null>(null);
+  const reservationRequestIdRef = useRef(0);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -208,6 +249,15 @@ export default function ReservationBoard() {
   const [noShowError, setNoShowError] = useState('');
   const [noShowLoading, setNoShowLoading] = useState(false);
 
+  const sortedReservations = useMemo(
+    () => sortReservationsByPriority(allReservations, currentTime),
+    [allReservations, currentTime],
+  );
+  const reservations = useMemo(
+    () => sortedReservations.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE),
+    [page, sortedReservations],
+  );
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedSearch(search.trim());
@@ -217,28 +267,49 @@ export default function ReservationBoard() {
   }, [search]);
 
   const loadReservations = useCallback(async (silent = false) => {
+    const requestId = ++reservationRequestIdRef.current;
     if (silent) setRefreshing(true);
     setError('');
     try {
-      const response = await restaurantService.getStaffReservations({
+      const firstPage = await restaurantService.getStaffReservations({
         reservationDate,
         status: status || undefined,
         keyword: debouncedSearch || undefined,
-        page,
-        size: PAGE_SIZE,
+        page: 0,
+        size: SERVER_FETCH_SIZE,
       });
-      if (response.totalPages > 0 && page >= response.totalPages) {
-        setPage(response.totalPages - 1);
-        return;
+      const remainingPages = await Promise.all(
+        Array.from({ length: Math.max(firstPage.totalPages - 1, 0) }, (_, index) => (
+          restaurantService.getStaffReservations({
+            reservationDate,
+            status: status || undefined,
+            keyword: debouncedSearch || undefined,
+            page: index + 1,
+            size: SERVER_FETCH_SIZE,
+          })
+        )),
+      );
+      if (requestId === reservationRequestIdRef.current) {
+        const uniqueReservations = new Map<string, DatBanResponse>();
+        [firstPage, ...remainingPages].forEach((response) => {
+          response.content.forEach((reservation) => uniqueReservations.set(reservation.id, reservation));
+        });
+        const nextReservations = [...uniqueReservations.values()];
+        const lastPage = Math.max(Math.ceil(nextReservations.length / PAGE_SIZE) - 1, 0);
+        setAllReservations(nextReservations);
+        setPage((currentPage) => Math.min(currentPage, lastPage));
       }
-      setReservationPage(response);
     } catch (err) {
-      setError(getErrorMessage(err));
+      if (requestId === reservationRequestIdRef.current) {
+        setError(getErrorMessage(err));
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestId === reservationRequestIdRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [debouncedSearch, page, reservationDate, status]);
+  }, [debouncedSearch, reservationDate, status]);
 
   const loadPendingReservations = useCallback(async (silent = false, notify = true) => {
     if (pendingRequestInFlight.current) return;
@@ -569,8 +640,6 @@ export default function ReservationBoard() {
     }
   };
 
-  const pageTotal = useMemo(() => reservationPage.totalElements, [reservationPage.totalElements]);
-
   return (
     <div className="space-y-6">
       <div className="space-y-4">
@@ -777,7 +846,7 @@ export default function ReservationBoard() {
             </TableBody>
           </Table>
           <div className="px-4 pb-4">
-            <Pagination page={reservationPage.number} size={reservationPage.size} total={pageTotal} onChange={setPage} />
+            <Pagination page={page} size={PAGE_SIZE} total={sortedReservations.length} onChange={setPage} />
           </div>
         </section>
         )

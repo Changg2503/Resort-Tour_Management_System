@@ -598,3 +598,37 @@ Test bổ sung:
 - Rà soát tĩnh: PASS — không còn `showHoverDetails`, overlay opacity hoặc khối `max-height` mở rộng; vẫn còn hiệu ứng nâng card, shadow, phóng ảnh, nút `Xem chi tiết`, `Thêm món` và payload DINE_IN.
 - `npm run build`: FAIL do 3 lỗi TypeScript có sẵn ngoài phạm vi tại `PhongPage.tsx`, `VerifyEmail.tsx`, `ChangePassword.tsx`; không ghi nhận lỗi mới trong hai component thực đơn.
 - Smoke popup Gọi món tại bàn: chưa thực hiện vì frontend local không chạy.
+
+## PROMPT M3 — Sắp xếp danh sách đặt bàn theo thời gian thực
+
+### A. Phân tích phân trang và giải pháp
+
+- API `/api/dat-ban/staff` phân trang trước khi trả dữ liệu; sắp xếp riêng 9 bản ghi của trang hiện tại sẽ không bảo đảm thứ tự toàn danh sách.
+- Frontend nay tải toàn bộ tập kết quả đã áp dụng ngày/trạng thái/từ khóa bằng các trang server tối đa 50 bản ghi, khử trùng theo `id`, sau đó sắp xếp và phân trang cục bộ 9 bản ghi/trang.
+- Đổi trang không gọi lại API. Timer 30 giây có sẵn chỉ cập nhật đồng hồ và tính lại thứ tự, không tạo polling API mới. Mỗi lần tải có request id để response cũ không ghi đè bộ lọc mới.
+
+### B. Quy tắc sắp xếp
+
+- Nhóm 1 `PENDING`: trên cùng, `createdAt` tăng dần, sau đó `id` tăng dần.
+- Nhóm 2 `CONFIRMED`/`SEATED`: dùng đầy đủ `reservationDate + slotStart`, sắp theo khoảng cách tuyệt đối đến thời điểm hiện tại; không ưu tiên theo trạng thái. Nếu bằng khoảng cách, giờ bắt đầu sớm hơn đứng trước, sau đó theo `id`.
+- Nhóm 3 `COMPLETED`/`CANCELLED`/`NO_SHOW`: cuối danh sách, giờ bắt đầu gần nhất đứng trước theo thứ tự thời gian giảm dần, sau đó theo `id`.
+- Khi cập nhật trạng thái, luồng tải lại hiện có cập nhật toàn bộ tập dữ liệu và thứ tự ngay; bộ lọc, tìm kiếm và số trang hiện tại được giữ hoặc co về trang cuối hợp lệ.
+
+### C. File đã sửa
+
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+### D. Phạm vi giữ nguyên
+
+- Không sửa backend, API, database/schema/migration hoặc các thao tác xác nhận, Ngồi bàn, Không đến, Hủy, Hoàn tất.
+- Không tạo file test mới và không thêm timer/polling API.
+
+### E. Kiểm tra
+
+- `npx eslint src/page/admin/ReservationBoard.tsx src/services/restaurantService.ts`: PASS.
+- Mô phỏng 13:00: PASS — PENDING cũ/mới, `13:19 SEATED`, `14:00 CONFIRMED`, trạng thái kết thúc mới/cũ.
+- Mô phỏng 14:00: PASS — PENDING cũ/mới, `14:00 CONFIRMED`, `13:19 SEATED`, trạng thái kết thúc mới/cũ.
+- Mô phỏng qua nửa đêm: PASS — so sánh đúng `16/10 23:50` và `17/10 00:20` tại `17/10 00:00` bằng timestamp đầy đủ.
+- `npm run build`: FAIL do 3 lỗi TypeScript có sẵn ngoài phạm vi tại `PhongPage.tsx`, `VerifyEmail.tsx`, `ChangePassword.tsx`; không ghi nhận lỗi mới tại `ReservationBoard.tsx`.
+- Smoke UI với dữ liệu nhiều hơn một trang: chưa thực hiện vì frontend local không chạy.
