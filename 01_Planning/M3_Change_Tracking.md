@@ -545,3 +545,56 @@ Test bổ sung:
 - Kiểm tra runtime JavaScript ca qua nửa đêm: PASS — trước `17/10/2026 00:05` trả `false`, đúng mốc trả `true`.
 - `npm run build`: FAIL do 3 lỗi TypeScript có sẵn ngoài Module 3 tại `PhongPage.tsx`, `VerifyEmail.tsx`, `ChangePassword.tsx`; không ghi nhận lỗi mới tại `ReservationBoard.tsx`.
 - Smoke UI/API bằng trình duyệt: chưa thực hiện vì không có backend/frontend instance local đang chạy.
+
+## HOTFIX M3 — Bỏ hover chi tiết món ăn trên Menu khách
+
+### A. Nội dung thay đổi
+
+- Trang Thực đơn khách dùng `MenuOrderPanel` ở chế độ `ROOM_SERVICE`; card món ăn ở chế độ này không còn overlay `Xem chi tiết` trên ảnh và không còn khối thời gian chuẩn bị/trạng thái/mô tả tự mở rộng khi hover hoặc focus.
+- Giữ nguyên ảnh, nhóm món, tên món, mô tả ngắn, giá, nút `Thêm món`, nút `Xem chi tiết` cố định và modal chi tiết khi người dùng nhấn.
+- Giữ các hiệu ứng trang trí không làm xuất hiện nội dung mới: nâng card, đổi shadow/ring và phóng nhẹ ảnh.
+- `DINE_IN` của nhân viên tiếp tục giữ hành vi cũ nhằm không thay đổi giao diện ngoài trang Menu khách.
+
+### B. File đã sửa
+
+- `05_Development/frontend/src/components/restaurant/MenuItemCard.tsx`.
+- `05_Development/frontend/src/components/restaurant/MenuOrderPanel.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+### C. Phạm vi giữ nguyên
+
+- Không sửa API, backend, database/schema/migration, giỏ món hoặc luồng mở modal chi tiết.
+- Không tạo file test mới.
+
+### D. Kiểm tra
+
+- `npx eslint src/components/restaurant/MenuItemCard.tsx src/components/restaurant/MenuOrderPanel.tsx`: PASS.
+- `npm run build`: FAIL do 3 lỗi TypeScript có sẵn ngoài phạm vi tại `PhongPage.tsx`, `VerifyEmail.tsx`, `ChangePassword.tsx`; không ghi nhận lỗi mới trong hai component thực đơn đã sửa.
+- Smoke UI trên desktop/mobile: chưa thực hiện vì frontend local không chạy.
+
+## HOTFIX M3 — Bỏ hover chi tiết món ăn khi nhân viên gọi món
+
+### A. Nguyên nhân và cách khắc phục
+
+- Hotfix Menu khách trước đó thêm prop `showHoverDetails` và truyền `true` riêng khi `MenuOrderPanel` chạy ở chế độ `DINE_IN`. Vì vậy popup `Gọi món tại bàn` của nhân viên vẫn hiển thị overlay và khối chi tiết mở rộng khi hover/focus.
+- Xóa prop và toàn bộ nhánh render hover chi tiết khỏi component dùng chung `MenuItemCard`; cả `ROOM_SERVICE` và `DINE_IN` nay dùng cùng một hành vi, không viết trùng card.
+- Giữ nguyên nút `Xem chi tiết`, modal chi tiết, ảnh, tên, mô tả ngắn, giá, nút `Thêm món` và các hiệu ứng trang trí nâng card/shadow/phóng nhẹ ảnh.
+- Không thay đổi state giỏ hàng, số lượng, ghi chú món, payload `orderType`, `banAnId`, `datBanId` hoặc thao tác gửi đơn DINE_IN.
+
+### B. File đã sửa
+
+- `05_Development/frontend/src/components/restaurant/MenuItemCard.tsx`.
+- `05_Development/frontend/src/components/restaurant/MenuOrderPanel.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+### C. Phạm vi giữ nguyên
+
+- Không sửa backend, API, database/schema/migration hoặc chức năng ngoài card món ăn.
+- Không tạo file test mới.
+
+### D. Kiểm tra
+
+- `npx eslint src/components/restaurant/MenuItemCard.tsx src/components/restaurant/MenuOrderPanel.tsx`: PASS.
+- Rà soát tĩnh: PASS — không còn `showHoverDetails`, overlay opacity hoặc khối `max-height` mở rộng; vẫn còn hiệu ứng nâng card, shadow, phóng ảnh, nút `Xem chi tiết`, `Thêm món` và payload DINE_IN.
+- `npm run build`: FAIL do 3 lỗi TypeScript có sẵn ngoài phạm vi tại `PhongPage.tsx`, `VerifyEmail.tsx`, `ChangePassword.tsx`; không ghi nhận lỗi mới trong hai component thực đơn.
+- Smoke popup Gọi món tại bàn: chưa thực hiện vì frontend local không chạy.
