@@ -11,6 +11,7 @@ interface WalkInBasketListProps {
   onUpdateRoomGuests: (cartItemId: string, field: 'numAdults' | 'numChildren', val: number) => void;
   onAssignRoom: (cartItemId: string, roomId: string, roomNumber?: string) => void;
   onConnectingRoomChange: (val: boolean) => void;
+  isEditing?: boolean;
 }
 
 export default function WalkInBasketList({
@@ -22,6 +23,7 @@ export default function WalkInBasketList({
   onUpdateRoomGuests,
   onAssignRoom,
   onConnectingRoomChange,
+  isEditing,
 }: WalkInBasketListProps) {
   return (
     <div className="space-y-3">
@@ -119,7 +121,13 @@ export default function WalkInBasketList({
                   >
                     <option value="">-- Tự động xếp phòng khi Check-in --</option>
                     {allRooms
-                      .filter((r) => r.hangPhongId === item.hangPhongId)
+                      .filter((r) => !item.hangPhongId || r.hangPhongId === item.hangPhongId)
+                      .filter(
+                        (r) =>
+                          r.occupancyStatus === 'VACANT' ||
+                          r.id === item.assignedRoomId ||
+                          Boolean(isEditing)
+                      )
                       .filter(
                         (r) =>
                           r.id === item.assignedRoomId ||
@@ -127,7 +135,7 @@ export default function WalkInBasketList({
                       )
                       .map((r) => (
                         <option key={r.id} value={r.id}>
-                          Phòng {r.roomNumber} (Tầng {r.floorNo} · {r.housekeepingStatus === 'CLEAN' ? 'Đã dọn' : 'Chưa dọn'} · {r.occupancyStatus === 'VACANT' ? 'Trống' : 'Có khách'})
+                          Phòng {r.roomNumber} (Tầng {r.floorNo} · {r.housekeepingStatus === 'CLEAN' ? 'Đã dọn sạch ✨' : 'Chưa dọn ⚠️'} · {r.occupancyStatus === 'VACANT' ? 'Phòng Trống' : 'Đang có khách'})
                         </option>
                       ))}
                   </select>

@@ -18,10 +18,10 @@ public interface GiaoDichSoKhachRepository extends JpaRepository<GiaoDichSoKhach
     @Modifying
     @Query(value = """
             insert into giao_dich_so_khach
-                (so_khach_id, transaction_type, direction, amount, description,
+                (id, so_khach_id, transaction_type, direction, amount, description,
                  source_ref_type, source_ref_id, business_date, posted_by)
             values
-                (:soKhachId, :transactionType, :direction, :amount, :description,
+                (UUID(), :soKhachId, :transactionType, :direction, :amount, :description,
                  :sourceRefType, :sourceRefId, :businessDate, :postedBy)
             """, nativeQuery = true)
     int insertFolioTransaction(

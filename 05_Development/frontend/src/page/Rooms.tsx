@@ -282,10 +282,11 @@ export default function Rooms() {
     try {
       sessionStorage.setItem('phucnguyen_booking_checkout_data', JSON.stringify(bookingData));
       sessionStorage.setItem('phucnguyen_selected_rooms', JSON.stringify(selectedRooms));
+      sessionStorage.removeItem('phucnguyen_booking_expires_at');
     } catch {
       // ignore
     }
-    navigate(PATH.BOOKING_CHECKOUT, { state: bookingData });
+    navigate(PATH.BOOKING_PAYMENT, { state: bookingData });
   };
 
   return (
@@ -538,7 +539,7 @@ export default function Rooms() {
                     type="button"
                     disabled={!isAllRoomsSelected}
                     onClick={handleContinue}
-                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 py-3 text-sm font-semibold text-white transition hover:bg-navy-800 disabled:opacity-40"
+                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-gold-500 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-gold-600 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
                   >
                     <CheckCircle2 size={16} /> Tiếp tục
                   </button>

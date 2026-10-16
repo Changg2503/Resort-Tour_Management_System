@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Check, ShieldCheck, CreditCard, ChevronRight, Lock } from 'lucide-react';
+import { Check, ShieldCheck, CreditCard, ChevronRight, User } from 'lucide-react';
 import { useAuth } from '@/context/useAuth';
 import { formatVnd } from '@/lib/format';
 import { datPhongService } from '@/services/datPhongService';
@@ -15,8 +15,9 @@ import type { HangPhongResponse } from '@/types';
 import { RESORT_NAME } from '@/constants/system.constant';
 import PATH from '@/configs/path';
 
-/** Thời gian đếm ngược giữ chỗ (10 phút = 600 giây) */
-const BOOKING_TIMEOUT_SECONDS = 510;
+/** Thời gian đếm ngược giữ chỗ (8 phút = 480 giây) */
+const BOOKING_TIMEOUT_SECONDS = 480;
+const STORAGE_EXPIRES_KEY = 'phucnguyen_booking_expires_at';
 
 interface BookingLocationState {
   selectedRooms: HangPhongResponse[];
@@ -28,7 +29,7 @@ interface BookingLocationState {
   totalPrice: number;
 }
 
-export default function BookingCheckoutPage() {
+export default function BookingPayment() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
@@ -49,31 +50,11 @@ export default function BookingCheckoutPage() {
   });
 
   // Form State
-  const [salutation, setSalutation] = useState('mr'); // mr, ms, other
-  const [lastName, setLastName] = useState(() => {
-    if (!user?.fullName) return '';
-    const parts = user.fullName.trim().split(' ');
-    return parts.length > 1 ? parts[0] : '';
-  });
-  const [firstName, setFirstName] = useState(() => {
-    if (!user?.fullName) return '';
-    const parts = user.fullName.trim().split(' ');
-    return parts.length > 1 ? parts.slice(1).join(' ') : user.fullName;
-  });
+  const [fullName, setFullName] = useState(() => user?.fullName || '');
   const [email, setEmail] = useState(user?.email || '');
   const [phone, setPhone] = useState(user?.phone || '');
-  const [country, setCountry] = useState('VN');
   const [isGuestStaying, setIsGuestStaying] = useState(true);
   const [consentAccepted, setConsentAccepted] = useState(true);
-
-  // Special Requests
-  const [specialRequests, setSpecialRequests] = useState<{ [key: string]: boolean }>({
-    highFloor: false,
-    nonSmoking: false,
-    handicap: false,
-    flexibleCheckout: false,
-  });
-  const [extraNotes, setExtraNotes] = useState('');
 
   // Payment Method State
   const [paymentMethod, setPaymentMethod] = useState<'ATM' | 'VISA' | 'VNPAY'>('VNPAY');
@@ -81,24 +62,83 @@ export default function BookingCheckoutPage() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [createdBookingCodes, setCreatedBookingCodes] = useState<string[]>([]);
 
-  // 10-minute countdown timer state (600 seconds)
-  const [timeLeft, setTimeLeft] = useState(BOOKING_TIMEOUT_SECONDS);
-  const [showTimeoutModal, setShowTimeoutModal] = useState(false);
+  // Countdown timer state with persistence across page refreshes
+  const [timeLeft, setTimeLeft] = useState<number>(() => {
+    try {
+      const savedExpiresAt = sessionStorage.getItem(STORAGE_EXPIRES_KEY);
+      if (savedExpiresAt) {
+        const remaining = Math.max(0, Math.floor((parseInt(savedExpiresAt, 10) - Date.now()) / 1000));
+        // Nếu mốc cũ còn hợp lệ và không vượt quá cấu hình BOOKING_TIMEOUT_SECONDS hiện tại
+        if (remaining > 0 && remaining <= BOOKING_TIMEOUT_SECONDS) {
+          return remaining;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    const newExpiresAt = Date.now() + BOOKING_TIMEOUT_SECONDS * 1000;
+    try {
+      sessionStorage.setItem(STORAGE_EXPIRES_KEY, String(newExpiresAt));
+    } catch {
+      // ignore
+    }
+    return BOOKING_TIMEOUT_SECONDS;
+  });
+
+  const [showTimeoutModal, setShowTimeoutModal] = useState<boolean>(() => {
+    try {
+      const savedExpiresAt = sessionStorage.getItem(STORAGE_EXPIRES_KEY);
+      if (savedExpiresAt) {
+        const remaining = Math.floor((parseInt(savedExpiresAt, 10) - Date.now()) / 1000);
+        return remaining <= 0;
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  });
 
   // Countdown timer effect
   useEffect(() => {
     if (isSuccess || showTimeoutModal) return;
 
-    const timer = setInterval(() => {
+    const tick = () => {
+      try {
+        const savedExpiresAt = sessionStorage.getItem(STORAGE_EXPIRES_KEY);
+        if (savedExpiresAt) {
+          const expiresAt = parseInt(savedExpiresAt, 10);
+          const remaining = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+          if (remaining <= 0) {
+            setTimeLeft(0);
+            setShowTimeoutModal(true);
+            return;
+          }
+          if (remaining <= BOOKING_TIMEOUT_SECONDS) {
+            setTimeLeft(remaining);
+            return;
+          } else {
+            // Trường hợp vừa đổi BOOKING_TIMEOUT_SECONDS trong code nhỏ hơn giá trị cũ trong storage
+            const resetExpiresAt = Date.now() + BOOKING_TIMEOUT_SECONDS * 1000;
+            sessionStorage.setItem(STORAGE_EXPIRES_KEY, String(resetExpiresAt));
+            setTimeLeft(BOOKING_TIMEOUT_SECONDS);
+            return;
+          }
+        }
+      } catch {
+        // ignore
+      }
+
       setTimeLeft((prev) => {
         if (prev <= 1) {
-          clearInterval(timer);
           setShowTimeoutModal(true);
           return 0;
         }
         return prev - 1;
       });
-    }, 1000);
+    };
+
+    tick();
+    const timer = setInterval(tick, 1000);
 
     return () => clearInterval(timer);
   }, [isSuccess, showTimeoutModal]);
@@ -126,15 +166,11 @@ export default function BookingCheckoutPage() {
   const totalPerNightSum = selectedRooms.reduce((sum, r) => sum + Number(r.basePrice || 0), 0);
   const grandTotal = totalPerNightSum * nights;
 
-  const handleSpecialRequestChange = (key: string) => {
-    setSpecialRequests((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
   const handleSubmitBooking = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!firstName.trim()) {
-      toast.error('Vui lòng nhập Tên của bạn');
+    if (!fullName.trim()) {
+      toast.error('Vui lòng nhập Họ và tên');
       return;
     }
     if (!phone.trim() || !/^0[0-9]{9,10}$/.test(phone)) {
@@ -146,36 +182,23 @@ export default function BookingCheckoutPage() {
       return;
     }
 
-    const fullName = `${lastName} ${firstName}`.trim();
     setSubmitting(true);
 
     try {
       const generatedCodes: string[] = [];
-      const requestsSummary = Object.entries(specialRequests)
-        .filter(([, val]) => val)
-        .map(([k]) => {
-          if (k === 'highFloor') return 'Tầng cao';
-          if (k === 'nonSmoking') return 'Phòng không hút thuốc';
-          if (k === 'handicap') return 'Hỗ trợ người khuyết tật';
-          if (k === 'flexibleCheckout') return 'Thời gian trả phòng linh hoạt';
-          return k;
-        })
-        .concat(extraNotes ? [extraNotes] : [])
-        .join('; ');
 
       // Create single merged booking for all selected rooms
       const hangPhongIds = selectedRooms.map((r) => r.id);
       const res = await datPhongService.taoDatPhong({
         hangPhongId: hangPhongIds[0],
         hangPhongIds,
-        contactName: fullName,
-        contactEmail: email,
-        contactPhone: phone,
+        contactName: fullName.trim(),
+        contactEmail: email.trim() || undefined,
+        contactPhone: phone.trim(),
         checkInDate,
         checkOutDate,
         numAdults,
         numChildren,
-        specialRequest: requestsSummary,
         consentAccepted: true,
       });
 
@@ -185,6 +208,12 @@ export default function BookingCheckoutPage() {
 
       setCreatedBookingCodes(generatedCodes);
       setIsSuccess(true);
+      try {
+        sessionStorage.removeItem(STORAGE_EXPIRES_KEY);
+        sessionStorage.removeItem('phucnguyen_booking_checkout_data');
+      } catch {
+        // ignore
+      }
       toast.success('Đặt phòng & Thanh toán 100% thành công!');
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -210,6 +239,12 @@ export default function BookingCheckoutPage() {
   }).toString();
 
   const handleReloadPage = () => {
+    try {
+      sessionStorage.removeItem(STORAGE_EXPIRES_KEY);
+      sessionStorage.removeItem('phucnguyen_booking_checkout_data');
+    } catch {
+      // ignore
+    }
     navigate(`${PATH.ROOMS}?${searchParamsBack}`, { state: { selectedRooms } });
   };
 
@@ -314,9 +349,6 @@ export default function BookingCheckoutPage() {
             </span>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-ink-500">
-            <Lock size={14} className="text-emerald-600" /> Bảo mật SSL 256-bit
-          </div>
         </div>
       </div>
 
@@ -327,94 +359,50 @@ export default function BookingCheckoutPage() {
             <form onSubmit={handleSubmitBooking} className="space-y-6">
               {/* Section 1: Thông tin người đặt chỗ */}
               <div className="rounded-xl border border-cream-200 bg-white p-6 shadow-xs">
-                <h3 className="text-base font-bold text-ink-900 border-b border-cream-200 pb-3">
-                  Thông tin người đặt chỗ
-                </h3>
+                <div className="flex items-center justify-between border-b border-cream-200 pb-3">
+                  <h3 className="text-base font-bold text-ink-900 flex items-center gap-2">
+                    <User size={18} className="text-gold-600" /> Thông tin người đặt chỗ
+                  </h3>
+                  <span className="text-xs text-ink-400 italic"></span>
+                </div>
 
-                <div className="mt-4 space-y-4">
-                  {/* Danh xưng */}
+                <div className="mt-5 space-y-4">
+                  {/* Họ và tên */}
                   <div>
-                    <label className="block text-xs font-semibold text-ink-700 mb-1.5">Danh xưng *</label>
-                    <div className="flex items-center gap-6 text-sm text-ink-800">
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="salutation"
-                          value="mr"
-                          checked={salutation === 'mr'}
-                          onChange={() => setSalutation('mr')}
-                          className="text-gold-500 focus:ring-gold-500"
-                        />
-                        <span>Ông</span>
-                      </label>
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="salutation"
-                          value="ms"
-                          checked={salutation === 'ms'}
-                          onChange={() => setSalutation('ms')}
-                          className="text-gold-500 focus:ring-gold-500"
-                        />
-                        <span>Bà</span>
-                      </label>
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="salutation"
-                          value="other"
-                          checked={salutation === 'other'}
-                          onChange={() => setSalutation('other')}
-                          className="text-gold-500 focus:ring-gold-500"
-                        />
-                        <span>Khác</span>
-                      </label>
-                    </div>
-                  </div>
-
-                  {/* Họ & Tên */}
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="block text-xs font-semibold text-ink-700 mb-1">Họ *</label>
-                      <input
-                        type="text"
-                        placeholder="Nguyễn"
-                        value={lastName}
-                        onChange={(e) => setLastName(e.target.value)}
-                        className="w-full rounded-lg border border-cream-300 px-3.5 py-2.5 text-sm outline-none focus:border-gold-500"
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-ink-700 mb-1">Tên đệm và tên *</label>
-                      <input
-                        type="text"
-                        placeholder="Văn A"
-                        value={firstName}
-                        onChange={(e) => setFirstName(e.target.value)}
-                        className="w-full rounded-lg border border-cream-300 px-3.5 py-2.5 text-sm outline-none focus:border-gold-500"
-                        required
-                      />
-                    </div>
+                    <label className="block text-xs font-semibold text-ink-700 mb-1.5">
+                      Họ và tên *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ví dụ: Nguyễn Văn A"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className="w-full rounded-lg border border-cream-300 px-3.5 py-2.5 text-sm outline-none transition focus:border-gold-500 focus:ring-1 focus:ring-gold-500/20"
+                      required
+                    />
                   </div>
 
                   {/* Email & Điện thoại */}
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-semibold text-ink-700 mb-1">Email nhận thông tin đơn hàng *</label>
+                      <label className="block text-xs font-semibold text-ink-700 mb-1.5">
+                        Email nhận thông tin đơn hàng *
+                      </label>
                       <input
                         type="email"
                         placeholder="example@gmail.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="w-full rounded-lg border border-cream-300 px-3.5 py-2.5 text-sm outline-none focus:border-gold-500"
+                        className="w-full rounded-lg border border-cream-300 px-3.5 py-2.5 text-sm outline-none transition focus:border-gold-500 focus:ring-1 focus:ring-gold-500/20"
                         required
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-ink-700 mb-1">Điện thoại *</label>
+                      <label className="block text-xs font-semibold text-ink-700 mb-1.5">
+                        Điện thoại *
+                      </label>
                       <div className="flex">
-                        <span className="flex items-center rounded-l-lg border border-r-0 border-cream-300 bg-cream-100 px-3 text-xs font-medium text-ink-600">
+                        <span className="flex items-center rounded-l-lg border border-r-0 border-cream-300 bg-cream-100 px-3.5 text-xs font-semibold text-ink-600">
                           +84
                         </span>
                         <input
@@ -422,41 +410,26 @@ export default function BookingCheckoutPage() {
                           placeholder="0912345678"
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
-                          className="w-full rounded-r-lg border border-cream-300 px-3.5 py-2.5 text-sm outline-none focus:border-gold-500"
+                          className="w-full rounded-r-lg border border-cream-300 px-3.5 py-2.5 text-sm outline-none transition focus:border-gold-500 focus:ring-1 focus:ring-gold-500/20"
                           required
                         />
                       </div>
                     </div>
                   </div>
 
-                  {/* Quốc gia */}
-                  <div>
-                    <label className="block text-xs font-semibold text-ink-700 mb-1">Vùng quốc gia *</label>
-                    <select
-                      value={country}
-                      onChange={(e) => setCountry(e.target.value)}
-                      className="w-full rounded-lg border border-cream-300 px-3.5 py-2.5 text-sm outline-none focus:border-gold-500"
-                    >
-                      <option value="VN">Việt Nam</option>
-                      <option value="US">Mỹ (United States)</option>
-                      <option value="KR">Hàn Quốc (South Korea)</option>
-                      <option value="JP">Nhật Bản (Japan)</option>
-                    </select>
-                  </div>
-
                   {/* Checkbox: Tôi là khách lưu trú */}
-                  <label className="flex items-center gap-2 text-xs font-medium text-ink-800 cursor-pointer pt-1">
+                  <label className="flex items-center gap-2.5 text-xs font-medium text-ink-800 cursor-pointer pt-1">
                     <input
                       type="checkbox"
                       checked={isGuestStaying}
                       onChange={(e) => setIsGuestStaying(e.target.checked)}
                       className="h-4 w-4 rounded border-cream-300 text-gold-500 focus:ring-gold-500"
                     />
-                    <span>Tôi là khách lưu trú</span>
+                    <span>Tôi là khách lưu trú trực tiếp</span>
                   </label>
 
                   {/* Consent NĐ 356/2025 */}
-                  <div className="rounded-lg bg-cream-50 border border-gold-200 p-3 text-xs text-ink-700">
+                  <div className="rounded-lg bg-cream-50/80 border border-gold-200/80 p-3.5 text-xs text-ink-700">
                     <label className="flex items-start gap-2.5 cursor-pointer">
                       <input
                         type="checkbox"
@@ -465,7 +438,7 @@ export default function BookingCheckoutPage() {
                         className="h-4 w-4 rounded border-cream-300 text-gold-500 focus:ring-gold-500 shrink-0 mt-0.5"
                       />
                       <ShieldCheck size={18} className="text-gold-600 shrink-0 mt-0.5" />
-                      <span>
+                      <span className="leading-relaxed">
                         Tôi đồng ý cho phép Khách sạn xử lý và bảo vệ dữ liệu cá nhân theo quy định tại Nghị định 356/2025/NĐ-CP &amp; Luật Cư trú.
                       </span>
                     </label>
@@ -473,70 +446,16 @@ export default function BookingCheckoutPage() {
                 </div>
               </div>
 
-              {/* Section 2: Yêu cầu đặc biệt */}
+              {/* Section 2: Phương thức thanh toán (Thanh toán 100%) */}
               <div className="rounded-xl border border-cream-200 bg-white p-6 shadow-xs">
-                <h3 className="text-base font-bold text-ink-900 border-b border-cream-200 pb-3">
-                  Yêu cầu đặc biệt
-                </h3>
-                <p className="mt-2 text-xs text-ink-500">
-                  Các yêu cầu đặc biệt không đảm bảo sẽ được đáp ứng 100% - tuy nhiên chúng tôi sẽ cố gắng hết sức để thực hiện.
-                </p>
-
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs font-medium text-ink-800">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={specialRequests.highFloor}
-                      onChange={() => handleSpecialRequestChange('highFloor')}
-                      className="h-4 w-4 rounded border-cream-300 text-gold-500"
-                    />
-                    <span>Tầng cao</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={specialRequests.nonSmoking}
-                      onChange={() => handleSpecialRequestChange('nonSmoking')}
-                      className="h-4 w-4 rounded border-cream-300 text-gold-500"
-                    />
-                    <span>Không hút thuốc</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={specialRequests.handicap}
-                      onChange={() => handleSpecialRequestChange('handicap')}
-                      className="h-4 w-4 rounded border-cream-300 text-gold-500"
-                    />
-                    <span>Hỗ trợ cho người khuyết tật</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={specialRequests.flexibleCheckout}
-                      onChange={() => handleSpecialRequestChange('flexibleCheckout')}
-                      className="h-4 w-4 rounded border-cream-300 text-gold-500"
-                    />
-                    <span>Thời gian trả phòng linh hoạt</span>
-                  </label>
+                <div className="flex items-center justify-between border-b border-cream-200 pb-3">
+                  <h3 className="text-base font-bold text-ink-900 flex items-center gap-2">
+                    <CreditCard size={18} className="text-gold-600" /> Phương thức thanh toán
+                  </h3>
+                  <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
+                    <ShieldCheck size={14} /> An toàn &amp; Bảo mật
+                  </span>
                 </div>
-
-                <div className="mt-4">
-                  <textarea
-                    rows={3}
-                    placeholder="Hãy cho chúng tôi biết yêu cầu khác của bạn..."
-                    value={extraNotes}
-                    onChange={(e) => setExtraNotes(e.target.value)}
-                    className="w-full rounded-lg border border-cream-300 p-3 text-xs outline-none focus:border-gold-500"
-                  />
-                </div>
-              </div>
-
-              {/* Section 3: Phương thức thanh toán (Thanh toán 100%) */}
-              <div className="rounded-xl border border-cream-200 bg-white p-6 shadow-xs">
-                <h3 className="text-base font-bold text-ink-900 border-b border-cream-200 pb-3">
-                  Phương thức thanh toán 100%
-                </h3>
 
                 <div className="mt-4 space-y-3">
                   <label className="flex items-center justify-between rounded-lg border border-cream-200 p-4 cursor-pointer transition hover:border-gold-400">
@@ -550,21 +469,27 @@ export default function BookingCheckoutPage() {
                         className="text-gold-500 focus:ring-gold-500"
                       />
                       <div>
-                        <p className="text-sm font-semibold text-ink-800">VNPAY / Chuyển khoản ngân hàng</p>
+                        <p className="text-sm font-semibold text-ink-800">Chuyển khoản ngân hàng</p>
                         <p className="text-xs text-ink-500">Quét mã QR thanh toán 100% giá trị đơn hàng</p>
                       </div>
                     </div>
                     <CreditCard size={24} className="text-gold-600" />
                   </label>
 
-                  <label className="flex items-center justify-between rounded-lg border border-cream-200 p-4 cursor-pointer transition hover:border-gold-400">
+                  <label
+                    onClick={(e) => {
+                      e.preventDefault();
+                      toast.info('Phương thức thanh toán đang phát triển!');
+                    }}
+                    className="flex items-center justify-between rounded-lg border border-cream-200 p-4 cursor-pointer transition hover:border-gold-400"
+                  >
                     <div className="flex items-center gap-3">
                       <input
                         type="radio"
                         name="payment"
                         value="ATM"
                         checked={paymentMethod === 'ATM'}
-                        onChange={() => setPaymentMethod('ATM')}
+                        onChange={() => { }}
                         className="text-gold-500 focus:ring-gold-500"
                       />
                       <div>
@@ -574,14 +499,20 @@ export default function BookingCheckoutPage() {
                     </div>
                   </label>
 
-                  <label className="flex items-center justify-between rounded-lg border border-cream-200 p-4 cursor-pointer transition hover:border-gold-400">
+                  <label
+                    onClick={(e) => {
+                      e.preventDefault();
+                      toast.info('Phương thức thanh toán đang phát triển!');
+                    }}
+                    className="flex items-center justify-between rounded-lg border border-cream-200 p-4 cursor-pointer transition hover:border-gold-400"
+                  >
                     <div className="flex items-center gap-3">
                       <input
                         type="radio"
                         name="payment"
                         value="VISA"
                         checked={paymentMethod === 'VISA'}
-                        onChange={() => setPaymentMethod('VISA')}
+                        onChange={() => { }}
                         className="text-gold-500 focus:ring-gold-500"
                       />
                       <div>
@@ -596,7 +527,7 @@ export default function BookingCheckoutPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full rounded-full bg-navy-900 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-navy-800 disabled:opacity-50"
+                    className="w-full rounded-lg bg-gold-500 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-gold-600 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {submitting ? 'Đang xử lý thanh toán…' : `Xác nhận & Thanh toán ${formatVnd(grandTotal)}`}
                   </button>
