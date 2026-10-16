@@ -122,7 +122,7 @@ src/
 - Public/user: `page/{AboutMe,Forbidden,Home,MyBookings,NotFound,PrivacyPolicy,Profile,RestaurantMenuPage,RestaurantReservationPage,RoomDetail,Rooms,TermsOfUse,TourDetail,Tours}.tsx`.
 - Auth: `page/auth/{Login,Register}.tsx`.
 - Guide: `page/guide/MyAssignedTours.tsx`.
-- Admin: `page/admin/{Dashboard,DatPhongPage,HangPhongPage,KitchenDashboard,PhongPage,ReservationBoard,RestaurantBillingPage,TaiKhoanPage,TourBookingPage,TourPage,TourReviewPage,YeuCauDuLieuPage}.tsx`.
+- Admin: `page/admin/{AdminHome,Dashboard,DatPhongPage,HangPhongPage,KitchenDashboard,PhongPage,ReservationBoard,RestaurantBillingPage,TaiKhoanPage,TourBookingPage,TourPage,TourReviewPage,YeuCauDuLieuPage}.tsx`.
 
 ### Data và helper
 
@@ -150,8 +150,8 @@ src/
 
 Technical debt đã biết:
 
-- ESLint `react-hooks/set-state-in-effect` còn tồn tại ở một số form/page cũ (`HangPhongFormModal`, `HangPhongImageModal`, `PhongFormModal`, `PhongStatusModal`, `HangPhongPage`, `PhongPage`).
-- Full lint còn lỗi `react-hooks/set-state-in-effect` tại `AuthContext`, `Profile`, `YeuCauDuLieuPage` và một số form/page quản lý phòng.
+- Full lint đã sạch (0 lỗi). `HangPhongPage`, `PhongPage` đã chuyển sang pattern `queryKey` + `result` (loading suy ra, giống `TaiKhoanPage`); `HangPhongImageModal`, `PhongStatusModal` reset state bằng `key` ở parent thay vì effect.
+- Còn khoảng 20 file đang tắt `react-hooks/set-state-in-effect` bằng `/* eslint-disable */` đầu file (VD: `DatPhongPage`, `FolioPage`, `TourPage`, `Rooms`, các modal tour) — cần refactor dần theo 2 pattern trên rồi bỏ dòng disable.
 - `react.svg`, `vite.svg` cần kiểm tra usage trước khi xóa.
 - Một số page vẫn dài và đang chứa nhiều UI/state nghiệp vụ.
 

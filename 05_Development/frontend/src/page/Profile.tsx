@@ -15,6 +15,7 @@ import { ChangePasswordForm } from './ChangePassword';
 import IdentitySection from '../components/profile/IdentitySection';
 import PrivacySection from '../components/profile/PrivacySection';
 import type { MyAccountResponse } from '../types/staff.interface';
+import { ACTIVE_STATUS, ROLE } from '@/constants/system.constant';
 
 const PHONE_REGEX = /^(0|\+84)\d{9,10}$/;
 
@@ -111,6 +112,10 @@ export default function Profile() {
 
   const displayName = profile?.fullName ?? user?.fullName ?? '';
   const isDirty = form.fullName.trim() !== (profile?.fullName ?? '') || form.phone.trim() !== (profile?.phone ?? '');
+  const accountStatus = profile?.status;
+  const accountStatusLabel = accountStatus
+    ? ACTIVE_STATUS[accountStatus as keyof typeof ACTIVE_STATUS] ?? accountStatus
+    : 'Không xác định';
 
   return (
     <div className="container-page py-10">
@@ -144,10 +149,14 @@ export default function Profile() {
               </div>
             </div>
             <div className="mt-4 flex flex-wrap gap-1.5">
-              {(profile?.roles ?? user?.roles ?? []).map((r) => (
-                <Badge key={r} tone="gold">{r}</Badge>
+              {(profile?.roles ?? user?.roles ?? []).map((role) => (
+                <Badge key={role} tone="gold">
+                  {ROLE[role as keyof typeof ROLE] ?? role}
+                </Badge>
               ))}
-              <Badge tone={profile?.status === 'ACTIVE' ? 'green' : 'amber'}>{profile?.status ?? '—'}</Badge>
+              <Badge tone={accountStatus === 'ACTIVE' ? 'green' : 'amber'}>
+                {accountStatusLabel}
+              </Badge>
             </div>
             <dl className="mt-4 space-y-2 border-t border-cream-200 pt-4 text-sm">
               <InfoRow label="Số điện thoại">{profile?.phone ?? '—'}</InfoRow>

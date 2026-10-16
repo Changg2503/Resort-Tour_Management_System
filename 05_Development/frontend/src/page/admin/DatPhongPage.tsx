@@ -1,10 +1,11 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UserCheck, RefreshCw, PlusCircle } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { Loading } from '@/components/common/Feedback';
 import { useConfirm } from '@/components/common/ConfirmModal';
+import Pagination from '@/components/common/Pagination';
 import { toast } from 'sonner';
 import BookingFilterBar from '@/components/admin/accommodation-booking/BookingFilterBar';
 import BookingTable from '@/components/admin/accommodation-booking/BookingTable';
@@ -16,14 +17,26 @@ import type { DatPhongResponse, PhongResponse } from '../../types';
 import PATH from '@/configs/path';
 import { formatVnd } from '@/lib/format';
 
+/**
+ * Màn hình quản lý đặt phòng cho lễ tân.
+ *
+ * @trace UC08, UC09
+ */
+const PAGE_SIZE = 10;
+
 export default function DatPhongPage() {
   const navigate = useNavigate();
   const { confirm, confirmModal } = useConfirm();
   const [bookings, setBookings] = useState<DatPhongResponse[]>([]);
   const [rooms, setRooms] = useState<PhongResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false); // đã tải xong lần đầu -> các lần sau giữ bảng, không nháy spinner
+  const latestRequestId = useRef(0);
 
-  // Search & Filter
+  // Pagination & Filter
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
@@ -31,29 +44,62 @@ export default function DatPhongPage() {
   const [checkInBooking, setCheckInBooking] = useState<DatPhongResponse | null>(null);
   const [detailBooking, setDetailBooking] = useState<DatPhongResponse | null>(null);
 
-  const loadData = async () => {
+  // Tải danh sách phòng vật lý cho thủ tục check-in
+  useEffect(() => {
+    phongService
+      .filter({ size: 100 })
+      .then((roomPaging) => setRooms(roomPaging.data))
+      .catch((error: unknown) => toast.error(getErrorMessage(error)));
+  }, []);
+
+  // Debounce search input 400ms
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(0);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const handleStatusFilterChange = (value: string) => {
+    setStatusFilter(value);
+    setPage(0);
+  };
+
+  const loadData = useCallback(async () => {
+    // Chỉ nhận kết quả của request mới nhất (đổi trang/lọc nhanh -> bỏ response cũ về muộn)
+    const requestId = ++latestRequestId.current;
     try {
       setLoading(true);
-      const [bookingData, roomPaging] = await Promise.all([
-        datPhongService.layTatCaDatPhongAdmin(),
-        phongService.filter({ size: 100 }),
-      ]);
-      setBookings(bookingData);
-      setRooms(roomPaging.data);
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err));
+      const response = await datPhongService.layTatCaDatPhongAdmin({
+        page,
+        size: PAGE_SIZE,
+        search: search || undefined,
+        status: statusFilter === 'ALL' ? undefined : statusFilter,
+      });
+      if (requestId !== latestRequestId.current) return;
+      // Trang hiện tại rỗng sau thao tác (VD: xác nhận đơn cuối của trang khi đang lọc PENDING) -> lùi về trang cuối còn dữ liệu
+      if (response.data.length === 0 && page > 0) {
+        setPage(Math.max(0, Math.ceil(response.total / PAGE_SIZE) - 1));
+        return;
+      }
+      setBookings(response.data);
+      setTotal(response.total);
+      setLoaded(true);
+    } catch (error: unknown) {
+      if (requestId === latestRequestId.current) toast.error(getErrorMessage(error));
     } finally {
-      setLoading(false);
+      if (requestId === latestRequestId.current) setLoading(false);
     }
-  };
+  }, [page, search, statusFilter]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   // PAY-07: lễ tân xác nhận đã thu đủ 100% tại quầy -> hệ thống ghi thanh toán và chuyển CONFIRMED
   const handleConfirmBooking = async (id: string) => {
-    const booking = bookings.find((b) => b.id === id);
+    const booking = bookings.find((bookingItem) => bookingItem.id === id);
     const ok = await confirm({
       title: 'Xác nhận đã thu tiền tại quầy?',
       description: `Xác nhận đã thu đủ ${booking ? formatVnd(booking.estimatedTotal) : '100% tiền phòng'} (tiền mặt) cho đơn ${booking?.bookingCode ?? ''}. Đơn sẽ chuyển sang Đã xác nhận.`,
@@ -64,8 +110,8 @@ export default function DatPhongPage() {
       await datPhongService.xacNhanThanhToanTaiQuay(id, 'CASH');
       toast.success('Đã ghi nhận thanh toán và xác nhận đơn');
       await loadData();
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err));
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error));
     }
   };
 
@@ -75,8 +121,8 @@ export default function DatPhongPage() {
       await datPhongService.checkOutAdmin(id);
       toast.success('Đã hoàn tất Check-out');
       await loadData();
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err));
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error));
     }
   };
 
@@ -86,23 +132,10 @@ export default function DatPhongPage() {
       await datPhongService.danhDauNoShow(id);
       toast.success('Đã đánh dấu No Show');
       await loadData();
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err));
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error));
     }
   };
-
-  // Filter logic
-  const filteredBookings = bookings.filter((b) => {
-    const matchSearch =
-      b.bookingCode.toLowerCase().includes(search.toLowerCase()) ||
-      b.contactName.toLowerCase().includes(search.toLowerCase()) ||
-      (b.contactPhone && b.contactPhone.includes(search));
-
-    const matchStatus = statusFilter === 'ALL' || b.status === statusFilter;
-    return matchSearch && matchStatus;
-  });
-
-  if (loading) return <Loading label="Đang tải danh sách đặt phòng & lễ tân…" />;
 
   return (
     <div className="space-y-6">
@@ -132,22 +165,31 @@ export default function DatPhongPage() {
 
       {/* Filter Bar Component */}
       <BookingFilterBar
-        search={search}
-        onSearchChange={setSearch}
+        search={searchInput}
+        onSearchChange={setSearchInput}
         statusFilter={statusFilter}
-        onStatusFilterChange={setStatusFilter}
+        onStatusFilterChange={handleStatusFilterChange}
       />
 
       {/* Table Component */}
-      <BookingTable
-        bookings={filteredBookings}
-        onOpenCheckIn={(b) => setCheckInBooking(b)}
-        onConfirmBooking={handleConfirmBooking}
-        onEditBooking={(b) => navigate(`${PATH.ADMIN_WALK_IN_BOOKING}?editBookingId=${b.id}`)}
-        onCheckOutBooking={handleCheckOutBooking}
-        onNoShowBooking={handleNoShowBooking}
-        onViewDetail={(b) => setDetailBooking(b)}
-      />
+      {!loaded ? (
+        <Loading label="Đang tải danh sách đặt phòng…" />
+      ) : (
+        <div aria-busy={loading} className={loading ? 'pointer-events-none opacity-60 transition-opacity' : 'transition-opacity'}>
+          <BookingTable
+            bookings={bookings}
+            onOpenCheckIn={(booking) => setCheckInBooking(booking)}
+            onConfirmBooking={handleConfirmBooking}
+            onEditBooking={(booking) => navigate(`${PATH.ADMIN_WALK_IN_BOOKING}?editBookingId=${booking.id}`)}
+            onCheckOutBooking={handleCheckOutBooking}
+            onNoShowBooking={handleNoShowBooking}
+            onViewDetail={(booking) => setDetailBooking(booking)}
+          />
+
+          {/* Phân trang */}
+          <Pagination page={page} size={PAGE_SIZE} total={total} onChange={setPage} />
+        </div>
+      )}
 
       {/* Modal / Drawer Check-in Component */}
       {checkInBooking && (

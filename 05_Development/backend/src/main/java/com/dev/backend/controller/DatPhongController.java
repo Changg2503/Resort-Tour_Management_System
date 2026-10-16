@@ -3,6 +3,7 @@ package com.dev.backend.controller;
 import com.dev.backend.constant.enums.PaymentMethod;
 import com.dev.backend.dto.request.CheckInRequest;
 import com.dev.backend.dto.request.DatPhongCreateRequest;
+import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.DatPhongResponse;
 import com.dev.backend.service.DatPhongService;
 import jakarta.validation.Valid;
@@ -41,10 +42,17 @@ public class DatPhongController {
         return ResponseEntity.ok(datPhongService.layChiTietDatPhong(id));
     }
 
+    /**
+     * @trace UC08, UC09 | Lễ tân/Quản lý xem danh sách đặt phòng có phân trang và tìm kiếm
+     */
     @GetMapping("/admin/all")
     @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN')")
-    public ResponseEntity<List<DatPhongResponse>> layTatCaDatPhongAdmin() {
-        return ResponseEntity.ok(datPhongService.layTatCaDatPhongAdmin());
+    public ResponseEntity<BaseResponsePaging<DatPhongResponse>> layTatCaDatPhongAdmin(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String status) {
+        return ResponseEntity.ok(datPhongService.layTatCaDatPhongAdmin(page, size, search, status));
     }
 
     @PostMapping("/admin/{id}/check-in")
