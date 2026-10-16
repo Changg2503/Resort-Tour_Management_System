@@ -23,7 +23,7 @@ public class DatPhongCreateRequest {
     @Email(message = "Email không hợp lệ")
     private String contactEmail;
 
-    @NotBlank(message = "Số điện thoại không được để trống")
+    /** Không bắt buộc khi khách đặt online (chỉ cần email). Lễ tân sẽ nhập tại quầy nếu có. */
     @Size(max = 20)
     private String contactPhone;
 

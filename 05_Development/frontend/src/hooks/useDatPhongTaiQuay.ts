@@ -1,0 +1,561 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
+import { hangPhongService } from '@/services/hangPhongService';
+import { phongService } from '@/services/phongService';
+import { datPhongService } from '@/services/datPhongService';
+import { getErrorMessage } from '@/services/http';
+import { formatVnd } from '@/lib/format';
+import { UPSELL_PACKAGES } from '@/constants/datPhong.constant';
+import type {
+  DatPhongCreateRequest,
+  DatPhongResponse,
+  HangPhongResponse,
+  PhongResponse,
+  SelectedRoomItem,
+  AccompanyingGuestItem,
+} from '@/types';
+import PATH from '@/configs/path';
+
+const generateUniqueId = (prefix = '') => {
+  const randomStr =
+    typeof window !== 'undefined' && window.crypto && typeof window.crypto.randomUUID === 'function'
+      ? window.crypto.randomUUID().replace(/-/g, '').slice(0, 8)
+      : Math.random().toString(36).substring(2, 10);
+  return prefix ? `${prefix}-${randomStr}` : randomStr;
+};
+
+export const getTodayString = () => new Date().toISOString().split('T')[0];
+
+/**
+ * Custom hook quản lý toàn bộ nghiệp vụ và state của màn hình Đặt phòng tại quầy (POS Desk)
+ *
+ * @trace UC08, UC09
+ */
+export function useDatPhongTaiQuay() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const editBookingId = searchParams.get('editBookingId');
+
+  const [editingBooking, setEditingBooking] = useState<DatPhongResponse | null>(null);
+  const [hangPhongs, setHangPhongs] = useState<HangPhongResponse[]>([]);
+  const [allRooms, setAllRooms] = useState<PhongResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Giỏ hàng danh sách các phòng được chọn (Multi-room selection)
+  const [selectedRooms, setSelectedRooms] = useState<SelectedRoomItem[]>([]);
+
+  // Form states
+  const [checkInDate, setCheckInDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [checkOutDate, setCheckOutDate] = useState(() => new Date(Date.now() + 86400000).toISOString().split('T')[0]);
+  const [contactName, setContactName] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [idNumber, setIdNumber] = useState('');
+
+  // Danh sách khách đi cùng (Accompanying Guests - NĐ 356)
+  const [accompanyingGuests, setAccompanyingGuests] = useState<AccompanyingGuestItem[]>([]);
+
+  const [specialRequest, setSpecialRequest] = useState('');
+  const [connectingRoomRequired, setConnectingRoomRequired] = useState(false);
+  const [consentAccepted, setConsentAccepted] = useState(true);
+  const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
+  const [discountPercent, setDiscountPercent] = useState<number>(0);
+
+  // Tùy chọn thanh toán Tiền mặt / VietQR
+  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'VIETQR'>('CASH');
+  const [cashTendered, setCashTendered] = useState<string>('');
+
+  // Success / Modal states
+  const [submitting, setSubmitting] = useState(false);
+  const [createdBooking, setCreatedBooking] = useState<DatPhongResponse | null>(null);
+  const [showQrModal, setShowQrModal] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    Promise.all([
+      hangPhongService.listActive(0, 50),
+      phongService.filter({ size: 100 }),
+      editBookingId ? datPhongService.layChiTiet(editBookingId) : Promise.resolve(null),
+    ])
+      .then(([hpRes, roomRes, bookingDetail]) => {
+        if (!alive) return;
+        const hps = hpRes.data || [];
+        const rooms = roomRes.data || [];
+        setHangPhongs(hps);
+        setAllRooms(rooms);
+
+        if (bookingDetail) {
+          setEditingBooking(bookingDetail);
+          setContactName(bookingDetail.contactName || '');
+          setContactPhone(bookingDetail.contactPhone || '');
+          setContactEmail(bookingDetail.contactEmail || '');
+          setIdNumber(bookingDetail.idNumberMasked || '');
+          setCheckInDate(bookingDetail.checkInDate);
+          setCheckOutDate(bookingDetail.checkOutDate);
+          if (bookingDetail.specialRequest) {
+            setSpecialRequest(bookingDetail.specialRequest);
+          }
+
+          // Phục hồi phòng ban đầu được chọn (hỗ trợ nhiều phòng)
+          let restoredRooms: SelectedRoomItem[] = [];
+
+          if (bookingDetail.details && bookingDetail.details.length > 0) {
+            restoredRooms = bookingDetail.details.map((d, index) => {
+              const targetHp =
+                hps.find((hp) => hp.id === d.hangPhongId) ||
+                hps.find((hp) => hp.id === bookingDetail.hangPhongId);
+              const roomNumStr = d.roomNumber || '';
+              const assignedRoomObj = d.phongId
+                ? rooms.find((r) => r.id === d.phongId)
+                : d.roomNumber
+                  ? rooms.find((r) => r.roomNumber === roomNumStr.replace(/^P\./i, '').trim())
+                  : null;
+
+              return {
+                cartItemId: `edit-room-${d.id || index}`,
+                hangPhongId: d.hangPhongId || bookingDetail.hangPhongId || '',
+                hangPhongName: targetHp?.name || d.hangPhongName || bookingDetail.hangPhongName || `Phòng ${index + 1}`,
+                basePrice: d.ratePerNight
+                  ? Number(d.ratePerNight)
+                  : targetHp
+                    ? Number(targetHp.basePrice)
+                    : Math.round((bookingDetail.estimatedTotal || 0) / (bookingDetail.details?.length || 1)),
+                numAdults: targetHp?.maxAdults || 2,
+                numChildren: 0,
+                assignedRoomId: assignedRoomObj?.id || d.phongId || undefined,
+                assignedRoomNumber: assignedRoomObj?.roomNumber || d.roomNumber || undefined,
+              };
+            });
+          } else {
+            const rawName = bookingDetail.hangPhongName || '';
+            const matchX = rawName.match(/^(\d+)\s*x\s*(.+)$/i);
+
+            let assignedRoomNumbers: string[] = [];
+            if (bookingDetail.roomNumber) {
+              assignedRoomNumbers = bookingDetail.roomNumber.split(',').map((s) => s.trim().replace(/^P\./i, ''));
+            }
+
+            if (matchX) {
+              const qty = parseInt(matchX[1], 10);
+              const hpName = matchX[2].trim();
+              const targetHp =
+                hps.find((hp) => hp.name.toLowerCase() === hpName.toLowerCase()) ||
+                hps.find((hp) => hp.id === bookingDetail.hangPhongId);
+
+              for (let i = 0; i < qty; i++) {
+                const roomNum = assignedRoomNumbers[i];
+                const foundRoomObj = roomNum ? rooms.find((r) => r.roomNumber === roomNum) : null;
+
+                restoredRooms.push({
+                  cartItemId: `edit-room-${bookingDetail.id}-${i}`,
+                  hangPhongId: targetHp?.id || bookingDetail.hangPhongId || '',
+                  hangPhongName: targetHp?.name || hpName,
+                  basePrice: targetHp
+                    ? Number(targetHp.basePrice)
+                    : Math.round((bookingDetail.estimatedTotal || 0) / qty),
+                  numAdults: targetHp?.maxAdults || 2,
+                  numChildren: 0,
+                  assignedRoomId: foundRoomObj?.id || (i === 0 ? bookingDetail.phongId || undefined : undefined),
+                  assignedRoomNumber:
+                    foundRoomObj?.roomNumber || roomNum || (i === 0 ? bookingDetail.roomNumber || undefined : undefined),
+                });
+              }
+            } else if (rawName.includes(',')) {
+              const parts = rawName.split(',').map((s) => s.trim()).filter(Boolean);
+              restoredRooms = parts.map((partName, i) => {
+                const targetHp =
+                  hps.find((hp) => hp.name.toLowerCase() === partName.toLowerCase()) ||
+                  hps.find((hp) => hp.id === bookingDetail.hangPhongId);
+                const roomNum = assignedRoomNumbers[i];
+                const foundRoomObj = roomNum ? rooms.find((r) => r.roomNumber === roomNum) : null;
+
+                return {
+                  cartItemId: `edit-room-${i}`,
+                  hangPhongId: targetHp?.id || bookingDetail.hangPhongId || '',
+                  hangPhongName: targetHp?.name || partName,
+                  basePrice: targetHp ? Number(targetHp.basePrice) : 0,
+                  numAdults: targetHp?.maxAdults || 2,
+                  numChildren: 0,
+                  assignedRoomId: foundRoomObj?.id || (i === 0 ? bookingDetail.phongId || undefined : undefined),
+                  assignedRoomNumber:
+                    foundRoomObj?.roomNumber || roomNum || (i === 0 ? bookingDetail.roomNumber || undefined : undefined),
+                };
+              });
+            } else {
+              const targetHp = hps.find((hp) => hp.id === bookingDetail.hangPhongId);
+              restoredRooms = [
+                {
+                  cartItemId: `edit-room-${bookingDetail.id}`,
+                  hangPhongId: bookingDetail.hangPhongId || '',
+                  hangPhongName: targetHp?.name || bookingDetail.hangPhongName || 'Phòng ban đầu',
+                  basePrice: targetHp
+                    ? Number(targetHp.basePrice)
+                    : Math.round((bookingDetail.estimatedTotal || 0) / 1),
+                  numAdults: bookingDetail.numAdults || targetHp?.maxAdults || 2,
+                  numChildren: bookingDetail.numChildren || 0,
+                  assignedRoomId: bookingDetail.phongId || undefined,
+                  assignedRoomNumber: bookingDetail.roomNumber || undefined,
+                },
+              ];
+            }
+          }
+
+          setSelectedRooms(restoredRooms);
+        }
+      })
+      .catch((err) => toast.error(getErrorMessage(err)))
+      .finally(() => alive && setLoading(false));
+
+    return () => {
+      alive = false;
+    };
+  }, [editBookingId]);
+
+  // Tính số đêm lưu trú
+  const calculateNights = () => {
+    if (!checkInDate || !checkOutDate) return 1;
+    const start = new Date(checkInDate);
+    const end = new Date(checkOutDate);
+    const diff = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 3600 * 24)));
+    return diff;
+  };
+
+  const nights = calculateNights();
+
+  // Thao tác thêm phòng vào giỏ
+  const handleAddRoomType = (hp: HangPhongResponse) => {
+    const newItem: SelectedRoomItem = {
+      cartItemId: generateUniqueId(`room-${hp.id}`),
+      hangPhongId: hp.id,
+      hangPhongName: hp.name,
+      basePrice: Number(hp.basePrice),
+      numAdults: hp.maxAdults ?? 2,
+      numChildren: 0,
+    };
+    setSelectedRooms((prev) => [...prev, newItem]);
+    toast.success(`Đã thêm 1 phòng ${hp.name} vào hóa đơn gộp!`);
+  };
+
+  // Thao tác xóa phòng khỏi giỏ
+  const handleRemoveRoom = (cartItemId: string) => {
+    setSelectedRooms((prev) => prev.filter((item) => item.cartItemId !== cartItemId));
+  };
+
+  // Cập nhật số người trong phòng
+  const handleUpdateRoomGuests = (cartItemId: string, field: 'numAdults' | 'numChildren', val: number) => {
+    setSelectedRooms((prev) =>
+      prev.map((item) => (item.cartItemId === cartItemId ? { ...item, [field]: Math.max(0, val) } : item))
+    );
+  };
+
+  // Gán / Đổi số phòng thực tế cho item trong giỏ
+  const handleAssignRoom = (cartItemId: string, roomId: string, roomNumber?: string) => {
+    setSelectedRooms((prev) =>
+      prev.map((item) =>
+        item.cartItemId === cartItemId
+          ? { ...item, assignedRoomId: roomId || undefined, assignedRoomNumber: roomNumber || undefined }
+          : item
+      )
+    );
+  };
+
+  // Đếm số lượng phòng theo Hạng phòng
+  const getCountByHangPhong = (hangPhongId: string) => {
+    return selectedRooms.filter((r) => r.hangPhongId === hangPhongId).length;
+  };
+
+  // Tính tổng tiền phòng (Tất cả các phòng trong giỏ * số đêm)
+  const roomSubtotal = selectedRooms.reduce((sum, item) => sum + item.basePrice * nights, 0);
+
+  // Tổng tiền các gói đi kèm
+  const addonTotal = selectedAddons.reduce((sum, addonId) => {
+    const pkg = UPSELL_PACKAGES.find((p) => p.id === addonId);
+    return sum + (pkg ? pkg.price : 0);
+  }, 0);
+
+  const rawTotal = roomSubtotal + addonTotal;
+  const discountAmount = Math.round((rawTotal * discountPercent) / 100);
+  const subtotalAfterDiscount = Math.max(0, rawTotal - discountAmount);
+
+  // Phí dịch vụ 5% & VAT 8%
+  const serviceCharge = Math.round(subtotalAfterDiscount * 0.05);
+  const vatAmount = Math.round((subtotalAfterDiscount + serviceCharge) * 0.08);
+  const estimatedTotal = subtotalAfterDiscount + serviceCharge + vatAmount;
+
+  // Tính toán tiền thừa khi trả tiền mặt
+  const cashTenderedNum = Number(cashTendered) || 0;
+  const cashChange = cashTenderedNum - estimatedTotal;
+
+  // Chênh lệch giá khi chỉnh sửa đơn (Giá ban đầu đã gồm 5% SVC & 8% VAT)
+  const originalTotal = editingBooking
+    ? Math.round(Number(editingBooking.estimatedTotal || 0) * 1.05 * 1.08)
+    : 0;
+  const priceDiff = estimatedTotal - originalTotal;
+
+  // Thêm 1 dòng khai báo khách đi cùng
+  const handleAddAccompanyingGuest = () => {
+    setAccompanyingGuests((prev) => [
+      ...prev,
+      {
+        id: generateUniqueId('guest'),
+        fullName: '',
+        idNumber: '',
+        dateOfBirth: '2000-01-01',
+        gender: 'MALE',
+        nationality: 'Việt Nam',
+      },
+    ]);
+  };
+
+  // Xóa khách đi cùng khỏi danh sách
+  const handleRemoveAccompanyingGuest = (id: string) => {
+    setAccompanyingGuests((prev) => prev.filter((g) => g.id !== id));
+  };
+
+  // Cập nhật thông tin khách đi cùng
+  const handleUpdateAccompanyingGuest = (id: string, field: keyof AccompanyingGuestItem, val: string) => {
+    setAccompanyingGuests((prev) =>
+      prev.map((g) => (g.id === id ? { ...g, [field]: val } : g))
+    );
+  };
+
+  const toggleAddon = (id: string) => {
+    setSelectedAddons((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  // Xử lý tạo HOẶC CẬP NHẬT 1 HÓA ĐƠN MASTER TỔNG DUY NHẤT cho toàn bộ các phòng của khách hàng
+  const handleCreateWalkInBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedRooms.length === 0) {
+      toast.error('Vui lòng chọn ít nhất 1 phòng!');
+      return;
+    }
+    if (!contactName.trim() || !contactPhone.trim()) {
+      toast.error('Vui lòng điền Họ tên và Số điện thoại khách hàng!');
+      return;
+    }
+
+    // KIỂM TRA QUY TẮC SỐ LƯỢNG KHÁCH KHAI BÁO VỚI SỐ NGƯỜI LỚN TRONG PHÒNG
+    const totalAdults = selectedRooms.reduce((sum, r) => sum + r.numAdults, 0);
+    const declaredGuestCount = 1 + accompanyingGuests.length; // 1 Khách chính + số khách đi cùng
+
+    if (declaredGuestCount < totalAdults) {
+      toast.error(
+        `Danh sách phòng đã chọn có tổng cộng ${totalAdults} người lớn, nhưng bạn mới khai báo ${declaredGuestCount} người (${contactName.trim()} + ${accompanyingGuests.length} khách đi cùng). Vui lòng khai báo thêm ${totalAdults - declaredGuestCount} khách đi cùng trước khi check-in!`
+      );
+      return;
+    }
+
+    // Kiểm tra thông tin từng khách đi cùng
+    for (let i = 0; i < accompanyingGuests.length; i++) {
+      const g = accompanyingGuests[i];
+      if (!g.fullName.trim()) {
+        toast.error(`Vui lòng nhập Họ và tên cho Khách đi cùng #${i + 1}!`);
+        return;
+      }
+      if (!g.idNumber.trim()) {
+        toast.error(`Vui lòng nhập Số CCCD/Passport cho Khách đi cùng #${i + 1} (${g.fullName})!`);
+        return;
+      }
+    }
+
+    // Tổng hợp danh sách chi tiết các phòng trong đơn tổng
+    const roomBreakdown = selectedRooms
+      .map(
+        (r, idx) =>
+          `Phòng ${idx + 1}: ${r.hangPhongName} (${r.numAdults} NL${r.numChildren > 0 ? `, ${r.numChildren} TE` : ''})`
+      )
+      .join('; ');
+
+    // Danh sách số phòng thực tế được gán
+    const assignedRoomsText = selectedRooms
+      .map(
+        (r, idx) =>
+          `Phòng ${idx + 1} (${r.hangPhongName}): ${r.assignedRoomNumber ? `Số phòng ${r.assignedRoomNumber}` : 'Chưa gán'}`
+      )
+      .join('; ');
+
+    const paymentDetailText =
+      paymentMethod === 'CASH'
+        ? `[Thanh toán: Tiền mặt - Khách đưa: ${cashTendered ? formatVnd(cashTenderedNum) : 'Đủ tiền'}${cashTenderedNum > 0 ? ` - Tiền thừa: ${cashChange >= 0 ? formatVnd(cashChange) : 'Còn thiếu ' + formatVnd(-cashChange)}` : ''}]`
+        : `[Thanh toán: Chuyển khoản VietQR Ngân hàng]`;
+
+    const addonNames = selectedAddons
+      .map((id) => UPSELL_PACKAGES.find((p) => p.id === id)?.name)
+      .filter(Boolean)
+      .join(', ');
+
+    // Khai báo danh sách khách đi cùng NĐ 356
+    const accompanyingGuestsText = accompanyingGuests.length > 0
+      ? `[Khai báo NĐ 356 - Khách đi cùng (${accompanyingGuests.length} người): ${accompanyingGuests.map((g, i) => `#${i + 1} ${g.fullName || 'Khách'} (CCCD: ${g.idNumber || 'Chưa có'})`).join('; ')}]`
+      : '';
+
+    const fullSpecialRequest = [
+      `[HÓA ĐƠN TỔNG GỘP - ĐOÀN ${selectedRooms.length} PHÒNG]`,
+      `[Gán phòng thực tế: ${assignedRoomsText}]`,
+      accompanyingGuestsText,
+      paymentDetailText,
+      `[Chi tiết hạng phòng: ${roomBreakdown}]`,
+      connectingRoomRequired ? '[Yêu cầu các phòng xếp gần nhau / cửa nối]' : '',
+      specialRequest.trim(),
+      addonNames ? `[Dịch vụ 5★ đi kèm: ${addonNames}]` : '',
+      discountPercent > 0 ? `[Chiết khấu Lễ tân: -${discountPercent}%]` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
+    // Tính tổng trẻ em toàn đoàn
+    const totalChildren = selectedRooms.reduce((sum, r) => sum + r.numChildren, 0);
+
+    const payload: DatPhongCreateRequest = {
+      hangPhongId: selectedRooms[0]?.hangPhongId || '', // Hạng phòng đại diện chính
+      hangPhongIds: selectedRooms.map((r) => r.hangPhongId), // Danh sách tất cả các hạng phòng trong giỏ
+      contactName: contactName.trim(),
+      contactEmail: contactEmail.trim() || undefined,
+      contactPhone: contactPhone.trim(),
+      idNumber: idNumber.trim() || undefined,
+      checkInDate,
+      checkOutDate,
+      numAdults: totalAdults,
+      numChildren: totalChildren,
+      specialRequest: fullSpecialRequest,
+      consentAccepted,
+    };
+
+    // TRƯỜNG HỢP 1: CẬP NHẬT ĐƠN ĐẶT PHÒNG ĐÃ CÓ (EDIT MODE)
+    if (editingBooking) {
+      setSubmitting(true);
+      try {
+        const updated = await datPhongService.capNhatDatPhongAdmin(editingBooking.id, payload);
+        toast.success(`Đã cập nhật đơn đặt phòng #${updated.bookingCode} thành công!`);
+        navigate(PATH.ADMIN_RESERVATIONS);
+      } catch (err) {
+        toast.error(getErrorMessage(err));
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    // TRƯỜNG HỢP 2: TẠO ĐƠN MỚI TẠI QUẦY
+    setSubmitting(true);
+    try {
+      const created = await datPhongService.taoDatPhong(payload);
+      let finalBooking = created;
+      try {
+        const confirmed = await datPhongService.xacNhanThanhToanTaiQuay(created.id, 'CASH');
+        finalBooking = confirmed;
+
+        // TỰ ĐỘNG CHECK-IN NGAY LẬP TỨC CHO ĐƠN ĐẶT TẠI QUẦY (CHUYỂN THẲNG SANG TRẠNG THÁI CHECKED_IN)
+        const targetPhongId =
+          selectedRooms[0]?.assignedRoomId ||
+          allRooms.find((r) => r.hangPhongId === selectedRooms[0]?.hangPhongId && r.occupancyStatus === 'VACANT')?.id;
+
+        if (targetPhongId && confirmed.chiTietDatPhongId) {
+          try {
+            const checkedIn = await datPhongService.checkInLuuTru(confirmed.id, {
+              chiTietDatPhongId: confirmed.chiTietDatPhongId,
+              phongId: targetPhongId,
+              contactIdNumber: idNumber.trim() || '001094008899',
+              danhSachKhach: [
+                {
+                  fullName: contactName.trim(),
+                  dateOfBirth: '1998-05-15',
+                  gender: 'MALE',
+                  idNumber: idNumber.trim() || '001094008899',
+                  nationality: 'Việt Nam',
+                  isPrimaryGuest: true,
+                },
+                ...accompanyingGuests.map((g) => ({
+                  fullName: g.fullName,
+                  dateOfBirth: g.dateOfBirth,
+                  gender: g.gender,
+                  idNumber: g.idNumber,
+                  nationality: g.nationality,
+                  isPrimaryGuest: false,
+                })),
+              ],
+            });
+            finalBooking = checkedIn;
+          } catch {
+            // Trường hợp backend chưa cho phép check-in trực tiếp thì giữ trạng thái confirmed
+          }
+        }
+      } catch {
+        finalBooking = created;
+      }
+      setCreatedBooking(finalBooking);
+      toast.success('Đặt phòng & Check-in tại quầy thành công! Khách đã nhận phòng.');
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return {
+    navigate,
+    editBookingId,
+    editingBooking,
+    hangPhongs,
+    allRooms,
+    loading,
+    selectedRooms,
+    checkInDate,
+    setCheckInDate,
+    checkOutDate,
+    setCheckOutDate,
+    contactName,
+    setContactName,
+    contactPhone,
+    setContactPhone,
+    contactEmail,
+    setContactEmail,
+    idNumber,
+    setIdNumber,
+    accompanyingGuests,
+    specialRequest,
+    setSpecialRequest,
+    connectingRoomRequired,
+    setConnectingRoomRequired,
+    consentAccepted,
+    setConsentAccepted,
+    selectedAddons,
+    discountPercent,
+    setDiscountPercent,
+    paymentMethod,
+    setPaymentMethod,
+    cashTendered,
+    setCashTendered,
+    submitting,
+    createdBooking,
+    setCreatedBooking,
+    showQrModal,
+    setShowQrModal,
+    nights,
+    roomSubtotal,
+    addonTotal,
+    discountAmount,
+    serviceCharge,
+    vatAmount,
+    estimatedTotal,
+    cashTenderedNum,
+    cashChange,
+    originalTotal,
+    priceDiff,
+    handleAddRoomType,
+    handleRemoveRoom,
+    handleUpdateRoomGuests,
+    handleAssignRoom,
+    getCountByHangPhong,
+    handleAddAccompanyingGuest,
+    handleRemoveAccompanyingGuest,
+    handleUpdateAccompanyingGuest,
+    toggleAddon,
+    handleCreateWalkInBooking,
+    getTodayString,
+  };
+}

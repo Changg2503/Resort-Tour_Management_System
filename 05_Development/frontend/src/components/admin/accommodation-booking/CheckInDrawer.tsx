@@ -205,7 +205,7 @@ export default function CheckInDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-2xl w-full shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto border border-cream-200">
+      <div className="bg-white rounded-3xl max-w-4xl w-full shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto border border-cream-200">
         {/* HEADER BAR 5-STAR */}
         <div className="bg-navy-900 p-5 rounded-t-3xl text-white flex items-center justify-between relative overflow-hidden">
           <div className="relative z-10 flex items-center gap-3">

@@ -5,10 +5,12 @@ import { RESORT_NAME } from "@/constants/system.constant";
 /** Bố cục 2 cột dùng chung cho trang Đăng nhập / Đăng ký. */
 export default function AuthShell({
   title,
+  subtitle,
   children,
   footer,
 }: {
   title: string;
+  subtitle?: ReactNode;
   children: ReactNode;
   footer: ReactNode;
 }) {
@@ -41,6 +43,7 @@ export default function AuthShell({
             <Logo />
           </div>
           <h1 className="text-4xl text-ink-800">{title}</h1>
+          {subtitle && <p className="mt-2 text-sm text-ink-500">{subtitle}</p>}
           <div className="mt-8">{children}</div>
           <p className="mt-8 text-center text-sm text-ink-400">{footer}</p>
         </div>

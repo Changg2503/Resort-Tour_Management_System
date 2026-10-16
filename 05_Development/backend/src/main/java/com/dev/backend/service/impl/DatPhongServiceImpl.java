@@ -78,15 +78,19 @@ public class DatPhongServiceImpl implements DatPhongService {
         if (request.getNumChildren() == null || request.getNumChildren() < 0) {
             throw new CommonException("Số lượng trẻ em không được là số âm");
         }
-        if (request.getContactPhone() == null || !request.getContactPhone().matches("^0[0-9]{9,10}$")) {
-            throw new CommonException(
-                    "Số điện thoại liên hệ phải là số điện thoại Việt Nam hợp lệ (10 - 11 chữ số, bắt đầu bằng số 0)");
-        }
         // Đơn online (khách tự đặt, có hoặc không có tài khoản) phải thanh toán 100%
         // qua SePay; email bắt buộc
         // để khách tra cứu đơn (PAY-08, PAY-10). Đơn lễ tân tạo tại quầy thì không bắt
         // buộc email.
         boolean donOnline = !isBookingStaff();
+        if (request.getContactPhone() != null && !request.getContactPhone().isBlank()) {
+            if (!request.getContactPhone().matches("^0[0-9]{9,10}$")) {
+                throw new CommonException(
+                        "Số điện thoại liên hệ phải là số điện thoại Việt Nam hợp lệ (10 - 11 chữ số, bắt đầu bằng số 0)");
+            }
+        } else if (!donOnline) {
+            throw new CommonException("Số điện thoại liên hệ không được để trống khi đặt tại quầy");
+        }
         if (donOnline) {
             if (request.getContactEmail() == null || request.getContactEmail().isBlank()) {
                 throw new CommonException("Email liên hệ là bắt buộc để nhận mã đơn và xác nhận đặt phòng");
@@ -648,9 +652,11 @@ public class DatPhongServiceImpl implements DatPhongService {
      * đơn chờ thanh toán.
      */
     private void assertPendingLimit(String email, String phone) {
-        long pending = Math.max(
-                datPhongRepository.countByContactEmailIgnoreCaseAndStatus(email.trim(), BookingStatus.PENDING),
-                datPhongRepository.countByContactPhoneAndStatus(phone, BookingStatus.PENDING));
+        long pendingEmail = datPhongRepository.countByContactEmailIgnoreCaseAndStatus(email.trim(), BookingStatus.PENDING);
+        long pendingPhone = (phone != null && !phone.isBlank())
+                ? datPhongRepository.countByContactPhoneAndStatus(phone.trim(), BookingStatus.PENDING)
+                : 0;
+        long pending = Math.max(pendingEmail, pendingPhone);
         if (pending >= MAX_PENDING_PER_CONTACT) {
             throw new CommonException(HttpStatus.CONFLICT,
                     "Bạn đang có " + pending

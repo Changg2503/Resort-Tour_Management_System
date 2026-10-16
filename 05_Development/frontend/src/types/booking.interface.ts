@@ -18,7 +18,7 @@ export interface DatPhongCreateRequest {
   hangPhongIds?: string[];
   contactName: string;
   contactEmail?: string;
-  contactPhone: string;
+  contactPhone?: string;
   /** Không bắt buộc khi đặt online — lễ tân sẽ xác minh & bổ sung khi check-in */
   idNumber?: string;
   idType?: "CCCD" | "PASSPORT";

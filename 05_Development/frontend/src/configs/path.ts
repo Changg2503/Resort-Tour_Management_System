@@ -12,7 +12,8 @@ const PATH = {
   MY_BOOKINGS: "/my-bookings",
   /** PAY-10: tra cứu đơn bằng mã đơn + email (khách không có tài khoản) */
   BOOKING_LOOKUP: "/booking-lookup",
-  BOOKING_CHECKOUT: "/checkout",
+  BOOKING_PAYMENT: "/booking/payment",
+  BOOKING_CHECKOUT: "/booking/payment",
   FORBIDDEN: "/403",
   NOT_FOUND: "/404",
   ABOUT_ME: "/about-me",
