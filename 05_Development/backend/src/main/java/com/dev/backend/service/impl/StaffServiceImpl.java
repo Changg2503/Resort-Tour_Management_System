@@ -15,6 +15,7 @@ import com.dev.backend.exception.customize.CommonException;
 import com.dev.backend.repository.NguoiDungRepository;
 import com.dev.backend.repository.VaiTroRepository;
 import com.dev.backend.security.SecurityUtils;
+import com.dev.backend.util.QueryUtils;
 import com.dev.backend.service.AuditLogService;
 import com.dev.backend.service.EmailService;
 import com.dev.backend.service.RefreshTokenService;
@@ -101,7 +102,7 @@ public class StaffServiceImpl implements StaffService {
             throw new CommonException(HttpStatus.BAD_REQUEST, "Vai trò không hợp lệ");
         }
         UserStatus statusFilter = isBlank(status) ? null : parseStatus(status);
-        String kw = isBlank(keyword) ? null : "%" + escapeLike(keyword.trim().toLowerCase(Locale.ROOT)) + "%";
+        String kw = isBlank(keyword) ? null : "%" + QueryUtils.escapeLike(keyword.trim().toLowerCase(Locale.ROOT)) + "%";
 
         Specification<NguoiDung> spec = (root, query, cb) -> {
             Join<NguoiDung, VaiTro> r = root.join("roles");
@@ -458,10 +459,6 @@ public class StaffServiceImpl implements StaffService {
         } catch (IllegalArgumentException ex) {
             throw new CommonException(HttpStatus.BAD_REQUEST, "Trạng thái không hợp lệ");
         }
-    }
-
-    private static String escapeLike(String s) {
-        return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private static boolean isBlank(String s) {

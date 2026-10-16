@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import Modal from '@/components/common/Modal';
 import Button from '@/components/common/Button';
@@ -19,19 +19,13 @@ interface Props {
 /**
  * PATCH /api/phong/{id}/trang-thai
  * occupancyStatus KHÔNG đổi ở đây — backend chỉ đổi qua check-in / check-out.
+ * Parent gắn key theo phòng -> mỗi lần mở là mount mới, state khởi tạo thẳng từ props (không reset trong effect).
  */
 export default function PhongStatusModal({ open, phong, onClose, onSaved }: Props) {
-  const [housekeeping, setHousekeeping] = useState<HousekeepingStatus>('CLEAN');
-  const [service, setService] = useState<ServiceStatus>('IN_SERVICE');
-  const [note, setNote] = useState('');
+  const [housekeeping, setHousekeeping] = useState<HousekeepingStatus>(phong?.housekeepingStatus ?? 'CLEAN');
+  const [service, setService] = useState<ServiceStatus>(phong?.serviceStatus ?? 'IN_SERVICE');
+  const [note, setNote] = useState(phong?.note ?? '');
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!open || !phong) return;
-    setHousekeeping(phong.housekeepingStatus);
-    setService(phong.serviceStatus);
-    setNote(phong.note ?? '');
-  }, [open, phong]);
 
   const submit = async () => {
     if (!phong) return;
@@ -75,9 +69,9 @@ export default function PhongStatusModal({ open, phong, onClose, onSaved }: Prop
           value={housekeeping}
           onChange={(e) => setHousekeeping(e.target.value as HousekeepingStatus)}
         >
-          {HOUSEKEEPING_STATUS.map((s) => (
-            <option key={s} value={s}>
-              {HOUSEKEEPING_LABEL[s].text} ({s})
+          {HOUSEKEEPING_STATUS.map((status) => (
+            <option key={status} value={status}>
+              {HOUSEKEEPING_LABEL[status].text}
             </option>
           ))}
         </Select>
@@ -87,18 +81,14 @@ export default function PhongStatusModal({ open, phong, onClose, onSaved }: Prop
           value={service}
           onChange={(e) => setService(e.target.value as ServiceStatus)}
         >
-          {SERVICE_STATUS.map((s) => (
-            <option key={s} value={s}>
-              {SERVICE_LABEL[s].text} ({s})
+          {SERVICE_STATUS.map((status) => (
+            <option key={status} value={status}>
+              {SERVICE_LABEL[status].text}
             </option>
           ))}
         </Select>
 
         <Textarea label="Ghi chú" value={note} onChange={(e) => setNote(e.target.value)} />
-
-        <p className="rounded-lg bg-cream-100 px-3 py-2 text-xs text-ink-400">
-          Trạng thái lưu trú (VACANT / OCCUPIED) chỉ thay đổi qua nghiệp vụ check-in / check-out.
-        </p>
       </div>
     </Modal>
   );

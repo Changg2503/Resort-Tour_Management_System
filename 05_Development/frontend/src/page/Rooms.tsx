@@ -42,8 +42,9 @@ export default function Rooms() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const today = new Date().toISOString().slice(0, 10);
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  // Tính 1 lần khi mount (render phải thuần — react-hooks/purity)
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const [tomorrow] = useState(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10));
 
   // Applied values from URL search params (updated ONLY when clicking "Tìm kiếm")
   const appliedCheckIn = params.get('checkIn');
@@ -375,7 +376,7 @@ export default function Rooms() {
             </div>
 
             {/* Nút Tìm kiếm */}
-            <button type="submit" className="btn-cta min-h-[52px] md:col-span-2 lg:col-span-1">
+            <button type="submit" className="btn-cta min-h-13 md:col-span-2 lg:col-span-1">
               Tìm kiếm
             </button>
           </form>
@@ -445,8 +446,8 @@ export default function Rooms() {
             </div>
 
             {/* Right Column: Vinpearl "Chuyến đi" Sticky Sidebar */}
-            <div className="lg:col-span-4">
-              <div className="sticky top-6 rounded-lg border border-cream-200 bg-white p-5 shadow-sm">
+            <aside className="scroll-mt-24 lg:col-span-4 lg:sticky lg:top-20 lg:self-start">
+              <div className="rounded-lg border border-cream-200 bg-white p-5 shadow-sm">
                 <h3 className="border-b border-cream-200 pb-3 text-base font-bold text-ink-900">
                   Chuyến đi
                 </h3>
@@ -544,7 +545,7 @@ export default function Rooms() {
                   </button>
                 </div>
               </div>
-            </div>
+            </aside>
           </div>
         )}
       </section>

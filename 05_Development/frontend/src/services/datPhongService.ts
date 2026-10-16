@@ -3,6 +3,7 @@ import type {
   CheckInRequest,
   DatPhongCreateRequest,
   DatPhongResponse,
+  BaseResponsePaging,
 } from "../types";
 
 export const datPhongService = {
@@ -21,8 +22,16 @@ export const datPhongService = {
     return res.data;
   },
 
-  async layTatCaDatPhongAdmin(): Promise<DatPhongResponse[]> {
-    const res = await http.get<DatPhongResponse[]>("/dat-phong/admin/all");
+  /** @trace UC08, UC09 | GET /api/dat-phong/admin/all */
+  async layTatCaDatPhongAdmin(params?: {
+    page?: number;
+    size?: number;
+    search?: string;
+    status?: string;
+  }): Promise<BaseResponsePaging<DatPhongResponse>> {
+    const res = await http.get<BaseResponsePaging<DatPhongResponse>>("/dat-phong/admin/all", {
+      params,
+    });
     return res.data;
   },
 

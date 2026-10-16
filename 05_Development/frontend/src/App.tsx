@@ -20,7 +20,7 @@ import RestaurantLandingPage from './page/RestaurantLandingPage';
 import RestaurantMenuPage from './page/RestaurantMenuPage';
 import RestaurantReservationPage from './page/RestaurantReservationPage';
 
-import Dashboard from './page/admin/Dashboard';
+import AdminHome from './page/admin/AdminHome';
 import HangPhongPage from './page/admin/HangPhongPage';
 import PhongPage from './page/admin/PhongPage';
 import TaiKhoanPage from './page/admin/TaiKhoanPage';
@@ -95,23 +95,27 @@ export default function App() {
         {/* --------------- Khu quản trị ------------------- */}
         <Route element={<RequireAuth roles={['RECEPTIONIST', 'FNB_STAFF', 'TOUR_GUIDE', 'MANAGER', 'ADMIN']} />}>
           <Route path={PATH.ADMIN} element={<AdminLayout />}>
-            <Route index element={<Dashboard />} />
+            <Route index element={<AdminHome />} />
             <Route path={adminChildPath(PATH.ADMIN_KITCHEN)} element={<KitchenDashboard />} />
             <Route path={adminChildPath(PATH.ADMIN_TABLE_RESERVATIONS)} element={<ReservationBoard />} />
             <Route path={adminChildPath(PATH.ADMIN_RESTAURANT_BILLING)} element={<RestaurantBillingPage />} />
+
             <Route element={<RequireAuth roles={['ADMIN', 'MANAGER']} />}>
               <Route path={adminChildPath(PATH.ADMIN_RESTAURANT)} element={<RestaurantManagementPage />} />
             </Route>
+
             <Route path={adminChildPath(PATH.ADMIN_ROOM_TYPES)} element={<HangPhongPage />} />
             <Route path={adminChildPath(PATH.ADMIN_ROOMS)} element={<PhongPage />} />
             <Route path={adminChildPath(PATH.ADMIN_RESERVATIONS)} element={<DatPhongPage />} />
             <Route path={adminChildPath(PATH.ADMIN_WALK_IN_BOOKING)} element={<DatPhongTaiQuayPage />} />
             <Route path={adminChildPath(PATH.ADMIN_FOLIO)} element={<FolioPage />} />
             <Route path={adminChildPath(PATH.ADMIN_DATA_REQUESTS)} element={<YeuCauDuLieuPage />} />
+
             {/* UC03: quản lý tài khoản nhân viên — chỉ ADMIN, MANAGER (khớp @PreAuthorize backend) */}
             <Route element={<RequireAuth roles={['ADMIN', 'MANAGER']} />}>
               <Route path={adminChildPath(PATH.ADMIN_ACCOUNTS)} element={<TaiKhoanPage />} />
             </Route>
+
             <Route path={adminChildPath(PATH.ADMIN_TOURS)} element={<TourPage />} />
             <Route path={adminChildPath(PATH.ADMIN_TOUR_BOOKINGS)} element={<TourBookingPage />} />
             <Route path={adminChildPath(PATH.ADMIN_TOUR_REVIEWS)} element={<TourReviewPage />} />

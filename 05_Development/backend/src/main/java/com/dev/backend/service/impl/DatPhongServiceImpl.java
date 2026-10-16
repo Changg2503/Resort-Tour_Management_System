@@ -5,6 +5,7 @@ import com.dev.backend.dto.request.CheckInRequest;
 import com.dev.backend.dto.request.ChiTietPhongGanDto;
 import com.dev.backend.dto.request.DatPhongCreateRequest;
 import com.dev.backend.dto.request.GuestDeclarationDto;
+import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.ChiTietDatPhongResponse;
 import com.dev.backend.dto.response.DatPhongResponse;
 import com.dev.backend.entity.*;
@@ -18,8 +19,16 @@ import com.dev.backend.service.DatPhongService;
 import com.dev.backend.service.FolioService;
 import com.dev.backend.service.HoSoKhachService;
 import com.dev.backend.service.payment.ThanhToanFactory;
+import com.dev.backend.util.QueryUtils;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -34,7 +43,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -243,14 +255,59 @@ public class DatPhongServiceImpl implements DatPhongService {
         }).toList();
     }
 
+    /**
+     * @trace UC08, UC09 | Lễ tân/Quản lý xem danh sách đặt phòng có phân trang và tìm kiếm
+     */
     @Override
     @Transactional(readOnly = true)
-    public List<DatPhongResponse> layTatCaDatPhongAdmin() {
-        List<DatPhong> list = datPhongRepository.findAllByOrderByCreatedAtDesc();
-        return list.stream().map(dp -> {
-            ChiTietDatPhong ct = dp.getDetails().isEmpty() ? null : dp.getDetails().get(0);
-            return toDatPhongResponse(dp, ct);
+    public BaseResponsePaging<DatPhongResponse> layTatCaDatPhongAdmin(int page, int size, String search, String status) {
+        BookingStatus statusFilter = StringUtils.isBlank(status) || "ALL".equalsIgnoreCase(status.trim())
+                ? null : parseBookingStatus(status);
+        String keywordPattern = StringUtils.isBlank(search)
+                ? null : "%" + QueryUtils.escapeLike(search.trim().toLowerCase(Locale.ROOT)) + "%";
+
+        Specification<DatPhong> specification = (root, query, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (statusFilter != null) predicates.add(criteriaBuilder.equal(root.get("status"), statusFilter));
+            if (keywordPattern != null) {
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("bookingCode")), keywordPattern, '\\'),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("contactName")), keywordPattern, '\\'),
+                        criteriaBuilder.like(root.get("contactPhone"), keywordPattern, '\\')));
+            }
+            return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
+        };
+
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        // Thêm id làm khóa phụ: nhiều đơn trùng createdAt vẫn có thứ tự ổn định -> không trùng/sót khi chuyển trang
+        Pageable pageable = PageRequest.of(safePage, safeSize,
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+
+        Page<DatPhong> pageResult = datPhongRepository.findAll(specification, pageable);
+        // Nạp chi tiết/hạng phòng/phòng của cả trang bằng 1 query (@EntityGraph), giữ đúng thứ tự trang
+        List<String> pageIds = pageResult.getContent().stream().map(DatPhong::getId).toList();
+        Map<String, DatPhong> datPhongById = datPhongRepository.findByIdIn(pageIds).stream()
+                .collect(Collectors.toMap(DatPhong::getId, Function.identity()));
+        List<DatPhongResponse> items = pageIds.stream().map(datPhongById::get).map(datPhong -> {
+            ChiTietDatPhong firstChiTiet = datPhong.getDetails().isEmpty() ? null : datPhong.getDetails().get(0);
+            return toDatPhongResponse(datPhong, firstChiTiet);
         }).toList();
+
+        return BaseResponsePaging.<DatPhongResponse>builder()
+                .data(items)
+                .page(pageResult.getNumber())
+                .size(pageResult.getSize())
+                .total(pageResult.getTotalElements())
+                .build();
+    }
+
+    private static BookingStatus parseBookingStatus(String status) {
+        try {
+            return BookingStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new CommonException(HttpStatus.BAD_REQUEST, "Trạng thái đặt phòng không hợp lệ");
+        }
     }
 
     @Override

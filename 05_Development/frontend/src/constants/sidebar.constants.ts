@@ -1,32 +1,42 @@
 import type { LucideIcon } from "lucide-react";
-import { BedDouble, Compass, LayoutDashboard, ShieldCheck, UtensilsCrossed } from "lucide-react";
+import {
+  BedDouble,
+  Compass,
+  LayoutDashboard,
+  ShieldCheck,
+  UtensilsCrossed,
+} from "lucide-react";
 import PATH from "@/configs/path";
 import type { RoleCode } from "@/types";
 
+/** Mục menu trên sidebar admin (có thể là menu đơn hoặc nhóm chứa submenu). */
 export interface SidebarItem {
-  to: string;
-  label: string;
-  end?: boolean; // true khi no path con
-  roles?: RoleCode[]; //  không khai báo roles thì tất cả nhân viên đều có thể xem.
-}
-
-/** Nhóm menu trên sidebar admin (Phòng / Nhà hàng / Tour du lịch / Hệ thống). */
-export interface SidebarGroup {
   key: string;
   label: string;
   icon: LucideIcon;
-  items: SidebarItem[];
+  to?: string; // Dành cho menu đơn trực tiếp (như Tổng quan)
+  end?: boolean;
+  roles?: RoleCode[]; // Danh sách role được phép xem mục này
+  items?: SidebarSubItem[]; // Danh sách menu con nếu là nhóm
 }
 
-/** Mục đứng riêng, luôn ở đầu sidebar. */
-export const ADMIN_SIDE_BAR_TOP: SidebarItem & { icon: LucideIcon } = {
-  to: PATH.ADMIN,
-  end: true,
-  label: "Tổng quan",
-  icon: LayoutDashboard,
-};
+/** Mục con trong một nhóm menu (submenu). */
+export interface SidebarSubItem {
+  to: string;
+  label: string;
+  roles?: RoleCode[]; // không khai báo thì tất cả nhân viên có quyền vào nhóm đều xem được
+}
 
-export const ADMIN_SIDE_BAR_GROUPS: SidebarGroup[] = [
+/** Danh sách menu duy nhất của Sidebar Admin. */
+export const ADMIN_SIDE_BAR: SidebarItem[] = [
+  {
+    key: "dashboard",
+    label: "Tổng quan",
+    icon: LayoutDashboard,
+    to: PATH.ADMIN,
+    end: true,
+    roles: ["RECEPTIONIST", "MANAGER", "ADMIN"],
+  },
   {
     key: "room",
     label: "Phòng",
@@ -109,18 +119,16 @@ export const ADMIN_SIDE_BAR_GROUPS: SidebarGroup[] = [
     icon: ShieldCheck,
     items: [
       // UC03: MANAGER quản lý nhân viên cấp dưới (RECEPTIONIST, FNB_STAFF, TOUR_GUIDE)
-      { to: PATH.ADMIN_ACCOUNTS, label: "Tài khoản", roles: ["ADMIN", "MANAGER"] },
+      {
+        to: PATH.ADMIN_ACCOUNTS,
+        label: "Tài khoản",
+        roles: ["ADMIN", "MANAGER"],
+      },
       {
         to: PATH.ADMIN_DATA_REQUESTS,
-        label: "Yêu cầu Xóa Dữ liệu (NĐ 356)",
+        label: "Xóa Dữ liệu (NĐ 356)",
         roles: ["ADMIN", "MANAGER"], // UC05: MANAGER xem danh sách, chỉ ADMIN duyệt/từ chối
       },
     ],
   },
-];
-
-/** Danh sách phẳng (giữ để tương thích nếu nơi khác cần duyệt toàn bộ menu). */
-export const ADMIN_SIDE_BAR: SidebarItem[] = [
-  ADMIN_SIDE_BAR_TOP,
-  ...ADMIN_SIDE_BAR_GROUPS.flatMap((g) => g.items),
 ];

@@ -11,6 +11,7 @@ import { useAuth } from '../../context/useAuth';
 import { staffService } from '../../services/staffService';
 import { getErrorMessage, getFieldErrors } from '../../services/http';
 import { formatDateTime, formatNumber } from '../../lib/format';
+import { ROLE } from '@/constants/system.constant';
 import {
   MANAGER_ASSIGNABLE_ROLES,
   STAFF_ROLE_CODES,
@@ -21,7 +22,7 @@ import {
 } from '../../types/staff.interface';
 
 /**
- * UC03 — Quản lý tài khoản & phân quyền nhân viên (/api/admin/staff).
+ * UC03 — Quản lý tài khoản & phân quyền nhân viên.
  * UI chỉ ẩn/hiện cho tiện; quyền thật được kiểm tra ở backend (BR-LEGAL-06, BR03-3, BR-BIZ-06).
  */
 const PAGE_SIZE = 10;
@@ -34,14 +35,6 @@ const STATUS_LABEL: Record<AccountStatus, { text: string; tone: Tone }> = {
   DISABLED: { text: 'Vô hiệu hóa', tone: 'slate' },
   PENDING_VERIFICATION: { text: 'Chờ xác thực', tone: 'amber' },
   ANONYMIZED: { text: 'Đã ẩn danh', tone: 'slate' },
-};
-
-const DEFAULT_ROLE_NAME: Record<StaffRoleCode, string> = {
-  RECEPTIONIST: 'Lễ tân',
-  FNB_STAFF: 'Nhân viên nhà hàng',
-  TOUR_GUIDE: 'Hướng dẫn viên',
-  MANAGER: 'Quản lý',
-  ADMIN: 'Quản trị hệ thống',
 };
 
 const ROLE_TONE: Record<StaffRoleCode, Tone> = {
@@ -118,7 +111,7 @@ export default function TaiKhoanPage() {
   }, []);
 
   const roleName = useMemo(() => {
-    const map: Record<string, string> = { ...DEFAULT_ROLE_NAME };
+    const map: Record<string, string> = { ...ROLE };
     roles.forEach((r) => (map[r.code] = r.name));
     return (code: string | null) => (code ? (map[code] ?? code) : '—');
   }, [roles]);
@@ -137,16 +130,16 @@ export default function TaiKhoanPage() {
     const ok = await confirm(
       disabling
         ? {
-            title: 'Vô hiệu hóa tài khoản',
-            description: `Nhân viên ${s.fullName} sẽ bị đăng xuất khỏi mọi thiết bị và không thể đăng nhập cho tới khi được kích hoạt lại.`,
-            confirmLabel: 'Vô hiệu hóa',
-            tone: 'danger',
-          }
+          title: 'Vô hiệu hóa tài khoản',
+          description: `Nhân viên ${s.fullName} sẽ bị đăng xuất khỏi mọi thiết bị và không thể đăng nhập cho tới khi được kích hoạt lại.`,
+          confirmLabel: 'Vô hiệu hóa',
+          tone: 'danger',
+        }
         : {
-            title: s.status === 'DISABLED' ? 'Kích hoạt tài khoản' : 'Mở khóa tài khoản',
-            description: `Tài khoản ${s.fullName} sẽ hoạt động trở lại và bộ đếm đăng nhập sai được đặt về 0.`,
-            confirmLabel: s.status === 'DISABLED' ? 'Kích hoạt' : 'Mở khóa',
-          }
+          title: s.status === 'DISABLED' ? 'Kích hoạt tài khoản' : 'Mở khóa tài khoản',
+          description: `Tài khoản ${s.fullName} sẽ hoạt động trở lại và bộ đếm đăng nhập sai được đặt về 0.`,
+          confirmLabel: s.status === 'DISABLED' ? 'Kích hoạt' : 'Mở khóa',
+        }
     );
     if (!ok) return;
     setBusyId(s.id);

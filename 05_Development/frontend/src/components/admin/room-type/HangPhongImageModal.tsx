@@ -15,21 +15,22 @@ interface Props {
   onChanged: (msg: string) => void;
 }
 
-/** Quản lý ảnh của hạng phòng: POST /{id}/anh và DELETE /{id}/anh/{anhId} */
+/**
+ * Quản lý ảnh của hạng phòng: POST /{id}/anh và DELETE /{id}/anh/{anhId}
+ * Parent gắn key theo hạng phòng -> mỗi lần mở là mount mới (form trống, loading bật sẵn), không reset trong effect.
+ */
 export default function HangPhongImageModal({ open, hangPhong, onClose, onChanged }: Props) {
   const [images, setImages] = useState<AnhHangPhongResponse[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(open && !!hangPhong);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ imageUrl: '', caption: '', sortOrder: '' });
 
   useEffect(() => {
     if (!open || !hangPhong) return;
-    setForm({ imageUrl: '', caption: '', sortOrder: '' });
-    setLoading(true);
     hangPhongService
       .getById(hangPhong.id)
       .then((data) => setImages(data.images ?? []))
-      .catch((err) => toast.error(getErrorMessage(err)))
+      .catch((error) => toast.error(getErrorMessage(error)))
       .finally(() => setLoading(false));
   }, [open, hangPhong]);
 

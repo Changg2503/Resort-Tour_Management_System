@@ -37,6 +37,7 @@ export default function BookingFilterBar({
         <option value="CHECKED_IN">Đã Check-in</option>
         <option value="CHECKED_OUT">Đã Check-out</option>
         <option value="CANCELLED">Đã hủy</option>
+        <option value="NO_SHOW">Vắng mặt (No Show)</option>
       </select>
     </div>
   );
