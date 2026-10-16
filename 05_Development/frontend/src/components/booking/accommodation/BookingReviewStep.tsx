@@ -6,7 +6,11 @@ import type { DatPhongCreateRequest, HangPhongResponse } from '../../../types';
 
 interface BookingReviewStepProps {
   payload: DatPhongCreateRequest;
-  hangPhong: HangPhongResponse;
+  hangPhong?: HangPhongResponse;
+  hangPhongName?: string;
+  totalPerNight?: number;
+  totalAmount?: number;
+  nightsCount?: number;
   onBack: () => void;
   onProceedToPayment: () => void;
   /** Đang tạo đơn + mã thanh toán ở backend */
@@ -16,12 +20,25 @@ interface BookingReviewStepProps {
 const formatCurrency = (value: number) =>
   new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 
-export default function BookingReviewStep({ payload, hangPhong, onBack, onProceedToPayment, loading = false }: BookingReviewStepProps) {
-  const { nights, estimatedTotal } = computeBookingEstimate(
-    hangPhong.basePrice,
-    payload.checkInDate,
-    payload.checkOutDate
-  );
+export default function BookingReviewStep({
+  payload,
+  hangPhong,
+  hangPhongName,
+  totalPerNight,
+  totalAmount,
+  nightsCount,
+  onBack,
+  onProceedToPayment,
+  loading = false,
+}: BookingReviewStepProps) {
+  const estimate = hangPhong
+    ? computeBookingEstimate(hangPhong.basePrice, payload.checkInDate, payload.checkOutDate)
+    : { nights: nightsCount || 1, estimatedTotal: totalAmount || 0 };
+
+  const nights = nightsCount ?? estimate.nights;
+  const estimatedTotal = totalAmount ?? estimate.estimatedTotal;
+  const pricePerNight = totalPerNight ?? (hangPhong ? hangPhong.basePrice : Math.round(estimatedTotal / nights));
+  const displayHangPhongName = hangPhongName || hangPhong?.name || 'Phòng nghỉ dưỡng';
 
   return (
     <div className="mt-3 space-y-4">
@@ -51,7 +68,7 @@ export default function BookingReviewStep({ payload, hangPhong, onBack, onProcee
         <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">Dịch vụ đã chọn</h3>
         <div className="flex justify-between">
           <span className="text-gray-500">Hạng phòng:</span>
-          <span className="font-semibold text-gray-900">{hangPhong.name}</span>
+          <span className="font-semibold text-gray-900">{displayHangPhongName}</span>
         </div>
         <div className="flex justify-between">
           <span className="text-gray-500">Thời gian lưu trú:</span>
@@ -76,7 +93,7 @@ export default function BookingReviewStep({ payload, hangPhong, onBack, onProcee
       <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2 text-sm">
         <div className="flex justify-between">
           <span className="text-gray-600">Giá phòng / đêm:</span>
-          <span className="font-semibold text-gray-900">{formatCurrency(hangPhong.basePrice)}</span>
+          <span className="font-semibold text-gray-900">{formatCurrency(pricePerNight)}</span>
         </div>
         <div className="flex justify-between">
           <span className="text-gray-600">Số đêm:</span>
@@ -97,7 +114,12 @@ export default function BookingReviewStep({ payload, hangPhong, onBack, onProcee
         <Button type="button" variant="outline" onClick={onBack} disabled={loading} className="flex items-center gap-1.5">
           <ArrowLeft size={16} /> Quay lại
         </Button>
-        <Button type="button" onClick={onProceedToPayment} loading={loading} className="flex items-center gap-1.5">
+        <Button
+          type="button"
+          onClick={onProceedToPayment}
+          loading={loading}
+          className="flex items-center gap-1.5 bg-gold-500 hover:bg-gold-600 text-white font-bold px-5"
+        >
           <CreditCard size={16} /> Thanh toán
         </Button>
       </div>

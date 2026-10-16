@@ -1,4 +1,4 @@
-import { Check, DoorOpen, Layers, Trash2 } from 'lucide-react';
+import { DoorOpen, Layers, Trash2 } from 'lucide-react';
 import { formatVnd } from '@/lib/format';
 import type { SelectedRoomItem, PhongResponse } from '@/types';
 
@@ -100,46 +100,48 @@ export default function WalkInBasketList({
                 <div className="mt-2 pt-2 border-t border-cream-200 space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-bold text-navy-900 flex items-center gap-1">
-                      <DoorOpen size={13} className="text-gold-600" /> Gán số phòng thực tế:
+                      <DoorOpen size={13} className="text-gold-600" /> Gán phòng thực tế :
                     </span>
-                    {item.assignedRoomNumber ? (
+
+                    {/* {item.assignedRoomNumber ? (
                       <span className="font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded flex items-center gap-1 border border-emerald-300">
                         <Check size={11} /> P.{item.assignedRoomNumber}
                       </span>
                     ) : (
                       <span className="text-amber-600 font-medium text-[10px]">Chưa gán</span>
-                    )}
+                    )} */}
+                    <select
+                      value={item.assignedRoomId || ''}
+                      onChange={(e) => {
+                        const selectedId = e.target.value;
+                        const targetRoom = allRooms.find((r) => r.id === selectedId);
+                        onAssignRoom(item.cartItemId, selectedId, targetRoom?.roomNumber);
+                      }}
+                      className="max-w-full min-w-[400px] text-[11px] bg-white border border-cream-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-gold-500 font-medium text-navy-900"
+                    >
+                      <option value="">-- Tự động xếp phòng khi Check-in --</option>
+                      {allRooms
+                        .filter((r) => !item.hangPhongId || r.hangPhongId === item.hangPhongId)
+                        .filter(
+                          (r) =>
+                            r.occupancyStatus === 'VACANT' ||
+                            r.id === item.assignedRoomId ||
+                            Boolean(isEditing)
+                        )
+                        .filter(
+                          (r) =>
+                            r.id === item.assignedRoomId ||
+                            !selectedRooms.some((sr) => sr.assignedRoomId === r.id)
+                        )
+                        .map((r) => (
+                          <option key={r.id} value={r.id}>
+                            Phòng {r.roomNumber} (Tầng {r.floorNo} · {r.housekeepingStatus === 'CLEAN' ? 'Đã dọn sạch ✨' : 'Chưa dọn ⚠️'} · {r.occupancyStatus === 'VACANT' ? 'Phòng Trống' : 'Đang có khách'})
+                          </option>
+                        ))}
+                    </select>
                   </div>
-                  <select
-                    value={item.assignedRoomId || ''}
-                    onChange={(e) => {
-                      const selectedId = e.target.value;
-                      const targetRoom = allRooms.find((r) => r.id === selectedId);
-                      onAssignRoom(item.cartItemId, selectedId, targetRoom?.roomNumber);
-                    }}
-                    className="w-full text-[11px] bg-white border border-cream-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-gold-500 font-medium text-navy-900"
-                  >
-                    <option value="">-- Tự động xếp phòng khi Check-in --</option>
-                    {allRooms
-                      .filter((r) => !item.hangPhongId || r.hangPhongId === item.hangPhongId)
-                      .filter(
-                        (r) =>
-                          r.occupancyStatus === 'VACANT' ||
-                          r.id === item.assignedRoomId ||
-                          Boolean(isEditing)
-                      )
-                      .filter(
-                        (r) =>
-                          r.id === item.assignedRoomId ||
-                          !selectedRooms.some((sr) => sr.assignedRoomId === r.id)
-                      )
-                      .map((r) => (
-                        <option key={r.id} value={r.id}>
-                          Phòng {r.roomNumber} (Tầng {r.floorNo} · {r.housekeepingStatus === 'CLEAN' ? 'Đã dọn sạch ✨' : 'Chưa dọn ⚠️'} · {r.occupancyStatus === 'VACANT' ? 'Phòng Trống' : 'Đang có khách'})
-                        </option>
-                      ))}
-                  </select>
                 </div>
+
               </div>
 
               <button
