@@ -1,16 +1,23 @@
-import { BedDouble, Compass, LayoutDashboard, ShieldCheck, UtensilsCrossed } from "lucide-react";
+import {
+  BedDouble,
+  Compass,
+  LayoutDashboard,
+  ShieldCheck,
+  UtensilsCrossed,
+} from "lucide-react";
 import PATH from "@/configs/path";
-import type { SidebarGroup, SidebarItem, SidebarTopItem } from "@/types";
+import type { SidebarItem } from "@/types";
 
-/** Mục đứng riêng, luôn ở đầu sidebar. */
-export const ADMIN_SIDE_BAR_TOP: SidebarTopItem = {
-  to: PATH.ADMIN,
-  end: true,
-  label: "Tổng quan",
-  icon: LayoutDashboard,
-};
-
-export const ADMIN_SIDE_BAR_GROUPS: SidebarGroup[] = [
+/** Danh sách menu duy nhất của Sidebar Admin. */
+export const ADMIN_SIDE_BAR: SidebarItem[] = [
+  {
+    key: "dashboard",
+    label: "Tổng quan",
+    icon: LayoutDashboard,
+    to: PATH.ADMIN,
+    end: true,
+    roles: ["RECEPTIONIST", "MANAGER", "ADMIN"],
+  },
   {
     key: "room",
     label: "Phòng",
@@ -93,18 +100,16 @@ export const ADMIN_SIDE_BAR_GROUPS: SidebarGroup[] = [
     icon: ShieldCheck,
     items: [
       // UC03: MANAGER quản lý nhân viên cấp dưới (RECEPTIONIST, FNB_STAFF, TOUR_GUIDE)
-      { to: PATH.ADMIN_ACCOUNTS, label: "Tài khoản", roles: ["ADMIN", "MANAGER"] },
+      {
+        to: PATH.ADMIN_ACCOUNTS,
+        label: "Tài khoản",
+        roles: ["ADMIN", "MANAGER"],
+      },
       {
         to: PATH.ADMIN_DATA_REQUESTS,
-        label: "Yêu cầu Xóa Dữ liệu (NĐ 356)",
+        label: "Xóa Dữ liệu (NĐ 356)",
         roles: ["ADMIN", "MANAGER"], // UC05: MANAGER xem danh sách, chỉ ADMIN duyệt/từ chối
       },
     ],
   },
-];
-
-/** Danh sách phẳng (giữ để tương thích nếu nơi khác cần duyệt toàn bộ menu). */
-export const ADMIN_SIDE_BAR: SidebarItem[] = [
-  ADMIN_SIDE_BAR_TOP,
-  ...ADMIN_SIDE_BAR_GROUPS.flatMap((group) => group.items),
 ];

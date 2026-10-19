@@ -3,6 +3,7 @@ package com.dev.backend.service;
 import com.dev.backend.constant.enums.PaymentMethod;
 import com.dev.backend.dto.request.CheckInRequest;
 import com.dev.backend.dto.request.DatPhongCreateRequest;
+import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.DatPhongResponse;
 
 import java.math.BigDecimal;
@@ -14,7 +15,7 @@ public interface DatPhongService {
 
     List<DatPhongResponse> layDanhSachDatPhongCuaToi(String username);
 
-    List<DatPhongResponse> layTatCaDatPhongAdmin();
+    BaseResponsePaging<DatPhongResponse> layTatCaDatPhongAdmin(int page, int size, String search, String status);
 
     DatPhongResponse layChiTietDatPhong(String id);
 

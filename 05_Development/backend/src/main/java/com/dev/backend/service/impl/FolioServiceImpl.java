@@ -49,8 +49,20 @@ public class FolioServiceImpl implements FolioService {
             return toFolioResponse(existing);
         }
 
-        // Tạo Folio số dư mới
-        String folioNum = "FOL-" + (datPhong.getBookingCode() != null ? datPhong.getBookingCode() : datPhong.getId().substring(0, 8));
+        // Tạo Folio số dư mới: đổi tiền tố BK- thành FO- để đảm bảo không vượt quá 20 ký tự (VARCHAR(20))
+        String bookingCode = datPhong.getBookingCode();
+        String folioNum;
+        if (bookingCode != null && bookingCode.startsWith("BK-")) {
+            folioNum = "FO-" + bookingCode.substring(3);
+        } else if (bookingCode != null && !bookingCode.isBlank()) {
+            folioNum = "FO-" + bookingCode;
+        } else {
+            folioNum = "FO-" + datPhong.getId().substring(0, 8);
+        }
+        if (folioNum.length() > 20) {
+            folioNum = folioNum.substring(0, 20);
+        }
+
         SoKhach newFolio = SoKhach.builder()
                 .folioNumber(folioNum)
                 .datPhong(datPhong)

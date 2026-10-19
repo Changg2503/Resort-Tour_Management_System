@@ -225,9 +225,155 @@ class DatBanServiceImplTest {
         when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
 
         BaseResponse<DatBanResponse> result = service.updateReservationStatus(
-                "reservation-id", com.dev.backend.constant.enums.TableReservationStatus.SEATED);
+                "reservation-id", com.dev.backend.constant.enums.TableReservationStatus.SEATED, null);
 
         assertThat(result.getCode()).isEqualTo(422);
         verify(datBanRepository, org.mockito.Mockito.never()).save(any(DatBan.class));
+    }
+
+    @Test
+    void updateReservationStatus_cancelsPendingAndStoresReasonInExistingNote() {
+        DatBan reservation = reservationWithStatus(
+                com.dev.backend.constant.enums.TableReservationStatus.PENDING,
+                LocalDate.now().plusDays(1),
+                LocalTime.of(18, 0));
+        reservation.setNote("Khách cần ghế trẻ em");
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+        when(datBanRepository.save(reservation)).thenReturn(reservation);
+
+        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
+                "reservation-id",
+                com.dev.backend.constant.enums.TableReservationStatus.CANCELLED,
+                "Hết bàn");
+
+        assertThat(result.getCode()).isEqualTo(200);
+        assertThat(result.getData().getStatus())
+                .isEqualTo(com.dev.backend.constant.enums.TableReservationStatus.CANCELLED);
+        assertThat(result.getData().getNote()).contains("Khách cần ghế trẻ em", "Lý do hủy: Hết bàn");
+        verify(datBanRepository).save(reservation);
+    }
+
+    @Test
+    void updateReservationStatus_requiresReasonWhenCancellingPending() {
+        DatBan reservation = reservationWithStatus(
+                com.dev.backend.constant.enums.TableReservationStatus.PENDING,
+                LocalDate.now().plusDays(1),
+                LocalTime.of(18, 0));
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+
+        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
+                "reservation-id",
+                com.dev.backend.constant.enums.TableReservationStatus.CANCELLED,
+                "  ");
+
+        assertThat(result.getCode()).isEqualTo(400);
+        assertThat(result.getMsg()).isEqualTo("Lý do hủy đặt bàn không được để trống");
+        verify(datBanRepository, org.mockito.Mockito.never()).save(any(DatBan.class));
+    }
+
+    @Test
+    void updateReservationStatus_rejectsCancellingConfirmedReservation() {
+        DatBan reservation = reservationWithStatus(
+                com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
+                LocalDate.now().plusDays(1),
+                LocalTime.of(18, 0));
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+
+        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
+                "reservation-id",
+                com.dev.backend.constant.enums.TableReservationStatus.CANCELLED,
+                "Hết bàn");
+
+        assertThat(result.getCode()).isEqualTo(422);
+        assertThat(result.getMsg()).isEqualTo("Đặt bàn đã xác nhận không thể hủy");
+        verify(datBanRepository, org.mockito.Mockito.never()).save(any(DatBan.class));
+    }
+
+    @Test
+    void cancelReservation_rejectsConfirmedReservation() {
+        DatBan reservation = reservationWithStatus(
+                com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
+                LocalDate.now().plusDays(1),
+                LocalTime.of(18, 0));
+        when(datBanRepository.findById("reservation-id")).thenReturn(Optional.of(reservation));
+
+        BaseResponse<DatBanResponse> result = service.cancelReservation("reservation-id", null);
+
+        assertThat(result.getCode()).isEqualTo(422);
+        verify(datBanRepository, org.mockito.Mockito.never()).save(any(DatBan.class));
+    }
+
+    @Test
+    void updateReservationStatus_allowsNoShowAfterThirtyMinutes() {
+        DatBan reservation = reservationWithStatus(
+                com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
+                LocalDate.now().minusDays(1),
+                LocalTime.of(18, 0));
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+        when(datBanRepository.save(reservation)).thenReturn(reservation);
+
+        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
+                "reservation-id",
+                com.dev.backend.constant.enums.TableReservationStatus.NO_SHOW,
+                null);
+
+        assertThat(result.getCode()).isEqualTo(200);
+        assertThat(result.getData().getStatus())
+                .isEqualTo(com.dev.backend.constant.enums.TableReservationStatus.NO_SHOW);
+        verify(datBanRepository).save(reservation);
+    }
+
+    @Test
+    void updateReservationStatus_rejectsNoShowBeforeThirtyMinutes() {
+        DatBan reservation = reservationWithStatus(
+                com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
+                LocalDate.now().plusDays(1),
+                LocalTime.of(18, 0));
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+
+        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
+                "reservation-id",
+                com.dev.backend.constant.enums.TableReservationStatus.NO_SHOW,
+                null);
+
+        assertThat(result.getCode()).isEqualTo(422);
+        verify(datBanRepository, org.mockito.Mockito.never()).save(any(DatBan.class));
+    }
+
+    @Test
+    void updateReservationStatus_keepsConfirmedToSeatedFlow() {
+        LocalTime currentTime = LocalTime.now().withSecond(0).withNano(0);
+        DatBan reservation = reservationWithStatus(
+                com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
+                LocalDate.now(),
+                currentTime);
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+        when(datBanRepository.save(reservation)).thenReturn(reservation);
+
+        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
+                "reservation-id",
+                com.dev.backend.constant.enums.TableReservationStatus.SEATED,
+                null);
+
+        assertThat(result.getCode()).isEqualTo(200);
+        assertThat(result.getData().getStatus())
+                .isEqualTo(com.dev.backend.constant.enums.TableReservationStatus.SEATED);
+        verify(datBanRepository).save(reservation);
+    }
+
+    private DatBan reservationWithStatus(
+            com.dev.backend.constant.enums.TableReservationStatus status,
+            LocalDate reservationDate,
+            LocalTime slotStart) {
+        DatBan reservation = DatBan.builder()
+                .reservationDate(reservationDate)
+                .slotStart(slotStart)
+                .slotEnd(slotStart.plusHours(2))
+                .partySize(2)
+                .contactName("Khách thử nghiệm")
+                .status(status)
+                .build();
+        reservation.setId("reservation-id");
+        return reservation;
     }
 }

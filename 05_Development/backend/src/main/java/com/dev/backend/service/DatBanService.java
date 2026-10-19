@@ -27,7 +27,10 @@ public interface DatBanService {
 
     BaseResponse<Page<DatBanResponse>> getPendingReservations(int page, int size);
 
-    BaseResponse<DatBanResponse> updateReservationStatus(String id, TableReservationStatus targetStatus);
+    BaseResponse<DatBanResponse> updateReservationStatus(
+            String id,
+            TableReservationStatus targetStatus,
+            String cancellationReason);
 
     BaseResponse<DatBanResponse> confirmReservation(String id, String banAnId);
 

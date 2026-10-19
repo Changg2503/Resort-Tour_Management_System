@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BookOpen, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import Button from '@/components/common/Button';
@@ -24,27 +24,26 @@ export default function FolioPage() {
   const [selectedFolio, setSelectedFolio] = useState<FolioItem | null>(null);
   const [postChargeFolio, setPostChargeFolio] = useState<FolioItem | null>(null);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       const data = await folioService.layTatCaFolioAdmin();
       setFolios(data);
 
-      // Nếu đang mở modal chi tiết thì cập nhật lại thông tin mới nhất
-      if (selectedFolio) {
-        const updated = data.find((f) => f.id === selectedFolio.id);
-        if (updated) setSelectedFolio(updated);
-      }
-    } catch (err) {
-      toast.error(getErrorMessage(err));
+      // Nếu đang mở modal chi tiết thì cập nhật lại thông tin mới nhất (functional update -> không đọc state cũ trong closure)
+      setSelectedFolio((current) =>
+        current ? (data.find((folio) => folio.id === current.id) ?? current) : current
+      );
+    } catch (error) {
+      toast.error(getErrorMessage(error));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const handlePostCharge = async (payload: FolioPostChargePayload) => {
     if (!postChargeFolio) return;

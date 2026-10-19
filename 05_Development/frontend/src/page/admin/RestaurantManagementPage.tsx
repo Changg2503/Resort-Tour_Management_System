@@ -541,11 +541,12 @@ export default function RestaurantManagementPage() {
             onChange={(event) => setItemForm((prev) => ({ ...prev, name: event.target.value }))}
           />
           <Input
-            label="Giá"
+            label="Giá (VNĐ)"
             required
             type="number"
-            min={0}
-            step={1000}
+            min={1}
+            step={1}
+            inputMode="numeric"
             value={itemForm.price}
             error={itemErrors.price}
             onChange={(event) => setItemForm((prev) => ({ ...prev, price: event.target.value }))}
@@ -985,7 +986,7 @@ function validateItem(form: ItemFormState): FieldErrors<ItemField> {
   if (form.name.trim().length > 150) errors.name = 'Tên món tối đa 150 ký tự';
   if (form.description.trim().length > 500) errors.description = 'Mô tả tối đa 500 ký tự';
   if (form.imageUrl.trim().length > 500) errors.imageUrl = 'URL ảnh tối đa 500 ký tự';
-  if (form.price === '' || Number(form.price) < 0 || Number.isNaN(Number(form.price))) errors.price = 'Giá không được âm';
+  if (!isValidMenuPrice(form.price)) errors.price = 'Giá món phải là số nguyên lớn hơn 0.';
   if (form.prepMinutes !== '' && !isMinimumInteger(form.prepMinutes, 5)) errors.prepMinutes = 'Thời gian chuẩn bị phải ít nhất 5 phút';
   return errors;
 }
@@ -997,6 +998,14 @@ function blankToNull(value: string): string | null {
 
 function isPositiveInteger(value: string) {
   return Number.isInteger(Number(value)) && Number(value) > 0;
+}
+
+function isValidMenuPrice(value: string) {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return false;
+
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= 9_999_999_999_999;
 }
 
 function isNonNegativeInteger(value: string) {

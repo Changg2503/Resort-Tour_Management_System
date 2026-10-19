@@ -2,6 +2,7 @@ package com.dev.backend.repository;
 
 import com.dev.backend.constant.enums.BookingStatus;
 import com.dev.backend.entity.DatPhong;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -32,7 +33,12 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
             String nguoiDungId,
             BookingStatus status);
 
-    List<DatPhong> findAllByOrderByCreatedAtDesc();
+    /**
+     * UC08, UC09: nạp kèm chi tiết + hạng phòng + phòng cho 1 trang danh sách admin (tránh N+1).
+     * Tách khỏi query phân trang vì fetch collection trên query có limit khiến Hibernate cắt trang trong RAM.
+     */
+    @EntityGraph(attributePaths = {"details", "details.hangPhong", "details.phong"})
+    List<DatPhong> findByIdIn(Collection<String> ids);
 
     /** PAY-12: giới hạn số đơn chờ thanh toán cùng email / SĐT (chống spam giữ phòng). */
     long countByContactEmailIgnoreCaseAndStatus(String contactEmail, BookingStatus status);

@@ -65,7 +65,6 @@ export default function VerifyEmail() {
   return (
     <AuthShell
       title="Xác thực email"
-      subtitle="Kích hoạt tài khoản để đặt phòng, đặt bàn và đặt tour"
       footer={
         <Link to="/" className="hover:text-navy-900">
           ← Về trang chủ

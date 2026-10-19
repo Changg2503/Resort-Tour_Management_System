@@ -128,7 +128,6 @@ export default function ChangePassword() {
   return (
     <AuthShell
       title="Đổi mật khẩu"
-      subtitle="Đặt mật khẩu mới để bảo vệ tài khoản của bạn"
       footer={
         <button type="button" onClick={onLogout} className="font-semibold text-gold-600 hover:underline">
           Đăng xuất

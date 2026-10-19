@@ -1,6 +1,7 @@
 package com.dev.backend.dto.request;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -33,7 +34,8 @@ public class MonAnRequest {
     String description;
 
     @NotNull(message = "Giá món không được để trống")
-    @DecimalMin(value = "0", message = "Giá món không được âm")
+    @DecimalMin(value = "0", inclusive = false, message = "Giá món phải là số nguyên lớn hơn 0.")
+    @Digits(integer = 13, fraction = 2, message = "Giá món phải là số nguyên lớn hơn 0.")
     BigDecimal price;
 
     @Size(max = 500, message = "Đường dẫn ảnh không được vượt quá 500 ký tự")

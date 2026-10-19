@@ -71,6 +71,7 @@ Sai ->  setShowPassword((s) => !s);
 - Type response FE phải khớp đúng field trả về từ `BaseResponse`/entity backend (chú ý: field domain tiếng Việt như `roles`, `vaiTro`... giữ nguyên tên, không tự dịch sang tiếng Anh ở FE).
 - Lỗi từ API luôn parse qua `getErrorMessage()` / `getFieldErrors()` (đã có trong `authService.ts`), không tự viết lại logic đọc `error.response.data` ở từng component.
 - Token lưu ở `localStorage` (`accessToken`, `refreshToken`), gắn vào header qua interceptor — không tự gắn token thủ công trong từng request.
+- Trước khi viết 1 hàm helper, ví dụ: formatDate,... thì phải kiểm tra trong 05_Development\frontend\src\lib\format.ts đã có chưa, nếu có thì import, còn nếu k thì phải viết 1 hàm helper mới trong đó rồi export ra sử dụng. ĐẶC BIỆT LƯU Ý: NẾU 2 HÀM HELPER GIỐNG NHAU 99% ví dụ 2 hàm return ngày tháng năm và return ngày tháng năm giờ phút --> nếu cần thiết thì mới viết hàm, không thì tái sử dụng nếu k quá quan trọng.
 
 ## 8. Trước khi thêm module mới (checklist)
 
