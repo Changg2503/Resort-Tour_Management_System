@@ -6,6 +6,7 @@ import com.dev.backend.entity.ThanhToan;
 import com.dev.backend.repository.ThanhToanRepository;
 import com.dev.backend.service.AuditLogService;
 import com.dev.backend.service.DatPhongService;
+import com.dev.backend.service.HoaDonPhienBanService;
 import com.dev.backend.service.TourService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +30,7 @@ public class PaymentConfirmer {
     private final ThanhToanRepository thanhToanRepository;
     private final DatPhongService datPhongService;
     private final TourService tourService;
+    private final HoaDonPhienBanService hoaDonPhienBanService;
     private final AuditLogService auditLogService;
 
     @Transactional
@@ -67,6 +69,7 @@ public class PaymentConfirmer {
         switch (tt.getPaymentScope()) {
             case ROOM_PREPAID -> datPhongService.xacNhanDaThanhToan(tt.getDatPhong().getId(), tt.getAmount());
             case TOUR_DIRECT -> tourService.xacNhanDaThanhToan(tt.getDatTour().getId());
+            case FNB_DIRECT -> hoaDonPhienBanService.xacNhanDaThanhToan(tt);
             default -> log.warn("Payment scope {} chưa hỗ trợ xác nhận tự động", tt.getPaymentScope());
         }
         auditLogService.log(AuditAction.PAYMENT_SUCCEEDED, "THANH_TOAN", tt.getId(),

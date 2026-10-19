@@ -1,6 +1,8 @@
 package com.dev.backend.dto.response;
 
 import com.dev.backend.constant.enums.InvoiceStatus;
+import com.dev.backend.constant.enums.PaymentMethod;
+import com.dev.backend.constant.enums.SessionPaymentStatus;
 import com.dev.backend.constant.enums.TableReservationStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -34,4 +36,22 @@ public class HoaDonPhienBanResponse {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<HoaDonPhienBanKotResponse> kots;
+
+    // Thanh toán hóa đơn phiên bàn
+    private SessionPaymentStatus paymentStatus;
+    /** Số tiền đã thu trực tiếp (tiền mặt / thẻ / chuyển khoản). */
+    private BigDecimal paidAmount;
+    /** Số tiền đã ghi nợ vào folio phòng. */
+    private BigDecimal roomChargedAmount;
+    private BigDecimal outstandingAmount;
+    private PaymentMethod paidMethod;
+    private String paymentCode;
+    private LocalDateTime paidAt;
+    /** Mã VietQR đang chờ khách chuyển khoản (paymentStatus = PENDING_TRANSFER). */
+    private ThanhToanResponse pendingPayment;
+
+    // Khách đang lưu trú — cho phép ghi nợ phòng
+    private boolean chargeToRoomAvailable;
+    private String roomBookingCode;
+    private String roomNumber;
 }

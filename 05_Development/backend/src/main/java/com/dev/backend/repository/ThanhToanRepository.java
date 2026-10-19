@@ -1,5 +1,6 @@
 package com.dev.backend.repository;
 
+import com.dev.backend.constant.enums.PaymentScope;
 import com.dev.backend.constant.enums.PaymentStatus;
 import com.dev.backend.entity.ThanhToan;
 import jakarta.persistence.LockModeType;
@@ -31,6 +32,9 @@ public interface ThanhToanRepository extends JpaRepository<ThanhToan, String> {
     Optional<ThanhToan> findFirstByDatTour_IdAndStatusOrderByCreatedAtDesc(String datTourId, PaymentStatus status);
 
     boolean existsByDatTour_IdAndStatus(String datTourId, PaymentStatus status);
+
+    /** Hóa đơn phiên bàn: thanh_toan neo vào một KOT của phiên (bảng chỉ có don_mon_id). */
+    List<ThanhToan> findByPaymentScopeAndDonMon_DatBan_IdOrderByCreatedAtDesc(PaymentScope paymentScope, String datBanId);
 
     /** PAY-03: yêu cầu thanh toán quá hạn giữ chỗ. */
     List<ThanhToan> findByStatusAndCreatedAtBefore(PaymentStatus status, LocalDateTime before);

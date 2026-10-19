@@ -7,6 +7,7 @@ import com.dev.backend.constant.enums.PaymentStatus;
 import com.dev.backend.dto.response.ThanhToanResponse;
 import com.dev.backend.entity.DatPhong;
 import com.dev.backend.entity.DatTour;
+import com.dev.backend.entity.DonMon;
 import com.dev.backend.entity.ThanhToan;
 import com.dev.backend.repository.ThanhToanRepository;
 import lombok.RequiredArgsConstructor;
@@ -89,6 +90,35 @@ public class ThanhToanFactory {
                 .build());
     }
 
+    /**
+     * Hóa đơn phiên bàn nhà hàng: tạo mã VietQR chờ chuyển khoản. thanh_toan chỉ có don_mon_id nên
+     * neo vào KOT đầu tiên của phiên, số tiền là tổng cả phiên.
+     */
+    public ThanhToan taoChoPhienBan(DonMon kotNeo, BigDecimal total) {
+        return thanhToanRepository.save(ThanhToan.builder()
+                .paymentCode(generatePaymentCode())
+                .paymentScope(PaymentScope.FNB_DIRECT)
+                .donMon(kotNeo)
+                .method(PaymentMethod.BANK_TRANSFER)
+                .amount(soTienCanThu(total))
+                .createdAt(LocalDateTime.now())
+                .build());
+    }
+
+    /** Hóa đơn phiên bàn: nhân viên thu tiền mặt / thẻ — ghi nhận ngay là đã thanh toán. */
+    public ThanhToan ghiNhanThuPhienBan(DonMon kotNeo, PaymentMethod method, BigDecimal total) {
+        LocalDateTime now = LocalDateTime.now();
+        return thanhToanRepository.save(ThanhToan.builder()
+                .paymentCode(generatePaymentCode())
+                .paymentScope(PaymentScope.FNB_DIRECT)
+                .donMon(kotNeo)
+                .method(method)
+                .amount(roundVnd(total))
+                .status(PaymentStatus.SUCCEEDED)
+                .paidAt(now)
+                .createdAt(now)
+                .build());
+    }
 
     /**
      * Đọc trạng thái theo mã trong transaction riêng (DTO có truy cập quan hệ
@@ -156,7 +186,7 @@ public class ThanhToanFactory {
     }
 
     /** Số tiền ghi trên QR: 100% tổng tiền, hoặc số tiền thử nghiệm khi bật app.payment.sepay.test-amount (chỉ demo). */
-    private BigDecimal soTienCanThu(BigDecimal total) {
+    public BigDecimal soTienCanThu(BigDecimal total) {
         return props.isTestMode() ? BigDecimal.valueOf(props.getTestAmount()) : roundVnd(total);
     }
 

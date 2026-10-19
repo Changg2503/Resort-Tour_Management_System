@@ -8,6 +8,8 @@ export type LoaiThanhToan = 'DAT_PHONG' | 'DAT_TOUR';
 /** INITIATED = chờ chuyển khoản, SUCCEEDED = đã nhận đủ, FAILED = quá hạn giữ chỗ */
 export type PaymentStatus = 'INITIATED' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
 
+export type PaymentMethod = 'CASH' | 'CARD' | 'VNPAY' | 'STRIPE' | 'BANK_TRANSFER';
+
 export interface ThanhToanResponse {
   /** Cũng là nội dung chuyển khoản bắt buộc */
   paymentCode: string;

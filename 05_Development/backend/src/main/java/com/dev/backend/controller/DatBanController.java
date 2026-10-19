@@ -4,6 +4,7 @@ import com.dev.backend.constant.enums.TableReservationStatus;
 import com.dev.backend.dto.request.DatBanChangeTableRequest;
 import com.dev.backend.dto.request.DatBanRequest;
 import com.dev.backend.dto.request.DatBanStatusRequest;
+import com.dev.backend.dto.request.ThanhToanPhienBanRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DatBanResponse;
 import com.dev.backend.dto.response.HoaDonPhienBanResponse;
@@ -12,6 +13,7 @@ import com.dev.backend.service.DatBanService;
 import com.dev.backend.service.HoaDonPhienBanService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -124,6 +126,27 @@ public class DatBanController {
             @PathVariable String datBanId) {
         BaseResponse<HoaDonPhienBanResponse> response = hoaDonPhienBanService.getInvoice(datBanId);
         return ResponseEntity.status(response.getCode()).body(response);
+    }
+
+    @PostMapping("/{datBanId}/invoice/payment")
+    @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
+    @Operation(summary = "Thanh toán hóa đơn phiên bàn: CASH/CARD ghi nhận ngay, BANK_TRANSFER tạo mã VietQR SePay")
+    public ResponseEntity<BaseResponse<HoaDonPhienBanResponse>> paySessionInvoice(
+            @PathVariable String datBanId,
+            @Valid @RequestBody ThanhToanPhienBanRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        String nguoiDungId = userDetails != null ? userDetails.getId() : null;
+        return ResponseEntity.ok(hoaDonPhienBanService.thanhToan(datBanId, request.getMethod(), nguoiDungId));
+    }
+
+    @PostMapping("/{datBanId}/invoice/charge-to-room")
+    @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
+    @Operation(summary = "Ghi nợ hóa đơn phiên bàn vào folio phòng của khách đang lưu trú")
+    public ResponseEntity<BaseResponse<HoaDonPhienBanResponse>> chargeSessionInvoiceToRoom(
+            @PathVariable String datBanId,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        String nguoiDungId = userDetails != null ? userDetails.getId() : null;
+        return ResponseEntity.ok(hoaDonPhienBanService.ghiNoPhong(datBanId, nguoiDungId));
     }
 
 }

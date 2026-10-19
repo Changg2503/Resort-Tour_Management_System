@@ -10,10 +10,21 @@ import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 
 @Repository
 public interface GiaoDichSoKhachRepository extends JpaRepository<GiaoDichSoKhach, String> {
     boolean existsBySourceRefTypeAndSourceRefId(SourceRefType sourceRefType, String sourceRefId);
+
+    /** Các sourceRefId đã có giao dịch folio — kiểm tra nhiều KOT trong 1 query. */
+    @Query("""
+            select gd.sourceRefId from GiaoDichSoKhach gd
+            where gd.sourceRefType = :sourceRefType and gd.sourceRefId in :sourceRefIds
+            """)
+    List<String> findSourceRefIds(
+            @Param("sourceRefType") SourceRefType sourceRefType,
+            @Param("sourceRefIds") Collection<String> sourceRefIds);
 
     @Modifying
     @Query(value = """

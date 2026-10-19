@@ -7,11 +7,13 @@ import { Alert, Loading } from '@/components/common/Feedback';
 import { Input, Select } from '@/components/common/Field';
 import Modal from '@/components/common/Modal';
 import Pagination from '@/components/common/Pagination';
+import SessionInvoicePaymentPanel from '@/components/payment/SessionInvoicePaymentPanel';
+import { isSessionSettled, SESSION_PAYMENT_LABELS } from '@/components/payment/sessionPayment';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatVnd } from '../../lib/format';
 import { getErrorMessage } from '../../services/http';
 import { restaurantService } from '../../services/restaurantService';
-import type { DatBanResponse, DonMonResponse, HoaDonPhienBanResponse, OrderType } from '../../types';
+import type { DatBanResponse, DonMonResponse, HoaDonPhienBanResponse, OrderType, SessionPaymentStatus } from '../../types';
 
 const PAGE_SIZE = 9;
 type OrderTypeFilter = '' | Extract<OrderType, 'DINE_IN' | 'ROOM_SERVICE'>;
@@ -55,6 +57,12 @@ function paymentLabel(order: DonMonResponse) {
   if (order.folioCharged) return 'Đã ghi nợ phòng';
   if (order.chargeToRoom) return 'Chờ ghi nợ phòng';
   return 'Thanh toán trực tiếp';
+}
+
+function sessionPaymentTone(status: SessionPaymentStatus) {
+  if (status === 'PAID' || status === 'CHARGED_TO_ROOM') return 'green';
+  if (status === 'PENDING_TRANSFER') return 'amber';
+  return 'slate';
 }
 
 function compactTime(value: string | null | undefined) {
@@ -157,6 +165,12 @@ export default function RestaurantBillingPage() {
   const currentPage = Math.min(page, totalPages - 1);
   const visibleRows = rows.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
+  // Thanh toán trong modal: cập nhật ngay hóa đơn đang mở rồi tải lại danh sách (trạng thái phiên có thể đổi sang COMPLETED)
+  const handleInvoiceChange = useCallback((invoice: HoaDonPhienBanResponse) => {
+    setInvoices((current) => ({ ...current, [invoice.datBanId]: invoice }));
+    void loadData(true);
+  }, [loadData]);
+
   const chargeToRoom = async (order: DonMonResponse) => {
     const accepted = await confirm({
       title: 'Ghi nợ vào phòng?',
@@ -218,7 +232,7 @@ export default function RestaurantBillingPage() {
         </section>
       )}
 
-      {detailRow?.kind === 'SESSION' && <SessionInvoiceModal invoice={detailRow.invoice} onClose={() => setDetailRow(null)} />}
+      {detailRow?.kind === 'SESSION' && <SessionInvoiceModal invoice={invoices[detailRow.reservation.id] ?? detailRow.invoice} onInvoiceChange={handleInvoiceChange} onClose={() => setDetailRow(null)} />}
       {detailRow?.kind === 'ROOM_SERVICE' && <BillingDetailModal order={detailRow.order} onClose={() => setDetailRow(null)} />}
     </div>
   );
@@ -226,7 +240,7 @@ export default function RestaurantBillingPage() {
 
 function SessionTableRow({ row, onDetails }: { row: SessionRow; onDetails: () => void }) {
   const { reservation, invoice } = row;
-  return <TableRow className="align-top"><TableCell className="font-mono text-xs font-bold text-navy-900">{reservation.id.slice(0, 8)}</TableCell><TableCell><Badge tone="gold">Tại bàn</Badge></TableCell><TableCell><p className="font-bold text-navy-900">{reservation.tableNumber ? `Bàn ${reservation.tableNumber}` : 'Chưa gán bàn'}</p><p className="text-xs text-ink-500">{reservation.contactName}</p></TableCell><TableCell><p className="font-semibold text-navy-900">{reservation.reservationDate}</p><p className="text-xs text-ink-500">{reservation.slotStart} - {reservation.slotEnd}</p></TableCell><TableCell><Badge tone={reservation.status === 'SEATED' ? 'green' : 'slate'}>{reservation.status === 'SEATED' ? 'Đang phục vụ' : 'Đã hoàn tất'}</Badge></TableCell><TableCell className="font-black text-gold-700">{formatVnd(invoice.totalAmount)}</TableCell><TableCell><div className="flex justify-end gap-2"><Button size="sm" variant="ghost" onClick={onDetails}><Eye size={15} /> Chi tiết</Button><Button size="sm" variant="outline" onClick={onDetails}><CreditCard size={15} /> Thanh toán</Button></div></TableCell></TableRow>;
+  return <TableRow className="align-top"><TableCell className="font-mono text-xs font-bold text-navy-900">{reservation.id.slice(0, 8)}</TableCell><TableCell><Badge tone="gold">Tại bàn</Badge></TableCell><TableCell><p className="font-bold text-navy-900">{reservation.tableNumber ? `Bàn ${reservation.tableNumber}` : 'Chưa gán bàn'}</p><p className="text-xs text-ink-500">{reservation.contactName}</p></TableCell><TableCell><p className="font-semibold text-navy-900">{reservation.reservationDate}</p><p className="text-xs text-ink-500">{reservation.slotStart} - {reservation.slotEnd}</p></TableCell><TableCell><div className="flex flex-col items-start gap-1"><Badge tone={reservation.status === 'SEATED' ? 'green' : 'slate'}>{reservation.status === 'SEATED' ? 'Đang phục vụ' : 'Đã hoàn tất'}</Badge>{invoice.paymentStatus && <Badge tone={sessionPaymentTone(invoice.paymentStatus)}>{SESSION_PAYMENT_LABELS[invoice.paymentStatus]}</Badge>}</div></TableCell><TableCell className="font-black text-gold-700">{formatVnd(invoice.totalAmount)}</TableCell><TableCell><div className="flex justify-end gap-2"><Button size="sm" variant="ghost" onClick={onDetails}><Eye size={15} /> Chi tiết</Button>{isSessionSettled(invoice) ? <span className="px-2 py-1.5 text-xs font-bold text-ink-400">Đã xử lý</span> : <Button size="sm" variant="outline" disabled={invoice.totalAmount <= 0} onClick={onDetails}><CreditCard size={15} /> Thanh toán</Button>}</div></TableCell></TableRow>;
 }
 
 function RoomTableRow({ row, charging, onDetails, onCharge }: { row: RoomRow; charging: boolean; onDetails: () => void; onCharge: () => void }) {
@@ -235,8 +249,8 @@ function RoomTableRow({ row, charging, onDetails, onCharge }: { row: RoomRow; ch
   return <TableRow className="align-top"><TableCell className="font-mono text-xs font-black text-gold-700">{order.orderCode || '—'}</TableCell><TableCell><Badge tone="blue">{orderTypeLabel(order.orderType)}</Badge></TableCell><TableCell className="font-bold text-navy-900">{sourceLabel(order)}</TableCell><TableCell><p className="font-semibold text-navy-900">{time.date}</p><p className="text-xs text-ink-500">{time.time}</p></TableCell><TableCell><Badge tone={paymentTone(order)}>{paymentLabel(order)}</Badge></TableCell><TableCell className="font-black text-gold-700">{formatVnd(order.totalAmount)}</TableCell><TableCell><div className="flex justify-end gap-2"><Button size="sm" variant="ghost" onClick={onDetails}><Eye size={15} /> Chi tiết</Button>{order.chargeToRoom && !order.folioCharged ? <Button size="sm" loading={charging} onClick={onCharge}><CreditCard size={15} /> Ghi nợ</Button> : order.folioCharged ? <span className="px-2 py-1.5 text-xs font-bold text-ink-400">Đã xử lý</span> : <Button size="sm" variant="outline" disabled>Thanh toán</Button>}</div></TableCell></TableRow>;
 }
 
-function SessionInvoiceModal({ invoice, onClose }: { invoice: HoaDonPhienBanResponse; onClose: () => void }) {
-  return <Modal open title="Chi tiết hóa đơn phiên bàn" subtitle={`${invoice.tableNumber ? `Bàn ${invoice.tableNumber}` : 'Tại bàn'} · ${invoice.sessionStatus}`} onClose={onClose} size="lg"><div className="space-y-4"><div className="grid gap-3 sm:grid-cols-4"><DetailBlock label="Nguồn" value={invoice.tableNumber ? `Bàn ${invoice.tableNumber}` : 'Tại bàn'} hint={invoice.zone ?? undefined} /><DetailBlock label="Trạng thái phiên" value={invoice.sessionStatus === 'SEATED' ? 'Đang phục vụ' : 'Đã hoàn tất'} /><DetailBlock label="Số KOT" value={String(invoice.kots.length)} /><DetailBlock label="Tổng hóa đơn" value={formatVnd(invoice.totalAmount)} /></div>{invoice.kots.length === 0 ? <p className="rounded-sm bg-cream-50 p-4 text-sm font-semibold text-ink-500">Phiên chưa có KOT. Tổng tiền: {formatVnd(0)}.</p> : invoice.kots.map((kot) => <div key={kot.id} className="rounded-sm border border-cream-200 p-3"><div className="flex items-center justify-between gap-2"><div><p className="font-black text-navy-900">{kot.orderCode || '—'}</p><p className="text-xs text-ink-500">{kot.orderedAt ? new Date(kot.orderedAt).toLocaleString('vi-VN') : '—'} · {kot.status}</p></div><p className="font-black text-gold-700">{formatVnd(kot.totalAmount)}</p></div><div className="mt-3 divide-y divide-cream-100">{kot.items.map((item) => <div key={item.id} className="flex justify-between gap-3 py-2 text-sm"><span className="font-semibold text-navy-900">{item.monAnName} ×{item.quantity} · {formatVnd(item.unitPrice)}</span><span>{formatVnd(item.lineTotal)}</span></div>)}</div></div>)}<p className="text-xs text-ink-500">Thanh toán trực tiếp cho hóa đơn tổng hợp chưa có API xử lý trong backend hiện tại. Không giả lập thanh toán thành công.</p></div></Modal>;
+function SessionInvoiceModal({ invoice, onInvoiceChange, onClose }: { invoice: HoaDonPhienBanResponse; onInvoiceChange: (invoice: HoaDonPhienBanResponse) => void; onClose: () => void }) {
+  return <Modal open title="Chi tiết hóa đơn phiên bàn" subtitle={`${invoice.tableNumber ? `Bàn ${invoice.tableNumber}` : 'Tại bàn'} · ${invoice.sessionStatus}`} onClose={onClose} size="lg"><div className="space-y-4"><div className="grid gap-3 sm:grid-cols-4"><DetailBlock label="Nguồn" value={invoice.tableNumber ? `Bàn ${invoice.tableNumber}` : 'Tại bàn'} hint={invoice.zone ?? undefined} /><DetailBlock label="Trạng thái phiên" value={invoice.sessionStatus === 'SEATED' ? 'Đang phục vụ' : 'Đã hoàn tất'} /><DetailBlock label="Số KOT" value={String(invoice.kots.length)} /><DetailBlock label="Tổng hóa đơn" value={formatVnd(invoice.totalAmount)} hint={invoice.paymentStatus ? SESSION_PAYMENT_LABELS[invoice.paymentStatus] : undefined} /></div>{invoice.kots.length === 0 ? <p className="rounded-sm bg-cream-50 p-4 text-sm font-semibold text-ink-500">Phiên chưa có KOT. Tổng tiền: {formatVnd(0)}.</p> : invoice.kots.map((kot) => <div key={kot.id} className="rounded-sm border border-cream-200 p-3"><div className="flex items-center justify-between gap-2"><div><p className="font-black text-navy-900">{kot.orderCode || '—'}</p><p className="text-xs text-ink-500">{kot.orderedAt ? new Date(kot.orderedAt).toLocaleString('vi-VN') : '—'} · {kot.status}</p></div><p className="font-black text-gold-700">{formatVnd(kot.totalAmount)}</p></div><div className="mt-3 divide-y divide-cream-100">{kot.items.map((item) => <div key={item.id} className="flex justify-between gap-3 py-2 text-sm"><span className="font-semibold text-navy-900">{item.monAnName} ×{item.quantity} · {formatVnd(item.unitPrice)}</span><span>{formatVnd(item.lineTotal)}</span></div>)}</div></div>)}<SessionInvoicePaymentPanel key={invoice.datBanId} invoice={invoice} onInvoiceChange={onInvoiceChange} /></div></Modal>;
 }
 
 function BillingDetailModal({ order, onClose }: { order: DonMonResponse; onClose: () => void }) {

@@ -1,8 +1,19 @@
 package com.dev.backend.service;
 
+import com.dev.backend.constant.enums.PaymentMethod;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.HoaDonPhienBanResponse;
+import com.dev.backend.entity.ThanhToan;
 
 public interface HoaDonPhienBanService {
     BaseResponse<HoaDonPhienBanResponse> getInvoice(String datBanId);
+
+    /** CASH / CARD ghi nhận đã thanh toán ngay; BANK_TRANSFER tạo (hoặc trả lại) mã VietQR SePay đang chờ. */
+    BaseResponse<HoaDonPhienBanResponse> thanhToan(String datBanId, PaymentMethod method, String nguoiDungId);
+
+    /** Khách đang lưu trú: ghi toàn bộ KOT của phiên vào folio phòng thay vì thu trực tiếp. */
+    BaseResponse<HoaDonPhienBanResponse> ghiNoPhong(String datBanId, String nguoiDungId);
+
+    /** PaymentConfirmer gọi khi SePay xác nhận chuyển khoản FNB_DIRECT — chạy trong cùng transaction. */
+    void xacNhanDaThanhToan(ThanhToan thanhToan);
 }

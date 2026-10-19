@@ -1,3 +1,5 @@
+import type { PaymentMethod, ThanhToanResponse } from './payment.interface';
+
 export type OrderType = 'ROOM_SERVICE' | 'DINE_IN' | 'TAKEAWAY';
 export type OrderStatus = 'PENDING' | 'PREPARING' | 'SERVED' | 'CANCELLED';
 export type TableReservationStatus = 'PENDING' | 'CONFIRMED' | 'SEATED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
@@ -163,7 +165,26 @@ export interface HoaDonPhienBanResponse {
   createdAt: string | null;
   updatedAt: string | null;
   kots: HoaDonPhienBanKotResponse[];
+  paymentStatus: SessionPaymentStatus;
+  /** Số tiền đã thu trực tiếp (tiền mặt / thẻ / chuyển khoản) */
+  paidAmount: number;
+  /** Số tiền đã ghi nợ vào folio phòng */
+  roomChargedAmount: number;
+  outstandingAmount: number;
+  paidMethod: PaymentMethod | null;
+  paymentCode: string | null;
+  paidAt: string | null;
+  /** Mã VietQR đang chờ khách chuyển khoản */
+  pendingPayment: ThanhToanResponse | null;
+  chargeToRoomAvailable: boolean;
+  roomBookingCode: string | null;
+  roomNumber: string | null;
 }
+
+export type SessionPaymentStatus = 'UNPAID' | 'PENDING_TRANSFER' | 'PAID' | 'CHARGED_TO_ROOM';
+
+/** Phương thức nhân viên chọn khi thanh toán hóa đơn phiên bàn */
+export type SessionPaymentMethod = Extract<PaymentMethod, 'CASH' | 'CARD' | 'BANK_TRANSFER'>;
 
 export interface DatBanChangeTableRequest {
   banAnId: string;

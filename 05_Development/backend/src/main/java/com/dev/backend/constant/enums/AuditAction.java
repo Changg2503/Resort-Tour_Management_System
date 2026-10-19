@@ -50,6 +50,8 @@ public enum AuditAction {
     PAYMENT_CANCELLED_BY_CUSTOMER,
     PAYMENT_COUNTER_CONFIRMED,
     BOOKING_LOOKUP,
+    /** Hóa đơn phiên bàn nhà hàng được ghi nợ vào folio phòng của khách đang lưu trú. */
+    FNB_SESSION_CHARGED_TO_ROOM,
     // UC17 — điểm danh & trạng thái chuyến đi tour
     TOUR_ATTENDANCE_CLOSED,
     TOUR_COMPLETED,

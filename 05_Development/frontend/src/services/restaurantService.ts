@@ -15,6 +15,7 @@ import type {
   OrderStatus,
   OrderType,
   PageResponse,
+  SessionPaymentMethod,
   TableReservationStatus,
 } from '../types';
 
@@ -205,6 +206,23 @@ export const restaurantService = {
     return request<HoaDonPhienBanResponse>({
       url: `/dat-ban/${datBanId}/invoice`,
       method: 'GET',
+    });
+  },
+
+  /** CASH / CARD ghi nhận đã thanh toán ngay; BANK_TRANSFER trả về hóa đơn kèm mã VietQR đang chờ (pendingPayment). */
+  paySessionInvoice(datBanId: string, method: SessionPaymentMethod) {
+    return request<HoaDonPhienBanResponse>({
+      url: `/dat-ban/${datBanId}/invoice/payment`,
+      method: 'POST',
+      data: { method },
+    });
+  },
+
+  /** Khách đang lưu trú: ghi nợ toàn bộ hóa đơn phiên bàn vào folio phòng. */
+  chargeSessionInvoiceToRoom(datBanId: string) {
+    return request<HoaDonPhienBanResponse>({
+      url: `/dat-ban/${datBanId}/invoice/charge-to-room`,
+      method: 'POST',
     });
   },
 
