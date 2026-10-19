@@ -21,6 +21,7 @@ import com.dev.backend.exception.customize.CommonException;
 import com.dev.backend.repository.*;
 import com.dev.backend.security.SecurityUtils;
 import com.dev.backend.service.AuditLogService;
+import com.dev.backend.service.BookingEmailService;
 import com.dev.backend.service.TourService;
 import com.dev.backend.service.payment.ThanhToanFactory;
 import lombok.RequiredArgsConstructor;
@@ -82,6 +83,7 @@ public class TourServiceImpl implements TourService {
     private final ThanhToanFactory thanhToanFactory;
     private final TourMapper tourMapper;
     private final AuditLogService auditLogService;
+    private final BookingEmailService bookingEmailService;
 
     // ─────────────────────────────────────────────────────────────────────
     // UC15: Duyệt Tour & Xem Thời tiết/Bản đồ
@@ -352,6 +354,7 @@ public class TourServiceImpl implements TourService {
         datTourRepository.saveAndFlush(datTour);
         queueItineraryNotification(datTour, datTour.getLichKhoiHanh().getTour(),
                 datTour.getLichKhoiHanh(), totalAmount);
+        bookingEmailService.guiEmailDatTourThanhCong(datTour);
     }
 
     @Override

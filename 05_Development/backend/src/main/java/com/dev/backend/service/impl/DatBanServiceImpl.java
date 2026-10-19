@@ -12,6 +12,7 @@ import com.dev.backend.repository.BanAnRepository;
 import com.dev.backend.repository.DatBanRepository;
 import com.dev.backend.repository.NguoiDungRepository;
 import com.dev.backend.service.BanAnService;
+import com.dev.backend.service.BookingEmailService;
 import com.dev.backend.service.DatBanService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -54,6 +55,7 @@ public class DatBanServiceImpl implements DatBanService {
     private final BanAnRepository banAnRepository;
     private final NguoiDungRepository nguoiDungRepository;
     private final BanAnService banAnService;
+    private final BookingEmailService bookingEmailService;
 
     @Override
     @Transactional
@@ -250,7 +252,11 @@ public class DatBanServiceImpl implements DatBanService {
 
         datBan.setBanAn(banAn);
         datBan.setStatus(TableReservationStatus.CONFIRMED);
-        return BaseResponse.success(toResponse(datBanRepository.saveAndFlush(datBan)));
+        DatBan saved = datBanRepository.saveAndFlush(datBan);
+        // Đơn do khách tự đặt (PENDING) -> báo khách khi nhà hàng xác nhận.
+        // Đơn nhân viên tạo hộ không gửi: nguoi_dung lúc đó là tài khoản nhân viên.
+        bookingEmailService.guiEmailDatBanThanhCong(saved);
+        return BaseResponse.success(toResponse(saved));
     }
 
     @Override

@@ -10,6 +10,7 @@ import com.dev.backend.repository.BanAnRepository;
 import com.dev.backend.repository.DatBanRepository;
 import com.dev.backend.repository.NguoiDungRepository;
 import com.dev.backend.service.BanAnService;
+import com.dev.backend.service.BookingEmailService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -45,6 +46,9 @@ class DatBanServiceImplTest {
 
     @Mock
     private BanAnService banAnService;
+
+    @Mock
+    private BookingEmailService bookingEmailService;
 
     @InjectMocks
     private DatBanServiceImpl service;
@@ -180,6 +184,7 @@ class DatBanServiceImplTest {
         assertThat(result.getData().getBanAnId()).isEqualTo("table-id");
         verify(datBanRepository).saveAndFlush(reservation);
         assertThat(reservation.getBanAn()).isSameAs(table);
+        verify(bookingEmailService).guiEmailDatBanThanhCong(reservation);
     }
 
     @Test

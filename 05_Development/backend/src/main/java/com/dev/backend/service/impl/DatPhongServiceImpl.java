@@ -13,6 +13,7 @@ import com.dev.backend.repository.*;
 import com.dev.backend.security.SecurityUtils;
 import com.dev.backend.security.crypto.CryptoService;
 import com.dev.backend.service.AuditLogService;
+import com.dev.backend.service.BookingEmailService;
 import com.dev.backend.service.ConsentService;
 import com.dev.backend.service.DatPhongService;
 import com.dev.backend.service.FolioService;
@@ -60,6 +61,7 @@ public class DatPhongServiceImpl implements DatPhongService {
     private final FolioService folioService;
     private final ThanhToanFactory thanhToanFactory;
     private final TonKhoPhongRepository tonKhoPhongRepository;
+    private final BookingEmailService bookingEmailService;
 
     @Override
     @Transactional
@@ -226,6 +228,7 @@ public class DatPhongServiceImpl implements DatPhongService {
         datPhong.setStatus(BookingStatus.CONFIRMED);
         DatPhong updated = datPhongRepository.save(datPhong);
         auditLogService.log(AuditAction.PAYMENT_COUNTER_CONFIRMED, "DAT_PHONG", updated.getId(), "method=" + method);
+        bookingEmailService.guiEmailDatPhongThanhCong(updated);
         ChiTietDatPhong ct = updated.getDetails().isEmpty() ? null : updated.getDetails().get(0);
         return toDatPhongResponse(updated, ct);
     }
@@ -581,6 +584,7 @@ public class DatPhongServiceImpl implements DatPhongService {
         datPhong.setDepositAmount(daTra);
         datPhong.setStatus(BookingStatus.CONFIRMED);
         datPhongRepository.save(datPhong);
+        bookingEmailService.guiEmailDatPhongThanhCong(datPhong);
     }
 
     /**
