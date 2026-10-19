@@ -12,4 +12,5 @@ import lombok.experimental.FieldDefaults;
 @Builder
 public class DatBanStatusRequest {
     TableReservationStatus status;
+    String cancellationReason;
 }

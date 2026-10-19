@@ -456,7 +456,7 @@ CREATE TABLE dat_ban (
                         CONSTRAINT fk_db_nguoi_dung FOREIGN KEY (nguoi_dung_id) REFERENCES nguoi_dung (id) ON DELETE SET NULL,
                         CONSTRAINT fk_db_dat_phong FOREIGN KEY (dat_phong_id) REFERENCES dat_phong (id) ON DELETE SET NULL,
                         CONSTRAINT fk_db_ban_an FOREIGN KEY (ban_an_id) REFERENCES ban_an (id) ON DELETE RESTRICT,
-                        CONSTRAINT ck_db_slot CHECK (slot_end > slot_start),
+                        CONSTRAINT ck_db_slot CHECK (slot_end <> slot_start),
                         CONSTRAINT ck_db_party CHECK (party_size > 0)
 ) ENGINE = InnoDB;
 

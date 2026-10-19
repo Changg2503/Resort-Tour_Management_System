@@ -1,0 +1,634 @@
+# M3 Change Tracking
+
+## A. Thông tin bước triển khai
+
+- Mã bước: M3-01
+- Mục tiêu: Đồng bộ backend đặt bàn với schema `dat_ban` mới, hỗ trợ đọc reservation `PENDING` chưa gán bàn và `preferred_zone`.
+- Trạng thái thực hiện: Hoàn tất phần nền tảng; chưa triển khai quy trình khách tạo PENDING hoặc nhân viên xác nhận PENDING.
+
+## B. File tạo mới
+
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DatBanServiceImplTest.java`
+- `01_Planning/M3_Change_Tracking.md`
+
+## C. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/constant/enums/TableReservationStatus.java`
+- `05_Development/backend/src/main/java/com/dev/backend/entity/DatBan.java`
+- `05_Development/backend/src/main/java/com/dev/backend/dto/request/DatBanRequest.java`
+- `05_Development/backend/src/main/java/com/dev/backend/dto/response/DatBanResponse.java`
+- `05_Development/backend/src/main/java/com/dev/backend/repository/DatBanRepository.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`
+
+## D. File có conflict hoặc nguy cơ conflict
+
+- `05_Development/database/hotel_management.sql` và database runtime: schema đã có `PENDING`, `ban_an_id NULL` và `preferred_zone`, nhưng không sửa trong bước này. Cần giữ đồng bộ schema runtime với source SQL khi triển khai các bước sau.
+- `05_Development/frontend/src/types/restaurant.interface.ts`: response backend có thêm `preferredZone`; frontend chưa sửa theo giới hạn bước này. Field mới là tùy chọn nên không phá response cũ.
+- Quy trình trạng thái PENDING: enum đã đọc được PENDING, nhưng transition/service xác nhận chưa triển khai theo phạm vi bước này.
+
+## E. Database
+
+- Không sửa database.
+- Không sửa SQL.
+- Không tạo migration.
+- Đối chiếu source SQL: `dat_ban.status` có `PENDING`; `ban_an_id` nullable; có `preferred_zone`.
+- Không xác minh được database runtime bằng MySQL CLI vì máy hiện không có lệnh `mysql` trong PATH.
+
+## F. Kiểm thử
+
+- `.\mvnw.cmd test`: PASS — 2 test, 0 failure, 0 error.
+- Backend compile: PASS — Maven compile và testCompile hoàn tất.
+- `git diff --check`: PASS — chỉ có cảnh báo LF/CRLF của Git, không có whitespace error.
+- Smoke API runtime: N/A — backend không chạy sẵn và không khởi động backend mới.
+
+Test bổ sung:
+
+- `getStaffReservations_mapsPendingReservationWithoutTable`: PASS.
+- `createReservation_keepsConfirmedFlowAndPreferredZone`: PASS.
+
+## M3-02 — Hoàn thiện đặt bàn phía khách
+
+### A. Thông tin bước triển khai
+
+- Mã bước: M3-02
+- Mục tiêu: Cho phép khách gửi yêu cầu đặt bàn theo khu vực với trạng thái PENDING, không tự chọn bàn; tự động kiểm tra khả dụng và giữ nguyên luồng staff CONFIRMED.
+- Trạng thái thực hiện: Hoàn tất phần code trong phạm vi bước; smoke API/UI runtime chưa thực hiện vì không có backend/frontend đang chạy.
+
+### B. File tạo mới
+
+- Không có file mới.
+
+### C. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/controller/BanAnController.java`
+- `05_Development/backend/src/main/java/com/dev/backend/controller/DatBanController.java`
+- `05_Development/backend/src/main/java/com/dev/backend/dto/request/BanAnAvailabilityRequest.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/DatBanService.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/BanAnServiceImpl.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DatBanServiceImplTest.java`
+- `05_Development/frontend/src/components/restaurant/TableReservationPanel.tsx`
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`
+- `05_Development/frontend/src/services/restaurantService.ts`
+- `05_Development/frontend/src/types/restaurant.interface.ts`
+
+### D. File có conflict hoặc nguy cơ conflict
+
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`: cần bổ sung trạng thái PENDING và xử lý `banAnId` nullable để tương thích response reservation chưa gán bàn; không thay đổi luồng staff chọn bàn.
+- `05_Development/frontend/src/types/restaurant.interface.ts`: `DatBanResponse` phản ánh đúng bàn nullable của PENDING; các caller cũ cần dùng giá trị nullable an toàn.
+- `05_Development/backend/src/main/java/com/dev/backend/controller/DatBanController.java`: phân biệt guest/staff bằng authority hiện có; không sửa SecurityConfig, vì vậy khách chưa đăng nhập vẫn có thể bị global authentication chặn.
+
+### E. Database
+
+- Không sửa database, SQL hoặc migration.
+- Không thêm bảng, cột hoặc khóa ngoại.
+- Sử dụng `ban_an.zone` thực tế để tạo danh sách khu vực; PENDING không gán `ban_an` và không chiếm bàn trong availability.
+
+### F. Kiểm thử
+
+- `.\mvnw.cmd test`: PASS — 3 test, 0 failure, 0 error.
+- `npx eslint src/components/restaurant/TableReservationPanel.tsx src/services/restaurantService.ts src/types/restaurant.interface.ts src/page/admin/ReservationBoard.tsx`: PASS.
+- `npx tsc -b`: FAIL — chỉ còn lỗi có sẵn ngoài phạm vi M3 tại `components/admin/accommodation-booking/CheckInDrawer.tsx` và các file `WalkIn*` (thiếu `Dialog`/`DialogContent`, import `React` không dùng); không còn lỗi từ các file M3 đã chỉnh.
+- `git diff --check`: PASS — chỉ có cảnh báo chuyển đổi LF/CRLF của Git, không có whitespace error.
+- Smoke API/UI runtime: N/A — không có backend/frontend instance đang chạy và không khởi động instance mới.
+
+## M3-03 — Hoàn thiện quản lý đặt bàn phía nhân viên
+
+### A. Thông tin bước triển khai
+
+- Mã bước: M3-03
+- Mục tiêu: Nhân viên xác nhận PENDING bằng cách chọn bàn khả dụng, duy trì các luồng trạng thái hiện có và áp dụng giới hạn thời gian nhận khách.
+- Trạng thái thực hiện: Hoàn tất phần code và kiểm thử tĩnh/unit; smoke runtime chưa thực hiện vì không có backend/frontend instance đang chạy.
+
+### B. File tạo mới
+
+- Không có file mới.
+
+### C. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/controller/DatBanController.java`
+- `05_Development/backend/src/main/java/com/dev/backend/repository/BanAnRepository.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/DatBanService.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DatBanServiceImplTest.java`
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`
+- `05_Development/frontend/src/services/restaurantService.ts`
+
+### D. File có conflict hoặc nguy cơ conflict
+
+- `DatBanServiceImpl.java`: xác nhận PENDING phải giữ cùng transaction; đã khóa pessimistic trên bàn được chọn trước khi kiểm tra availability và lưu trạng thái.
+- `ReservationBoard.tsx`: trạng thái PENDING không có bàn nên không được render UUID/null như tên bàn; thao tác xác nhận mở popup chọn bàn và cho phép đổi khu vực khi nhân viên chủ động chọn.
+- `SecurityConfig`: không sửa; endpoint xác nhận vẫn giới hạn FNB/MANAGER/ADMIN theo convention hiện có.
+
+### E. Database
+
+- Không sửa database, SQL, migration hoặc schema.
+- Sử dụng khóa pessimistic trên entity `BanAn` hiện có để giảm rủi ro hai nhân viên xác nhận cùng một bàn đồng thời.
+
+### F. Kiểm thử
+
+- `.\mvnw.cmd test`: PASS — 6 test, 0 failure, 0 error.
+- `npx eslint src/page/admin/ReservationBoard.tsx src/services/restaurantService.ts`: PASS.
+- `npx tsc -b`: FAIL — lỗi có sẵn ngoài Module 3 tại `components/admin/accommodation-booking/CheckInDrawer.tsx` và các file `WalkIn*`; không ghi nhận lỗi M3 mới.
+- `git diff --check`: PASS — chỉ có cảnh báo LF/CRLF của Git, không có whitespace error.
+- Smoke API/UI runtime: N/A — không có backend/frontend instance đang chạy.
+
+## M3-04 — Sửa lỗi đặt món tại bàn
+
+### A. Thông tin bước triển khai
+
+- Mã bước: M3-04
+- Mục tiêu: Giữ popup đặt món tại bàn mở sau khi tạo KOT thành công để nhân viên nhìn thấy thông báo và tiếp tục đặt món nhiều lần cho reservation SEATED.
+- Trạng thái thực hiện: Hoàn tất phần sửa lỗi trực tiếp; smoke runtime chưa thực hiện vì không có backend/frontend instance đang chạy.
+
+### B. File tạo mới
+
+- Không có file mới.
+
+### C. File đã sửa
+
+- `05_Development/frontend/src/components/restaurant/MenuOrderPanel.tsx`
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`
+
+### D. File có conflict hoặc nguy cơ conflict
+
+- `MenuOrderPanel.tsx`: trước đây gọi callback `onSuccess` ngay sau khi API thành công; `ReservationBoard` dùng callback này để đóng popup, làm thông báo thành công bị che/mất. Đã bỏ callback đóng popup; vẫn xóa giỏ hàng sau thành công, giữ thông báo trong popup và chặn gửi lặp khi đang loading.
+- `DonMonServiceImpl.java`: đã rà soát, validation DINE_IN hiện có kiểm tra bàn active, reservation SEATED, món đang bán, số lượng và tính tổng theo giá hiện tại; không phát hiện lỗi backend trực tiếp nên không sửa.
+
+### E. Database
+
+- Không sửa database, SQL, migration hoặc quan hệ `DonMon` — `DatBan`.
+
+### F. Kiểm thử
+
+- `.\mvnw.cmd test`: PASS — 6 test, 0 failure, 0 error.
+- `npx eslint src/components/restaurant/MenuOrderPanel.tsx src/page/admin/ReservationBoard.tsx src/services/restaurantService.ts`: PASS.
+- `npx tsc -b`: FAIL — lỗi có sẵn ngoài Module 3 tại `components/admin/accommodation-booking/CheckInDrawer.tsx` và các file `WalkIn*`; không ghi nhận lỗi mới ở M3.
+- `git diff --check`: PASS — chỉ có cảnh báo LF/CRLF của Git, không có whitespace error.
+- Smoke API/UI/Kitchen SSE: N/A — không có backend/frontend instance đang chạy.
+
+## M3-04.1 — Quản lý yêu cầu đặt bàn chờ xác nhận
+
+### A. Thông tin bước triển khai
+
+- Mã bước: M3-04.1
+- Mục tiêu: Bổ sung danh sách PENDING toàn ngày, badge tổng số yêu cầu và polling tự động cho ReservationBoard.
+- Trạng thái thực hiện: Hoàn tất phần code và kiểm thử tĩnh/unit; smoke runtime chưa thực hiện vì không có backend/frontend instance đang chạy.
+
+### B. File tạo mới
+
+- Không có file mới.
+
+### C. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/controller/DatBanController.java`
+- `05_Development/backend/src/main/java/com/dev/backend/repository/DatBanRepository.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/DatBanService.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`
+- `05_Development/frontend/src/services/restaurantService.ts`
+
+### D. File có conflict hoặc nguy cơ conflict
+
+- `DatBanRepository.java`: API staff hiện tại lọc theo ngày; đã bổ sung query riêng cho PENDING toàn ngày, phân trang và sort `createdAt ASC, id ASC`, không thay query quản lý cũ.
+- `DatBanServiceImpl.java`: cho phép chuyển PENDING sang CANCELLED qua API trạng thái để thao tác Hủy trong tab chờ xác nhận hoạt động; vẫn không cho chuyển trực tiếp PENDING sang SEATED/COMPLETED.
+- `ReservationBoard.tsx`: giữ state/filter/page của bảng quản lý riêng với state/page PENDING; polling dùng request guard để tránh chồng request và không reset popup đang mở.
+- `SecurityConfig`: không sửa; endpoint mới dùng `@PreAuthorize` với FNB/MANAGER/ADMIN theo convention hiện có.
+
+### E. Database
+
+- Không sửa database, SQL, migration hoặc seed.
+
+### F. Kiểm thử
+
+- `.\mvnw.cmd test`: PASS — 6 test, 0 failure, 0 error.
+- `npx eslint src/page/admin/ReservationBoard.tsx src/services/restaurantService.ts`: PASS.
+- `npx tsc -b`: FAIL — lỗi có sẵn ngoài Module 3 tại `components/admin/accommodation-booking/CheckInDrawer.tsx` và các file `WalkIn*`; không ghi nhận lỗi mới ở M3.
+- `git diff --check`: PASS — chỉ có cảnh báo LF/CRLF của Git, không có whitespace error.
+- Smoke API/UI: N/A — không có backend/frontend instance đang chạy.
+
+## M3-05C.2 — Chỉnh giao diện thanh toán F&B và hiển thị hóa đơn đã hoàn tất
+
+### A. Nội dung thay đổi
+
+- Khôi phục bảng danh sách phiên bàn, hiển thị phiên `SEATED` và `COMPLETED`.
+- Bổ sung lọc phiên đang phục vụ/đã hoàn tất, popup chi tiết KOT, món, số lượng, giá snapshot và tổng tiền.
+- Giữ `datBanId` khi tải hóa đơn; không cộng tổng trên frontend và không thay đổi API thanh toán.
+- Nút Thanh toán được hiển thị để truy cập chi tiết; không giả lập thanh toán vì backend hiện chưa có API thanh toán hóa đơn tổng hợp.
+
+### B. File đã sửa
+
+- `05_Development/frontend/src/page/admin/RestaurantBillingPage.tsx`
+
+### C. File có conflict hoặc nguy cơ conflict
+
+- `RestaurantBillingPage.tsx`: thay panel chọn phiên bằng bảng phiên bàn, đồng thời giữ nguyên bảng đơn Room Service/KOT, bộ lọc và phân trang hiện có.
+- Không sửa backend, database, SecurityConfig, Room Service, Folio hoặc ReservationBoard.
+
+### D. Kiểm thử
+
+- `npx eslint src/page/admin/RestaurantBillingPage.tsx`: PASS.
+- `npx tsc -b`: FAIL — lỗi có sẵn ngoài Module 3 tại `CheckInDrawer.tsx` và các file `WalkIn*`; không ghi nhận lỗi mới ở màn F&B.
+- `git diff --check`: PASS — chỉ có cảnh báo chuyển đổi LF/CRLF của Git.
+- Smoke API/UI: N/A — không khởi động instance mới trong bước này.
+
+## M3-05C.3 — Gộp hai bảng thanh toán F&B thành một
+
+### A. Nội dung thay đổi
+
+- Gộp hóa đơn phiên bàn và các đơn `ROOM_SERVICE` vào một bảng dữ liệu chính.
+- Mỗi phiên `DatBan` chỉ có một dòng; KOT DINE_IN chỉ xuất hiện trong popup chi tiết.
+- Giữ tổng phiên từ API invoice theo `datBanId`, giữ nguyên popup/ghi nợ Room Service và polling/SSE hiện có.
+
+### B. File đã sửa
+
+- `05_Development/frontend/src/page/admin/RestaurantBillingPage.tsx`
+
+### C. File có conflict hoặc nguy cơ conflict
+
+- `RestaurantBillingPage.tsx`: thay hai khu vực bảng/panel bằng một bảng hợp nhất; không thay đổi backend, database, API thanh toán, Folio, Room Service backend hoặc ReservationBoard.
+- Nút Thanh toán phiên bàn chỉ mở chi tiết, không giả lập giao dịch vì backend chưa có API thanh toán hóa đơn tổng hợp.
+
+### D. Kiểm thử
+
+- `npx eslint src/page/admin/RestaurantBillingPage.tsx`: PASS.
+- `npx tsc -b`: FAIL — lỗi có sẵn ngoài Module 3 tại `CheckInDrawer.tsx` và các file `WalkIn*`; không còn lỗi TypeScript tại màn F&B.
+- `git diff --check`: PASS — chỉ có cảnh báo chuyển đổi LF/CRLF của Git.
+- Maven: N/A — không sửa backend.
+
+## M3-05C.1 — Loại bỏ phụ thuộc bảng hóa đơn và dọn dẹp Module 3
+
+### A. Thông tin bước triển khai
+
+- Mục tiêu: tổng hợp hóa đơn trực tiếp từ KOT DINE_IN và chi tiết món theo `datBanId`, không phụ thuộc bảng `hoa_don_phien_ban`.
+- Trạng thái thực hiện: Hoàn tất phần code và kiểm thử tĩnh/unit; chưa thay đổi database runtime.
+
+### B. File tạo mới
+
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/HoaDonPhienBanServiceImplTest.java`
+
+### C. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/repository/DonMonRepository.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/HoaDonPhienBanServiceImpl.java`
+
+### D. File có conflict hoặc nguy cơ conflict
+
+- Bốn file `HoaDonPhienBanKotResponse.java`, `HoaDonPhienBanResponse.java`, `HoaDonPhienBanService.java`, `HoaDonPhienBanServiceImpl.java`: giữ nguyên API DTO/service; implementation được đổi sang JPA aggregation để tránh phụ thuộc bảng hóa đơn phiên.
+- Không phát hiện file Module 3 không còn tham chiếu cần xóa; không xóa hàng loạt.
+
+### E. Database
+
+- Không sửa database/schema/migration/seed. Không có cập nhật database runtime trong bước này.
+- Không còn truy vấn phụ thuộc `hoa_don_phien_ban` trong luồng API hóa đơn phiên.
+
+### F. Kiểm thử
+
+- `.\mvnw.cmd test`: PASS — 17 test, 0 failure, 0 error.
+- `npx tsc -b`: FAIL — lỗi có sẵn ngoài Module 3 tại `CheckInDrawer.tsx` và các file `WalkIn*`; không ghi nhận lỗi mới ở phần F&B.
+- `npx eslint src/page/admin/RestaurantBillingPage.tsx src/services/restaurantService.ts src/types/restaurant.interface.ts`: PASS.
+- `git diff --check`: PASS — chỉ có cảnh báo chuyển đổi LF/CRLF của Git.
+
+## M3-05C — Tổng hợp KOT và hiển thị hóa đơn tại màn hình thanh toán F&B
+
+### A. Nội dung thay đổi
+
+- Tận dụng API `GET /api/dat-ban/{datBanId}/invoice`; không tạo bảng, migration, entity hoặc repository hóa đơn mới.
+- Aggregate được đọc theo `DatBan.id`; chỉ lấy KOT DINE_IN đúng `dat_ban_id`, loại KOT CANCELLED, Room Service và KOT cũ thiếu liên kết.
+- Cập nhật tổng từ dữ liệu KOT và snapshot `ChiTietDonMon`, không cộng tiền thủ công trên frontend.
+- Bổ sung chọn phiên DINE_IN, hiển thị KOT/món/tổng tiền trên `RestaurantBillingPage`.
+- SSE KOT và polling 20 giây tự tải lại hóa đơn phiên đang xem; giữ nguyên luồng thanh toán/ghi nợ Room Service.
+
+### B. File tạo mới
+
+- `05_Development/backend/src/main/java/com/dev/backend/dto/response/HoaDonPhienBanKotResponse.java`
+- `05_Development/backend/src/main/java/com/dev/backend/dto/response/HoaDonPhienBanResponse.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/HoaDonPhienBanService.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/HoaDonPhienBanServiceImpl.java`
+
+### C. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/controller/DatBanController.java`
+- `05_Development/frontend/src/types/restaurant.interface.ts`
+- `05_Development/frontend/src/services/restaurantService.ts`
+- `05_Development/frontend/src/page/admin/RestaurantBillingPage.tsx`
+
+### D. Database và conflict
+
+- Không sửa database/schema/migration.
+- Không sửa `HoaDon`, `ChiTietHoaDon`, `ThanhToan`, Folio, Kitchen hoặc SecurityConfig.
+- `HoaDonPhienBanServiceImpl` dùng `JdbcTemplate` đọc bảng `hoa_don_phien_ban` runtime đã được người dùng xác nhận, tránh tạo entity/repository mới.
+
+### E. Kiểm thử
+
+- `..\mvnw.cmd test`: PASS - 14 test, 0 failure, 0 error.
+- ESLint các file frontend sửa: PASS.
+- `npx tsc -b`: FAIL do lỗi có sẵn ngoài Module 3 tại `CheckInDrawer.tsx` và các file `WalkIn*`; không có lỗi mới ở file thanh toán F&B.
+- `git diff --check`: PASS; chỉ có cảnh báo LF/CRLF của Git.
+
+## M3-05B — Liên kết KOT với phiên đặt bàn
+
+### A. Thông tin bước triển khai
+
+- Mã bước: M3-05B.
+- Mục tiêu: Liên kết KOT DINE_IN với đúng phiên DatBan đang SEATED, giữ tương thích KOT cũ và không thay đổi ROOM_SERVICE.
+- Trạng thái thực hiện: Hoàn tất phần code và kiểm thử tĩnh/unit; database runtime chưa cập nhật.
+
+### B. File tạo mới
+
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DonMonServiceImplTest.java`
+
+### C. File đã sửa
+
+- `05_Development/database/hotel_management.sql`
+- `05_Development/backend/src/main/java/com/dev/backend/entity/DonMon.java`
+- `05_Development/backend/src/main/java/com/dev/backend/repository/DatBanRepository.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`
+- `05_Development/backend/src/main/java/com/dev/backend/dto/request/DonMonRequest.java`
+- `05_Development/backend/src/main/java/com/dev/backend/dto/response/DonMonResponse.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DonMonServiceImpl.java`
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DatBanServiceImplTest.java`
+- `05_Development/frontend/src/types/restaurant.interface.ts`
+- `05_Development/frontend/src/components/restaurant/MenuOrderPanel.tsx`
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`
+
+### D. File có conflict hoặc nguy cơ conflict
+
+- `DonMonServiceImpl.java`: thay kiểm tra tồn tại bàn đang phục vụ bằng khóa và xác thực đúng phiên/bàn/thời gian; giữ nguyên nhánh ROOM_SERVICE.
+- `DatBanServiceImpl.java`: dùng khóa khi cập nhật trạng thái phiên để đồng bộ với tạo KOT; không thay đổi state transition.
+- `hotel_management.sql`: bổ sung đúng cột, FK và index đã được phê duyệt; không backfill KOT cũ.
+- `MenuOrderPanel.tsx` và `ReservationBoard.tsx`: bổ sung `datBanId` trong luồng đặt món tại bàn, không thay đổi Kitchen/Billing.
+
+### E. Database
+
+- Đã cập nhật file SQL nguồn với `dat_ban_id`, `fk_dm_dat_ban` `ON DELETE RESTRICT` và `ix_don_mon_dat_ban`.
+- Database runtime chưa được cập nhật: không có MySQL CLI và không có listener trên cổng 3306 để xác minh/kết nối an toàn.
+- Không tự động backfill dữ liệu KOT cũ; `dat_ban_id` của KOT cũ tiếp tục là `NULL`.
+
+### F. Kiểm thử
+
+- `..\mvnw.cmd test`: PASS - 14 test, 0 failure, 0 error (6 test đặt bàn và 8 test liên kết KOT).
+- Test liên kết KOT: PASS cho thiếu/sai phiên, sai bàn, phiên `COMPLETED`/`CANCELLED`/`NO_SHOW`, nhiều KOT cùng phiên, ROOM_SERVICE và tạo KOT DINE_IN hợp lệ.
+- `npx tsc -b`: FAIL do lỗi có sẵn ngoài Module 3 tại `CheckInDrawer.tsx` và các file `WalkIn*`; không còn lỗi TypeScript trong file nhà hàng đã sửa.
+- `npx eslint src/types/restaurant.interface.ts src/components/restaurant/MenuOrderPanel.tsx src/page/admin/ReservationBoard.tsx`: PASS.
+- `git diff --check`: PASS; chỉ có cảnh báo chuyển đổi LF/CRLF của Git.
+
+## M3-04.2 — Sửa thông báo và cảnh báo thời gian phục vụ
+
+### A. Thông tin bước triển khai
+
+- Mã bước: M3-04.2
+- Mục tiêu: Hiển thị lỗi đúng trong popup thao tác đặt bàn/nhận khách, giữ thông báo KOT trong popup và cảnh báo thời gian phục vụ theo thời gian thực.
+- Trạng thái thực hiện: Hoàn tất phần code và kiểm thử tĩnh/unit; smoke runtime chưa thực hiện vì không có backend/frontend instance đang chạy.
+
+### G. Hotfix validation Walk-in
+
+- Nguyên nhân: form Walk-in dùng state `error` chung của `ReservationBoard`, nên lỗi API hiển thị ngoài popup; thành công lại đóng popup ngay. Frontend còn bắt buộc số điện thoại trong khi backend cho phép staff bỏ trống.
+- Cách khắc phục: tách lỗi chung/lỗi từng trường/thành công cho popup tạo Walk-in; dùng cùng regex số điện thoại hiện có của backend; giữ nguyên dữ liệu và popup khi lỗi hoặc thành công; ánh xạ lỗi chứa số điện thoại về đúng ô nhập.
+- File sửa thêm: `05_Development/frontend/src/page/admin/ReservationBoard.tsx`.
+- Backend validation: không cần sửa; `DatBanServiceImpl` đã cho phép số điện thoại staff tùy chọn và trả thông báo lỗi nghiệp vụ tiếng Việt.
+- `npx eslint src/page/admin/ReservationBoard.tsx`: PASS.
+- `npx tsc -b`: FAIL — chỉ lỗi có sẵn ngoài Module 3 tại `components/admin/accommodation-booking/CheckInDrawer.tsx` và các file `WalkIn*` của accommodation; không có lỗi mới từ hotfix Walk-in nhà hàng.
+- `.\mvnw.cmd test`: PASS — 6 test, 0 failure, 0 error.
+- `git diff --check`: PASS — chỉ có cảnh báo LF/CRLF của Git, không có whitespace error.
+
+### B. File tạo mới
+
+- Không có file mới.
+
+### C. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`
+- `05_Development/frontend/src/components/restaurant/FloatingCart.tsx`
+- `05_Development/frontend/src/components/restaurant/MenuOrderPanel.tsx`
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`
+
+### D. File có conflict hoặc nguy cơ conflict
+
+- `ReservationBoard.tsx`: lỗi tải/gán bàn được tách vào popup; nút nhận khách dùng popup riêng và chỉ hiển thị `NO_SHOW` sau khi đủ 30 phút. Timer chỉ cập nhật cảnh báo, không tự đổi trạng thái.
+- `MenuOrderPanel.tsx`/`FloatingCart.tsx`: giữ giỏ hàng và popup mở khi request lỗi; sau thành công xóa giỏ, giữ giỏ mở và hiển thị thông báo gửi bếp.
+- `DatBanServiceImpl.java`: chỉ chuẩn hóa thông báo lỗi trạng thái/nhận khách/xác nhận; không thay đổi cửa sổ ±30 phút hoặc thời lượng phục vụ 2 giờ.
+
+### E. Database
+
+- Không sửa database, SQL, migration hoặc seed.
+
+### F. Kiểm thử
+
+- `.\mvnw.cmd test`: PASS — 6 test, 0 failure, 0 error.
+- `npx eslint src/page/admin/ReservationBoard.tsx src/components/restaurant/MenuOrderPanel.tsx src/components/restaurant/FloatingCart.tsx`: PASS.
+- `npx tsc -b`: FAIL — lỗi có sẵn ngoài Module 3 tại `components/admin/accommodation-booking/CheckInDrawer.tsx` và các file `WalkIn*`; không ghi nhận lỗi mới ở file M3.
+- `git diff --check`: PASS — chỉ có cảnh báo LF/CRLF của Git, không có whitespace error.
+- Smoke API/UI: N/A — không có backend/frontend instance đang chạy.
+
+## HOTFIX M3 — Sửa logic trùng bàn qua nửa đêm
+
+### A. Nguyên nhân và cách khắc phục
+
+- Query cũ so sánh riêng `reservation_date` và `TIME`, nên phần sau 00:00 của reservation qua đêm bị xem như vẫn thuộc ngày bắt đầu. Vì vậy phiên `16/10 23:35–17/10 01:35` bị đánh dấu nhầm là trùng với `16/10 00:35–02:35`.
+- `DatBanRepository.findOccupiedTableIds()` đã được đổi sang native query MySQL, quy đổi mỗi reservation thành `existingStart` và `existingEnd` đầy đủ ngày giờ. Khi `slot_end <= slot_start`, `existingEnd` dùng ngày kế tiếp.
+- Điều kiện overlap dùng đúng `existingStart < requestedEnd AND existingEnd > requestedStart`; candidate được giới hạn từ ngày hôm trước đến ngày kết thúc request.
+- Chỉ `CONFIRMED` và `SEATED` chiếm bàn như nghiệp vụ hiện có. `PENDING` chưa gán bàn, `CANCELLED` và `NO_SHOW` không chiếm bàn.
+- `BanAnServiceImpl` tiếp tục là điểm dùng chung cho API availability, khách tạo PENDING, staff tạo CONFIRMED, xác nhận/gán bàn và đổi bàn; không thay đổi locking/transaction.
+
+### B. File đã sửa/tạo
+
+- Sửa `05_Development/backend/src/main/java/com/dev/backend/repository/DatBanRepository.java`.
+- Tạo `05_Development/backend/src/test/java/com/dev/backend/repository/DatBanRepositoryIntegrationTest.java`.
+- Cập nhật `01_Planning/M3_Change_Tracking.md`.
+
+### C. Database
+
+- Không sửa database, schema, constraint hoặc migration trong hotfix này.
+- Integration test chạy trên MySQL 8.0.46 với schema hiện có `CHECK (slot_end <> slot_start)` và rollback toàn bộ fixture sau mỗi test.
+
+### D. Kiểm thử
+
+- `.\mvnw.cmd -Dtest=DatBanRepositoryIntegrationTest test`: PASS — 8 test, 0 failure, 0 error.
+- `.\mvnw.cmd test`: PASS — 29 test, 0 failure, 0 error.
+- `16/10 23:35–17/10 01:35` với `16/10 00:35–02:35`: PASS — không trùng, cùng bàn vẫn khả dụng.
+- `16/10 23:35–17/10 01:35` với `17/10 00:35–02:35`: PASS — có trùng, cùng bàn không khả dụng.
+- `16/10 22:30–17/10 00:30` với `17/10 00:30–02:30`: PASS — hai khung tiếp giáp không trùng.
+- PASS các trường hợp cùng giờ cùng ngày, cùng giờ khác ngày, PENDING chưa gán bàn, CANCELLED/NO_SHOW và tính nhất quán availability với xác nhận/gán bàn.
+- Smoke API MySQL runtime: PASS — tạo A trả `201 CONFIRMED`; availability B cùng ngày còn bàn; B ngày kế tiếp loại đúng bàn; xác nhận B vào bàn đang trùng trả `409`; PENDING không gán bàn. Hai bản ghi smoke đã được xóa sau kiểm thử.
+
+## HOTFIX M3 — Cập nhật hủy đặt bàn và NO_SHOW
+
+### A. Quy tắc trạng thái sau cập nhật
+
+- `PENDING → CONFIRMED`: giữ nguyên luồng xác nhận và gán bàn có locking/kiểm tra availability.
+- `PENDING → CANCELLED`: nhân viên phải chọn lý do; hỗ trợ lý do `Hết bàn` hoặc nhập lý do khác. Lý do được nối vào trường `note` hiện có dưới dạng `Lý do hủy: ...` và hiển thị tại cột ghi chú/chi tiết xác nhận.
+- `CONFIRMED → CANCELLED`: bị loại khỏi state machine; cả API trạng thái của nhân viên và API hủy đặt bàn đều trả lỗi nghiệp vụ `422`.
+- `CONFIRMED → SEATED`: giữ nguyên giới hạn nhận khách ±30 phút.
+- `CONFIRMED → NO_SHOW`: giữ nguyên điều kiện chỉ được thao tác sau 30 phút kể từ giờ bắt đầu; frontend bổ sung popup xác nhận. `NO_SHOW` tiếp tục không chiếm bàn theo query availability hiện có.
+- `SEATED → COMPLETED`: giữ nguyên. `CANCELLED`, `NO_SHOW`, `COMPLETED` không có chuyển trạng thái tiếp theo.
+
+### B. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/dto/request/DatBanStatusRequest.java`
+- `05_Development/backend/src/main/java/com/dev/backend/controller/DatBanController.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/DatBanService.java`
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DatBanServiceImplTest.java`
+- `05_Development/frontend/src/services/restaurantService.ts`
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`
+- `01_Planning/M3_Change_Tracking.md`
+
+### C. Thông báo khách và database
+
+- Không sửa database/schema/migration, SecurityConfig, query overlap, locking hoặc transaction.
+- Dự án chỉ có log email chuyên biệt cho tour/đánh giá; không có template/dispatcher thông báo đặt bàn, và đặt bàn không lưu email liên hệ. Vì vậy hotfix không tự tạo email/SMS mới. Lý do hủy được lưu và hiển thị bằng trường `note` hiện có.
+
+### D. Kiểm thử
+
+- `.\mvnw.cmd compile`: PASS.
+- `.\mvnw.cmd test`: PASS — 36 test, 0 failure, 0 error; gồm 13 test `DatBanServiceImplTest` và 8 integration test repository trên MySQL 8.0.46.
+- PASS: PENDING xác nhận/gán bàn; PENDING hủy với `Hết bàn` và lưu lý do; thiếu lý do bị từ chối; CONFIRMED bị từ chối hủy qua cả hai service path; CONFIRMED chuyển NO_SHOW đúng/sai mốc 30 phút; CONFIRMED chuyển SEATED; chuyển trạng thái trái quy tắc bị từ chối.
+- PASS: `CANCELLED`/`NO_SHOW` không chiếm bàn và toàn bộ test overlap qua nửa đêm hiện có.
+- `npx eslint src/page/admin/ReservationBoard.tsx src/services/restaurantService.ts`: PASS.
+- `npm run build`: FAIL do 3 lỗi TypeScript có sẵn ngoài Module 3 tại `PhongPage.tsx`, `VerifyEmail.tsx`, `ChangePassword.tsx`; không ghi nhận lỗi mới trong hai file frontend của hotfix.
+- Smoke API/UI thủ công: chưa thực hiện.
+
+## HOTFIX M3 — Khôi phục nút Không đến (NO_SHOW)
+
+### A. Nguyên nhân và cách khắc phục
+
+- Nút `Không đến` trước đây nằm trong điều kiện render `timeWarning?.action === 'NO_SHOW'`. Trước giờ bắt đầu +30 phút, `timeWarning` là `null`, nên nút bị loại hoàn toàn khỏi DOM thay vì được hiển thị ở trạng thái vô hiệu hóa.
+- Tách điều kiện hiển thị khỏi điều kiện thực hiện: mọi dòng `CONFIRMED` trong bảng quản lý luôn render nút `Không đến`.
+- Trước mốc +30 phút, nút bị vô hiệu hóa và hiển thị rõ ngày giờ được phép thao tác. Từ mốc +30 phút, nút được bật và tiếp tục mở popup xác nhận trước khi gọi API cập nhật `NO_SHOW`.
+- Mốc được tính từ `reservationDate + slotStart` thành thời điểm đầy đủ rồi cộng 30 phút. Trường hợp `16/10/2026 23:35` cho kết quả `17/10/2026 00:05`, không so sánh riêng `LocalTime`.
+- Nút không nằm trong menu ẩn và không có điều kiện quyền riêng tại component. Bản ghi vẫn chịu bộ lọc ngày, trạng thái, từ khóa và phân trang chung. API danh sách/cập nhật tiếp tục giới hạn `FNB_STAFF`, `MANAGER`, `ADMIN`.
+
+### B. File đã sửa
+
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+### C. Phạm vi giữ nguyên
+
+- Không sửa backend state machine: `CONFIRMED → NO_SHOW` vẫn chỉ hợp lệ sau 30 phút; `CONFIRMED → SEATED` vẫn dùng cửa sổ ±30 phút; `CONFIRMED → CANCELLED` vẫn bị từ chối.
+- Không sửa database/schema/migration, query overlap qua nửa đêm, locking hoặc transaction.
+
+### D. Kiểm tra
+
+- `.\mvnw.cmd test`: PASS — 36 test, 0 failure, 0 error; gồm test cho phép/từ chối NO_SHOW theo mốc 30 phút và 8 integration test overlap/availability trên MySQL 8.0.46.
+- `npx eslint src/page/admin/ReservationBoard.tsx`: PASS.
+- Kiểm tra phép tính runtime JavaScript: PASS — `16/10/2026 23:35 + 30 phút = 17/10/2026 00:05`; trước mốc bị khóa, đúng mốc được phép.
+- `git diff --check`: PASS — chỉ có cảnh báo LF/CRLF của Git.
+- `npm run build`: FAIL do 3 lỗi TypeScript có sẵn ngoài Module 3 tại `PhongPage.tsx`, `VerifyEmail.tsx`, `ChangePassword.tsx`; không ghi nhận lỗi mới tại `ReservationBoard.tsx`.
+- Smoke UI/API bằng trình duyệt: chưa thực hiện vì không có backend/frontend instance local đang chạy tại thời điểm kiểm tra.
+
+## HOTFIX M3 — Đồng bộ nút Không đến với Ngồi bàn
+
+### A. Nội dung thay đổi
+
+- Nút `Không đến` tiếp tục hiển thị với mọi đơn `CONFIRMED`, không bị vô hiệu hóa theo thời gian.
+- Xóa dòng ghi chú `Chỉ có thể đánh dấu không đến từ ...` khỏi khu vực thao tác.
+- Khi nhân viên nhấn nút, frontend kiểm tra thời điểm hiện tại với `reservationDate + slotStart + 30 phút`. Nếu chưa đủ điều kiện, hiển thị toast `Chỉ được đánh dấu khách không đến sau 30 phút kể từ giờ bắt đầu đặt bàn.` và không mở popup.
+- Khi đủ điều kiện, frontend mở popup xác nhận như trước rồi gọi API chuyển sang `NO_SHOW`. Backend vẫn kiểm tra lại cùng quy tắc để ngăn request không hợp lệ.
+- Phép tính sử dụng đầy đủ ngày và giờ; ca bắt đầu `16/10/2026 23:35` đạt mốc NO_SHOW vào `17/10/2026 00:05`.
+
+### B. File đã sửa
+
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+### C. Phạm vi giữ nguyên
+
+- Không sửa nút `Ngồi bàn`, state machine backend, phân quyền, database/schema/migration, locking hoặc logic overlap.
+- Không tạo file test mới.
+
+### D. Kiểm tra
+
+- `.\mvnw.cmd -Dtest=DatBanServiceImplTest test`: PASS — 13 test, 0 failure, 0 error; quy tắc backend NO_SHOW trước/sau +30 phút tiếp tục PASS.
+- `npx eslint src/page/admin/ReservationBoard.tsx`: PASS.
+- Kiểm tra runtime JavaScript ca qua nửa đêm: PASS — trước `17/10/2026 00:05` trả `false`, đúng mốc trả `true`.
+- `npm run build`: FAIL do 3 lỗi TypeScript có sẵn ngoài Module 3 tại `PhongPage.tsx`, `VerifyEmail.tsx`, `ChangePassword.tsx`; không ghi nhận lỗi mới tại `ReservationBoard.tsx`.
+- Smoke UI/API bằng trình duyệt: chưa thực hiện vì không có backend/frontend instance local đang chạy.
+
+## HOTFIX M3 — Bỏ hover chi tiết món ăn trên Menu khách
+
+### A. Nội dung thay đổi
+
+- Trang Thực đơn khách dùng `MenuOrderPanel` ở chế độ `ROOM_SERVICE`; card món ăn ở chế độ này không còn overlay `Xem chi tiết` trên ảnh và không còn khối thời gian chuẩn bị/trạng thái/mô tả tự mở rộng khi hover hoặc focus.
+- Giữ nguyên ảnh, nhóm món, tên món, mô tả ngắn, giá, nút `Thêm món`, nút `Xem chi tiết` cố định và modal chi tiết khi người dùng nhấn.
+- Giữ các hiệu ứng trang trí không làm xuất hiện nội dung mới: nâng card, đổi shadow/ring và phóng nhẹ ảnh.
+- `DINE_IN` của nhân viên tiếp tục giữ hành vi cũ nhằm không thay đổi giao diện ngoài trang Menu khách.
+
+### B. File đã sửa
+
+- `05_Development/frontend/src/components/restaurant/MenuItemCard.tsx`.
+- `05_Development/frontend/src/components/restaurant/MenuOrderPanel.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+### C. Phạm vi giữ nguyên
+
+- Không sửa API, backend, database/schema/migration, giỏ món hoặc luồng mở modal chi tiết.
+- Không tạo file test mới.
+
+### D. Kiểm tra
+
+- `npx eslint src/components/restaurant/MenuItemCard.tsx src/components/restaurant/MenuOrderPanel.tsx`: PASS.
+- `npm run build`: FAIL do 3 lỗi TypeScript có sẵn ngoài phạm vi tại `PhongPage.tsx`, `VerifyEmail.tsx`, `ChangePassword.tsx`; không ghi nhận lỗi mới trong hai component thực đơn đã sửa.
+- Smoke UI trên desktop/mobile: chưa thực hiện vì frontend local không chạy.
+
+## HOTFIX M3 — Bỏ hover chi tiết món ăn khi nhân viên gọi món
+
+### A. Nguyên nhân và cách khắc phục
+
+- Hotfix Menu khách trước đó thêm prop `showHoverDetails` và truyền `true` riêng khi `MenuOrderPanel` chạy ở chế độ `DINE_IN`. Vì vậy popup `Gọi món tại bàn` của nhân viên vẫn hiển thị overlay và khối chi tiết mở rộng khi hover/focus.
+- Xóa prop và toàn bộ nhánh render hover chi tiết khỏi component dùng chung `MenuItemCard`; cả `ROOM_SERVICE` và `DINE_IN` nay dùng cùng một hành vi, không viết trùng card.
+- Giữ nguyên nút `Xem chi tiết`, modal chi tiết, ảnh, tên, mô tả ngắn, giá, nút `Thêm món` và các hiệu ứng trang trí nâng card/shadow/phóng nhẹ ảnh.
+- Không thay đổi state giỏ hàng, số lượng, ghi chú món, payload `orderType`, `banAnId`, `datBanId` hoặc thao tác gửi đơn DINE_IN.
+
+### B. File đã sửa
+
+- `05_Development/frontend/src/components/restaurant/MenuItemCard.tsx`.
+- `05_Development/frontend/src/components/restaurant/MenuOrderPanel.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+### C. Phạm vi giữ nguyên
+
+- Không sửa backend, API, database/schema/migration hoặc chức năng ngoài card món ăn.
+- Không tạo file test mới.
+
+### D. Kiểm tra
+
+- `npx eslint src/components/restaurant/MenuItemCard.tsx src/components/restaurant/MenuOrderPanel.tsx`: PASS.
+- Rà soát tĩnh: PASS — không còn `showHoverDetails`, overlay opacity hoặc khối `max-height` mở rộng; vẫn còn hiệu ứng nâng card, shadow, phóng ảnh, nút `Xem chi tiết`, `Thêm món` và payload DINE_IN.
+- `npm run build`: FAIL do 3 lỗi TypeScript có sẵn ngoài phạm vi tại `PhongPage.tsx`, `VerifyEmail.tsx`, `ChangePassword.tsx`; không ghi nhận lỗi mới trong hai component thực đơn.
+- Smoke popup Gọi món tại bàn: chưa thực hiện vì frontend local không chạy.
+
+## PROMPT M3 — Sắp xếp danh sách đặt bàn theo thời gian thực
+
+### A. Phân tích phân trang và giải pháp
+
+- API `/api/dat-ban/staff` phân trang trước khi trả dữ liệu; sắp xếp riêng 9 bản ghi của trang hiện tại sẽ không bảo đảm thứ tự toàn danh sách.
+- Frontend nay tải toàn bộ tập kết quả đã áp dụng ngày/trạng thái/từ khóa bằng các trang server tối đa 50 bản ghi, khử trùng theo `id`, sau đó sắp xếp và phân trang cục bộ 9 bản ghi/trang.
+- Đổi trang không gọi lại API. Timer 30 giây có sẵn chỉ cập nhật đồng hồ và tính lại thứ tự, không tạo polling API mới. Mỗi lần tải có request id để response cũ không ghi đè bộ lọc mới.
+
+### B. Quy tắc sắp xếp
+
+- Nhóm 1 `PENDING`: trên cùng, `createdAt` tăng dần, sau đó `id` tăng dần.
+- Nhóm 2 `CONFIRMED`/`SEATED`: dùng đầy đủ `reservationDate + slotStart`, sắp theo khoảng cách tuyệt đối đến thời điểm hiện tại; không ưu tiên theo trạng thái. Nếu bằng khoảng cách, giờ bắt đầu sớm hơn đứng trước, sau đó theo `id`.
+- Nhóm 3 `COMPLETED`/`CANCELLED`/`NO_SHOW`: cuối danh sách, giờ bắt đầu gần nhất đứng trước theo thứ tự thời gian giảm dần, sau đó theo `id`.
+- Khi cập nhật trạng thái, luồng tải lại hiện có cập nhật toàn bộ tập dữ liệu và thứ tự ngay; bộ lọc, tìm kiếm và số trang hiện tại được giữ hoặc co về trang cuối hợp lệ.
+
+### C. File đã sửa
+
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+### D. Phạm vi giữ nguyên
+
+- Không sửa backend, API, database/schema/migration hoặc các thao tác xác nhận, Ngồi bàn, Không đến, Hủy, Hoàn tất.
+- Không tạo file test mới và không thêm timer/polling API.
+
+### E. Kiểm tra
+
+- `npx eslint src/page/admin/ReservationBoard.tsx src/services/restaurantService.ts`: PASS.
+- Mô phỏng 13:00: PASS — PENDING cũ/mới, `13:19 SEATED`, `14:00 CONFIRMED`, trạng thái kết thúc mới/cũ.
+- Mô phỏng 14:00: PASS — PENDING cũ/mới, `14:00 CONFIRMED`, `13:19 SEATED`, trạng thái kết thúc mới/cũ.
+- Mô phỏng qua nửa đêm: PASS — so sánh đúng `16/10 23:50` và `17/10 00:20` tại `17/10 00:00` bằng timestamp đầy đủ.
+- `npm run build`: FAIL do 3 lỗi TypeScript có sẵn ngoài phạm vi tại `PhongPage.tsx`, `VerifyEmail.tsx`, `ChangePassword.tsx`; không ghi nhận lỗi mới tại `ReservationBoard.tsx`.
+- Smoke UI với dữ liệu nhiều hơn một trang: chưa thực hiện vì frontend local không chạy.
