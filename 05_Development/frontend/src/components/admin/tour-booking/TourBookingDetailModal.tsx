@@ -40,6 +40,24 @@ export default function TourBookingDetailModal({ booking, onClose }: { booking: 
           {booking.attendanceNote ? <DetailRow label="Ghi chú điểm danh (HDV)">{booking.attendanceNote}</DetailRow> : null}
         </DetailGroup>
       </div>
+      {booking.participants?.length ? (
+        <div className="mt-5 min-w-0">
+          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-400">Danh sách người tham gia ({booking.participants.length})</p>
+          <ol className="divide-y divide-cream-200 rounded-xl bg-cream-50 text-sm ring-1 ring-cream-200">
+            {booking.participants.map((k) => (
+              <li key={k.sortOrder} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5">
+                <span className="font-semibold text-navy-900">
+                  {k.sortOrder}. {k.fullName}
+                  {k.isBooker ? <Badge tone="blue" className="ml-2">Người đặt tour</Badge> : null}
+                </span>
+                <span className="text-xs text-ink-600">
+                  {[k.phone, k.dateOfBirth ? `Sinh ${formatDate(k.dateOfBirth)}` : null].filter(Boolean).join(' · ') || '—'}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
     </Modal>
   );
 }

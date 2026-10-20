@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 
 /**
  * UC16 — Đặt Tour du lịch: response sau khi booking thành công.
@@ -42,6 +43,8 @@ public class DatTourResponse {
 
     // Thông tin booking
     private Integer numParticipants;
+    /** UC16: danh sách người tham gia. */
+    private List<KhachThamGiaTourResponse> participants;
     private BigDecimal unitPrice;
     private BigDecimal totalAmount;
     private Boolean chargeToRoom;

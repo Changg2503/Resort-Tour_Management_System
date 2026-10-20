@@ -85,11 +85,32 @@ export interface TourSearchParams {
   size?: number;
 }
 
+/** UC16: một người tham gia trong booking tour đặt cho nhiều người */
+export interface KhachThamGiaTour {
+  fullName: string;
+  phone?: string | null;
+  /** yyyy-MM-dd */
+  dateOfBirth?: string | null;
+  /** Người đặt tour cũng tham gia */
+  isBooker?: boolean;
+}
+
+/** UC17: kết quả điểm danh từng người tham gia, null = chưa điểm danh */
+export type ParticipantAttendance = 'PRESENT' | 'ABSENT';
+
+export interface KhachThamGiaTourResponse extends KhachThamGiaTour {
+  id: string;
+  sortOrder: number;
+  attendanceStatus?: ParticipantAttendance | null;
+}
+
 export interface DatTourRequest {
   lichKhoiHanhId: string;
   numParticipants: number;
+  participants: KhachThamGiaTour[];
   contactName: string;
-  contactEmail: string;
+  /** Bắt buộc khi khách tự đặt; lễ tân đặt tại quầy có thể bỏ trống */
+  contactEmail?: string;
   contactPhone: string;
   chargeToRoom: boolean;
   datPhongId?: string;
@@ -116,6 +137,8 @@ export interface DatTourResponse {
   /** UC17: trạng thái chuyến đi — khách chỉ đánh giá khi chuyến đã COMPLETED (BR-BIZ-35) */
   departureStatus?: DepartureStatus | null;
   numParticipants: number;
+  /** UC16: danh sách người tham gia (booking cũ có thể rỗng) */
+  participants?: KhachThamGiaTourResponse[];
   unitPrice: number;
   totalAmount: number;
   chargeToRoom: boolean;
