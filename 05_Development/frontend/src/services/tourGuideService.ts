@@ -1,5 +1,5 @@
 import http from './http';
-import type { DatTourResponse, LichKhoiHanhResponse, BookingStatus } from '../types';
+import type { DatTourResponse, LichKhoiHanhResponse, BookingStatus, ParticipantAttendance } from '../types';
 
 /** Kết quả điểm danh HDV được chọn: Có mặt = COMPLETED, Vắng mặt = NO_SHOW (UC17). */
 export type AttendanceStatus = Extract<BookingStatus, 'COMPLETED' | 'NO_SHOW'>;
@@ -31,6 +31,14 @@ export const tourGuideService = {
   /** UC17 — điểm danh một đơn: Có mặt (COMPLETED) / Vắng mặt (NO_SHOW). */
   async diemDanh(id: string, status: AttendanceStatus): Promise<DatTourResponse> {
     const res = await http.put<DatTourResponse>(`/dat-tour/${id}/guide-update`, null, { params: { status } });
+    return res.data;
+  },
+
+  /** UC17 — điểm danh từng người tham gia; trạng thái đơn backend tự suy ra theo cả đoàn. */
+  async diemDanhKhach(bookingId: string, participantId: string, status: ParticipantAttendance): Promise<DatTourResponse> {
+    const res = await http.put<DatTourResponse>(
+      `/dat-tour/${bookingId}/participants/${participantId}/attendance`, null, { params: { status } },
+    );
     return res.data;
   },
 

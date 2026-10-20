@@ -38,7 +38,8 @@ export default function TourDetail() {
       try {
         const [tourData, myBookings] = await Promise.all([
           tourService.getChiTiet(id),
-          isAuthenticated ? tourService.getBookingCuaToi() : Promise.resolve([]),
+          // Lỗi tải booking của tôi không được làm mất trang chi tiết tour.
+          isAuthenticated ? tourService.getBookingCuaToi().catch(() => []) : Promise.resolve([]),
         ]);
         setTour(tourData);
         const bookedIds = new Set(

@@ -1,5 +1,6 @@
 package com.dev.backend.service.impl;
 
+import com.dev.backend.constant.enums.ParticipantAttendance;
 import com.dev.backend.constant.enums.AuditAction;
 import com.dev.backend.constant.enums.BookingStatus;
 import com.dev.backend.constant.enums.DepartureStatus;
@@ -10,6 +11,7 @@ import com.dev.backend.constant.enums.SourceRefType;
 import com.dev.backend.constant.enums.TransactionType;
 import com.dev.backend.constant.enums.UserStatus;
 import com.dev.backend.dto.request.DatTourRequest;
+import com.dev.backend.dto.request.KhachThamGiaTourRequest;
 import com.dev.backend.dto.request.TourSearchRequest;
 import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.DatTourResponse;
@@ -20,6 +22,7 @@ import com.dev.backend.exception.customize.CommonException;
 import com.dev.backend.repository.*;
 import com.dev.backend.service.AuditLogService;
 import com.dev.backend.service.TourService;
+import com.dev.backend.util.JsonPayloadBuilder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -145,6 +148,16 @@ public class TourServiceImpl implements TourService {
                     + ". Vui lòng kiểm tra danh sách booking của bạn hoặc chọn lịch khởi hành khác.");
         }
 
+        // UC16: đặt cho nhiều người — phải nhập đủ thông tin từng người tham gia
+        List<KhachThamGiaTourRequest> dsKhach = request.getParticipants();
+        if (dsKhach.size() != participants) {
+            throw error(HttpStatus.BAD_REQUEST,
+                    "Vui lòng nhập đủ thông tin " + participants + " người tham gia (hiện có " + dsKhach.size() + ")");
+        }
+        if (dsKhach.stream().filter(k -> Boolean.TRUE.equals(k.getIsBooker())).count() > 1) {
+            throw error(HttpStatus.BAD_REQUEST, "Chỉ một người tham gia được đánh dấu là người đặt tour");
+        }
+
         if (tour.getMinParticipants() != null && participants < tour.getMinParticipants()) {
             throw error(HttpStatus.BAD_REQUEST,
                     "Tour yêu cầu tối thiểu " + tour.getMinParticipants() + " người tham gia");
@@ -186,6 +199,17 @@ public class TourServiceImpl implements TourService {
                 .chargeToRoom(chargeToRoom)
                 .status(BookingStatus.PENDING)
                 .build();
+        for (int i = 0; i < dsKhach.size(); i++) {
+            KhachThamGiaTourRequest k = dsKhach.get(i);
+            datTour.getParticipants().add(KhachThamGiaTour.builder()
+                    .datTour(datTour)
+                    .sortOrder(i + 1)
+                    .fullName(k.getFullName().trim())
+                    .phone(k.getPhone() == null || k.getPhone().isBlank() ? null : k.getPhone().trim())
+                    .dateOfBirth(k.getDateOfBirth())
+                    .isBooker(Boolean.TRUE.equals(k.getIsBooker()))
+                    .build());
+        }
         datTourRepository.saveAndFlush(datTour);
 
         log.info("Tạo yêu cầu đặt tour: bookingCode={}, lichId={}, user={}, status=PENDING",
@@ -334,12 +358,66 @@ public class TourServiceImpl implements TourService {
         ensureBeforeAttendanceDeadline(lich);
         ensureAttendable(datTour);
 
-        if (datTour.getStatus() != status) {
-            datTour.setStatus(status);
-            datTourRepository.save(datTour);
-            log.info("HDV {} điểm danh đơn {} → {}", hdvEmail, bookingId, status);
-        }
+        // Điểm danh cả đơn = điểm danh cùng kết quả cho mọi người tham gia
+        ParticipantAttendance ketQua = status == BookingStatus.COMPLETED
+                ? ParticipantAttendance.PRESENT : ParticipantAttendance.ABSENT;
+        datTour.getParticipants().forEach(k -> k.setAttendanceStatus(ketQua));
+        datTour.setStatus(status);
+        datTourRepository.save(datTour);
+        log.info("HDV {} điểm danh đơn {} → {}", hdvEmail, bookingId, status);
         return toDatTourResponse(datTour);
+    }
+
+    @Override
+    @Transactional
+    public DatTourResponse diemDanhKhachThamGia(String bookingId, String participantId,
+                                                ParticipantAttendance status, String hdvEmail) {
+        if (status == null) {
+            throw error(HttpStatus.BAD_REQUEST, "Kết quả điểm danh phải là CÓ MẶT (PRESENT) hoặc VẮNG MẶT (ABSENT).");
+        }
+        DatTour datTour = datTourRepository.findById(bookingId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy đơn đặt tour"));
+        KhachThamGiaTour khach = datTour.getParticipants().stream()
+                .filter(k -> k.getId().equals(participantId))
+                .findFirst()
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy người tham gia trong đơn này"));
+
+        // Khóa dòng lịch khởi hành: điểm danh và đóng danh sách không chạy xen nhau (EF17-F)
+        LichKhoiHanhTour lich = lockDepartureOfGuide(datTour.getLichKhoiHanh().getId(), hdvEmail);
+        ensureAttendanceOpen(lich);
+        ensureDepartureDayReached(lich);
+        ensureBeforeAttendanceDeadline(lich);
+        ensureAttendable(datTour);
+
+        khach.setAttendanceStatus(status);
+        dongBoTrangThaiDon(datTour);
+        datTourRepository.save(datTour);
+        log.info("HDV {} điểm danh khách {} (đơn {}) → {}, đơn → {}",
+                hdvEmail, participantId, datTour.getBookingCode(), status, datTour.getStatus());
+        return toDatTourResponse(datTour);
+    }
+
+    /**
+     * UC17: suy trạng thái đơn từ điểm danh từng người. Đơn cũ không có danh sách người tham gia
+     * thì giữ nguyên (điểm danh theo cả đơn).
+     */
+    private static void dongBoTrangThaiDon(DatTour datTour) {
+        List<KhachThamGiaTour> ds = datTour.getParticipants();
+        if (ds.isEmpty()) return;
+        if (ds.stream().anyMatch(k -> k.getAttendanceStatus() == null)) {
+            datTour.setStatus(BookingStatus.CONFIRMED);
+        } else if (ds.stream().anyMatch(k -> k.getAttendanceStatus() == ParticipantAttendance.PRESENT)) {
+            datTour.setStatus(BookingStatus.COMPLETED);
+        } else {
+            datTour.setStatus(BookingStatus.NO_SHOW);
+        }
+    }
+
+    /** Đơn có ít nhất 1 khách Có mặt — kể cả đơn chưa điểm danh hết cả đoàn. */
+    private static boolean coKhachCoMat(DatTour datTour) {
+        return datTour.getStatus() == BookingStatus.COMPLETED
+                || datTour.getParticipants().stream()
+                        .anyMatch(k -> k.getAttendanceStatus() == ParticipantAttendance.PRESENT);
     }
 
     @Override
@@ -415,21 +493,21 @@ public class TourServiceImpl implements TourService {
     private void queueItineraryNotification(DatTour datTour, Tour tour,
                                             LichKhoiHanhTour lich, BigDecimal totalAmount) {
         NguoiDung guide = lich.getGuide();
-        String payload = "{"
-                + "\"bookingCode\":\"" + json(datTour.getBookingCode()) + "\","
-                + "\"tourName\":\"" + json(tour.getName()) + "\","
-                + "\"tourCode\":\"" + json(tour.getCode()) + "\","
-                + "\"itinerary\":" + jsonOrNull(tour.getItinerary()) + ","
-                + "\"durationHours\":" + tour.getDurationHours().toPlainString() + ","
-                + "\"meetingPoint\":" + jsonOrNull(tour.getMeetingPoint()) + ","
-                + "\"departureDate\":\"" + lich.getDepartureDate() + "\","
-                + "\"departureTime\":" + (lich.getDepartureTime() != null ? "\"" + lich.getDepartureTime() + "\"" : "null") + ","
-                + "\"participants\":" + datTour.getNumParticipants() + ","
-                + "\"totalAmount\":" + totalAmount.toPlainString() + ","
-                + "\"guideName\":" + jsonOrNull(guide != null ? guide.getFullName() : null) + ","
-                + "\"guidePhone\":" + jsonOrNull(guide != null ? guide.getPhone() : null) + ","
-                + "\"guideEmail\":" + jsonOrNull(guide != null ? guide.getEmail() : null)
-                + "}";
+        String payload = JsonPayloadBuilder.create()
+                .put("bookingCode", datTour.getBookingCode())
+                .put("tourName", tour.getName())
+                .put("tourCode", tour.getCode())
+                .put("itinerary", tour.getItinerary())
+                .putNumber("durationHours", tour.getDurationHours())
+                .put("meetingPoint", tour.getMeetingPoint())
+                .putAsText("departureDate", lich.getDepartureDate())
+                .putAsText("departureTime", lich.getDepartureTime())
+                .putNumber("participants", datTour.getNumParticipants())
+                .putNumber("totalAmount", totalAmount)
+                .put("guideName", guide != null ? guide.getFullName() : null)
+                .put("guidePhone", guide != null ? guide.getPhone() : null)
+                .put("guideEmail", guide != null ? guide.getEmail() : null)
+                .build();
         nhatKyThongBaoRepository.save(NhatKyThongBao.builder()
                 .channel("EMAIL")
                 .templateCode("TOUR_ITINERARY")
@@ -440,22 +518,17 @@ public class TourServiceImpl implements TourService {
                 .build());
     }
 
-    /** Chuỗi JSON đã escape, hoặc literal null khi không có dữ liệu. */
-    private static String jsonOrNull(String value) {
-        return value == null ? "null" : "\"" + json(value) + "\"";
-    }
-
     /** UC18-EX2: ghi nhận email mời khách đánh giá sau khi tour hoàn thành. */
     private void queueReviewInvitation(DatTour datTour) {
         NguoiDung customer = datTour.getNguoiDung();
         if (customer == null || customer.getEmail() == null) return;
         Tour tour = datTour.getLichKhoiHanh().getTour();
-        String payload = "{"
-                + "\"bookingCode\":\"" + json(datTour.getBookingCode()) + "\","
-                + "\"datTourId\":\"" + datTour.getId() + "\","
-                + "\"tourName\":\"" + json(tour.getName()) + "\","
-                + "\"reviewUrl\":\"/my-bookings?tab=tour\""
-                + "}";
+        String payload = JsonPayloadBuilder.create()
+                .put("bookingCode", datTour.getBookingCode())
+                .putAsText("datTourId", datTour.getId())
+                .put("tourName", tour.getName())
+                .put("reviewUrl", "/my-bookings?tab=tour")
+                .build();
         nhatKyThongBaoRepository.save(NhatKyThongBao.builder()
                 .channel("EMAIL")
                 .templateCode("TOUR_REVIEW_INVITE")
@@ -521,10 +594,6 @@ public class TourServiceImpl implements TourService {
         return value.length() <= max ? value : value.substring(0, max);
     }
 
-    private static String json(String value) {
-        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"");
-    }
-
     @Override
     @Transactional(readOnly = true)
     public List<com.dev.backend.dto.response.LichKhoiHanhResponse> getMyAssignedTours(String guideEmail, LocalDate date) {
@@ -580,7 +649,7 @@ public class TourServiceImpl implements TourService {
             // EF17-B: trả kèm danh sách id đơn chưa điểm danh để giao diện làm nổi bật
             CommonException ex = error(HttpStatus.CONFLICT,
                     "Chuyến đi " + moTaChuyen(lich) + " còn " + chuaDiemDanh.size() + "/" + dsKhach.size()
-                            + " đơn chưa điểm danh. Vui lòng điểm danh tất cả khách trước khi đóng danh sách.");
+                            + " đơn chưa điểm danh đủ khách. Vui lòng điểm danh tất cả khách trước khi đóng danh sách.");
             ex.setData(chuaDiemDanh);
             throw ex;
         }
@@ -660,7 +729,7 @@ public class TourServiceImpl implements TourService {
         }
         List<DatTour> dsKhach = datTourRepository.findByLichKhoiHanhExcludingStatuses(
                 departureId, MANIFEST_EXCLUDED_STATUSES);
-        long coMat = dsKhach.stream().filter(dt -> dt.getStatus() == BookingStatus.COMPLETED).count();
+        long coMat = dsKhach.stream().filter(TourServiceImpl::coKhachCoMat).count();
         if (coMat == 0) {
             // BR17-13: không có khách Có mặt → giữ nguyên trạng thái, chờ Quản trị viên hủy chuyến
             long chuaDiemDanhHet = dsKhach.stream().filter(dt -> dt.getStatus() == BookingStatus.CONFIRMED).count();
@@ -672,14 +741,22 @@ public class TourServiceImpl implements TourService {
             return false;
         }
 
-        // BR17-12: đơn chưa điểm danh khi hết hạn được ghi nhận Vắng mặt
+        // BR17-12: khách chưa điểm danh khi hết hạn được ghi nhận Vắng mặt
         int tuDongVang = 0;
         for (DatTour dt : dsKhach) {
             if (dt.getStatus() == BookingStatus.CONFIRMED) {
-                dt.setStatus(BookingStatus.NO_SHOW);
+                if (dt.getParticipants().isEmpty()) {
+                    dt.setStatus(BookingStatus.NO_SHOW);
+                } else {
+                    dt.getParticipants().stream()
+                            .filter(k -> k.getAttendanceStatus() == null)
+                            .forEach(k -> k.setAttendanceStatus(ParticipantAttendance.ABSENT));
+                    dongBoTrangThaiDon(dt);
+                }
                 tuDongVang++;
             }
         }
+        coMat = dsKhach.stream().filter(dt -> dt.getStatus() == BookingStatus.COMPLETED).count();
         datTourRepository.saveAll(dsKhach);
 
         // Thời gian khởi hành thực tế = thời điểm danh sách đóng theo quy tắc (hạn chót điểm danh)

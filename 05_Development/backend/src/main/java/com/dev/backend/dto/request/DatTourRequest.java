@@ -1,7 +1,10 @@
 package com.dev.backend.dto.request;
 
 import jakarta.validation.constraints.*;
+import jakarta.validation.Valid;
 import lombok.Data;
+
+import java.util.List;
 
 /**
  * UC16 — Đặt Tour du lịch.
@@ -21,6 +24,13 @@ public class DatTourRequest {
     @Min(value = 1, message = "Số người tham gia tối thiểu là 1")
     @Max(value = 100, message = "Số người tham gia tối đa là 100")
     private Integer numParticipants;
+
+    /**
+     * UC16: thông tin từng người tham gia — số phần tử phải bằng numParticipants
+     * (kiểm tra tại service).
+     */
+    @NotEmpty(message = "Vui lòng nhập thông tin người tham gia")
+    private List<@Valid KhachThamGiaTourRequest> participants;
 
     @NotBlank(message = "Tên liên hệ là bắt buộc")
     @Size(max = 150, message = "Tên liên hệ tối đa 150 ký tự")

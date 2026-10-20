@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import {
   AlertTriangle,
   BedDouble,
+  Cake,
   CalendarClock,
   Check,
   Lock,
@@ -37,7 +38,7 @@ import {
 import tourGuideService from '@/services/tourGuideService';
 import type { AttendanceStatus } from '@/services/tourGuideService';
 import { getErrorMessage, toApiError } from '@/services/http';
-import type { DatTourResponse, LichKhoiHanhResponse } from '@/types';
+import type { DatTourResponse, KhachThamGiaTourResponse, LichKhoiHanhResponse, ParticipantAttendance } from '@/types';
 
 interface Props {
   /** Chuyến đi đang mở danh sách đoàn khách (null = đóng hộp thoại). */
@@ -51,7 +52,29 @@ type Filter = 'ALL' | 'PENDING' | 'COMPLETED' | 'NO_SHOW';
 
 const NOTE_MAX = 500;
 
+/** Tuổi tròn tính đến hôm nay từ ngày sinh yyyy-MM-dd. */
+const tinhTuoi = (dob: string) => {
+  const sinh = new Date(dob);
+  const nay = new Date();
+  const tuoi = nay.getFullYear() - sinh.getFullYear();
+  const chuaQuaSinhNhat = nay.getMonth() < sinh.getMonth() || (nay.getMonth() === sinh.getMonth() && nay.getDate() < sinh.getDate());
+  return chuaQuaSinhNhat ? tuoi - 1 : tuoi;
+};
 const soNguoi = (list: DatTourResponse[]) => list.reduce((sum, m) => sum + (m.numParticipants ?? 0), 0);
+
+/** Số khách Có mặt / Vắng mặt / Chưa điểm danh của một đơn — theo từng người nếu đơn có danh sách người tham gia. */
+const demKhach = (m: DatTourResponse) => {
+  const ds = m.participants ?? [];
+  if (ds.length === 0) {
+    const n = m.numParticipants ?? 0;
+    return { coMat: m.status === 'COMPLETED' ? n : 0, vangMat: m.status === 'NO_SHOW' ? n : 0, chua: m.status === 'CONFIRMED' ? n : 0 };
+  }
+  return {
+    coMat: ds.filter((k) => k.attendanceStatus === 'PRESENT').length,
+    vangMat: ds.filter((k) => k.attendanceStatus === 'ABSENT').length,
+    chua: ds.filter((k) => !k.attendanceStatus).length,
+  };
+};
 
 /**
  * UC17 — Danh sách đoàn khách.
@@ -109,6 +132,8 @@ export default function TourManifestModal({ departure, onClose, onChanged }: Pro
     const coMat = manifest.filter((m) => m.status === 'COMPLETED');
     const vangMat = manifest.filter((m) => m.status === 'NO_SHOW');
     const chua = manifest.filter((m) => m.status === 'CONFIRMED');
+    const khach = manifest.map(demKhach);
+    const tong = (key: 'coMat' | 'vangMat' | 'chua') => khach.reduce((sum, k) => sum + k[key], 0);
     return {
       tongDon: manifest.length,
       tongKhach: soNguoi(manifest),
@@ -116,9 +141,9 @@ export default function TourManifestModal({ departure, onClose, onChanged }: Pro
       donCoMat: coMat.length,
       donVangMat: vangMat.length,
       donChua: chua.length,
-      khachCoMat: soNguoi(coMat),
-      khachVangMat: soNguoi(vangMat),
-      khachChua: soNguoi(chua),
+      khachCoMat: tong('coMat'),
+      khachVangMat: tong('vangMat'),
+      khachChua: tong('chua'),
       idsChua: chua.map((m) => m.id),
     };
   }, [manifest]);
@@ -130,7 +155,10 @@ export default function TourManifestModal({ departure, onClose, onChanged }: Pro
       if (filter === 'COMPLETED' && m.status !== 'COMPLETED') return false;
       if (filter === 'NO_SHOW' && m.status !== 'NO_SHOW') return false;
       if (!q) return true;
-      return [m.contactName, m.contactPhone, m.bookingCode, m.roomNumber]
+      return [
+        m.contactName, m.contactPhone, m.bookingCode, m.roomNumber,
+        ...(m.participants ?? []).flatMap((k) => [k.fullName, k.phone]),
+      ]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
@@ -176,11 +204,40 @@ export default function TourManifestModal({ departure, onClose, onChanged }: Pro
     }
   };
 
+  const diemDanhKhach = async (item: DatTourResponse, khach: KhachThamGiaTourResponse, status: ParticipantAttendance) => {
+    if (khach.attendanceStatus === status) return;
+    setBusy([khach.id], true);
+    try {
+      capNhatDon(await tourGuideService.diemDanhKhach(item.id, khach.id, status));
+      setHighlightIds((ids) => ids.filter((id) => id !== item.id));
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setBusy([khach.id], false);
+    }
+  };
+
+  /** Đánh dấu Có mặt cho những người trong đoàn chưa điểm danh (không ghi đè người đã đánh Vắng). */
+  const coMatCaDoan = async (item: DatTourResponse) => {
+    const chua = (item.participants ?? []).filter((k) => !k.attendanceStatus);
+    if (chua.length === 0) return;
+    const ids = chua.map((k) => k.id);
+    setBusy(ids, true);
+    try {
+      for (const k of chua) capNhatDon(await tourGuideService.diemDanhKhach(item.id, k.id, 'PRESENT'));
+      setHighlightIds((h) => h.filter((id) => id !== item.id));
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setBusy(ids, false);
+    }
+  };
+
   const coMatTatCaConLai = async () => {
     const ids = tongKet.idsChua;
     if (ids.length === 0) return;
     const ok = await confirm({
-      title: `Đánh dấu “Có mặt” cho ${ids.length} đơn còn lại?`,
+      title: `Đánh dấu “Có mặt” cho ${tongKet.khachChua} khách còn lại?`,
       description: `Áp dụng cho ${tongKet.khachChua} khách chưa điểm danh. Bạn vẫn có thể đổi từng khách trước khi đóng danh sách.`,
       confirmLabel: 'Đánh dấu có mặt',
     });
@@ -188,8 +245,15 @@ export default function TourManifestModal({ departure, onClose, onChanged }: Pro
     setBusy(ids, true);
     let loi = 0;
     for (const id of ids) {
+      const don = manifest.find((m) => m.id === id);
+      const chuaDiemDanh = (don?.participants ?? []).filter((k) => !k.attendanceStatus);
       try {
-        capNhatDon(await tourGuideService.diemDanh(id, 'COMPLETED'));
+        if (chuaDiemDanh.length === 0) {
+          capNhatDon(await tourGuideService.diemDanh(id, 'COMPLETED'));
+        } else {
+          // Chỉ điểm danh người chưa điểm danh — không ghi đè khách đã đánh Vắng mặt
+          for (const k of chuaDiemDanh) capNhatDon(await tourGuideService.diemDanhKhach(id, k.id, 'PRESENT'));
+        }
       } catch {
         loi += 1;
       }
@@ -197,7 +261,7 @@ export default function TourManifestModal({ departure, onClose, onChanged }: Pro
     setBusy(ids, false);
     setHighlightIds([]);
     if (loi > 0) toast.error(`${loi} đơn chưa cập nhật được, vui lòng thử lại.`);
-    else toast.success(`Đã đánh dấu có mặt ${ids.length} đơn`);
+    else toast.success(`Đã đánh dấu có mặt ${tongKet.khachChua} khách`);
   };
 
   const luuGhiChu = async (item: DatTourResponse) => {
@@ -447,7 +511,7 @@ export default function TourManifestModal({ departure, onClose, onChanged }: Pro
       ) : hienThi.length === 0 ? (
         <p className="py-10 text-center text-sm text-ink-400">Không có khách phù hợp.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-cream-200 overflow-hidden rounded-xl ring-1 ring-cream-200">
+        <ul className="mt-3 space-y-3">
           {hienThi.map((item) => {
             const coMat = item.status === 'COMPLETED';
             const vangMat = item.status === 'NO_SHOW';
@@ -455,45 +519,148 @@ export default function TourManifestModal({ departure, onClose, onChanged }: Pro
             const dangXuLy = busyIds.includes(item.id);
             const stt = manifest.indexOf(item) + 1;
             const dangSuaGhiChu = editingNote === item.id;
+            const dsKhach = item.participants ?? [];
+            const coDanhSachKhach = dsKhach.length > 0;
+            const nguoiDatThamGia = dsKhach.some((k) => k.isBooker);
+            const dem = demKhach(item);
+            const tongDoan = dem.coMat + dem.vangMat + dem.chua;
+            const doanDangXuLy = dangXuLy || dsKhach.some((k) => busyIds.includes(k.id));
             return (
               <li
                 key={item.id}
-                className={`border-l-4 px-4 py-3 ${noiBat
-                    ? 'border-l-amber-500 bg-amber-50'
-                    : coMat
-                      ? 'border-l-emerald-500 bg-white'
-                      : vangMat
-                        ? 'border-l-red-400 bg-red-50/40'
-                        : 'border-l-cream-300 bg-white'
-                  }`}
+                className={`overflow-hidden rounded-xl bg-white ring-1 transition ${noiBat ? 'ring-2 ring-amber-400' : 'ring-cream-200'}`}
               >
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  {/* Thông tin khách */}
+                {/* Đầu thẻ: thông tin đơn + tiến độ điểm danh của đoàn */}
+                <div
+                  className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2.5 ${noiBat
+                    ? 'border-amber-200 bg-amber-50'
+                    : coMat
+                      ? 'border-emerald-100 bg-emerald-50/60'
+                      : vangMat
+                        ? 'border-red-100 bg-red-50/60'
+                        : 'border-cream-200 bg-cream-50'
+                    }`}
+                >
+                  <span className="flex h-6 min-w-6 items-center justify-center rounded-md bg-navy-900 px-1.5 text-[11px] font-bold text-white">
+                    {stt}
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="text-xs font-bold text-ink-400">#{stt}</span>
-                      <span className="font-bold text-navy-900">{item.contactName}</span>
-                      <span className="font-mono text-[11px] text-ink-400">{item.bookingCode}</span>
-                    </div>
-                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-600">
-                      <span className="inline-flex items-center gap-1">
-                        <Users size={13} /> {item.numParticipants} người
-                      </span>
-                      {item.contactPhone && (
+                    <p className="flex flex-wrap items-baseline gap-x-2">
+                      {coDanhSachKhach
+                        ? <span className="font-mono text-sm font-bold text-navy-900">{item.bookingCode}</span>
+                        : <>
+                          <span className="font-bold text-navy-900">{item.contactName}</span>
+                          <span className="font-mono text-[11px] text-ink-400">{item.bookingCode}</span>
+                        </>}
+                    </p>
+                    <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-600">
+                      <span className="inline-flex items-center gap-1"><Users size={12} /> {item.numParticipants} khách</span>
+                      {coDanhSachKhach && !nguoiDatThamGia && (
+                        <span>Người đặt: <b className="text-navy-900">{item.contactName}</b></span>
+                      )}
+                      {item.contactPhone && !nguoiDatThamGia && (
                         <a href={`tel:${item.contactPhone}`} className="inline-flex items-center gap-1 hover:text-gold-700">
-                          <Phone size={13} /> {item.contactPhone}
+                          <Phone size={12} /> {item.contactPhone}
                         </a>
                       )}
                       {item.roomNumber && (
-                        <span className="inline-flex items-center gap-1">
-                          <BedDouble size={13} /> Phòng {item.roomNumber}
-                        </span>
+                        <span className="inline-flex items-center gap-1"><BedDouble size={12} /> Phòng {item.roomNumber}</span>
                       )}
                     </div>
+                  </div>
 
-                    {/* BR17-7: ghi chú của khách khi đặt tour — hiển thị đầy đủ, HDV không sửa */}
+                  {coDanhSachKhach ? (
+                    <div className="flex items-center gap-2">
+                      <TienDoDoan coMat={dem.coMat} vangMat={dem.vangMat} tong={tongDoan} />
+                      {duocThaoTac && dem.chua > 0 && (
+                        <Button size="sm" variant="outline" onClick={() => coMatCaDoan(item)} disabled={doanDangXuLy}>
+                          <Check size={14} /> Cả đoàn có mặt
+                        </Button>
+                      )}
+                    </div>
+                  ) : duocThaoTac ? (
+                    <div role="radiogroup" aria-label={`Điểm danh ${item.contactName}`} className="inline-flex shrink-0 overflow-hidden rounded-lg ring-1 ring-cream-300">
+                      <AttendanceButton active={coMat} disabled={dangXuLy} tone="green" onClick={() => diemDanh(item, 'COMPLETED')}>
+                        <Check size={14} /> Có mặt
+                      </AttendanceButton>
+                      <AttendanceButton active={vangMat} disabled={dangXuLy} tone="red" onClick={() => diemDanh(item, 'NO_SHOW')}>
+                        <X size={14} /> Vắng mặt
+                      </AttendanceButton>
+                    </div>
+                  ) : (
+                    <Badge tone={coMat ? 'green' : vangMat ? 'red' : 'amber'}>
+                      {coMat ? 'Có mặt' : vangMat ? 'Vắng mặt' : 'Chưa điểm danh'}
+                    </Badge>
+                  )}
+                </div>
+
+                {/* UC16/UC17: từng người tham gia — điểm danh riêng từng khách */}
+                {coDanhSachKhach && (
+                  <ol className="divide-y divide-cream-100">
+                    {dsKhach.map((k) => {
+                      const trangThai = k.attendanceStatus;
+                      return (
+                        <li key={k.id} className="flex items-center gap-3 px-4 py-2.5">
+                          <span
+                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${trangThai === 'PRESENT'
+                              ? 'bg-emerald-600 text-white'
+                              : trangThai === 'ABSENT'
+                                ? 'bg-red-600 text-white'
+                                : 'bg-cream-100 text-ink-600 ring-1 ring-cream-300'
+                              }`}
+                            aria-hidden
+                          >
+                            {trangThai === 'PRESENT' ? <Check size={14} strokeWidth={3} /> : trangThai === 'ABSENT' ? <X size={14} strokeWidth={3} /> : k.sortOrder}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-navy-900">
+                              <span className={trangThai === 'ABSENT' ? 'text-ink-400 line-through decoration-red-400' : undefined}>{k.fullName}</span>
+                              {k.isBooker && (
+                                <span className="rounded-full bg-sky-500/12 px-1.5 py-px text-[10px] font-bold text-sky-700">Người đặt</span>
+                              )}
+                            </p>
+                            {(k.phone || k.dateOfBirth) && (
+                              <div className="flex flex-wrap gap-x-3 text-xs text-ink-600">
+                                {k.phone && (
+                                  <a href={`tel:${k.phone}`} className="inline-flex items-center gap-1 hover:text-gold-700">
+                                    <Phone size={11} /> {k.phone}
+                                  </a>
+                                )}
+                                {k.dateOfBirth && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <Cake size={11} /> {tinhTuoi(k.dateOfBirth)} tuổi
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          {duocThaoTac ? (
+                            <div role="radiogroup" aria-label={`Điểm danh ${k.fullName}`} className="inline-flex shrink-0 overflow-hidden rounded-lg ring-1 ring-cream-300">
+                              <AttendanceButton compact active={trangThai === 'PRESENT'} disabled={busyIds.includes(k.id)}
+                                tone="green" label={`${k.fullName} có mặt`} onClick={() => diemDanhKhach(item, k, 'PRESENT')}>
+                                <Check size={14} /> <span className="hidden sm:inline">Có mặt</span>
+                              </AttendanceButton>
+                              <AttendanceButton compact active={trangThai === 'ABSENT'} disabled={busyIds.includes(k.id)}
+                                tone="red" label={`${k.fullName} vắng mặt`} onClick={() => diemDanhKhach(item, k, 'ABSENT')}>
+                                <X size={14} /> <span className="hidden sm:inline">Vắng</span>
+                              </AttendanceButton>
+                            </div>
+                          ) : (
+                            <Badge tone={trangThai === 'PRESENT' ? 'green' : trangThai === 'ABSENT' ? 'red' : 'amber'} className="shrink-0">
+                              {trangThai === 'PRESENT' ? 'Có mặt' : trangThai === 'ABSENT' ? 'Vắng' : 'Chưa'}
+                            </Badge>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+
+                {/* Ghi chú của khách (BR17-7) và ghi chú điểm danh của HDV */}
+                {(item.specialRequests?.trim() || item.attendanceNote || duocThaoTac) && (
+                  <div className="space-y-2 border-t border-cream-100 px-4 py-2.5">
                     {item.specialRequests?.trim() && (
-                      <div className="mt-2 flex gap-2 rounded-lg bg-gold-100/70 px-3 py-2 text-sm text-gold-800">
+                      <div className="flex gap-2 rounded-lg bg-gold-100/70 px-3 py-2 text-sm text-gold-800">
                         <MessageSquareText size={15} className="mt-0.5 shrink-0" />
                         <p className="whitespace-pre-wrap break-words">
                           <span className="font-bold">Khách ghi chú: </span>
@@ -501,10 +668,8 @@ export default function TourManifestModal({ departure, onClose, onChanged }: Pro
                         </p>
                       </div>
                     )}
-
-                    {/* Ghi chú điểm danh của HDV */}
                     {duocThaoTac && dangSuaGhiChu ? (
-                      <div className="mt-2">
+                      <div>
                         <textarea
                           autoFocus
                           rows={2}
@@ -520,18 +685,14 @@ export default function TourManifestModal({ departure, onClose, onChanged }: Pro
                         </p>
                       </div>
                     ) : item.attendanceNote ? (
-                      <div className="mt-2 flex items-start gap-2 text-sm text-ink-600">
+                      <div className="flex items-start gap-2 text-sm text-ink-600">
                         <NotebookPen size={15} className="mt-0.5 shrink-0 text-ink-400" />
-                        <p className="whitespace-pre-wrap break-words">
+                        <p className="flex-1 whitespace-pre-wrap break-words">
                           <span className="font-bold text-navy-900">Ghi chú điểm danh: </span>
                           {item.attendanceNote}
                         </p>
                         {duocThaoTac && (
-                          <button
-                            type="button"
-                            onClick={() => setEditingNote(item.id)}
-                            className="shrink-0 text-xs font-bold text-gold-700 hover:underline"
-                          >
+                          <button type="button" onClick={() => setEditingNote(item.id)} className="shrink-0 text-xs font-bold text-gold-700 hover:underline">
                             Sửa
                           </button>
                         )}
@@ -541,44 +702,14 @@ export default function TourManifestModal({ departure, onClose, onChanged }: Pro
                         <button
                           type="button"
                           onClick={() => setEditingNote(item.id)}
-                          className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-ink-400 hover:text-gold-700"
+                          className="inline-flex items-center gap-1 text-xs font-bold text-ink-400 hover:text-gold-700"
                         >
                           <NotebookPen size={13} /> Thêm ghi chú điểm danh
                         </button>
                       )
                     )}
                   </div>
-
-                  {/* Điểm danh */}
-                  {duocThaoTac ? (
-                    <div
-                      role="radiogroup"
-                      aria-label={`Điểm danh ${item.contactName}`}
-                      className="inline-flex shrink-0 self-start overflow-hidden rounded-lg ring-1 ring-cream-300"
-                    >
-                      <AttendanceButton
-                        active={coMat}
-                        disabled={dangXuLy}
-                        tone="green"
-                        onClick={() => diemDanh(item, 'COMPLETED')}
-                      >
-                        <Check size={14} /> Có mặt
-                      </AttendanceButton>
-                      <AttendanceButton
-                        active={vangMat}
-                        disabled={dangXuLy}
-                        tone="red"
-                        onClick={() => diemDanh(item, 'NO_SHOW')}
-                      >
-                        <X size={14} /> Vắng mặt
-                      </AttendanceButton>
-                    </div>
-                  ) : (
-                    <Badge tone={coMat ? 'green' : vangMat ? 'red' : 'amber'} className="self-start">
-                      {coMat ? 'Có mặt' : vangMat ? 'Vắng mặt' : 'Chưa điểm danh'}
-                    </Badge>
-                  )}
-                </div>
+                )}
               </li>
             );
           })}
@@ -588,18 +719,42 @@ export default function TourManifestModal({ departure, onClose, onChanged }: Pro
   );
 }
 
+/** Tiến độ điểm danh của đoàn: thanh 2 màu + “2/3 có mặt · 1 vắng”. */
+function TienDoDoan({ coMat, vangMat, tong }: { coMat: number; vangMat: number; tong: number }) {
+  const chua = tong - coMat - vangMat;
+  const pct = (n: number) => `${tong === 0 ? 0 : (n / tong) * 100}%`;
+  return (
+    <div className="flex min-w-[7.5rem] flex-col gap-1" aria-label={`Có mặt ${coMat}, vắng ${vangMat}, chưa điểm danh ${chua} trên ${tong} khách`}>
+      <div className="flex h-1.5 overflow-hidden rounded-full bg-cream-200">
+        <div className="h-full bg-emerald-500 transition-all" style={{ width: pct(coMat) }} />
+        <div className="h-full bg-red-400 transition-all" style={{ width: pct(vangMat) }} />
+      </div>
+      <p className="text-[11px] font-semibold text-ink-600">
+        {chua > 0
+          ? <><span className="text-amber-700">Còn {chua}/{tong} chưa điểm danh</span></>
+          : <><span className="text-emerald-700">{coMat}/{tong} có mặt</span>{vangMat > 0 && <> · <span className="text-red-700">{vangMat} vắng</span></>}</>}
+      </p>
+    </div>
+  );
+}
+
 function AttendanceButton({
   active,
   disabled,
   tone,
   onClick,
   children,
+  compact,
+  label,
 }: {
   active: boolean;
   disabled: boolean;
   tone: 'green' | 'red';
   onClick: () => void;
   children: ReactNode;
+  /** Nút gọn trên dòng khách (chỉ còn biểu tượng trên màn hình hẹp) — cần `label` cho trình đọc màn hình. */
+  compact?: boolean;
+  label?: string;
 }) {
   const activeCls = tone === 'green' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white';
   const idleCls =
@@ -609,9 +764,11 @@ function AttendanceButton({
       type="button"
       role="radio"
       aria-checked={active}
+      aria-label={label}
+      title={label}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex min-w-[6.5rem] items-center justify-center gap-1 px-3 py-2 text-xs font-bold transition disabled:opacity-60 ${active ? activeCls : idleCls
+      className={`inline-flex ${compact ? 'h-8 min-w-9 px-2.5' : 'min-w-[6.5rem] px-3 py-2'} items-center justify-center gap-1 text-xs font-bold transition disabled:opacity-60 ${active ? activeCls : idleCls
         }`}
     >
       {children}

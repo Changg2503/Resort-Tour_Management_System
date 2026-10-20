@@ -632,6 +632,22 @@ CREATE TABLE dat_tour (
 CREATE INDEX ix_dat_tour_lkht ON dat_tour (lich_khoi_hanh_id, status);
 CREATE INDEX ix_dat_tour_dat_phong ON dat_tour (dat_phong_id);
 
+-- UC16: danh sách người tham gia của một booking tour (đặt cho nhiều người).
+CREATE TABLE khach_tham_gia_tour (
+                          id             CHAR(36)     NOT NULL DEFAULT (UUID()),
+                          dat_tour_id    CHAR(36)     NOT NULL,
+                          sort_order     SMALLINT     NOT NULL,   -- thứ tự Khách 1, Khách 2…
+                          full_name      VARCHAR(150) NOT NULL,
+                          phone          VARCHAR(20)      NULL,
+                          date_of_birth  DATE             NULL,
+                          is_booker      TINYINT(1)   NOT NULL DEFAULT 0, -- người đặt tour cũng tham gia
+                          attendance_status ENUM('PRESENT','ABSENT') NULL,  -- UC17: điểm danh từng khách, NULL = chưa điểm danh
+                          CONSTRAINT pk_khach_tham_gia_tour PRIMARY KEY (id),
+                          CONSTRAINT fk_ktgt_dat_tour FOREIGN KEY (dat_tour_id)
+                              REFERENCES dat_tour (id) ON DELETE CASCADE,
+                          CONSTRAINT uq_ktgt_thu_tu UNIQUE (dat_tour_id, sort_order)
+) ENGINE = InnoDB;
+
 -- ---------------------------------------------------------------------
 -- Đánh giá đa đối tượng (phòng / tour / nhà hàng) — UC18, UC19.
 -- Ràng buộc "chỉ đánh giá sau khi trải nghiệm" thực thi ở tầng service.

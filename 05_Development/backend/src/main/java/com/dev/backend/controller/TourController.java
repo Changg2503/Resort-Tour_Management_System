@@ -178,6 +178,22 @@ public class TourController {
     }
 
     /**
+     * PUT /api/dat-tour/{id}/participants/{participantId}/attendance?status=PRESENT|ABSENT
+     * UC17 — HDV điểm danh từng người tham gia; trạng thái đơn tự cập nhật theo cả đoàn.
+     */
+    @PutMapping("/api/dat-tour/{id}/participants/{participantId}/attendance")
+    @PreAuthorize("hasRole('TOUR_GUIDE')")
+    @Operation(summary = "UC17 - HDV diem danh tung nguoi tham gia: PRESENT / ABSENT")
+    public ResponseEntity<DatTourResponse> diemDanhKhachThamGia(
+            @PathVariable String id,
+            @PathVariable String participantId,
+            @RequestParam com.dev.backend.constant.enums.ParticipantAttendance status,
+            Authentication authentication) {
+        return ResponseEntity.ok(
+                tourService.diemDanhKhachThamGia(id, participantId, status, authentication.getName()));
+    }
+
+    /**
      * PUT /api/dat-tour/{id}/attendance-note
      * UC17 — HDV ghi chú điểm danh cho một đơn (tối đa 500 ký tự), chỉ khi danh sách chưa đóng.
      */

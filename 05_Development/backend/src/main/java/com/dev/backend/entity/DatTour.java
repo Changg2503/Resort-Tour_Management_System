@@ -3,11 +3,14 @@ package com.dev.backend.entity;
 import com.dev.backend.constant.enums.BookingStatus;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "dat_tour")
@@ -72,4 +75,11 @@ public class DatTour extends BaseEntity {
     /** UC17: ghi chú của HDV khi điểm danh (trường hợp đặc biệt), tối đa 500 ký tự. */
     @Column(name = "attendance_note", length = 500)
     private String attendanceNote;
+
+    /** UC16: danh sách người tham gia (đặt tour cho nhiều người), theo thứ tự Khách 1, 2… */
+    @OneToMany(mappedBy = "datTour", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder ASC")
+    @BatchSize(size = 50)
+    @Builder.Default
+    private List<KhachThamGiaTour> participants = new ArrayList<>();
 }
