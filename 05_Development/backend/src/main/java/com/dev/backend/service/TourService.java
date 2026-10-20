@@ -38,8 +38,13 @@ public interface TourService {
     /** Chi tiết một booking theo booking code — chỉ chủ booking hoặc nhân viên. */
     DatTourResponse getChiTietBooking(String bookingCode, String username, boolean isStaff);
 
-    /** Hủy booking tour (chỉ khi status = PENDING hoặc CONFIRMED và chưa khởi hành). */
-    DatTourResponse huyDatTour(String bookingCode, String username);
+    // ── Chỉ gọi nội bộ từ luồng thanh toán (PaymentConfirmer / PaymentExpirer) ──
+
+    /** Đã nhận đủ tiền qua SePay → CONFIRMED, phát vé QR (giữ nguyên luồng ghi nhat_ky_thong_bao có sẵn của tour). */
+    void xacNhanDaThanhToan(String datTourId);
+
+    /** PAY-03: hủy booking PENDING quá hạn thanh toán và hoàn chỗ. Khách không tự hủy booking. */
+    void huyDoQuaHanThanhToan(String datTourId);
 
     // ── Admin / Manager ────────────────────────────────────────────────────
 
@@ -47,6 +52,8 @@ public interface TourService {
 
     /**
      * Admin/Manager xác nhận (CONFIRMED) hoặc hủy (CANCELLED) booking.
+     * - CONFIRMED chỉ với booking đã thanh toán đủ hoặc Charge to Room (PAY-02).
+     * - CANCELLED chỉ với booking chưa thanh toán (PENDING) — booking đã trả tiền không hủy.
      * KHÔNG được phép đặt COMPLETED / NO_SHOW — đó là quyền của Hướng dẫn viên.
      */
     DatTourResponse adminCapNhatTrangThai(String id, BookingStatus status);

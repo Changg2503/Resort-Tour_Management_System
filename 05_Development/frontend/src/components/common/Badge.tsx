@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { classNames } from '../../lib/format';
 
-type Tone = 'gold' | 'green' | 'red' | 'amber' | 'slate' | 'blue';
+type Tone = 'gold' | 'green' | 'red' | 'amber' | 'slate' | 'blue' | 'sky';
 
 const TONES: Record<Tone, string> = {
   gold: 'bg-gold-500/15 text-gold-700 ring-gold-500/30',
@@ -10,6 +10,7 @@ const TONES: Record<Tone, string> = {
   amber: 'bg-amber-500/15 text-amber-700 ring-amber-500/30',
   slate: 'bg-ink-400/12 text-ink-600 ring-ink-400/25',
   blue: 'bg-sky-500/12 text-sky-700 ring-sky-500/25',
+  sky: 'bg-sky-500/12 text-sky-700 ring-sky-500/25',
 };
 
 export default function Badge({

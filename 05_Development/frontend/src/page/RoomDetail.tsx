@@ -2,12 +2,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import Button from '@/components/common/Button';
 import { Loading } from '@/components/common/Feedback';
 import { hangPhongService } from '../services/hangPhongService';
 import { getErrorMessage } from '../services/http';
-import { formatVnd, parseAmenities } from '../lib/format';
-import BookingModal from '../components/booking/accommodation/BookingModal';
+import { parseAmenities } from '../lib/format';
+import AmenityList from '@/components/room/AmenityList';
 import type { HangPhongResponse } from '../types';
 
 const FALLBACK = 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1400&q=75';
@@ -18,7 +17,6 @@ export default function RoomDetail() {
   const [room, setRoom] = useState<HangPhongResponse | null>(null);
   const [active, setActive] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [isBookingOpen, setIsBookingOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -47,15 +45,9 @@ export default function RoomDetail() {
   }
 
   const images = room.images?.length ? room.images.map((i) => i.imageUrl) : [FALLBACK];
-  const amenities = parseAmenities(room.amenities);
 
   return (
     <div className="container-page py-10">
-      <BookingModal
-        isOpen={isBookingOpen}
-        onClose={() => setIsBookingOpen(false)}
-        hangPhong={room}
-      />
       <nav className="mb-6 text-sm text-ink-400">
         <Link to="/" className="hover:text-navy-900">
           Trang chủ
@@ -68,25 +60,26 @@ export default function RoomDetail() {
         <span className="font-semibold text-navy-900">{room.name}</span>
       </nav>
 
-      <div className="grid gap-10 lg:grid-cols-[1.5fr_1fr]">
-        {/* Ảnh + mô tả */}
-        <div>
+      <div className="grid gap-10 lg:grid-cols-2 lg:items-start">
+        {/* Cột trái: Hình ảnh phòng */}
+        <div className="space-y-3">
           <div className="overflow-hidden rounded-2xl bg-cream-200 shadow-card">
             <img
               src={images[active]}
               alt={room.name}
-              className="aspect-16/10 w-full object-cover"
+              className="aspect-4/3 w-full object-cover"
             />
           </div>
 
+          {/* Thumbnail gallery */}
           {images.length > 1 && (
-            <div className="mt-3 flex gap-3 overflow-x-auto scroll-thin pb-1">
+            <div className="flex gap-3 overflow-x-auto scroll-thin pb-1">
               {images.map((src, i) => (
                 <button
                   key={src + i}
                   onClick={() => setActive(i)}
                   className={
-                    'h-20 w-28 shrink-0 overflow-hidden rounded-xl ring-2 transition ' +
+                    'h-16 w-24 shrink-0 overflow-hidden rounded-xl ring-2 transition ' +
                     (i === active ? 'ring-gold-500' : 'ring-transparent hover:ring-cream-300')
                   }
                 >
@@ -95,73 +88,48 @@ export default function RoomDetail() {
               ))}
             </div>
           )}
-
-          <div className="mt-8">
-            <h1 className="text-3xl font-black text-navy-900 sm:text-4xl">{room.name}</h1>
-
-            {room.description && (
-              <p className="mt-6 whitespace-pre-line text-base leading-relaxed text-ink-600">
-                {room.description}
-              </p>
-            )}
-
-            {amenities.length > 0 && (
-              <div className="mt-8">
-                <h2 className="text-sm font-bold uppercase tracking-wider text-ink-400">Tiện nghi</h2>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {amenities.map((a) => (
-                    <span
-                      key={a}
-                      className="rounded-lg bg-cream-100 px-3 py-1.5 text-sm font-semibold text-ink-600 ring-1 ring-cream-300"
-                    >
-                      ✓ {a}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
 
-        {/* Thẻ đặt phòng */}
-        <aside className="scroll-mt-24 lg:sticky lg:top-20 lg:self-start">
-          <div className="rounded-2xl bg-white p-6 shadow-card ring-1 ring-cream-200">
-            <p className="text-sm text-ink-400">Giá từ</p>
-            <p className="text-3xl font-black text-gold-700">{formatVnd(room.basePrice)}</p>
-            <p className="text-sm text-ink-400">mỗi đêm</p>
+        {/* Cột phải: Tiêu đề + Thông số + Mô tả chi tiết */}
+        <div className="space-y-5">
+          <h1 className="font-serif text-3xl font-bold text-navy-900 sm:text-4xl">{room.name}</h1>
 
-            <dl className="mt-6 space-y-3 border-t border-cream-200 pt-5 text-sm">
-              <Row label="Sức chứa">
-                {room.maxAdults ?? 2} người lớn · {room.maxChildren ?? 0} trẻ em
-              </Row>
-              <Row label="Loại giường">{room.bedType || '—'}</Row>
-              <Row label="Diện tích">{room.areaSqm ? `${Number(room.areaSqm)} m²` : '—'}</Row>
-            </dl>
-
-            <div className="mt-6">
-              <Button
-                className="w-full"
-                size="lg"
-                onClick={() => setIsBookingOpen(true)}
-              >
-                Đặt phòng ngay
-              </Button>
-              <p className="mt-3 text-center text-xs text-ink-400">
-                Miễn phí hủy trong 48h theo chính sách của resort
-              </p>
-            </div>
+          {/* Thông số cơ bản */}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-cream-200 bg-cream-50/60 p-4 text-xs text-ink-700">
+            <span>
+              <b className="text-navy-900">Sức chứa:</b> {room.maxAdults ?? 2} người lớn
+              {room.maxChildren ? ` · ${room.maxChildren} trẻ em` : ''}
+            </span>
+            {room.bedType && (
+              <span>
+                <b className="text-navy-900">Loại giường:</b> {room.bedType}
+              </span>
+            )}
+            {room.areaSqm && (
+              <span>
+                <b className="text-navy-900">Diện tích:</b> {Number(room.areaSqm)} m²
+              </span>
+            )}
           </div>
-        </aside>
-      </div>
-    </div>
-  );
-}
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <dt className="text-ink-400">{label}</dt>
-      <dd className="text-right font-semibold text-navy-900">{children}</dd>
+          {room.description && (
+            <p className="whitespace-pre-line text-sm leading-relaxed text-ink-600">
+              {room.description}
+            </p>
+          )}
+
+          <div className="pt-2 flex justify-end">
+            <Link
+              to="/rooms"
+              className="inline-flex items-center gap-2 rounded-full bg-gold-500 px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-gold-600"
+            >
+              ← Quay lại danh sách phòng
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <AmenityList amenities={parseAmenities(room.amenities)} />
     </div>
   );
 }

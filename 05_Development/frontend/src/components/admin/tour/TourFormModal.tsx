@@ -28,7 +28,6 @@ interface FormState {
   minParticipants: string;
   safetyWarning: string;
   insuranceInfo: string;
-  refundPolicy: string;
   isActive: boolean;
   images: string[];
 }
@@ -43,7 +42,6 @@ const EMPTY: FormState = {
   minParticipants: '1',
   safetyWarning: '',
   insuranceInfo: '',
-  refundPolicy: '',
   isActive: true,
   images: [],
 };
@@ -75,7 +73,6 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
           minParticipants: String(editing.minParticipants ?? 1),
           safetyWarning: editing.safetyWarning ?? '',
           insuranceInfo: editing.insuranceInfo ?? '',
-          refundPolicy: editing.refundPolicy ?? '',
           isActive: editing.isActive,
           images: editing.images ?? [],
         }
@@ -124,7 +121,6 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
     }
     if (!form.safetyWarning.trim()) e.safetyWarning = 'Bắt buộc theo Luật Du lịch 2017, Chương VI';
     if (!form.insuranceInfo.trim()) e.insuranceInfo = 'Bắt buộc theo Luật Du lịch 2017, Chương VI';
-    if (!form.refundPolicy.trim()) e.refundPolicy = 'Chính sách hoàn tiền là bắt buộc';
     if (form.isActive && form.images.length === 0) e.images = 'Tour đang mở bán phải có ít nhất 1 ảnh';
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -142,7 +138,6 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
       minParticipants: Number(form.minParticipants),
       safetyWarning: form.safetyWarning,
       insuranceInfo: form.insuranceInfo,
-      refundPolicy: form.refundPolicy,
       isActive: form.isActive,
       images: form.images,
     };
@@ -178,7 +173,6 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
       open={open}
       size="lg"
       title={editing ? `Sửa tour ${editing.code}` : 'Thêm tour mới'}
-      subtitle="Tour Catalog Management (UC04)"
       onClose={saving ? () => undefined : onClose}
       footer={
         <>
@@ -249,9 +243,6 @@ export default function TourFormModal({ open, editing, onClose, onSaved }: Props
               onChange={(e) => set('safetyWarning', e.target.value)} error={errors.safetyWarning} />
             <Textarea label="Thông tin bảo hiểm" required className="min-h-16 max-h-32" value={form.insuranceInfo}
               onChange={(e) => set('insuranceInfo', e.target.value)} error={errors.insuranceInfo} />
-            <Textarea label="Chính sách hoàn tiền (tiếng Việt & tiếng Anh)" required className="min-h-16 max-h-32" value={form.refundPolicy}
-              onChange={(e) => set('refundPolicy', e.target.value)} error={errors.refundPolicy}
-              placeholder={'VI: Hủy trước 24 giờ hoàn 100%...\nEN: Cancel 24h+ before departure: 100% refund...'} />
           </div>
         </div>
 

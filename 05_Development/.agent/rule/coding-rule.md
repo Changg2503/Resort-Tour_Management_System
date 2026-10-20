@@ -1,3 +1,5 @@
+ru
+
 # Coding Rule — Hotel Management
 
 > Quy tắc code cho dự án này. Rút ra từ pattern **đã tồn tại thật trong code** (module `NguoiDung` + `Auth`) — khi code module mới (phòng, tour, nhà hàng, hoá đơn...) phải theo đúng khuôn này để toàn bộ backend đồng nhất. Phần nào nhóm muốn đổi thì sửa trực tiếp trong file này.
@@ -24,6 +26,12 @@ Controller  →  Service (interface + Impl, hoặc extends BaseServiceImpl)  →
 - Bảng/cột DB: `snake_case`, tiếng Việt không dấu (`nguoi_dung`, `password_hash`, `full_name`).
 - Class Java: `PascalCase`; field/method: `camelCase`; hằng số: `UPPER_SNAKE_CASE`.
 - Comment trong code (nếu cần) ưu tiên viết ngắn, tiếng Việt, giải thích **lý do** (WHY) chứ không lặp lại code đang làm gì — theo đúng phong cách đã có sẵn trong `BaseServiceImpl`, `AuthServiceImpl`.
+- Đặt tên biến, tham số phải rõ ràng, không được viết tắt. Ví dụ:
+
+```tsx
+Sai ->  setShowPassword((s) => !s);
+Đúng -> setShowPassword((show) => !show);
+```
 
 ## 3. Response format — PHẢI đồng nhất
 
@@ -63,6 +71,7 @@ Controller  →  Service (interface + Impl, hoặc extends BaseServiceImpl)  →
 - Type response FE phải khớp đúng field trả về từ `BaseResponse`/entity backend (chú ý: field domain tiếng Việt như `roles`, `vaiTro`... giữ nguyên tên, không tự dịch sang tiếng Anh ở FE).
 - Lỗi từ API luôn parse qua `getErrorMessage()` / `getFieldErrors()` (đã có trong `authService.ts`), không tự viết lại logic đọc `error.response.data` ở từng component.
 - Token lưu ở `localStorage` (`accessToken`, `refreshToken`), gắn vào header qua interceptor — không tự gắn token thủ công trong từng request.
+- Trước khi viết 1 hàm helper, ví dụ: formatDate,... thì phải kiểm tra trong 05_Development\frontend\src\lib\format.ts đã có chưa, nếu có thì import, còn nếu k thì phải viết 1 hàm helper mới trong đó rồi export ra sử dụng. ĐẶC BIỆT LƯU Ý: NẾU 2 HÀM HELPER GIỐNG NHAU 99% ví dụ 2 hàm return ngày tháng năm và return ngày tháng năm giờ phút --> nếu cần thiết thì mới viết hàm, không thì tái sử dụng nếu k quá quan trọng.
 
 ## 8. Trước khi thêm module mới (checklist)
 

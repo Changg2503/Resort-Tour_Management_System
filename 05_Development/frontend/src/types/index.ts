@@ -13,3 +13,5 @@ export * from "./weather.interface";
 export * from "./tour.interface";
 export * from "./staff.interface";
 export * from "./profile.interface";
+export * from "./payment.interface";
+export * from "./sidebar.interface";

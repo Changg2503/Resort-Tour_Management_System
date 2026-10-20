@@ -50,9 +50,6 @@ public class Tour extends BaseEntity {
     @Column(name = "insurance_info", nullable = false, columnDefinition = "TEXT")
     private String insuranceInfo;
 
-    @Column(name = "refund_policy", nullable = false, columnDefinition = "TEXT")
-    private String refundPolicy;
-
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true;

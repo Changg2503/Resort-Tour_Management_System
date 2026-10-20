@@ -48,7 +48,7 @@ public class TourController {
 
     /**
      * GET /api/tours/{id} — Chi tiết tour kèm lịch khởi hành còn chỗ.
-     * Trả đủ safetyWarning + insuranceInfo + refundPolicy (BR-LEGAL-16, 18).
+     * Trả đủ safetyWarning + insuranceInfo (BR-LEGAL-16).
      */
     @GetMapping("/api/tours/{id}")
     @Operation(summary = "UC15 - Chi tiet tour, lich khoi hanh con cho")
@@ -62,7 +62,7 @@ public class TourController {
 
     /**
      * POST /api/dat-tour — Đặt tour.
-     * - Kiểm tra refundPolicyAcknowledged = true (BR-LEGAL-18)
+     * - Booking online trả kèm QR SePay để thanh toán 100% (PAY-01); quá thời gian giữ chỗ (app.payment.hold-minutes) chưa trả thì tự hủy
      * - Trừ chỗ nguyên tử chống over-booking (BR-BIZ-31)
      * - Kiểm tra capacity (BR-LEGAL-19), thời điểm khởi hành (BR-BIZ-32)
      * - Ngăn đặt trùng lịch khởi hành đã có booking PENDING/CONFIRMED
@@ -250,14 +250,5 @@ public class TourController {
         return ResponseEntity.ok(tourService.getChiTietBooking(code, authentication.getName(), isStaff));
     }
 
-    /**
-     * PUT /api/dat-tour/{code}/cancel — Hủy booking tour (chủ booking tự hủy).
-     */
-    @PutMapping("/api/dat-tour/{code}/cancel")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<DatTourResponse> huyDatTour(
-            @PathVariable String code,
-            Authentication authentication) {
-        return ResponseEntity.ok(tourService.huyDatTour(code, authentication.getName()));
-    }
+    // Không có endpoint khách tự hủy booking: dự án không hỗ trợ hủy / hoàn tiền.
 }

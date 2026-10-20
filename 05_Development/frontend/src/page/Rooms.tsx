@@ -1,164 +1,172 @@
-/* eslint-disable react-hooks/set-state-in-effect */
-import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
-import RoomCard from '../components/room/RoomCard';
+import RoomCard from '@/components/room/RoomCard';
 import Pagination from '@/components/common/Pagination';
 import { EmptyState, Loading } from '@/components/common/Feedback';
-import Button from '@/components/common/Button';
-import { hangPhongService } from '../services/hangPhongService';
-import { getErrorMessage } from '../services/http';
-import type { FilterCriteria, HangPhongResponse, SortDirection } from '../types';
-import { RESORT_NAME } from '@/constants/system.constant';
+import RoomHeroBanner from '@/components/room/RoomHeroBanner';
+import RoomSearchBar from '@/components/room/RoomSearchBar';
+import RoomSelectionSidebar from '@/components/room/RoomSelectionSidebar';
+import { useRooms, ROOMS_PAGE_SIZE } from '@/hooks/useRooms';
 
-const PAGE_SIZE = 9;
-
+/**
+ * Trang danh sách phòng & villa cao cấp của khách sạn/resort.
+ *
+ * @trace UC06, UC07
+ */
 export default function Rooms() {
-  const [params, setParams] = useSearchParams();
-  const guests = Number(params.get('guests') ?? 0);
-
-  const [keyword, setKeyword] = useState(params.get('q') ?? '');
-  const [sort, setSort] = useState<SortDirection>('ASC');
-  const [page, setPage] = useState(0);
-
-  const [rooms, setRooms] = useState<HangPhongResponse[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const filters: FilterCriteria[] = [
-        { fieldName: 'isActive', operation: 'EQUALS', value: true, logicType: 'AND' },
-      ];
-      if (guests > 0) {
-        filters.push({
-          fieldName: 'maxAdults',
-          operation: 'GREATER_THAN_OR_EQUAL',
-          value: guests,
-          logicType: 'AND',
-        });
-      }
-      const q = params.get('q');
-      if (q) {
-        filters.push({ fieldName: 'name', operation: 'LIKE', value: q, logicType: 'AND' });
-      }
-
-      const res = await hangPhongService.filter({
-        filters,
-        sorts: [{ fieldName: 'basePrice', direction: sort }],
-        page,
-        size: PAGE_SIZE,
-      });
-      setRooms(res.data ?? []);
-      setTotal(res.total ?? 0);
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-      setRooms([]);
-      setTotal(0);
-    } finally {
-      setLoading(false);
-    }
-  }, [guests, page, sort, params]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const applySearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const next = new URLSearchParams(params);
-    if (keyword.trim()) next.set('q', keyword.trim());
-    else next.delete('q');
-    setParams(next);
-    setPage(0);
-  };
-
-  const checkIn = params.get('checkIn');
-  const checkOut = params.get('checkOut');
+  const {
+    today,
+    appliedCheckIn,
+    appliedCheckOut,
+    appliedAdults,
+    appliedRooms,
+    appliedChildren,
+    appliedInfants,
+    checkIn,
+    setCheckIn,
+    checkOut,
+    setCheckOut,
+    numRooms,
+    setNumRooms,
+    numAdults,
+    setNumAdults,
+    numChildren,
+    setNumChildren,
+    numInfants,
+    setNumInfants,
+    sort,
+    handleSortChange,
+    page,
+    setPage,
+    rooms,
+    total,
+    loading,
+    selectedRooms,
+    currentSelectingIndex,
+    setCurrentSelectingIndex,
+    totalPrice,
+    isAllRoomsSelected,
+    applySearch,
+    handleSelectRoom,
+    handleAddRoomInSidebar,
+    handleRemoveRoomInSidebar,
+    handleContinue,
+  } = useRooms();
 
   return (
     <>
       {/* Banner đầu trang */}
-      <section className="relative isolate overflow-hidden">
-        <img
-          src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=2000&q=70"
-          alt=""
-          className="absolute inset-0 -z-20 h-full w-full object-cover"
+      <RoomHeroBanner
+        appliedRooms={appliedRooms}
+        appliedAdults={appliedAdults}
+        appliedChildren={appliedChildren}
+        appliedInfants={appliedInfants}
+      />
+
+      <section className="container-page py-8">
+        {/* Thanh tìm kiếm / lọc phòng */}
+        <RoomSearchBar
+          checkIn={checkIn}
+          checkOut={checkOut}
+          today={today}
+          numRooms={numRooms}
+          numAdults={numAdults}
+          numChildren={numChildren}
+          numInfants={numInfants}
+          sort={sort}
+          onCheckInChange={setCheckIn}
+          onCheckOutChange={setCheckOut}
+          onNumRoomsChange={setNumRooms}
+          onNumAdultsChange={setNumAdults}
+          onNumChildrenChange={setNumChildren}
+          onNumInfantsChange={setNumInfants}
+          onSortChange={handleSortChange}
+          onSearch={applySearch}
         />
-        <div className="absolute inset-0 -z-10 bg-linear-to-r from-black/65 to-black/15" />
-        <div className="container-page py-20 lg:py-28">
-          <p className="text-sm text-white/75">Trang chủ / Lưu trú</p>
-          <h1 className="mt-3 text-[40px] leading-tight text-white sm:text-[52px]">Phòng &amp; Villa cao cấp</h1>
-          <p className="mt-3 max-w-xl text-white/85">
-            {guests > 0
-              ? `Hạng phòng phù hợp cho ${guests} khách`
-              : `Toàn bộ hạng phòng đang kinh doanh tại ${RESORT_NAME}`}
-          </p>
-          {checkIn && checkOut && (
-            <p className="mt-2 text-sm font-medium text-gold-300">
-              {checkIn} → {checkOut}
-            </p>
-          )}
-        </div>
-      </section>
-
-      <section className="container-page py-12">
-        {/* Thanh lọc */}
-        <form
-          onSubmit={applySearch}
-          className="relative z-10 -mt-20 mb-12 flex flex-wrap items-end gap-3 bg-white p-5 shadow-card"
-        >
-          <div className="min-w-56 flex-1">
-            <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.18em] text-ink-400">
-              Tìm theo tên hạng phòng
-            </label>
-            <input
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Deluxe, Villa, Suite…"
-              className="w-full rounded-xl border border-cream-300 px-4 py-2.5 text-sm focus:border-gold-500 focus:outline-none focus:ring-4 focus:ring-gold-500/15"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.18em] text-ink-400">
-              Sắp xếp giá
-            </label>
-            <select
-              value={sort}
-              onChange={(e) => {
-                setSort(e.target.value as SortDirection);
-                setPage(0);
-              }}
-              className="rounded-xl border border-cream-300 px-4 py-2.5 text-sm font-semibold focus:border-gold-500 focus:outline-none"
-            >
-              <option value="ASC">Thấp → cao</option>
-              <option value="DESC">Cao → thấp</option>
-            </select>
-          </div>
-
-          <Button type="submit">Lọc</Button>
-        </form>
 
         {loading && <Loading label="Đang tải hạng phòng…" />}
 
         {!loading && rooms.length === 0 && (
           <EmptyState
             title="Không tìm thấy hạng phòng phù hợp"
-            description="Thử bỏ bớt điều kiện lọc hoặc chọn số khách ít hơn."
+            description="Thử chọn lại số khách hoặc số phòng ít hơn rồi nhấn Tìm kiếm."
           />
         )}
 
         {!loading && rooms.length > 0 && (
-          <>
-            <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-              {rooms.map((r, i) => (
-                <RoomCard key={r.id} room={r} index={i} />
-              ))}
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+            {/* Cột trái: Danh sách phòng hiển thị theo card ngang */}
+            <div className="lg:col-span-8">
+              {/* Header bar hiển thị tiến trình chọn phòng */}
+              <div className="mb-4 flex flex-col gap-2 border-b border-cream-200 pb-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-bold text-ink-900">
+                    {appliedRooms > 1
+                      ? `Chọn phòng ${currentSelectingIndex + 1}/${appliedRooms}`
+                      : 'Danh sách hạng phòng'}
+                  </h2>
+                  {appliedRooms > 1 && (
+                    <span className="rounded bg-gold-100 px-2.5 py-0.5 text-xs font-semibold text-gold-900">
+                      Đang chọn Phòng {currentSelectingIndex + 1}
+                    </span>
+                  )}
+                  {(appliedRooms === 3 || appliedRooms === 6) && (
+                    <span className="rounded bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                      ★ Ưu tiên Villa {appliedRooms === 3 ? '3 Phòng Ngủ' : '2 Căn 3PN'}
+                    </span>
+                  )}
+                  {Math.ceil(appliedAdults / Math.max(1, appliedRooms)) > 2 && (
+                    <span className="rounded bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                      Đã lọc theo sức chứa ({appliedAdults} người lớn)
+                    </span>
+                  )}
+                </div>
+                <span className="text-xs text-ink-500">
+                  Hiển thị {rooms.length} hạng phòng phù hợp
+                </span>
+              </div>
+
+              {/* Danh sách các card phòng */}
+              <div className="space-y-4">
+                {rooms.map((r, i) => {
+                  const isSelectedForCurrentIndex =
+                    selectedRooms[currentSelectingIndex]?.id === r.id;
+                  return (
+                    <RoomCard
+                      key={r.id}
+                      room={r}
+                      index={i}
+                      variant="horizontal"
+                      onSelect={() => handleSelectRoom(r)}
+                      isSelected={isSelectedForCurrentIndex}
+                    />
+                  );
+                })}
+              </div>
+
+              <div className="mt-6">
+                <Pagination page={page} size={ROOMS_PAGE_SIZE} total={total} onChange={setPage} />
+              </div>
             </div>
-            <Pagination page={page} size={PAGE_SIZE} total={total} onChange={setPage} />
-          </>
+
+            {/* Cột phải: Sidebar "Chuyến đi" Sticky */}
+            <div className="lg:col-span-4">
+              <RoomSelectionSidebar
+                appliedCheckIn={appliedCheckIn}
+                appliedCheckOut={appliedCheckOut}
+                appliedRooms={appliedRooms}
+                appliedAdults={appliedAdults}
+                appliedChildren={appliedChildren}
+                appliedInfants={appliedInfants}
+                selectedRooms={selectedRooms}
+                currentSelectingIndex={currentSelectingIndex}
+                totalPrice={totalPrice}
+                isAllRoomsSelected={isAllRoomsSelected}
+                onSelectIndex={setCurrentSelectingIndex}
+                onAddRoom={handleAddRoomInSidebar}
+                onRemoveRoom={handleRemoveRoomInSidebar}
+                onContinue={handleContinue}
+              />
+            </div>
+          </div>
         )}
       </section>
     </>

@@ -29,6 +29,7 @@ public class DonMonResponse {
     String bookingCode;
     String roomNumber;
     String banAnId;
+    String datBanId;
     String tableNumber;
     List<DonMonItemResponse> items;
 }

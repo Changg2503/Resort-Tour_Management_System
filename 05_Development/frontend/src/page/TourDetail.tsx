@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { CalendarDays, CheckCircle2, Clock, MapPin, ShieldAlert, ShieldCheck, Undo2, Users } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Clock, MapPin, ShieldAlert, ShieldCheck, Users } from 'lucide-react';
 import Button from '@/components/common/Button';
 import Badge from '@/components/common/Badge';
 import { Loading } from '@/components/common/Feedback';
@@ -19,7 +19,7 @@ import PATH from '../configs/path';
 import { useAuth } from '../context/useAuth';
 import type { TourResponse } from '../types';
 
-/** UC15 — Chi tiết tour: mô tả, lịch trình, giá, số chỗ, cảnh báo an toàn, hoàn tiền, thời tiết, bản đồ. */
+/** UC15 — Chi tiết tour: mô tả, lịch trình, giá, số chỗ, cảnh báo an toàn, bảo hiểm, thời tiết, bản đồ. */
 export default function TourDetail() {
   const { id = '' } = useParams();
   const { isAuthenticated } = useAuth();
@@ -172,17 +172,14 @@ export default function TourDetail() {
             </Section>
           )}
 
-          {/* BR15-1 / BR-LEGAL-16: cảnh báo an toàn + bảo hiểm + hoàn tiền bắt buộc hiển thị */}
-          <Section title="Thông tin an toàn & chính sách">
+          {/* BR15-1 / BR-LEGAL-16: cảnh báo an toàn + bảo hiểm bắt buộc hiển thị */}
+          <Section title="Thông tin an toàn & bảo hiểm">
             <div className="space-y-3">
               <InfoBlock tone="red" icon={<ShieldAlert size={18} />} title="Cảnh báo an toàn">
                 {tour.safetyWarning}
               </InfoBlock>
               <InfoBlock tone="green" icon={<ShieldCheck size={18} />} title="Bảo hiểm">
                 {tour.insuranceInfo}
-              </InfoBlock>
-              <InfoBlock tone="amber" icon={<Undo2 size={18} />} title="Chính sách hoàn tiền">
-                {tour.refundPolicy}
               </InfoBlock>
             </div>
           </Section>

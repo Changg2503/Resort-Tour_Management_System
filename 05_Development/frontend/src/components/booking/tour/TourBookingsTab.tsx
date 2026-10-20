@@ -1,11 +1,12 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { QrCode } from 'lucide-react';
 import { toast } from 'sonner';
 import Badge from '@/components/common/Badge';
 import Button from '@/components/common/Button';
 import { EmptyState, Loading } from '@/components/common/Feedback';
-import { useConfirm } from '@/components/common/ConfirmModal';
+import PaymentModal from '@/components/payment/PaymentModal';
 import TourItineraryModal from '../../tour/TourItineraryModal';
 import ReviewModal from '../../tour/ReviewModal';
 import { StarDisplay } from '../../tour/StarRating';
@@ -17,21 +18,23 @@ import PATH from '../../../configs/path';
 import type { BookingStatus, DatTourResponse } from '../../../types';
 
 const STATUS: Partial<Record<BookingStatus, { text: string; tone: 'gold' | 'green' | 'red' | 'amber' | 'slate' | 'blue' }>> = {
-  PENDING: { text: 'Chờ xác nhận', tone: 'amber' },
+  PENDING: { text: 'Chờ thanh toán', tone: 'amber' },
   CONFIRMED: { text: 'Đã xác nhận', tone: 'green' },
   COMPLETED: { text: 'Đã hoàn thành', tone: 'blue' },
-  CANCELLED: { text: 'Đã hủy', tone: 'red' },
+  CANCELLED: { text: 'Đã hủy (quá hạn thanh toán)', tone: 'red' },
   NO_SHOW: { text: 'Vắng mặt', tone: 'slate' },
 };
 
-/** Danh sách booking tour của khách (UC16) — xem vé QR, hủy booking. */
+/**
+ * Danh sách booking tour của khách (UC16) — thanh toán booking đang chờ, xem lịch trình, đánh giá.
+ * Không có chức năng hủy: dự án không hỗ trợ hủy / hoàn tiền.
+ */
 export const TourBookingsTab: React.FC = () => {
   const [bookings, setBookings] = useState<DatTourResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [lichTrinh, setLichTrinh] = useState<DatTourResponse | null>(null);
-  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [paying, setPaying] = useState<DatTourResponse | null>(null);
   const [reviewing, setReviewing] = useState<DatTourResponse | null>(null);
-  const { confirm, confirmModal } = useConfirm();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -47,26 +50,6 @@ export const TourBookingsTab: React.FC = () => {
   useEffect(() => {
     void load();
   }, [load]);
-
-  const cancel = async (b: DatTourResponse) => {
-    const ok = await confirm({
-      title: 'Hủy booking tour?',
-      description: `Booking ${b.bookingCode} (${b.numParticipants} người) sẽ bị hủy. Việc hoàn tiền áp dụng theo chính sách hoàn tiền của tour.`,
-      confirmLabel: 'Hủy booking',
-      tone: 'danger',
-    });
-    if (!ok) return;
-    setCancelling(b.bookingCode);
-    try {
-      await tourService.huyDatTour(b.bookingCode);
-      toast.success('Đã hủy booking tour');
-      await load();
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setCancelling(null);
-    }
-  };
 
   if (loading) return <Loading label="Đang tải booking tour…" />;
 
@@ -86,9 +69,17 @@ export const TourBookingsTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {confirmModal}
       <TourItineraryModal booking={lichTrinh} onClose={() => setLichTrinh(null)} />
       <ReviewModal booking={reviewing} onClose={() => setReviewing(null)} onSubmitted={() => void load()} />
+      {paying && (
+        <PaymentModal
+          loai="DAT_TOUR"
+          doiTuongId={paying.id}
+          bookingCode={paying.bookingCode}
+          onClose={() => setPaying(null)}
+          onFinished={() => void load()}
+        />
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         {bookings.map((b) => {
@@ -97,7 +88,8 @@ export const TourBookingsTab: React.FC = () => {
           const status = b.status === 'COMPLETED' && !tourDaHoanThanh
             ? { text: 'Đã điểm danh', tone: 'green' as const }
             : STATUS[b.status] ?? { text: b.status, tone: 'slate' as const };
-          const canCancel = b.status === 'PENDING' || b.status === 'CONFIRMED';
+          // Charge to Room thanh toán khi trả phòng — không có QR
+          const canPay = b.status === 'PENDING' && !b.chargeToRoom;
           return (
             <div key={b.id} className="rounded-2xl border border-cream-200 bg-white p-6 shadow-sm">
               <div className="flex items-start justify-between">
@@ -131,14 +123,9 @@ export const TourBookingsTab: React.FC = () => {
                     Đánh giá tour
                   </Button>
                 )}
-                {canCancel && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    loading={cancelling === b.bookingCode}
-                    onClick={() => cancel(b)}
-                  >
-                    Hủy booking
+                {canPay && (
+                  <Button size="sm" onClick={() => setPaying(b)} className="flex items-center gap-1">
+                    <QrCode size={13} /> Thanh toán
                   </Button>
                 )}
                 {/* UC16 (BR16-3): tour không có vé QR — khách xem lịch trình và liên hệ HDV */}

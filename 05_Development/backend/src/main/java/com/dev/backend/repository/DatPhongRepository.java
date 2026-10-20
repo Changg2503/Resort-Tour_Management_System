@@ -2,6 +2,7 @@ package com.dev.backend.repository;
 
 import com.dev.backend.constant.enums.BookingStatus;
 import com.dev.backend.entity.DatPhong;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -32,7 +33,52 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
             String nguoiDungId,
             BookingStatus status);
 
-    List<DatPhong> findAllByOrderByCreatedAtDesc();
+    /**
+     * UC08, UC09: nạp kèm chi tiết + hạng phòng + phòng cho 1 trang danh sách admin (tránh N+1).
+     * Tách khỏi query phân trang vì fetch collection trên query có limit khiến Hibernate cắt trang trong RAM.
+     */
+    @EntityGraph(attributePaths = {"details", "details.hangPhong", "details.phong"})
+    List<DatPhong> findByIdIn(Collection<String> ids);
+
+    /** PAY-12: giới hạn số đơn chờ thanh toán cùng email / SĐT (chống spam giữ phòng). */
+    long countByContactEmailIgnoreCaseAndStatus(String contactEmail, BookingStatus status);
+
+    long countByContactPhoneAndStatus(String contactPhone, BookingStatus status);
+
+    /** PAY-11: nhân viên tìm lượt lưu trú theo mã đơn (kể cả khách không có tài khoản). */
+    @Query(value = """
+            select dp.id as id,
+                   dp.booking_code as bookingCode,
+                   dp.status as status,
+                   dp.nguoi_dung_id as nguoiDungId
+            from dat_phong dp
+            where dp.booking_code = :bookingCode
+              and dp.status = :status
+            limit 1
+            """, nativeQuery = true)
+    Optional<Module3BookingInfo> findModule3BookingByCodeAndStatus(
+            @Param("bookingCode") String bookingCode,
+            @Param("status") String status);
+
+    /** PAY-11: nhân viên tìm lượt lưu trú đang ở theo số phòng. */
+    @Query(value = """
+            select dp.id as id,
+                   dp.booking_code as bookingCode,
+                   dp.status as status,
+                   dp.nguoi_dung_id as nguoiDungId
+            from dat_phong dp
+            join chi_tiet_dat_phong ctdp on ctdp.dat_phong_id = dp.id
+            join phong p on p.id = ctdp.phong_id
+            where p.room_number = :roomNumber
+              and dp.status = :status
+            order by dp.check_in_date desc
+            limit 1
+            """, nativeQuery = true)
+    Optional<Module3BookingInfo> findModule3BookingByRoomNumberAndStatus(
+            @Param("roomNumber") String roomNumber,
+            @Param("status") String status);
+
+    Optional<DatPhong> findByIdAndStatus(String id, BookingStatus status);
 
     /** UC05 / BR-BIZ-10: còn booking CONFIRMED/CHECKED_IN thì không được xóa dữ liệu. */
     boolean existsByNguoiDung_IdAndStatusIn(String nguoiDungId, Collection<BookingStatus> statuses);

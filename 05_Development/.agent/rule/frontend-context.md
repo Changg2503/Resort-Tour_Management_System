@@ -23,21 +23,21 @@ Không được import theo chiều ngược lại. Service không import React 
 
 ## 2. Quy tắc folder
 
-| Folder | Trách nhiệm |
-|---|---|
-| `src/page` | Chỉ chứa route-level component: đọc params, ghép component và điều phối state/API cấp trang. Không tạo `page/**/components`. |
-| `src/components/ui` | Chỉ chứa component được download/generate từ thư viện như shadcn. Hiện có `dialog.tsx`, `table.tsx`, `sonner.tsx`. |
-| `src/components/common` | Component dùng chung do dự án tự xây: `Badge`, `BankTransferDetails`, `Button`, `ConfirmModal`, `Feedback`, `Field`, `Modal`, `Pagination`. |
-| `src/components/<domain>` | Component nghiệp vụ dùng ở public/user: `booking`, `home`, `layout`, `restaurant`, `room`, `tour`, `guide`, `auth`. |
-| `src/components/admin/<domain>` | Component chỉ dùng trong màn admin. |
-| `src/services` | HTTP/API theo domain, không chứa JSX. |
-| `src/types` | DTO, interface, enum/union type dùng chung. |
-| `src/constants` | Label, option, config nghiệp vụ tĩnh, không JSX. |
-| `src/context` | React context và hook truy cập context. |
-| `src/hooks` | Custom hook dùng lại được. |
-| `src/lib` | Helper nền tảng/format dùng xuyên domain. |
-| `src/utils` | Utility nghiệp vụ thuần; cân nhắc hợp nhất vào `lib` ở phase cleanup. |
-| `src/validations` | Validation/schema thuần. |
+| Folder                          | Trách nhiệm                                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/page`                      | Chỉ chứa route-level component: đọc params, ghép component và điều phối state/API cấp trang. Không tạo `page/**/components`.                |
+| `src/components/ui`             | Chỉ chứa component được download/generate từ thư viện như shadcn. Hiện có `dialog.tsx`, `table.tsx`, `sonner.tsx`.                          |
+| `src/components/common`         | Component dùng chung do dự án tự xây: `Badge`, `BankTransferDetails`, `Button`, `ConfirmModal`, `Feedback`, `Field`, `Modal`, `Pagination`. |
+| `src/components/<domain>`       | Component nghiệp vụ dùng ở public/user: `booking`, `home`, `layout`, `restaurant`, `room`, `tour`, `guide`, `auth`.                         |
+| `src/components/admin/<domain>` | Component chỉ dùng trong màn admin.                                                                                                         |
+| `src/services`                  | HTTP/API theo domain, không chứa JSX.                                                                                                       |
+| `src/types`                     | DTO, interface, enum/union type dùng chung.                                                                                                 |
+| `src/constants`                 | Label, option, config nghiệp vụ tĩnh, không JSX.                                                                                            |
+| `src/context`                   | React context và hook truy cập context.                                                                                                     |
+| `src/hooks`                     | Custom hook dùng lại được.                                                                                                                  |
+| `src/lib`                       | Helper nền tảng/format dùng xuyên domain.                                                                                                   |
+| `src/utils`                     | Utility nghiệp vụ thuần; cân nhắc hợp nhất vào `lib` ở phase cleanup.                                                                       |
+| `src/validations`               | Validation/schema thuần.                                                                                                                    |
 
 Quy tắc bắt buộc:
 
@@ -101,7 +101,8 @@ src/
 ### Public/user domain
 
 - Home: `components/home/{CtaSection,DiningSection,EcosystemSection,FeaturesSection,Hero,RoomsSection,SearchBar,SectionHeading,Stats,TestimonialsSection,ToursSection}.tsx`.
-- Room: `components/room/RoomCard.tsx`.
+- Room: `components/room/{RoomCard,AmenityList}.tsx`.
+- Legal: `components/legal/LegalDocumentView.tsx` (render văn bản pháp lý data-driven từ `constants/legal/*`, hỗ trợ slot nội dung động).
 - Restaurant: `components/restaurant/{FloatingCart,MenuItemCard,MenuItemDetailModal,MenuOrderPanel,TableReservationPanel}.tsx`.
 - Tour: `components/tour/{ReviewModal,ReviewSection,StarRating,TourBookingModal,TourCard,TourMap,TourTicketModal}.tsx`; helper tour ở `lib/tourFormat.ts`.
 - Booking lưu trú: `components/booking/accommodation/{AccommodationBookingCard,BookingDepositStep,BookingDetailModal,BookingForm,BookingModal,BookingReviewStep,BookingSuccessView,DepositPaymentModal,MaskedIdNumber}.tsx`.
@@ -111,23 +112,23 @@ src/
 ### Admin domain
 
 - Booking lưu trú: `components/admin/accommodation-booking/{BookingFilterBar,BookingTable,CheckInDrawer,CheckOutInvoiceModal,RoomTransferModal}.tsx`.
-- Hạng phòng: `components/admin/room-type/{HangPhongFormModal,HangPhongImageModal}.tsx`.
+- Hạng phòng: `components/admin/room-type/{AmenityChecklist,HangPhongFormModal,HangPhongImageModal}.tsx`. Tiện nghi lưu DB dạng mảng mã (`["free_wifi",...]`); label + icon lucide map tại `constants/amenity.constant.ts`.
 - Phòng: `components/admin/room/{PhongFormModal,PhongStatusModal}.tsx`.
 - Tour: `components/admin/tour/{TourFormModal,TourDepartureModal}.tsx`.
 - Booking tour: `components/admin/tour-booking/{TourBookingFilters,TourBookingTable,TourBookingDetailModal}.tsx`.
 
 ### Pages
 
-- Public/user: `page/{AboutMe,Forbidden,Home,MyBookings,NotFound,Profile,RestaurantMenuPage,RestaurantReservationPage,RoomDetail,Rooms,TourDetail,Tours}.tsx`.
+- Public/user: `page/{AboutMe,Forbidden,Home,MyBookings,NotFound,PrivacyPolicy,Profile,RestaurantMenuPage,RestaurantReservationPage,RoomDetail,Rooms,TermsOfUse,TourDetail,Tours}.tsx`.
 - Auth: `page/auth/{Login,Register}.tsx`.
 - Guide: `page/guide/MyAssignedTours.tsx`.
-- Admin: `page/admin/{Dashboard,DatPhongPage,HangPhongPage,KitchenDashboard,PhongPage,ReservationBoard,RestaurantBillingPage,TaiKhoanPage,TourBookingPage,TourPage,TourReviewPage,YeuCauDuLieuPage}.tsx`.
+- Admin: `page/admin/{AdminHome,Dashboard,DatPhongPage,HangPhongPage,KitchenDashboard,PhongPage,ReservationBoard,RestaurantBillingPage,TaiKhoanPage,TourBookingPage,TourPage,TourReviewPage,YeuCauDuLieuPage}.tsx`.
 
 ### Data và helper
 
 - Services: `services/{adminTourService,authService,danhGiaService,datPhongService,hangPhongService,http,index,nguoiDungService,phongService,restaurantService,tourGuideService,tourService,weatherService,yeuCauDuLieuService}.ts`.
-- Types: `types/{auth.interface,booking.interface,common.interface,hang-phong.interface,index,phong.interface,restaurant.interface,tour.interface,weather.interface}.ts`.
-- Constants: `constants/{bep.constant,datPhong.constant,datTour.constants,payment.constants,phong.constant,roomStatus.constants,sidebar.constants,system.constant}.ts`.
+- Types: `types/{auth.interface,booking.interface,common.interface,hang-phong.interface,index,legal.interface,phong.interface,restaurant.interface,sidebar.interface,tour.interface,weather.interface}.ts`.
+- Constants: `constants/{amenity.constant,bep.constant,datPhong.constant,datTour.constants,payment.constants,phong.constant,roomStatus.constants,sidebar.constants,system.constant}.ts`, `constants/legal/{termsOfUse,privacyPolicy}.constant.ts`.
 - Context/hooks: `context/{AuthContext,useAuth}.tsx|ts`, `hooks/useWeather.ts`.
 - Lib/utils/validation: `lib/{format,jwt,tourFormat,utils}.ts`, `utils/bookingEstimate.ts`, `validations/datPhongValidation.ts`.
 - Config route: `configs/path.ts`.
@@ -149,8 +150,8 @@ src/
 
 Technical debt đã biết:
 
-- ESLint `react-hooks/set-state-in-effect` còn tồn tại ở một số form/page cũ (`HangPhongFormModal`, `HangPhongImageModal`, `PhongFormModal`, `PhongStatusModal`, `HangPhongPage`, `PhongPage`).
-- Full lint còn lỗi `react-hooks/set-state-in-effect` tại `AuthContext`, `Profile`, `YeuCauDuLieuPage` và một số form/page quản lý phòng.
+- Full lint đã sạch (0 lỗi). `HangPhongPage`, `PhongPage` đã chuyển sang pattern `queryKey` + `result` (loading suy ra, giống `TaiKhoanPage`); `HangPhongImageModal`, `PhongStatusModal` reset state bằng `key` ở parent thay vì effect.
+- Còn khoảng 20 file đang tắt `react-hooks/set-state-in-effect` bằng `/* eslint-disable */` đầu file (VD: `DatPhongPage`, `FolioPage`, `TourPage`, `Rooms`, các modal tour) — cần refactor dần theo 2 pattern trên rồi bỏ dòng disable.
 - `react.svg`, `vite.svg` cần kiểm tra usage trước khi xóa.
 - Một số page vẫn dài và đang chứa nhiều UI/state nghiệp vụ.
 

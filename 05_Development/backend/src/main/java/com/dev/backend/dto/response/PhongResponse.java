@@ -1,5 +1,6 @@
 package com.dev.backend.dto.response;
 
+import com.dev.backend.constant.enums.BedType;
 import com.dev.backend.constant.enums.HousekeepingStatus;
 import com.dev.backend.constant.enums.OccupancyStatus;
 import com.dev.backend.constant.enums.ServiceStatus;
@@ -18,6 +19,7 @@ public class PhongResponse {
     String id;
     String roomNumber;
     Integer floorNo;
+    BedType bedType;
     OccupancyStatus occupancyStatus;
     HousekeepingStatus housekeepingStatus;
     ServiceStatus serviceStatus;

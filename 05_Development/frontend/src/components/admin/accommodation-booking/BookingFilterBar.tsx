@@ -32,11 +32,12 @@ export default function BookingFilterBar({
         className="px-4 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
       >
         <option value="ALL">Tất cả trạng thái</option>
-        <option value="PENDING">Chờ xác nhận</option>
+        <option value="PENDING">Chờ thanh toán</option>
         <option value="CONFIRMED">Đã xác nhận</option>
         <option value="CHECKED_IN">Đã Check-in</option>
         <option value="CHECKED_OUT">Đã Check-out</option>
         <option value="CANCELLED">Đã hủy</option>
+        <option value="NO_SHOW">Vắng mặt (No Show)</option>
       </select>
     </div>
   );

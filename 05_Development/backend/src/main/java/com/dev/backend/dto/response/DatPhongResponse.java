@@ -7,6 +7,7 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -25,6 +26,7 @@ public class DatPhongResponse {
     private Integer numAdults;
     private Integer numChildren;
     private BookingStatus status;
+    /** Số tiền đã trả trước (0 khi chờ thanh toán, = estimatedTotal khi đã trả đủ 100%). */
     private BigDecimal depositAmount;
     private BigDecimal estimatedTotal;
     private String specialRequest;
@@ -36,4 +38,9 @@ public class DatPhongResponse {
     private String chiTietDatPhongId;
     private String phongId;
     private String roomNumber;
+
+    /** Có khi đơn online vừa tạo: QR SePay để khách thanh toán 100% (PAY-01). */
+    private ThanhToanResponse payment;
+    /** Danh sách các phòng chi tiết thuộc đơn hàng này */
+    private List<ChiTietDatPhongResponse> details;
 }

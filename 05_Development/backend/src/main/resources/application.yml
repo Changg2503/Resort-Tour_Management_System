@@ -15,7 +15,7 @@ spring:
   datasource:
     url: jdbc:mysql://localhost:3306/hotel_management?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:123456}
+    password: ${DB_PASSWORD:12345678}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 20   # M5: dư chỗ cho ghi audit log
@@ -44,6 +44,25 @@ spring:
     error:
       include-message: always
 
+  # Gửi email thật (chỉ dùng khi app.mail.mode=smtp). Mặc định Gmail SMTP:
+  # MAIL_USERNAME = địa chỉ Gmail, MAIL_PASSWORD = App Password 16 ký tự (không phải mật khẩu Gmail).
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+
 app:
   jwt:
     secret: ${JWT_SECRET}   # M3: không có giá trị mặc định; bản dev ở application-dev.yml
@@ -62,8 +81,11 @@ app:
     # Khóa HMAC cho hash tra cứu số giấy tờ (Base64 >= 32 byte). Trống -> dẫn xuất từ aes-key.
     hmac-key: ${APP_CRYPTO_HMAC_KEY:}
   mail:
-    # log = in email ra log (dev/demo, cho phép trả link xác thực / mật khẩu tạm trong response)
+    # log  = in email ra log (dev/demo, cho phép trả link xác thực / mật khẩu tạm trong response)
+    # smtp = gửi thật qua spring.mail.* (SmtpEmailService)
     mode: ${APP_MAIL_MODE:log}
+    from: ${MAIL_FROM:${MAIL_USERNAME:}}
+    from-name: ${MAIL_FROM_NAME:PhucNguyen Resort}
   security:
     # Chỉ bật khi chạy sau reverse proxy tin cậy (nginx) — nếu không, X-Forwarded-For có thể bị giả mạo
     trust-forwarded-headers: false
@@ -90,6 +112,21 @@ app:
     id-document-days-after-checkout: 30   # BR-LEGAL-08
     erasure-sla-hours: 72                 # BR-LEGAL-03
     job-cron: "0 0 2 * * *"               # 02:00 hằng ngày
+  payment:
+    # PAY-03: thời gian giữ phòng / chỗ tour chờ khách chuyển khoản; quá hạn -> hệ thống tự hủy đơn
+    hold-minutes: 8
+    sepay:
+      # Giá trị thật đặt trong backend/.env (không commit) — xem 04_Implement/06_SePay_Integration_Guide.md
+      webhook-api-key: ${SEPAY_WEBHOOK_API_KEY:}
+      api-token: ${SEPAY_API_TOKEN:}
+      bank-code: ${SEPAY_BANK_CODE:}
+      account-number: ${SEPAY_ACCOUNT_NUMBER:}
+      account-holder: ${SEPAY_ACCOUNT_HOLDER:}
+      payment-code-prefix: PN
+      # CHỈ DÙNG KHI DEMO: > 0 (vd 2000) thì QR chỉ thu đúng số tiền này nhưng đơn vẫn tính là trả đủ 100%.
+      # Production / mặc định: 0 (thu đúng tổng tiền đơn).
+      test-amount: ${SEPAY_TEST_AMOUNT:0}
+      api-base-url: https://my.sepay.vn
 openweather:
   api-key: b156ac20544fde13a867459c307bca8c
   url: https://api.openweathermap.org/data/2.5/weather

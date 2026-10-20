@@ -1,9 +1,10 @@
 /* eslint-disable react-hooks/purity */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BedDouble, CalendarDays, Compass, Search, Users, UtensilsCrossed } from 'lucide-react';
+import { BedDouble, CalendarDays, Compass, Search, UtensilsCrossed } from 'lucide-react';
 import { classNames } from '../../lib/format';
 import PATH from '../../configs/path';
+import GuestRoomPicker from '../room/GuestRoomPicker';
 
 type Tab = 'room' | 'dining' | 'tour';
 
@@ -23,17 +24,17 @@ function FieldBox({
   children: React.ReactNode;
 }) {
   return (
-    <label className="flex min-w-0 items-center gap-3 border border-cream-300 px-4 py-2.5 transition focus-within:border-gold-500">
+    <label className="flex min-w-0 items-center gap-3 border border-cream-300 bg-white px-4 py-2.5 transition focus-within:border-gold-500">
       <Icon size={20} strokeWidth={1.5} className="shrink-0 text-ink-600" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[11px] text-ink-400">{label}</span>
+        <span className="block text-[11px] font-normal text-gold-600">{label}</span>
         {children}
       </span>
     </label>
   );
 }
 
-const inputCls = 'w-full bg-transparent text-sm font-medium text-ink-800 outline-none';
+const inputCls = 'w-full bg-transparent text-sm font-semibold text-ink-800 outline-none';
 
 /** Widget đặt chỗ nằm chồng lên đáy hero (tab Khách sạn / Nhà hàng / Tour). */
 export default function SearchBar() {
@@ -44,14 +45,27 @@ export default function SearchBar() {
   const [tab, setTab] = useState<Tab>('room');
   const [checkIn, setCheckIn] = useState(today);
   const [checkOut, setCheckOut] = useState(tomorrow);
-  const [guests, setGuests] = useState('2');
+
+  // Số phòng - Số người state
+  const [numRooms, setNumRooms] = useState(1);
+  const [numAdults, setNumAdults] = useState(1);
+  const [numChildren, setNumChildren] = useState(0);
+  const [numInfants, setNumInfants] = useState(0);
+
   const [keyword, setKeyword] = useState('');
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (tab === 'room') {
-      const params = new URLSearchParams({ checkIn, checkOut, guests });
-      if (keyword.trim()) params.set('q', keyword.trim());
+      const params = new URLSearchParams({
+        checkIn,
+        checkOut,
+        rooms: numRooms.toString(),
+        adults: numAdults.toString(),
+        children: numChildren.toString(),
+        infants: numInfants.toString(),
+        guests: (numAdults + numChildren).toString(),
+      });
       navigate(`${PATH.ROOMS}?${params.toString()}`);
     } else if (tab === 'dining') {
       navigate(PATH.RESTAURANT_RESERVATION);
@@ -71,7 +85,7 @@ export default function SearchBar() {
               onClick={() => setTab(t.id)}
               className={classNames(
                 'relative inline-flex shrink-0 items-center gap-2 px-5 py-3.5 text-sm font-medium transition',
-                tab === t.id ? 'text-gold-600' : 'text-ink-600 hover:text-navy-900'
+                tab === t.id ? 'text-gold-600 font-semibold' : 'text-ink-600 hover:text-navy-900'
               )}
             >
               <t.icon size={18} strokeWidth={1.5} />
@@ -83,18 +97,11 @@ export default function SearchBar() {
 
         <form
           onSubmit={submit}
-          className="grid gap-3 p-4 sm:p-5 md:grid-cols-2 lg:grid-cols-[1.4fr_1.6fr_1fr_auto]"
+          className="grid gap-3 p-4 sm:p-5 md:grid-cols-2 lg:grid-cols-[1.5fr_1.5fr_auto]"
         >
           {tab === 'room' && (
             <>
-              <FieldBox icon={Search} label="Hạng phòng">
-                <input
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="Deluxe, Villa, Suite…"
-                  className={inputCls}
-                />
-              </FieldBox>
+              {/* Ngày nhận — Ngày trả */}
               <FieldBox icon={CalendarDays} label="Ngày nhận — Ngày trả">
                 <span className="flex items-center gap-2">
                   <input
@@ -116,20 +123,23 @@ export default function SearchBar() {
                   />
                 </span>
               </FieldBox>
-              <FieldBox icon={Users} label="Số khách">
-                <select value={guests} onChange={(e) => setGuests(e.target.value)} className={inputCls}>
-                  {[1, 2, 3, 4, 5, 6].map((n) => (
-                    <option key={n} value={n}>
-                      {n} người lớn
-                    </option>
-                  ))}
-                </select>
-              </FieldBox>
+
+              {/* Số phòng - Số người (GuestRoomPicker Popover) */}
+              <GuestRoomPicker
+                numRooms={numRooms}
+                onChangeRooms={setNumRooms}
+                numAdults={numAdults}
+                onChangeAdults={setNumAdults}
+                numChildren={numChildren}
+                onChangeChildren={setNumChildren}
+                numInfants={numInfants}
+                onChangeInfants={setNumInfants}
+              />
             </>
           )}
 
           {tab === 'dining' && (
-            <p className="flex items-center text-sm text-ink-600 lg:col-span-3">
+            <p className="flex items-center text-sm text-ink-600 lg:col-span-2">
               Đặt bàn tại nhà hàng của resort — chọn ngày, khung giờ và số khách ở bước tiếp theo.
             </p>
           )}
@@ -144,7 +154,7 @@ export default function SearchBar() {
                   className={inputCls}
                 />
               </FieldBox>
-              <p className="flex items-center text-sm text-ink-600 lg:col-span-2">
+              <p className="flex items-center text-sm text-ink-600 lg:col-span-1">
                 Tour khởi hành ngay tại sảnh resort Đà Nẵng, do đội ngũ hướng dẫn viên của resort dẫn đoàn.
               </p>
             </>

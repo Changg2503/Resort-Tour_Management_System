@@ -205,7 +205,7 @@ export default function AboutMe() {
               </div>
               <h3 className="text-base font-bold text-navy-900">Luật Du lịch Việt Nam</h3>
               <p className="text-xs text-ink-600 leading-relaxed">
-                Minh bạch toàn bộ bảng giá niêm yết, chính sách hoàn hủy cọc phòng và đảm bảo an toàn chất lượng dịch vụ du lịch theo đúng chuẩn 5 sao.
+                Minh bạch toàn bộ bảng giá niêm yết, thanh toán một lần rõ ràng qua VietQR và đảm bảo an toàn chất lượng dịch vụ du lịch theo đúng chuẩn 5 sao.
               </p>
             </div>
           </div>
@@ -254,7 +254,7 @@ export default function AboutMe() {
           <Award size={40} className="mx-auto text-gold-500 mb-4" />
           <h2 className="text-3xl font-extrabold text-white">Sẵn sàng cho Kỳ nghỉ Đẳng cấp Thượng lưu?</h2>
           <p className="text-cream-200/80 text-sm mt-3 mb-8">
-            Đặt phòng ngay hôm nay để nhận ưu đãi cọc hấp dẫn và dịch vụ đưa đón cao cấp.
+            Đặt phòng ngay hôm nay để nhận ưu đãi hấp dẫn và dịch vụ đưa đón cao cấp.
           </p>
           <Link to={PATH.ROOMS}>
             <Button size="lg" className="bg-gold-500 hover:bg-gold-600 text-navy-950 font-bold px-10 shadow-lg">

@@ -12,7 +12,7 @@ import Logo from './Logo';
 
 const NAV_LEFT = [
   { to: PATH.ROOMS, label: 'Phòng & Villa' },
-  { to: '/#dining', label: 'Ẩm thực' },
+  { to: PATH.RESTAURANT, label: 'Ẩm thực' },
   { to: PATH.TOURS, label: 'Trải nghiệm' },
 ];
 const NAV_RIGHT = [
@@ -101,8 +101,8 @@ export default function Header() {
             </a>
 
             <span className="h-3 w-px bg-current opacity-30" />
-            <Link to={PATH.ROOMS} className="inline-flex items-center gap-1.5 hover:text-gold-500" aria-label="Tìm kiếm">
-              <Search size={14} /> Tìm kiếm
+            <Link to={PATH.BOOKING_LOOKUP} className="inline-flex items-center gap-1.5 hover:text-gold-500" aria-label="Tra cứu đơn">
+              <Search size={14} /> Tra cứu đơn
             </Link>
             <span className="h-3 w-px bg-current opacity-30" />
 

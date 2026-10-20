@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Button from '@/components/common/Button';
 import Badge from '@/components/common/Badge';
 import Pagination from '@/components/common/Pagination';
@@ -10,74 +10,83 @@ import { hangPhongService } from '../../services/hangPhongService';
 import { getErrorMessage } from '../../services/http';
 import { formatNumber, formatVnd, parseAmenities } from '../../lib/format';
 import { useAuth } from '../../context/useAuth';
+import { getAmenitySummary } from '@/constants/amenity.constant';
 import type { FilterCriteria, HangPhongResponse } from '../../types';
 import { Table, TableBody, TableHeader } from '../../components/ui/table';
 
 const PAGE_SIZE = 10;
 
+interface ListResult {
+  key: string;
+  rows: HangPhongResponse[];
+  total: number;
+}
+
 export default function HangPhongPage() {
   const { hasRole } = useAuth();
   const canEdit = hasRole('MANAGER', 'ADMIN');
 
-  const [rows, setRows] = useState<HangPhongResponse[]>([]);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [result, setResult] = useState<ListResult | null>(null);
   const [keyword, setKeyword] = useState('');
   const [appliedKeyword, setAppliedKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
-
-  const [loading, setLoading] = useState(true);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<HangPhongResponse | null>(null);
   const [imageTarget, setImageTarget] = useState<HangPhongResponse | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const filters: FilterCriteria[] = [];
-      if (appliedKeyword) {
-        filters.push({ fieldName: 'name', operation: 'LIKE', value: appliedKeyword, logicType: 'AND' });
-      }
-      if (statusFilter !== 'ALL') {
-        filters.push({
-          fieldName: 'isActive',
-          operation: 'EQUALS',
-          value: statusFilter === 'ACTIVE',
-          logicType: 'AND',
-        });
-      }
-      const res = await hangPhongService.filter({
+  const queryKey = JSON.stringify({ appliedKeyword, statusFilter, page, reloadTick });
+  const loading = result?.key !== queryKey;
+  const rows = result?.rows ?? [];
+  const total = result?.total ?? 0;
+
+  /* POST /api/hang-phong/filter — loading suy ra từ queryKey, không setState đồng bộ trong effect */
+  useEffect(() => {
+    let alive = true;
+    const filters: FilterCriteria[] = [];
+    if (appliedKeyword) {
+      filters.push({ fieldName: 'name', operation: 'LIKE', value: appliedKeyword, logicType: 'AND' });
+    }
+    if (statusFilter !== 'ALL') {
+      filters.push({
+        fieldName: 'isActive',
+        operation: 'EQUALS',
+        value: statusFilter === 'ACTIVE',
+        logicType: 'AND',
+      });
+    }
+    hangPhongService
+      .filter({
         filters,
         sorts: [{ fieldName: 'code', direction: 'ASC' }],
         page,
         size: PAGE_SIZE,
+      })
+      .then((response) => alive && setResult({ key: queryKey, rows: response.data ?? [], total: response.total ?? 0 }))
+      .catch((error) => {
+        if (!alive) return;
+        toast.error(getErrorMessage(error));
+        setResult({ key: queryKey, rows: [], total: 0 });
       });
-      setRows(res.data ?? []);
-      setTotal(res.total ?? 0);
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-      setRows([]);
-      setTotal(0);
-    } finally {
-      setLoading(false);
-    }
-  }, [appliedKeyword, statusFilter, page]);
+    return () => {
+      alive = false;
+    };
+  }, [appliedKeyword, statusFilter, page, queryKey]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const reload = () => setReloadTick((tick) => tick + 1);
 
   const onSaved = (msg: string) => {
     toast.success(msg);
-    void load();
+    reload();
   };
 
   const toggleActive = async (row: HangPhongResponse) => {
     try {
       await hangPhongService.setActive(row.id, !row.isActive);
       toast.success(row.isActive ? 'Đã ngừng kinh doanh hạng phòng' : 'Đã kích hoạt hạng phòng');
-      void load();
+      reload();
     } catch (err) {
       toast.error(getErrorMessage(err));
     }
@@ -180,7 +189,7 @@ export default function HangPhongPage() {
                       <p className="font-bold text-navy-900">{row.name}</p>
                       {parseAmenities(row.amenities).length > 0 && (
                         <p className="mt-0.5 truncate text-xs text-ink-400">
-                          {parseAmenities(row.amenities).slice(0, 4).join(' · ')}
+                          {getAmenitySummary(parseAmenities(row.amenities), 4).join(' · ')}
                         </p>
                       )}
                     </Td>
@@ -230,6 +239,7 @@ export default function HangPhongPage() {
         onSaved={onSaved}
       />
       <HangPhongImageModal
+        key={imageTarget?.id ?? 'none'}
         open={!!imageTarget}
         hangPhong={imageTarget}
         onClose={() => setImageTarget(null)}

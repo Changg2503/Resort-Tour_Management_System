@@ -16,7 +16,10 @@ public class DonMonRequest {
     OrderType orderType;
     String datPhongId;
     String bookingCode;
+    /** PAY-11: nhân viên order room service hộ khách theo số phòng (khách có hoặc không có tài khoản). */
+    String roomNumber;
     String banAnId;
+    String datBanId;
     Boolean chargeToRoom;
     String note;
     List<DonMonItemRequest> items;

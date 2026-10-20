@@ -78,4 +78,7 @@ public class DatTourResponse {
 
     private LocalDateTime createdAt;
     private LocalDateTime cancelledAt;
+
+    /** Có khi booking online vừa tạo (không Charge to Room): QR SePay để thanh toán 100%. */
+    private ThanhToanResponse payment;
 }

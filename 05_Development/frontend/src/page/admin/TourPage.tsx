@@ -10,6 +10,8 @@ import { EmptyState, Loading } from '@/components/common/Feedback';
 import { TOUR_FALLBACK_IMAGE, formatDuration } from '@/lib/tourFormat';
 import TourFormModal from '@/components/admin/tour/TourFormModal';
 import TourDepartureModal from '@/components/admin/tour/TourDepartureModal';
+import TourBookingModal from '@/components/tour/TourBookingModal';
+import { tourService } from '../../services/tourService';
 import { adminTourService } from '../../services/adminTourService';
 import { getErrorMessage } from '../../services/http';
 import { formatNumber, formatVnd } from '../../lib/format';
@@ -25,6 +27,8 @@ const PAGE_SIZE = 10;
 export default function TourPage() {
   const { hasRole } = useAuth();
   const canManage = hasRole('ADMIN', 'MANAGER');
+  /** Lễ tân / quản lý đặt tour hộ khách đến quầy (cùng quy trình khách tự đặt). */
+  const canBookForGuest = hasRole('RECEPTIONIST', 'MANAGER', 'ADMIN');
   const [rows, setRows] = useState<TourResponse[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -36,6 +40,9 @@ export default function TourPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<TourResponse | null>(null);
   const [departureTour, setDepartureTour] = useState<TourResponse | null>(null);
+  /** Tour đang đặt hộ — lấy từ API công khai để chỉ có các lịch còn nhận khách như khách tự đặt. */
+  const [bookingTour, setBookingTour] = useState<TourResponse | null>(null);
+  const [openingBookingId, setOpeningBookingId] = useState<string | null>(null);
   const { confirm, confirmModal } = useConfirm();
 
   const load = useCallback(async () => {
@@ -61,6 +68,22 @@ export default function TourPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const moDatHo = async (row: TourResponse) => {
+    setOpeningBookingId(row.id);
+    try {
+      const detail = await tourService.getChiTiet(row.id);
+      if (detail.departures.length === 0) {
+        toast.error('Tour chưa có lịch khởi hành nào còn nhận khách.');
+        return;
+      }
+      setBookingTour(detail);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setOpeningBookingId(null);
+    }
+  };
 
   const onSaved = (msg: string) => {
     toast.success(msg);
@@ -215,6 +238,11 @@ export default function TourPage() {
                       </Td>
                       <Td className="text-right">
                         <div className="flex justify-end gap-1.5">
+                          {canBookForGuest && row.isActive && (
+                            <TableBtn tone="primary" disabled={openingBookingId === row.id} onClick={() => void moDatHo(row)}>
+                              {openingBookingId === row.id ? 'Đang mở…' : 'Đặt hộ'}
+                            </TableBtn>
+                          )}
                           {canManage && <TableBtn onClick={() => setDepartureTour(row)}>Lịch & HDV</TableBtn>}
                           {canManage && <TableBtn tone={row.isActive ? 'danger' : 'success'} onClick={() => toggleActive(row)}>
                             {row.isActive ? 'Ngừng' : 'Mở bán'}
@@ -236,6 +264,15 @@ export default function TourPage() {
 
       <TourFormModal open={formOpen} editing={editing} onClose={() => setFormOpen(false)} onSaved={onSaved} />
       <TourDepartureModal tour={departureTour} onClose={() => setDepartureTour(null)} onChanged={() => void load()} />
+      {bookingTour && (
+        <TourBookingModal
+          open
+          counter
+          tour={bookingTour}
+          onClose={() => setBookingTour(null)}
+          onBooked={() => void load()}
+        />
+      )}
     </div>
   );
 }
@@ -252,18 +289,22 @@ function TableBtn({
   children,
   onClick,
   tone = 'default',
+  disabled = false,
 }: {
   children: ReactNode;
   onClick: () => void;
-  tone?: 'default' | 'danger' | 'success';
+  tone?: 'default' | 'danger' | 'success' | 'primary';
+  disabled?: boolean;
 }) {
   const tones = {
     default: 'border-cream-300 text-ink-600 hover:border-gold-400 hover:text-navy-900',
     danger: 'border-red-200 text-red-600 hover:bg-red-50',
     success: 'border-emerald-200 text-emerald-700 hover:bg-emerald-50',
+    primary: 'border-gold-500 bg-gold-500 text-white hover:bg-gold-600',
   };
   return (
-    <button onClick={onClick} className={`whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${tones[tone]}`}>
+    <button type="button" onClick={onClick} disabled={disabled}
+      className={`whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-bold transition disabled:opacity-60 ${tones[tone]}`}>
       {children}
     </button>
   );

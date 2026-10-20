@@ -1,6 +1,6 @@
 export type OrderType = 'ROOM_SERVICE' | 'DINE_IN' | 'TAKEAWAY';
 export type OrderStatus = 'PENDING' | 'PREPARING' | 'SERVED' | 'CANCELLED';
-export type TableReservationStatus = 'CONFIRMED' | 'SEATED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
+export type TableReservationStatus = 'PENDING' | 'CONFIRMED' | 'SEATED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
 
 export interface NhomMonAnResponse {
   id: string;
@@ -37,6 +37,30 @@ export interface BanAnResponse {
   isActive: boolean;
 }
 
+export interface BanAnRequest {
+  tableNumber: string;
+  capacity: number;
+  zone?: string | null;
+  isActive?: boolean;
+}
+
+export interface NhomMonAnRequest {
+  name: string;
+  sortOrder?: number | null;
+  isActive?: boolean;
+}
+
+export interface MonAnRequest {
+  nhomMonAnId: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  price: number;
+  imageUrl?: string | null;
+  prepMinutes?: number | null;
+  isAvailable?: boolean;
+}
+
 export interface DonMonItemRequest {
   monAnId: string;
   quantity: number;
@@ -48,6 +72,7 @@ export interface DonMonRequest {
   datPhongId?: string;
   bookingCode?: string;
   banAnId?: string;
+  datBanId?: string;
   chargeToRoom?: boolean;
   note?: string;
   items: DonMonItemRequest[];
@@ -77,15 +102,17 @@ export interface DonMonResponse {
   bookingCode: string | null;
   roomNumber: string | null;
   banAnId: string | null;
+  datBanId: string | null;
   tableNumber: string | null;
   items: DonMonItemResponse[];
 }
 
 export interface DatBanRequest {
-  banAnId: string;
+  banAnId?: string;
+  preferredZone?: string;
   reservationDate: string;
   slotStart: string;
-  slotEnd: string;
+  slotEnd?: string;
   partySize: number;
   contactName: string;
   contactPhone?: string;
@@ -94,9 +121,10 @@ export interface DatBanRequest {
 
 export interface DatBanResponse {
   id: string;
-  banAnId: string;
-  tableNumber: string;
-  capacity: number;
+  banAnId: string | null;
+  preferredZone: string | null;
+  tableNumber: string | null;
+  capacity: number | null;
   zone: string | null;
   reservationDate: string;
   slotStart: string;
@@ -108,6 +136,33 @@ export interface DatBanResponse {
   note: string | null;
   createdAt: string | null;
   activeSlot: string | null;
+}
+
+export interface HoaDonPhienBanKotResponse {
+  id: string;
+  orderCode: string;
+  status: OrderStatus;
+  orderedAt: string | null;
+  totalAmount: number;
+  note: string | null;
+  items: DonMonItemResponse[];
+}
+
+export interface HoaDonPhienBanResponse {
+  id: string | null;
+  datBanId: string;
+  invoiceNumber: string | null;
+  status: 'DRAFT' | 'ISSUED' | 'PAID' | 'VOID' | null;
+  sessionStatus: TableReservationStatus;
+  totalAmount: number;
+  reservationDate: string;
+  slotStart: string;
+  slotEnd: string;
+  tableNumber: string | null;
+  zone: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  kots: HoaDonPhienBanKotResponse[];
 }
 
 export interface DatBanChangeTableRequest {

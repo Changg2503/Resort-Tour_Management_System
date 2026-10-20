@@ -22,6 +22,11 @@ public interface DatTourRepository extends JpaRepository<DatTour, String> {
 
     Page<DatTour> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
+    /** PAY-12: giới hạn số booking chờ thanh toán cùng email / SĐT. */
+    long countByContactEmailIgnoreCaseAndStatus(String contactEmail, BookingStatus status);
+
+    long countByContactPhoneAndStatus(String contactPhone, BookingStatus status);
+
     @Query("""
             SELECT dt FROM DatTour dt
             WHERE dt.lichKhoiHanh.id = :lichId
@@ -118,6 +123,12 @@ public interface DatTourRepository extends JpaRepository<DatTour, String> {
      * Kiểm tra người dùng đã có booking PENDING/CONFIRMED cho cùng lịch khởi hành chưa.
      * Dùng để ngăn đặt trùng tour cùng lịch (BR-BIZ-31 mở rộng).
      */
+    boolean existsByNguoiDung_IdAndLichKhoiHanh_IdAndStatusIn(
+            String nguoiDungId,
+            String lichKhoiHanhId,
+            List<BookingStatus> statuses
+    );
+
     boolean existsByNguoiDung_EmailAndLichKhoiHanh_IdAndStatusIn(
             String email,
             String lichKhoiHanhId,

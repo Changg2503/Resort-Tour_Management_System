@@ -11,6 +11,7 @@ Hệ thống được thiết kế và xây dựng nhằm số hóa toàn diện
 
 ### 📚 Tài liệu quan trọng
 
+- **Hướng dẫn Commit & Push code**: [GUIDE_COMMIT.md](file:///GUIDE_COMMIT.md)
 - **Bối cảnh & Kiến trúc chi tiết**: [.agents/rule/project-context.md](file:///.agents/rule/project-context.md)
 - **Quy tắc lập trình Backend & Frontend**: [.agents/rule/coding-rule.md](file:///.agents/rule/coding-rule.md)
 - **Thiết kế giao diện UI & Design Tokens (EN)**: [DESIGN.md](file:///DESIGN.md) hoặc [03_Design/DESIGN.md](file:///03_Design/DESIGN.md)

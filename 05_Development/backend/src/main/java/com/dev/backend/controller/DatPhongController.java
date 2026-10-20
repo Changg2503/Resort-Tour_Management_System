@@ -1,7 +1,9 @@
 package com.dev.backend.controller;
 
+import com.dev.backend.constant.enums.PaymentMethod;
 import com.dev.backend.dto.request.CheckInRequest;
 import com.dev.backend.dto.request.DatPhongCreateRequest;
+import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.DatPhongResponse;
 import com.dev.backend.service.DatPhongService;
 import jakarta.validation.Valid;
@@ -40,10 +42,17 @@ public class DatPhongController {
         return ResponseEntity.ok(datPhongService.layChiTietDatPhong(id));
     }
 
+    /**
+     * @trace UC08, UC09 | Lễ tân/Quản lý xem danh sách đặt phòng có phân trang và tìm kiếm
+     */
     @GetMapping("/admin/all")
     @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN')")
-    public ResponseEntity<List<DatPhongResponse>> layTatCaDatPhongAdmin() {
-        return ResponseEntity.ok(datPhongService.layTatCaDatPhongAdmin());
+    public ResponseEntity<BaseResponsePaging<DatPhongResponse>> layTatCaDatPhongAdmin(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String status) {
+        return ResponseEntity.ok(datPhongService.layTatCaDatPhongAdmin(page, size, search, status));
     }
 
     @PostMapping("/admin/{id}/check-in")
@@ -54,16 +63,16 @@ public class DatPhongController {
         return ResponseEntity.ok(datPhongService.checkInLuuTru(id, request));
     }
 
+    /**
+     * PAY-07: lễ tân xác nhận đã thu đủ 100% tại quầy (tiền mặt / thẻ). Đơn online được xác nhận tự động
+     * khi SePay báo nhận tiền — không có đường nào xác nhận đơn mà không ghi nhận thanh toán.
+     */
     @PostMapping("/admin/{id}/xac-nhan")
     @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN')")
-    public ResponseEntity<DatPhongResponse> xacNhanDatPhong(@PathVariable String id) {
-        return ResponseEntity.ok(datPhongService.xacNhanDatPhong(id));
-    }
-
-    @PostMapping("/{id}/thanh-toan-coc")
-    @PreAuthorize("isAuthenticated()")   // W1-C1/W1-M4: chủ đơn hoặc nhân viên — kiểm tra ở service
-    public ResponseEntity<DatPhongResponse> thanhToanCoc(@PathVariable String id) {
-        return ResponseEntity.ok(datPhongService.thanhToanCoc(id));
+    public ResponseEntity<DatPhongResponse> xacNhanThanhToanTaiQuay(
+            @PathVariable String id,
+            @RequestParam(defaultValue = "CASH") PaymentMethod method) {
+        return ResponseEntity.ok(datPhongService.xacNhanThanhToanTaiQuay(id, method));
     }
 
     @PostMapping("/admin/{id}/doi-phong")
@@ -100,9 +109,14 @@ public class DatPhongController {
         return ResponseEntity.ok(datPhongService.suaDatPhongPending(id, request));
     }
 
-    @PutMapping("/{id}/cancel")
-    @PreAuthorize("isAuthenticated()")   // W1-C1/W1-M4: chủ đơn hoặc nhân viên — kiểm tra ở service
-    public ResponseEntity<DatPhongResponse> huyDatPhong(@PathVariable String id) {
-        return ResponseEntity.ok(datPhongService.huyDatPhongWithPolicy(id));
+    @PutMapping("/admin/{id}")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN')")
+    public ResponseEntity<DatPhongResponse> capNhatDatPhongAdmin(
+            @PathVariable String id,
+            @Valid @RequestBody DatPhongCreateRequest request) {
+        return ResponseEntity.ok(datPhongService.capNhatDatPhongAdmin(id, request));
     }
+
+    // Không có endpoint hủy đơn: dự án không hỗ trợ hủy / hoàn tiền. Đơn chờ thanh toán quá hạn
+    // do hệ thống tự hủy (PaymentExpiryScheduler).
 }

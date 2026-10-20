@@ -17,6 +17,10 @@ import { TOUR_BOOKING_STATUS } from '../../constants/datTour.constants';
 import { useConfirm } from '@/components/common/ConfirmModal';
 
 const PAGE_SIZE = 20;
+const STATUS_TABS: [BookingStatus | '', string][] = [
+  ['', 'Tất cả'],
+  ...Object.entries(TOUR_BOOKING_STATUS).map(([key, value]) => [key as BookingStatus, value.text] as [BookingStatus, string]),
+];
 
 export default function TourBookingPage() {
   const { hasRole } = useAuth();
@@ -92,8 +96,8 @@ export default function TourBookingPage() {
     const accepted = await confirm({
       title: `Chuyển booking ${booking.bookingCode} sang "${label}"?`,
       description: next === 'CANCELLED'
-        ? 'Số chỗ sẽ được hoàn lại cho lịch khởi hành. Nếu khách đã ghi nợ vào phòng, hệ thống ghi dòng hoàn tiền vào folio.'
-        : undefined,
+        ? 'Chỉ hủy được booking chưa thanh toán. Số chỗ sẽ được trả lại cho lịch khởi hành.'
+        : 'Chỉ áp dụng cho booking ghi vào hóa đơn phòng — booking online được xác nhận tự động khi nhận đủ tiền.',
       confirmLabel: label,
       tone: next === 'CANCELLED' ? 'danger' : 'primary',
     });
@@ -115,23 +119,45 @@ export default function TourBookingPage() {
   return (
     <div className="space-y-6">
       {confirmModal}
-      <div>
-        <h1 className="text-2xl font-black text-navy-900">Khách đặt tour</h1>
-        <p className="mt-1 text-sm text-ink-400">
-          {formatNumber(total)} booking · trang này {formatNumber(pageGuests)} khách (không tính booking đã hủy)
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-black text-navy-900">Khách đặt tour</h1>
+          <p className="mt-1 text-sm text-ink-400">Theo dõi booking, người tham gia và thanh toán của các chuyến tour.</p>
+        </div>
+        <div className="flex gap-2 text-sm">
+          <SummaryPill label="Booking" value={formatNumber(total)} />
+          <SummaryPill label="Khách trên trang" value={formatNumber(pageGuests)} hint="Không tính booking đã hủy" />
+        </div>
       </div>
 
       <TourBookingFilters
         keywordInput={keywordInput}
         tourId={tourId}
-        status={status}
         fromDate={fromDate}
         toDate={toDate}
         tours={tours}
         onKeywordChange={setKeywordInput}
         onFilterChange={setFilter}
       />
+
+      {/* Lọc nhanh theo trạng thái */}
+      <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Lọc theo trạng thái">
+        {STATUS_TABS.map(([key, label]) => {
+          const active = status === key;
+          return (
+            <button
+              key={key || 'ALL'}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setFilter('status', key)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${active ? 'bg-navy-900 text-white' : 'bg-white text-ink-600 ring-1 ring-cream-200 hover:bg-cream-100'}`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
 
       {lichId ? (
         <div className="flex items-center gap-2 text-sm">
@@ -157,6 +183,15 @@ export default function TourBookingPage() {
       )}
 
       <TourBookingDetailModal booking={detail} onClose={() => setDetail(null)} />
+    </div>
+  );
+}
+
+function SummaryPill({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="rounded-xl bg-white px-4 py-2 shadow-soft ring-1 ring-cream-200" title={hint}>
+      <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">{label}</p>
+      <p className="text-lg font-black leading-tight text-navy-900">{value}</p>
     </div>
   );
 }

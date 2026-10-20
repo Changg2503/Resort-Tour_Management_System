@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Button from '@/components/common/Button';
 import Badge from '@/components/common/Badge';
 import { HOUSEKEEPING_LABEL, OCCUPANCY_LABEL, SERVICE_LABEL } from '@/constants/roomStatus.constants';
@@ -19,14 +19,19 @@ import { Table, TableBody, TableHeader } from '../../components/ui/table';
 
 const PAGE_SIZE = 10;
 
+interface ListResult {
+  key: string;
+  rows: PhongResponse[];
+  total: number;
+}
+
 export default function PhongPage() {
   const { hasRole } = useAuth();
   const canEdit = hasRole('MANAGER', 'ADMIN');
 
-  const [rows, setRows] = useState<PhongResponse[]>([]);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [result, setResult] = useState<ListResult | null>(null);
 
   const [hangPhongOptions, setHangPhongOptions] = useState<HangPhongResponse[]>([]);
 
@@ -51,22 +56,28 @@ export default function PhongPage() {
       .catch(() => setHangPhongOptions([]));
   }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const filters: FilterCriteria[] = [];
-      if (appliedRoomNumber)
-        filters.push({ fieldName: 'roomNumber', operation: 'LIKE', value: appliedRoomNumber, logicType: 'AND' });
-      if (hangPhongId)
-        filters.push({ fieldName: 'hangPhong', operation: 'EQUALS', value: hangPhongId, logicType: 'AND' });
-      if (occupancy)
-        filters.push({ fieldName: 'occupancyStatus', operation: 'EQUALS', value: occupancy, logicType: 'AND' });
-      if (housekeeping)
-        filters.push({ fieldName: 'housekeepingStatus', operation: 'EQUALS', value: housekeeping, logicType: 'AND' });
-      if (service)
-        filters.push({ fieldName: 'serviceStatus', operation: 'EQUALS', value: service, logicType: 'AND' });
+  const queryKey = JSON.stringify({ appliedRoomNumber, hangPhongId, occupancy, housekeeping, service, page, reloadTick });
+  const loading = result?.key !== queryKey;
+  const rows = result?.rows ?? [];
+  const total = result?.total ?? 0;
 
-      const res = await phongService.filter({
+  /* POST /api/phong/filter — loading suy ra từ queryKey, không setState đồng bộ trong effect */
+  useEffect(() => {
+    let alive = true;
+    const filters: FilterCriteria[] = [];
+    if (appliedRoomNumber)
+      filters.push({ fieldName: 'roomNumber', operation: 'LIKE', value: appliedRoomNumber, logicType: 'AND' });
+    if (hangPhongId)
+      filters.push({ fieldName: 'hangPhong', operation: 'EQUALS', value: hangPhongId, logicType: 'AND' });
+    if (occupancy)
+      filters.push({ fieldName: 'occupancyStatus', operation: 'EQUALS', value: occupancy, logicType: 'AND' });
+    if (housekeeping)
+      filters.push({ fieldName: 'housekeepingStatus', operation: 'EQUALS', value: housekeeping, logicType: 'AND' });
+    if (service)
+      filters.push({ fieldName: 'serviceStatus', operation: 'EQUALS', value: service, logicType: 'AND' });
+
+    phongService
+      .filter({
         filters,
         sorts: [
           { fieldName: 'floorNo', direction: 'ASC' },
@@ -74,25 +85,23 @@ export default function PhongPage() {
         ],
         page,
         size: PAGE_SIZE,
+      })
+      .then((response) => alive && setResult({ key: queryKey, rows: response.data ?? [], total: response.total ?? 0 }))
+      .catch((error) => {
+        if (!alive) return;
+        toast.error(getErrorMessage(error));
+        setResult({ key: queryKey, rows: [], total: 0 });
       });
-      setRows(res.data ?? []);
-      setTotal(res.total ?? 0);
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-      setRows([]);
-      setTotal(0);
-    } finally {
-      setLoading(false);
-    }
-  }, [appliedRoomNumber, hangPhongId, occupancy, housekeeping, service, page]);
+    return () => {
+      alive = false;
+    };
+  }, [appliedRoomNumber, hangPhongId, occupancy, housekeeping, service, page, queryKey]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const reload = () => setReloadTick((tick) => tick + 1);
 
   const onSaved = (msg: string) => {
     toast.success(msg);
-    void load();
+    reload();
   };
 
   const confirmDelete = async () => {
@@ -102,7 +111,7 @@ export default function PhongPage() {
       await phongService.remove(deleteTarget.id);
       toast.success(`Đã xoá phòng ${deleteTarget.roomNumber}`);
       setDeleteTarget(null);
-      void load();
+      reload();
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
@@ -242,6 +251,7 @@ export default function PhongPage() {
                   <th className="px-4 py-3 font-bold">Phòng</th>
                   <th className="px-4 py-3 font-bold">Hạng phòng</th>
                   <th className="px-4 py-3 font-bold">Tầng</th>
+                  <th className="px-4 py-3 font-bold">Loại giường</th>
                   <th className="px-4 py-3 font-bold">Lưu trú</th>
                   <th className="px-4 py-3 font-bold">Vệ sinh</th>
                   <th className="px-4 py-3 font-bold">Vận hành</th>
@@ -268,6 +278,11 @@ export default function PhongPage() {
                       <p className="truncate text-xs text-ink-400">{row.hangPhongName}</p>
                     </td>
                     <td className="px-4 py-3 text-ink-600">{row.floorNo}</td>
+                    <td className="px-4 py-3 text-xs">
+                      <Badge tone={row.bedType === 'TWIN' ? 'blue' : 'gold'}>
+                        {row.bedType === 'TWIN' ? '2 Giường Đơn' : '1 Giường Đôi'}
+                      </Badge>
+                    </td>
                     <td className="px-4 py-3">
                       <Badge tone={OCCUPANCY_LABEL[row.occupancyStatus].tone}>
                         {OCCUPANCY_LABEL[row.occupancyStatus].text}
@@ -327,6 +342,7 @@ export default function PhongPage() {
       />
 
       <PhongStatusModal
+        key={statusTarget?.id ?? 'none'}
         open={!!statusTarget}
         phong={statusTarget}
         onClose={() => setStatusTarget(null)}

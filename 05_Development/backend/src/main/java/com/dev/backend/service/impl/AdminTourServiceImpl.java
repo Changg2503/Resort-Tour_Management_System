@@ -298,7 +298,6 @@ public class AdminTourServiceImpl implements AdminTourService {
         tour.setLongitude(request.getLongitude());
         tour.setSafetyWarning(request.getSafetyWarning().trim());
         tour.setInsuranceInfo(request.getInsuranceInfo().trim());
-        tour.setRefundPolicy(request.getRefundPolicy().trim());
 
         // Thay toàn bộ ảnh theo thứ tự gửi lên (orphanRemoval xóa ảnh cũ)
         tour.getImages().clear();
@@ -315,11 +314,11 @@ public class AdminTourServiceImpl implements AdminTourService {
         tour.setIsActive(active);
     }
 
-    /** BR-LEGAL-16 + BR-BIZ-08: đủ 3 thông tin pháp lý và có ít nhất 1 ảnh mới được mở bán. */
+    /** BR-LEGAL-16 + BR-BIZ-08: đủ thông tin an toàn + bảo hiểm và có ít nhất 1 ảnh mới được mở bán. */
     private void requireSellable(Tour tour) {
-        if (isBlank(tour.getSafetyWarning()) || isBlank(tour.getInsuranceInfo()) || isBlank(tour.getRefundPolicy())) {
+        if (isBlank(tour.getSafetyWarning()) || isBlank(tour.getInsuranceInfo())) {
             throw error(HttpStatus.BAD_REQUEST,
-                    "Tour phải có đủ Cảnh báo an toàn, Bảo hiểm và Chính sách hoàn tiền mới được mở bán");
+                    "Tour phải có đủ Cảnh báo an toàn và Bảo hiểm mới được mở bán");
         }
         if (tour.getImages().isEmpty()) {
             throw error(HttpStatus.BAD_REQUEST, "Tour phải có ít nhất 1 ảnh mới được mở bán");

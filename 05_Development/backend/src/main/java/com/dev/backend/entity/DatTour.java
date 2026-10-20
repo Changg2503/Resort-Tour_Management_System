@@ -35,7 +35,8 @@ public class DatTour extends BaseEntity {
     @Column(name = "contact_name", nullable = false, length = 150)
     private String contactName;
 
-    @Column(name = "contact_email", nullable = false, length = 190)
+    /** Null khi lễ tân đặt tại quầy cho khách không cung cấp email. */
+    @Column(name = "contact_email", length = 190)
     private String contactEmail;
 
     @Column(name = "contact_phone", length = 20)
