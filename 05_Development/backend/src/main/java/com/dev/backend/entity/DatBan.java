@@ -31,8 +31,8 @@ public class DatBan extends BaseEntity {
     @JoinColumn(name = "dat_phong_id")
     private DatPhong datPhong;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "ban_an_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "ban_an_id", nullable = false)
     private BanAn banAn;
 
     @Column(name = "preferred_zone", length = 50)
@@ -55,6 +55,9 @@ public class DatBan extends BaseEntity {
 
     @Column(name = "contact_phone", length = 20)
     private String contactPhone;
+
+    @Column(name = "contact_email", length = 190)
+    private String contactEmail;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

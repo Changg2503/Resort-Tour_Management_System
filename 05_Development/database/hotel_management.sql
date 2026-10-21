@@ -435,19 +435,21 @@ CREATE TABLE ban_an (
 -- active_slot là cột sinh: NULL khi đơn đã hủy, nhờ đó UNIQUE index
 -- không chặn việc đặt lại cùng bàn/cùng giờ sau khi hủy.
 -- ---------------------------------------------------------------------
+
 CREATE TABLE dat_ban (
                         id CHAR(36) NOT NULL DEFAULT (UUID()),
                         nguoi_dung_id CHAR(36) NULL,
                         dat_phong_id CHAR(36) NULL,
-                        ban_an_id CHAR(36) NULL,
+                        ban_an_id CHAR(36) NOT NULL,
                         reservation_date DATE NOT NULL,
                         slot_start TIME NOT NULL,
                         slot_end TIME NOT NULL,
                         party_size TINYINT NOT NULL,
                         contact_name VARCHAR(150) NOT NULL,
                         contact_phone VARCHAR(20) NULL,
+                        contact_email VARCHAR(190) NULL,
                         preferred_zone VARCHAR(50) NULL,
-                        status ENUM('PENDING','CONFIRMED','SEATED','COMPLETED','CANCELLED','NO_SHOW') NOT NULL DEFAULT 'PENDING',
+                        status ENUM('CONFIRMED','SEATED','COMPLETED','CANCELLED','NO_SHOW') NOT NULL DEFAULT 'CONFIRMED',
                         note VARCHAR(300) NULL,
                         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         active_slot CHAR(1) GENERATED ALWAYS AS (IF(status IN ('CANCELLED','NO_SHOW'), NULL, 'Y')) STORED,
@@ -461,6 +463,7 @@ CREATE TABLE dat_ban (
 ) ENGINE = InnoDB;
 
 CREATE INDEX ix_dat_ban_ngay ON dat_ban (reservation_date, slot_start);
+
 
 -- ---------------------------------------------------------------------
 -- Đơn món = KOT (Kitchen Order Ticket). charge_to_room quyết định
@@ -1237,7 +1240,7 @@ INSERT INTO vai_tro (code, name, description) VALUES
 ('ADMIN', 'Quản trị hệ thống', 'Vai trò có phạm vi cao nhất để quản trị tài khoản, gán nhiều vai trò, khóa hoặc kích hoạt người dùng, duy trì dữ liệu nền và xử lý các yêu cầu bảo vệ dữ liệu cá nhân. Quản trị viên có thể truy cập các màn hình vận hành cần thiết để hỗ trợ kiểm tra sự cố, nhưng mọi thao tác phải tuân thủ nguyên tắc tối thiểu hóa dữ liệu và được ghi nhận rõ ràng. Tài khoản ADMIN chỉ dùng cho quản trị, không nên dùng thay tài khoản nghiệp vụ trong hoạt động hằng ngày.');
 
 INSERT INTO nhom_mon_an (name, sort_order) VALUES
-                                               ('Khai vị', 1), ('Món chính', 2), ('Tráng miệng', 3), ('Đồ uống', 4);
+('Khai vị', 1), ('Món chính', 2), ('Tráng miệng', 3), ('Đồ uống', 4);
 
 -- Ví dụ khởi tạo tồn kho 90 ngày kể từ hôm nay:
 -- CALL sp_khoi_tao_ton_kho(CURDATE(), CURDATE() + INTERVAL 90 DAY);
@@ -1502,15 +1505,15 @@ INSERT INTO ban_an (id, table_number, capacity, zone, is_active) VALUES
 ('41000000-0000-0000-0000-000000000007','SH-02',6,'Sân Hiên',1),
 ('41000000-0000-0000-0000-000000000008','VIP-01',10,'Phòng VIP',1);
 
-INSERT INTO dat_ban (id, nguoi_dung_id, dat_phong_id, ban_an_id, reservation_date, slot_start, slot_end, party_size, contact_name, contact_phone, preferred_zone, status, note) VALUES
-('42000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000006','30000000-0000-0000-0000-000000000003','41000000-0000-0000-0000-000000000002',CURDATE(),'18:00','20:00',3,'Nguyễn Gia Hân','0912000001','Sảnh Chính','CONFIRMED','Ghế trẻ em'),
-('42000000-0000-0000-0000-000000000002',NULL,'30000000-0000-0000-0000-000000000004','41000000-0000-0000-0000-000000000004',CURDATE(),'19:00','21:00',2,'Trần Bảo Ngọc','0935004004','Hồ Bơi','SEATED','Kỷ niệm sinh nhật'),
-('42000000-0000-0000-0000-000000000003',NULL,NULL,'41000000-0000-0000-0000-000000000006',CURDATE()-INTERVAL 1 DAY,'18:30','20:30',4,'Lâm Mỹ Duyên','0905888008','Sân Hiên','COMPLETED',NULL),
-('42000000-0000-0000-0000-000000000004',NULL,NULL,'41000000-0000-0000-0000-000000000007',CURDATE()+INTERVAL 1 DAY,'19:30','21:30',5,'Đỗ Hoàng Nam','0905999009','Sân Hiên','CONFIRMED','Bàn ngoài trời'),
-('42000000-0000-0000-0000-000000000005',NULL,NULL,'41000000-0000-0000-0000-000000000001',CURDATE()-INTERVAL 1 DAY,'12:00','13:30',2,'Demo No Show','0905000010','Sảnh Chính','NO_SHOW',NULL),
-('42000000-0000-0000-0000-000000000006',NULL,NULL,NULL,CURDATE()+INTERVAL 1 DAY,'18:00','20:00',4,'Nguyễn Minh Anh','0912345678','Sảnh Chính','PENDING','Ưu tiên bàn gần cửa sổ'),
-('42000000-0000-0000-0000-000000000007',NULL,NULL,NULL,CURDATE()+INTERVAL 2 DAY,'19:00','21:00',2,'Trần Hoàng Long','0987654321','Phòng VIP','PENDING','Đặt bàn kỷ niệm'),
-('42000000-0000-0000-0000-000000000008',NULL,NULL,NULL,CURDATE()+INTERVAL 1 DAY,'17:00','19:00',3,'Lê Ngọc Hà','0901234567','Sân Hiên','PENDING','Không có yêu cầu đặc biệt');
+INSERT INTO dat_ban (id, nguoi_dung_id, dat_phong_id, ban_an_id, reservation_date, slot_start, slot_end, party_size, contact_name, contact_phone, contact_email, preferred_zone, status, note) VALUES
+('42000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000006', '30000000-0000-0000-0000-000000000003', '41000000-0000-0000-0000-000000000002', CURDATE(), '18:00', '20:00', 3, 'Nguyễn Gia Hân', '0912000001', 'guest.giahan@demo.phucnguyen.vn', 'Sảnh Chính', 'CONFIRMED', 'Ghế trẻ em'),
+('42000000-0000-0000-0000-000000000002', NULL, '30000000-0000-0000-0000-000000000004', '41000000-0000-0000-0000-000000000004', CURDATE(), '19:00', '21:00', 2, 'Trần Bảo Ngọc', '0935004004', NULL, 'Hồ Bơi', 'SEATED', 'Kỷ niệm sinh nhật'),
+('42000000-0000-0000-0000-000000000003', NULL, NULL, '41000000-0000-0000-0000-000000000006', CURDATE() - INTERVAL 1 DAY, '18:30', '20:30', 4, 'Lâm Mỹ Duyên', '0905888008', NULL, 'Sân Hiên', 'COMPLETED', NULL),
+('42000000-0000-0000-0000-000000000004', NULL, NULL, '41000000-0000-0000-0000-000000000007', CURDATE() + INTERVAL 1 DAY, '19:30', '21:30', 5, 'Đỗ Hoàng Nam', '0905999009', 'hoangnam.demo@example.com', 'Sân Hiên', 'CONFIRMED', 'Bàn ngoài trời'),
+('42000000-0000-0000-0000-000000000005', NULL, NULL, '41000000-0000-0000-0000-000000000001', CURDATE() - INTERVAL 1 DAY, '12:00', '13:30', 2, 'Demo No Show', '0905000010', NULL, 'Sảnh Chính', 'NO_SHOW', NULL),
+('42000000-0000-0000-0000-000000000006', NULL, NULL, '41000000-0000-0000-0000-000000000003', CURDATE() + INTERVAL 1 DAY, '18:00', '20:00', 4, 'Nguyễn Minh Anh', '0912345678', 'minhanh.demo@example.com', 'Sảnh Chính', 'CONFIRMED', 'Ưu tiên bàn gần cửa sổ'),
+('42000000-0000-0000-0000-000000000007', NULL, NULL, '41000000-0000-0000-0000-000000000008', CURDATE() + INTERVAL 2 DAY, '19:00', '21:00', 2, 'Trần Hoàng Long', '0987654321', NULL, 'Phòng VIP', 'CONFIRMED', 'Đặt bàn kỷ niệm'),
+('42000000-0000-0000-0000-000000000008', NULL, NULL, '41000000-0000-0000-0000-000000000006', CURDATE() + INTERVAL 1 DAY, '17:00', '19:00', 3, 'Lê Ngọc Hà', '0901234567', 'ngocha.demo@example.com', 'Sân Hiên', 'CONFIRMED', 'Không có yêu cầu đặc biệt');
 
 INSERT INTO don_mon (id, order_code, order_type, dat_phong_id, ban_an_id, nguoi_dung_id, status, charge_to_room, total_amount, note, ordered_at, served_at, handled_by) VALUES
 ('43000000-0000-0000-0000-000000000001','KOT-DEMO-001','DINE_IN','30000000-0000-0000-0000-000000000004','41000000-0000-0000-0000-000000000004',NULL,'PREPARING',1,645000,'Không cay',NOW()-INTERVAL 20 MINUTE,NULL,'10000000-0000-0000-0000-000000000004'),

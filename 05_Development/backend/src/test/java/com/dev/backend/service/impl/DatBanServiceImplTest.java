@@ -1,25 +1,28 @@
 package com.dev.backend.service.impl;
 
+import com.dev.backend.constant.enums.TableReservationStatus;
 import com.dev.backend.dto.request.DatBanRequest;
 import com.dev.backend.dto.response.BaseResponse;
-import com.dev.backend.dto.response.BanAnResponse;
 import com.dev.backend.dto.response.DatBanResponse;
 import com.dev.backend.entity.BanAn;
 import com.dev.backend.entity.DatBan;
 import com.dev.backend.repository.BanAnRepository;
 import com.dev.backend.repository.DatBanRepository;
 import com.dev.backend.repository.NguoiDungRepository;
-import com.dev.backend.service.BanAnService;
 import com.dev.backend.service.BookingEmailService;
+import jakarta.persistence.LockModeType;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.repository.Lock;
 
+import java.lang.reflect.Method;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -27,8 +30,10 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -37,16 +42,10 @@ class DatBanServiceImplTest {
 
     @Mock
     private DatBanRepository datBanRepository;
-
     @Mock
     private BanAnRepository banAnRepository;
-
     @Mock
     private NguoiDungRepository nguoiDungRepository;
-
-    @Mock
-    private BanAnService banAnService;
-
     @Mock
     private BookingEmailService bookingEmailService;
 
@@ -54,323 +53,267 @@ class DatBanServiceImplTest {
     private DatBanServiceImpl service;
 
     @Test
-    void getStaffReservations_mapsPendingReservationWithoutTable() {
-        DatBan reservation = DatBan.builder()
-                .preferredZone("Terrace")
-                .reservationDate(LocalDate.now())
-                .slotStart(LocalTime.of(18, 0))
-                .slotEnd(LocalTime.of(20, 0))
-                .partySize(2)
-                .contactName("Khach cho xac nhan")
-                .build();
-        reservation.setStatus(com.dev.backend.constant.enums.TableReservationStatus.PENDING);
-
-        when(datBanRepository.findStaffReservationsPage(
-                any(LocalDate.class), isNull(), isNull(), any(PageRequest.class)))
-                .thenReturn(new PageImpl<>(List.of(reservation)));
-
-        BaseResponse<org.springframework.data.domain.Page<DatBanResponse>> result = service.getStaffReservations(
-                LocalDate.now(), null, null, PageRequest.of(0, 9));
-
-        DatBanResponse response = result.getData().getContent().get(0);
-        assertThat(response.getStatus()).isEqualTo(com.dev.backend.constant.enums.TableReservationStatus.PENDING);
-        assertThat(response.getBanAnId()).isNull();
-        assertThat(response.getTableNumber()).isNull();
-        assertThat(response.getPreferredZone()).isEqualTo("Terrace");
-    }
-
-    @Test
-    void createReservation_keepsConfirmedFlowAndPreferredZone() {
-        BanAn table = BanAn.builder()
-                .tableNumber("T01")
-                .capacity(4)
-                .zone("Terrace")
-                .isActive(true)
-                .build();
-        table.setId("table-id");
-
-        when(banAnRepository.findById("table-id")).thenReturn(Optional.of(table));
-        when(banAnService.isTableAvailable(eq("table-id"), any())).thenReturn(true);
+    void createAnonymousReservation_assignsBestFitTableAndConfirmsImmediately() {
+        BanAn bestFit = table("table-4", "T04", 4, true);
+        BanAn larger = table("table-6", "T06", 6, true);
+        when(banAnRepository.findAllocationCandidatesForUpdate(3, "Sân vườn"))
+                .thenReturn(List.of(bestFit, larger));
+        when(datBanRepository.findOccupiedTableIds(any(), any(), any(), anyList()))
+                .thenReturn(List.of());
         when(datBanRepository.saveAndFlush(any(DatBan.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        DatBanRequest request = DatBanRequest.builder()
-                .banAnId("table-id")
-                .preferredZone("Terrace")
-                .reservationDate(LocalDate.now().plusDays(1))
-                .slotStart(LocalTime.of(18, 0))
-                .partySize(2)
-                .contactName("Khach demo")
-                .build();
-
-        BaseResponse<DatBanResponse> result = service.createReservation(request, null);
+        BaseResponse<DatBanResponse> result = service.createReservation(
+                validRequest(LocalTime.of(18, 0)), null, false);
 
         assertThat(result.getCode()).isEqualTo(201);
-        assertThat(result.getData().getStatus()).isEqualTo(com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED);
-        assertThat(result.getData().getPreferredZone()).isEqualTo("Terrace");
+        assertThat(result.getData().getStatus()).isEqualTo(TableReservationStatus.CONFIRMED);
+        assertThat(result.getData().getBanAnId()).isEqualTo("table-4");
+        assertThat(result.getData().getContactEmail()).isEqualTo("guest@example.com");
 
         ArgumentCaptor<DatBan> saved = ArgumentCaptor.forClass(DatBan.class);
         verify(datBanRepository).saveAndFlush(saved.capture());
-        assertThat(saved.getValue().getBanAn()).isSameAs(table);
-        assertThat(saved.getValue().getPreferredZone()).isEqualTo("Terrace");
+        assertThat(saved.getValue().getNguoiDung()).isNull();
+        assertThat(saved.getValue().getBanAn()).isSameAs(bestFit);
+        verify(bookingEmailService).guiEmailDatBanThanhCong(saved.getValue());
     }
 
     @Test
-    void createGuestReservation_createsPendingWithoutTable() {
-        when(banAnService.getAvailableTables(any()))
-                .thenReturn(BaseResponse.success(List.of(BanAnResponse.builder()
-                        .id("available-table")
-                        .tableNumber("T01")
-                        .capacity(4)
-                        .zone("Terrace")
-                        .isActive(true)
-                        .build())));
+    void createReservation_skipsOccupiedBestFitAndUsesNextCandidate() {
+        BanAn occupied = table("table-4", "T04", 4, true);
+        BanAn available = table("table-6", "T06", 6, true);
+        when(banAnRepository.findAllocationCandidatesForUpdate(3, "Sân vườn"))
+                .thenReturn(List.of(occupied, available));
+        when(datBanRepository.findOccupiedTableIds(any(), any(), any(), anyList()))
+                .thenReturn(List.of("table-4"));
         when(datBanRepository.saveAndFlush(any(DatBan.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        DatBanRequest request = DatBanRequest.builder()
-                .preferredZone("Terrace")
-                .reservationDate(LocalDate.now().plusDays(1))
-                .slotStart(LocalTime.of(18, 0))
-                .partySize(2)
-                .contactName("Khach cho xac nhan")
-                .contactPhone("0901234567")
-                .build();
+        BaseResponse<DatBanResponse> result = service.createReservation(
+                validRequest(LocalTime.of(18, 0)), null, false);
 
-        BaseResponse<DatBanResponse> result = service.createReservation(request, "guest-id", false);
-
-        assertThat(result.getCode()).isEqualTo(201);
-        assertThat(result.getData().getStatus()).isEqualTo(com.dev.backend.constant.enums.TableReservationStatus.PENDING);
-        assertThat(result.getData().getBanAnId()).isNull();
-        assertThat(result.getData().getPreferredZone()).isEqualTo("Terrace");
-
-        ArgumentCaptor<DatBan> saved = ArgumentCaptor.forClass(DatBan.class);
-        verify(datBanRepository).saveAndFlush(saved.capture());
-        assertThat(saved.getValue().getBanAn()).isNull();
-        assertThat(saved.getValue().getStatus()).isEqualTo(com.dev.backend.constant.enums.TableReservationStatus.PENDING);
+        assertThat(result.getData().getBanAnId()).isEqualTo("table-6");
+        InOrder allocationOrder = inOrder(banAnRepository, datBanRepository);
+        allocationOrder.verify(banAnRepository).findAllocationCandidatesForUpdate(3, "Sân vườn");
+        allocationOrder.verify(datBanRepository).findOccupiedTableIds(any(), any(), any(), anyList());
     }
 
     @Test
-    void confirmReservation_assignsAvailableTableAndMovesPendingToConfirmed() {
-        DatBan reservation = DatBan.builder()
-                .preferredZone("Terrace")
-                .reservationDate(LocalDate.now().plusDays(1))
-                .slotStart(LocalTime.of(18, 0))
-                .slotEnd(LocalTime.of(20, 0))
-                .partySize(2)
-                .contactName("Khach cho xac nhan")
-                .build();
-        reservation.setId("reservation-id");
-        reservation.setStatus(com.dev.backend.constant.enums.TableReservationStatus.PENDING);
+    void createReservation_returnsConflictWhenNoCandidateMatchesActiveCapacityAndZone() {
+        when(banAnRepository.findAllocationCandidatesForUpdate(3, "Sân vườn"))
+                .thenReturn(List.of());
 
-        BanAn table = BanAn.builder()
-                .tableNumber("T02")
-                .capacity(4)
-                .zone("Terrace")
-                .isActive(true)
-                .build();
-        table.setId("table-id");
-
-        when(datBanRepository.findById("reservation-id")).thenReturn(Optional.of(reservation));
-        when(banAnRepository.findByIdForUpdate("table-id")).thenReturn(Optional.of(table));
-        when(banAnService.isTableAvailable(eq("table-id"), any())).thenReturn(true);
-        when(datBanRepository.saveAndFlush(any(DatBan.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        BaseResponse<DatBanResponse> result = service.confirmReservation("reservation-id", "table-id");
-
-        assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData().getStatus()).isEqualTo(com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED);
-        assertThat(result.getData().getBanAnId()).isEqualTo("table-id");
-        verify(datBanRepository).saveAndFlush(reservation);
-        assertThat(reservation.getBanAn()).isSameAs(table);
-        verify(bookingEmailService).guiEmailDatBanThanhCong(reservation);
-    }
-
-    @Test
-    void confirmReservation_doesNotChangePendingWhenTableIsOccupied() {
-        DatBan reservation = DatBan.builder()
-                .preferredZone("Terrace")
-                .reservationDate(LocalDate.now().plusDays(1))
-                .slotStart(LocalTime.of(18, 0))
-                .slotEnd(LocalTime.of(20, 0))
-                .partySize(2)
-                .contactName("Khach cho xac nhan")
-                .build();
-        reservation.setStatus(com.dev.backend.constant.enums.TableReservationStatus.PENDING);
-        BanAn table = BanAn.builder().tableNumber("T02").capacity(4).isActive(true).build();
-        table.setId("table-id");
-
-        when(datBanRepository.findById("reservation-id")).thenReturn(Optional.of(reservation));
-        when(banAnRepository.findByIdForUpdate("table-id")).thenReturn(Optional.of(table));
-        when(banAnService.isTableAvailable(eq("table-id"), any())).thenReturn(false);
-
-        BaseResponse<DatBanResponse> result = service.confirmReservation("reservation-id", "table-id");
+        BaseResponse<DatBanResponse> result = service.createReservation(
+                validRequest(LocalTime.of(18, 0)), null, false);
 
         assertThat(result.getCode()).isEqualTo(409);
-        assertThat(reservation.getStatus()).isEqualTo(com.dev.backend.constant.enums.TableReservationStatus.PENDING);
-        assertThat(reservation.getBanAn()).isNull();
+        assertThat(result.getMsg()).contains("Không còn bàn đang hoạt động");
+        verify(datBanRepository, never()).saveAndFlush(any());
     }
 
     @Test
-    void updateReservationStatus_doesNotAllowPendingToJumpToSeated() {
-        DatBan reservation = DatBan.builder()
-                .reservationDate(LocalDate.now().plusDays(1))
-                .slotStart(LocalTime.of(18, 0))
-                .slotEnd(LocalTime.of(20, 0))
-                .partySize(2)
-                .contactName("Khach cho xac nhan")
-                .build();
-        reservation.setStatus(com.dev.backend.constant.enums.TableReservationStatus.PENDING);
-        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+    void createReservation_returnsConflictWhenAllCandidatesOverlap() {
+        BanAn table = table("table-4", "T04", 4, true);
+        when(banAnRepository.findAllocationCandidatesForUpdate(3, "Sân vườn"))
+                .thenReturn(List.of(table));
+        when(datBanRepository.findOccupiedTableIds(any(), any(), any(), anyList()))
+                .thenReturn(List.of("table-4"));
 
-        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
-                "reservation-id", com.dev.backend.constant.enums.TableReservationStatus.SEATED, null);
+        BaseResponse<DatBanResponse> result = service.createReservation(
+                validRequest(LocalTime.of(18, 0)), null, false);
 
-        assertThat(result.getCode()).isEqualTo(422);
-        verify(datBanRepository, org.mockito.Mockito.never()).save(any(DatBan.class));
+        assertThat(result.getCode()).isEqualTo(409);
+        verify(datBanRepository, never()).saveAndFlush(any());
     }
 
     @Test
-    void updateReservationStatus_cancelsPendingAndStoresReasonInExistingNote() {
-        DatBan reservation = reservationWithStatus(
-                com.dev.backend.constant.enums.TableReservationStatus.PENDING,
-                LocalDate.now().plusDays(1),
-                LocalTime.of(18, 0));
+    void createReservation_calculatesTwoHourSlotAcrossMidnight() {
+        BanAn table = table("table-4", "T04", 4, true);
+        DatBanRequest request = validRequest(LocalTime.of(23, 30));
+        when(banAnRepository.findAllocationCandidatesForUpdate(3, "Sân vườn"))
+                .thenReturn(List.of(table));
+        when(datBanRepository.findOccupiedTableIds(
+                eq(request.getReservationDate()),
+                eq(LocalTime.of(23, 30)),
+                eq(LocalTime.of(1, 30)),
+                anyList())).thenReturn(List.of());
+        when(datBanRepository.saveAndFlush(any(DatBan.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        BaseResponse<DatBanResponse> result = service.createReservation(request, null, false);
+
+        assertThat(result.getData().getSlotEnd()).isEqualTo(LocalTime.of(1, 30));
+    }
+
+    @Test
+    void createReservation_acceptsBlankOptionalEmailAndStoresNull() {
+        BanAn table = table("table-4", "T04", 4, true);
+        DatBanRequest request = validRequest(LocalTime.of(18, 0));
+        request.setContactEmail("   ");
+        when(banAnRepository.findAllocationCandidatesForUpdate(3, "Sân vườn"))
+                .thenReturn(List.of(table));
+        when(datBanRepository.findOccupiedTableIds(any(), any(), any(), anyList()))
+                .thenReturn(List.of());
+        when(datBanRepository.saveAndFlush(any(DatBan.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        BaseResponse<DatBanResponse> result = service.createReservation(request, null, false);
+
+        assertThat(result.getCode()).isEqualTo(201);
+        assertThat(result.getData().getContactEmail()).isNull();
+    }
+
+    @Test
+    void datBanRequest_rejectsInvalidEmailButAcceptsBlankEmail() {
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+        DatBanRequest request = validRequest(LocalTime.of(18, 0));
+        request.setContactEmail("email-khong-hop-le");
+        assertThat(validator.validate(request))
+                .anyMatch(violation -> violation.getMessage().equals("Email liên hệ không hợp lệ"));
+
+        request.setContactEmail("");
+        assertThat(validator.validate(request)).isEmpty();
+    }
+
+    @Test
+    void updateReservationStatus_allowsStaffFlowToCancelConfirmedWithReason() {
+        DatBan reservation = reservation(TableReservationStatus.CONFIRMED, table("old", "T01", 4, true));
         reservation.setNote("Khách cần ghế trẻ em");
         when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
         when(datBanRepository.save(reservation)).thenReturn(reservation);
 
         BaseResponse<DatBanResponse> result = service.updateReservationStatus(
-                "reservation-id",
-                com.dev.backend.constant.enums.TableReservationStatus.CANCELLED,
-                "Hết bàn");
+                "reservation-id", TableReservationStatus.CANCELLED, "Khách đổi lịch");
 
         assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData().getStatus())
-                .isEqualTo(com.dev.backend.constant.enums.TableReservationStatus.CANCELLED);
-        assertThat(result.getData().getNote()).contains("Khách cần ghế trẻ em", "Lý do hủy: Hết bàn");
-        verify(datBanRepository).save(reservation);
+        assertThat(result.getData().getStatus()).isEqualTo(TableReservationStatus.CANCELLED);
+        assertThat(result.getData().getNote()).contains("Lý do hủy: Khách đổi lịch");
     }
 
     @Test
-    void updateReservationStatus_requiresReasonWhenCancellingPending() {
-        DatBan reservation = reservationWithStatus(
-                com.dev.backend.constant.enums.TableReservationStatus.PENDING,
-                LocalDate.now().plusDays(1),
-                LocalTime.of(18, 0));
+    void updateReservationStatus_rejectsCancellationWithoutReason() {
+        DatBan reservation = reservation(TableReservationStatus.CONFIRMED, table("old", "T01", 4, true));
         when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
 
         BaseResponse<DatBanResponse> result = service.updateReservationStatus(
-                "reservation-id",
-                com.dev.backend.constant.enums.TableReservationStatus.CANCELLED,
-                "  ");
+                "reservation-id", TableReservationStatus.CANCELLED, "  ");
 
         assertThat(result.getCode()).isEqualTo(400);
-        assertThat(result.getMsg()).isEqualTo("Lý do hủy đặt bàn không được để trống");
-        verify(datBanRepository, org.mockito.Mockito.never()).save(any(DatBan.class));
+        verify(datBanRepository, never()).save(any());
     }
 
     @Test
-    void updateReservationStatus_rejectsCancellingConfirmedReservation() {
-        DatBan reservation = reservationWithStatus(
-                com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
-                LocalDate.now().plusDays(1),
-                LocalTime.of(18, 0));
+    void changeTable_rejectsInactiveTable() {
+        DatBan reservation = reservation(TableReservationStatus.CONFIRMED, table("old", "T01", 4, true));
+        BanAn inactive = table("inactive", "T02", 6, false);
         when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+        when(banAnRepository.findByIdForUpdate("inactive")).thenReturn(Optional.of(inactive));
 
-        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
-                "reservation-id",
-                com.dev.backend.constant.enums.TableReservationStatus.CANCELLED,
-                "Hết bàn");
+        BaseResponse<DatBanResponse> inactiveResult = service.changeTable("reservation-id", "inactive");
 
-        assertThat(result.getCode()).isEqualTo(422);
-        assertThat(result.getMsg()).isEqualTo("Đặt bàn đã xác nhận không thể hủy");
-        verify(datBanRepository, org.mockito.Mockito.never()).save(any(DatBan.class));
+        assertThat(inactiveResult.getCode()).isEqualTo(404);
+        verify(datBanRepository, never()).saveAndFlush(any());
     }
 
     @Test
-    void cancelReservation_rejectsConfirmedReservation() {
-        DatBan reservation = reservationWithStatus(
-                com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
-                LocalDate.now().plusDays(1),
-                LocalTime.of(18, 0));
-        when(datBanRepository.findById("reservation-id")).thenReturn(Optional.of(reservation));
-
-        BaseResponse<DatBanResponse> result = service.cancelReservation("reservation-id", null);
-
-        assertThat(result.getCode()).isEqualTo(422);
-        verify(datBanRepository, org.mockito.Mockito.never()).save(any(DatBan.class));
-    }
-
-    @Test
-    void updateReservationStatus_allowsNoShowAfterThirtyMinutes() {
-        DatBan reservation = reservationWithStatus(
-                com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
-                LocalDate.now().minusDays(1),
-                LocalTime.of(18, 0));
+    void changeTable_rejectsTableWithInsufficientCapacity() {
+        DatBan reservation = reservation(TableReservationStatus.CONFIRMED, table("old", "T01", 4, true));
+        reservation.setPartySize(4);
+        BanAn tooSmall = table("small", "T02", 2, true);
         when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
-        when(datBanRepository.save(reservation)).thenReturn(reservation);
+        when(banAnRepository.findByIdForUpdate("small")).thenReturn(Optional.of(tooSmall));
 
-        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
-                "reservation-id",
-                com.dev.backend.constant.enums.TableReservationStatus.NO_SHOW,
-                null);
+        BaseResponse<DatBanResponse> result = service.changeTable("reservation-id", "small");
+
+        assertThat(result.getCode()).isEqualTo(400);
+        assertThat(result.getMsg()).contains("Sức chứa");
+        verify(datBanRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void changeTable_rejectsOverlappingTable() {
+        DatBan reservation = reservation(TableReservationStatus.CONFIRMED, table("old", "T01", 4, true));
+        BanAn occupied = table("occupied", "T02", 4, true);
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+        when(banAnRepository.findByIdForUpdate("occupied")).thenReturn(Optional.of(occupied));
+        when(datBanRepository.findOccupiedTableIds(any(), any(), any(), anyList()))
+                .thenReturn(List.of("occupied"));
+
+        BaseResponse<DatBanResponse> result = service.changeTable("reservation-id", "occupied");
+
+        assertThat(result.getCode()).isEqualTo(409);
+        verify(datBanRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void changeTable_assignsLockedAvailableTable() {
+        DatBan reservation = reservation(TableReservationStatus.CONFIRMED, table("old", "T01", 4, true));
+        BanAn newTable = table("new", "T02", 4, true);
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+        when(banAnRepository.findByIdForUpdate("new")).thenReturn(Optional.of(newTable));
+        when(datBanRepository.findOccupiedTableIds(any(), any(), any(), anyList()))
+                .thenReturn(List.of());
+        when(datBanRepository.saveAndFlush(reservation)).thenReturn(reservation);
+
+        BaseResponse<DatBanResponse> result = service.changeTable("reservation-id", "new");
 
         assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData().getStatus())
-                .isEqualTo(com.dev.backend.constant.enums.TableReservationStatus.NO_SHOW);
-        verify(datBanRepository).save(reservation);
+        assertThat(result.getData().getBanAnId()).isEqualTo("new");
     }
 
     @Test
-    void updateReservationStatus_rejectsNoShowBeforeThirtyMinutes() {
-        DatBan reservation = reservationWithStatus(
-                com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
-                LocalDate.now().plusDays(1),
-                LocalTime.of(18, 0));
-        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+    void allocationRepositoryMethod_usesPessimisticWriteLockForConcurrentRequests() throws Exception {
+        Method method = BanAnRepository.class.getMethod(
+                "findAllocationCandidatesForUpdate", Integer.class, String.class);
 
-        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
-                "reservation-id",
-                com.dev.backend.constant.enums.TableReservationStatus.NO_SHOW,
-                null);
-
-        assertThat(result.getCode()).isEqualTo(422);
-        verify(datBanRepository, org.mockito.Mockito.never()).save(any(DatBan.class));
+        assertThat(method.getAnnotation(Lock.class).value()).isEqualTo(LockModeType.PESSIMISTIC_WRITE);
     }
 
     @Test
-    void updateReservationStatus_keepsConfirmedToSeatedFlow() {
-        LocalTime currentTime = LocalTime.now().withSecond(0).withNano(0);
-        DatBan reservation = reservationWithStatus(
-                com.dev.backend.constant.enums.TableReservationStatus.CONFIRMED,
-                LocalDate.now(),
-                currentTime);
-        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
-        when(datBanRepository.save(reservation)).thenReturn(reservation);
-
-        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
-                "reservation-id",
-                com.dev.backend.constant.enums.TableReservationStatus.SEATED,
-                null);
-
-        assertThat(result.getCode()).isEqualTo(200);
-        assertThat(result.getData().getStatus())
-                .isEqualTo(com.dev.backend.constant.enums.TableReservationStatus.SEATED);
-        verify(datBanRepository).save(reservation);
+    void tableReservationEnum_doesNotContainPending() {
+        assertThat(List.of(TableReservationStatus.values()))
+                .containsExactly(
+                        TableReservationStatus.CONFIRMED,
+                        TableReservationStatus.SEATED,
+                        TableReservationStatus.COMPLETED,
+                        TableReservationStatus.CANCELLED,
+                        TableReservationStatus.NO_SHOW);
     }
 
-    private DatBan reservationWithStatus(
-            com.dev.backend.constant.enums.TableReservationStatus status,
-            LocalDate reservationDate,
-            LocalTime slotStart) {
+    private DatBanRequest validRequest(LocalTime start) {
+        return DatBanRequest.builder()
+                .preferredZone("Sân vườn")
+                .reservationDate(LocalDate.now().plusDays(1))
+                .slotStart(start)
+                .partySize(3)
+                .contactName("Nguyễn Minh Anh")
+                .contactPhone("0901234567")
+                .contactEmail("Guest@Example.com")
+                .note("Bàn yên tĩnh")
+                .build();
+    }
+
+    private BanAn table(String id, String number, int capacity, boolean active) {
+        BanAn table = BanAn.builder()
+                .tableNumber(number)
+                .capacity(capacity)
+                .zone("Sân vườn")
+                .isActive(active)
+                .build();
+        table.setId(id);
+        return table;
+    }
+
+    private DatBan reservation(TableReservationStatus status, BanAn table) {
         DatBan reservation = DatBan.builder()
-                .reservationDate(reservationDate)
-                .slotStart(slotStart)
-                .slotEnd(slotStart.plusHours(2))
+                .banAn(table)
+                .preferredZone(table.getZone())
+                .reservationDate(LocalDate.now().plusDays(1))
+                .slotStart(LocalTime.of(18, 0))
+                .slotEnd(LocalTime.of(20, 0))
                 .partySize(2)
                 .contactName("Khách thử nghiệm")
+                .contactPhone("0900000012")
                 .status(status)
                 .build();
         reservation.setId("reservation-id");

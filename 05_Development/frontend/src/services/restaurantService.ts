@@ -165,14 +165,12 @@ export const restaurantService = {
     return request<DonMonResponse>({ url: '/don-mon', method: 'POST', data: payload });
   },
 
+  /** @trace UC12 - Tạo đặt bàn công khai, backend tự gán bàn và xác nhận. */
   createReservation(payload: DatBanRequest) {
     return request<DatBanResponse>({ url: '/dat-ban', method: 'POST', data: payload });
   },
 
-  cancelReservation(id: string) {
-    return request<DatBanResponse>({ url: `/dat-ban/${id}/cancel`, method: 'PATCH' });
-  },
-
+  /** @trace UC12 - Danh sách đặt bàn dành cho nhân viên. */
   getStaffReservations(params: {
     reservationDate?: string;
     status?: TableReservationStatus;
@@ -191,14 +189,6 @@ export const restaurantService = {
         page: params.page ?? 0,
         size: params.size ?? 9,
       },
-    });
-  },
-
-  getPendingReservationsPage(page = 0, size = 9) {
-    return request<PageResponse<DatBanResponse>>({
-      url: '/dat-ban/staff/pending',
-      method: 'GET',
-      params: { page, size },
     });
   },
 
@@ -231,14 +221,6 @@ export const restaurantService = {
       url: `/dat-ban/${id}/status`,
       method: 'PATCH',
       data: { status, ...(cancellationReason ? { cancellationReason } : {}) },
-    });
-  },
-
-  confirmReservation(id: string, banAnId: string) {
-    return request<DatBanResponse>({
-      url: `/dat-ban/${id}/confirm`,
-      method: 'PATCH',
-      data: { banAnId },
     });
   },
 

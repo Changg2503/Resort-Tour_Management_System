@@ -2,14 +2,8 @@ package com.dev.backend.repository;
 
 import com.dev.backend.BackendApplication;
 import com.dev.backend.constant.enums.TableReservationStatus;
-import com.dev.backend.dto.request.BanAnAvailabilityRequest;
-import com.dev.backend.dto.response.BanAnResponse;
-import com.dev.backend.dto.response.BaseResponse;
-import com.dev.backend.dto.response.DatBanResponse;
 import com.dev.backend.entity.BanAn;
 import com.dev.backend.entity.DatBan;
-import com.dev.backend.service.BanAnService;
-import com.dev.backend.service.DatBanService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,15 +35,8 @@ class DatBanRepositoryIntegrationTest {
 
     @Autowired
     private DatBanRepository datBanRepository;
-
     @Autowired
     private BanAnRepository banAnRepository;
-
-    @Autowired
-    private BanAnService banAnService;
-
-    @Autowired
-    private DatBanService datBanService;
 
     private BanAn table;
 
@@ -78,7 +65,7 @@ class DatBanRepositoryIntegrationTest {
 
     @Test
     void sameDateEarlyReservation_doesNotOverlapLateReservationCrossingMidnight() {
-        saveReservation(table, TableReservationStatus.CONFIRMED,
+        saveReservation(TableReservationStatus.CONFIRMED,
                 OCTOBER_16, LocalTime.of(23, 35), LocalTime.of(1, 35));
 
         assertThat(findOccupied(OCTOBER_16, LocalTime.of(0, 35), LocalTime.of(2, 35)))
@@ -87,7 +74,7 @@ class DatBanRepositoryIntegrationTest {
 
     @Test
     void nextDateEarlyReservation_overlapsPreviousReservationCrossingMidnight() {
-        saveReservation(table, TableReservationStatus.CONFIRMED,
+        saveReservation(TableReservationStatus.CONFIRMED,
                 OCTOBER_16, LocalTime.of(23, 35), LocalTime.of(1, 35));
 
         assertThat(findOccupied(OCTOBER_17, LocalTime.of(0, 35), LocalTime.of(2, 35)))
@@ -96,7 +83,7 @@ class DatBanRepositoryIntegrationTest {
 
     @Test
     void adjacentReservationsAtMidnightBoundary_doNotOverlap() {
-        saveReservation(table, TableReservationStatus.CONFIRMED,
+        saveReservation(TableReservationStatus.CONFIRMED,
                 OCTOBER_16, LocalTime.of(22, 30), LocalTime.of(0, 30));
 
         assertThat(findOccupied(OCTOBER_17, LocalTime.of(0, 30), LocalTime.of(2, 30)))
@@ -105,7 +92,7 @@ class DatBanRepositoryIntegrationTest {
 
     @Test
     void overlappingReservationsOnSameDate_areDetected() {
-        saveReservation(table, TableReservationStatus.SEATED,
+        saveReservation(TableReservationStatus.SEATED,
                 OCTOBER_16, LocalTime.of(18, 0), LocalTime.of(20, 0));
 
         assertThat(findOccupied(OCTOBER_16, LocalTime.of(19, 0), LocalTime.of(21, 0)))
@@ -114,7 +101,7 @@ class DatBanRepositoryIntegrationTest {
 
     @Test
     void sameClockTimesOnDifferentDates_doNotOverlap() {
-        saveReservation(table, TableReservationStatus.CONFIRMED,
+        saveReservation(TableReservationStatus.CONFIRMED,
                 OCTOBER_16, LocalTime.of(18, 0), LocalTime.of(20, 0));
 
         assertThat(findOccupied(OCTOBER_17, LocalTime.of(18, 0), LocalTime.of(20, 0)))
@@ -122,46 +109,16 @@ class DatBanRepositoryIntegrationTest {
     }
 
     @Test
-    void pendingReservationWithoutTable_doesNotOccupyAnyTable() {
-        saveReservation(null, TableReservationStatus.PENDING,
+    void finishedReservations_doNotOccupyTable() {
+        saveReservation(TableReservationStatus.CANCELLED,
                 OCTOBER_16, LocalTime.of(18, 0), LocalTime.of(20, 0));
+        saveReservation(TableReservationStatus.NO_SHOW,
+                OCTOBER_16, LocalTime.of(18, 0), LocalTime.of(20, 0));
+        saveReservation(TableReservationStatus.COMPLETED,
+                OCTOBER_16, LocalTime.of(20, 0), LocalTime.of(22, 0));
 
-        assertThat(findOccupied(OCTOBER_16, LocalTime.of(18, 30), LocalTime.of(19, 30)))
+        assertThat(findOccupied(OCTOBER_16, LocalTime.of(18, 30), LocalTime.of(21, 30)))
                 .doesNotContain(table.getId());
-    }
-
-    @Test
-    void cancelledAndNoShowReservations_doNotOccupyTable() {
-        saveReservation(table, TableReservationStatus.CANCELLED,
-                OCTOBER_16, LocalTime.of(18, 0), LocalTime.of(20, 0));
-        saveReservation(table, TableReservationStatus.NO_SHOW,
-                OCTOBER_16, LocalTime.of(18, 0), LocalTime.of(20, 0));
-
-        assertThat(findOccupied(OCTOBER_16, LocalTime.of(18, 30), LocalTime.of(19, 30)))
-                .doesNotContain(table.getId());
-    }
-
-    @Test
-    void availabilityAndConfirmation_useTheSameOverlapResult() {
-        saveReservation(table, TableReservationStatus.CONFIRMED,
-                OCTOBER_16, LocalTime.of(23, 35), LocalTime.of(1, 35));
-        DatBan pending = saveReservation(null, TableReservationStatus.PENDING,
-                OCTOBER_17, LocalTime.of(0, 35), LocalTime.of(2, 35));
-        BanAnAvailabilityRequest request = BanAnAvailabilityRequest.builder()
-                .reservationDate(OCTOBER_17)
-                .slotStart(LocalTime.of(0, 35))
-                .slotEnd(LocalTime.of(2, 35))
-                .partySize(2)
-                .preferredZone(table.getZone())
-                .build();
-
-        BaseResponse<List<BanAnResponse>> availability = banAnService.getAvailableTables(request);
-        BaseResponse<DatBanResponse> confirmation = datBanService.confirmReservation(pending.getId(), table.getId());
-
-        assertThat(availability.getData()).extracting(BanAnResponse::getId).doesNotContain(table.getId());
-        assertThat(confirmation.getCode()).isEqualTo(409);
-        assertThat(pending.getStatus()).isEqualTo(TableReservationStatus.PENDING);
-        assertThat(pending.getBanAn()).isNull();
     }
 
     private List<String> findOccupied(LocalDate date, LocalTime start, LocalTime end) {
@@ -169,13 +126,12 @@ class DatBanRepositoryIntegrationTest {
     }
 
     private DatBan saveReservation(
-            BanAn assignedTable,
             TableReservationStatus status,
             LocalDate date,
             LocalTime start,
             LocalTime end) {
         return datBanRepository.saveAndFlush(DatBan.builder()
-                .banAn(assignedTable)
+                .banAn(table)
                 .preferredZone(table.getZone())
                 .reservationDate(date)
                 .slotStart(start)
@@ -183,8 +139,9 @@ class DatBanRepositoryIntegrationTest {
                 .partySize(2)
                 .contactName("Khách kiểm thử overlap")
                 .contactPhone("0900000012")
+                .contactEmail("overlap@example.test")
                 .status(status)
-                .note("HOTFIX M3 overlap integration test")
+                .note("Module 3 overlap integration test")
                 .build());
     }
 }

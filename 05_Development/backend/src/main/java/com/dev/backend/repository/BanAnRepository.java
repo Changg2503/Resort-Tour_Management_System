@@ -19,6 +19,18 @@ public interface BanAnRepository extends JpaRepository<BanAn, String> {
     @Query("select ba from BanAn ba where ba.id = :id")
     Optional<BanAn> findByIdForUpdate(@Param("id") String id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select ba from BanAn ba
+            where ba.isActive = true
+              and ba.capacity >= :partySize
+              and (:preferredZone is null or lower(ba.zone) = lower(:preferredZone))
+            order by ba.capacity asc, ba.tableNumber asc
+            """)
+    List<BanAn> findAllocationCandidatesForUpdate(
+            @Param("partySize") Integer partySize,
+            @Param("preferredZone") String preferredZone);
+
     List<BanAn> findAllByOrderByTableNumberAsc();
 
     List<BanAn> findByIsActiveTrueOrderByTableNumberAsc();

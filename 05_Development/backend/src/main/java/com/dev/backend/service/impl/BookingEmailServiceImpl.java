@@ -87,7 +87,8 @@ public class BookingEmailServiceImpl implements BookingEmailService {
                 + (StringUtils.isBlank(datBan.getNote()) ? "" : "- Ghi chú: " + datBan.getNote() + "\n")
                 + "\nNhà hàng giữ bàn tối đa 30 phút kể từ giờ đặt. Vui lòng đến đúng giờ.\n"
                 + FOOTER;
-        sendAfterCommit(emailOf(datBan.getNguoiDung()), SUBJECT_PREFIX + "Đặt bàn thành công", body);
+        String to = StringUtils.defaultIfBlank(datBan.getContactEmail(), emailOf(datBan.getNguoiDung()));
+        sendAfterCommit(to, SUBJECT_PREFIX + "Đặt bàn thành công", body);
     }
 
     @Override

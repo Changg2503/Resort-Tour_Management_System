@@ -17,22 +17,16 @@ public interface DatBanService {
             String nguoiDungId,
             boolean staffRequest);
 
-    BaseResponse<DatBanResponse> cancelReservation(String id, String nguoiDungId);
-
     BaseResponse<Page<DatBanResponse>> getStaffReservations(
             LocalDate reservationDate,
             TableReservationStatus status,
             String keyword,
             Pageable pageable);
 
-    BaseResponse<Page<DatBanResponse>> getPendingReservations(int page, int size);
-
     BaseResponse<DatBanResponse> updateReservationStatus(
             String id,
             TableReservationStatus targetStatus,
             String cancellationReason);
-
-    BaseResponse<DatBanResponse> confirmReservation(String id, String banAnId);
 
     BaseResponse<DatBanResponse> changeTable(String id, String banAnId);
 }

@@ -27,6 +27,7 @@ public class DatBanResponse {
     Integer partySize;
     String contactName;
     String contactPhone;
+    String contactEmail;
     TableReservationStatus status;
     String note;
     LocalDateTime createdAt;

@@ -95,7 +95,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
      */
     static boolean isPublicBookingWrite(String method, String path) {
         if (!"POST".equalsIgnoreCase(method)) return false;
-        return path.equals("/api/dat-phong") || path.equals("/api/dat-tour") || path.equals("/api/tra-cuu-don")
+        return path.equals("/api/dat-phong") || path.equals("/api/dat-tour") || path.equals("/api/dat-ban")
+                || path.equals("/api/tra-cuu-don")
                 || (path.startsWith("/api/thanh-toan/") && (path.endsWith("/kiem-tra") || path.endsWith("/huy")));
     }
 

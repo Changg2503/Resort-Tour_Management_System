@@ -2,7 +2,7 @@ import type { PaymentMethod, ThanhToanResponse } from './payment.interface';
 
 export type OrderType = 'ROOM_SERVICE' | 'DINE_IN' | 'TAKEAWAY';
 export type OrderStatus = 'PENDING' | 'PREPARING' | 'SERVED' | 'CANCELLED';
-export type TableReservationStatus = 'PENDING' | 'CONFIRMED' | 'SEATED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
+export type TableReservationStatus = 'CONFIRMED' | 'SEATED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
 
 export interface NhomMonAnResponse {
   id: string;
@@ -110,30 +110,30 @@ export interface DonMonResponse {
 }
 
 export interface DatBanRequest {
-  banAnId?: string;
   preferredZone?: string;
   reservationDate: string;
   slotStart: string;
-  slotEnd?: string;
   partySize: number;
   contactName: string;
-  contactPhone?: string;
+  contactPhone: string;
+  contactEmail?: string;
   note?: string;
 }
 
 export interface DatBanResponse {
   id: string;
-  banAnId: string | null;
-  preferredZone: string | null;
-  tableNumber: string | null;
-  capacity: number | null;
-  zone: string | null;
+  banAnId: string;
+  preferredZone: string;
+  tableNumber: string;
+  capacity: number;
+  zone: string;
   reservationDate: string;
   slotStart: string;
   slotEnd: string;
   partySize: number;
   contactName: string;
-  contactPhone: string | null;
+  contactPhone: string;
+  contactEmail: string | null;
   status: TableReservationStatus;
   note: string | null;
   createdAt: string | null;

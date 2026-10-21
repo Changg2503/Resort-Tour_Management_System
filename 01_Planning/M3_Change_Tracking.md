@@ -632,3 +632,81 @@ Test bổ sung:
 - Mô phỏng qua nửa đêm: PASS — so sánh đúng `16/10 23:50` và `17/10 00:20` tại `17/10 00:00` bằng timestamp đầy đủ.
 - `npm run build`: FAIL do 3 lỗi TypeScript có sẵn ngoài phạm vi tại `PhongPage.tsx`, `VerifyEmail.tsx`, `ChangePassword.tsx`; không ghi nhận lỗi mới tại `ReservationBoard.tsx`.
 - Smoke UI với dữ liệu nhiều hơn một trang: chưa thực hiện vì frontend local không chạy.
+
+## M3-06 — Triển khai backend đặt bàn xác nhận trực tiếp
+
+### A. Nội dung thay đổi
+
+- Đồng bộ entity và contract đặt bàn với schema mới: `ban_an_id` bắt buộc, bổ sung `contactEmail` tùy chọn tối đa 190 ký tự và loại bỏ `PENDING` riêng khỏi `TableReservationStatus`.
+- `POST /api/dat-ban` được mở công khai cho khách chưa đăng nhập, có Bean Validation, rate limit theo IP và vẫn liên kết đúng tài khoản khi request có JWT hợp lệ.
+- Mọi đặt bàn mới được tạo trực tiếp ở trạng thái `CONFIRMED`; backend tự khóa danh sách bàn ứng viên đang hoạt động theo thứ tự sức chứa tăng dần, lọc khu vực, loại các bàn trùng khoảng thời gian và gán bàn best-fit trong cùng transaction.
+- Giữ thời lượng phục vụ 2 giờ và logic overlap theo timestamp đầy đủ qua ranh giới ngày. UNIQUE theo giờ bắt đầu chỉ là lớp bảo vệ bổ sung, không thay cho kiểm tra overlap.
+- Loại bỏ API khách tự hủy `PATCH /api/dat-ban/{id}/cancel`, API `/staff/pending`, API `PATCH /api/dat-ban/{id}/confirm` cùng service/repository tương ứng.
+- Cho phép nhân viên chuyển `CONFIRMED -> CANCELLED` khi có lý do; giữ `CONFIRMED -> SEATED/NO_SHOW`, `SEATED -> COMPLETED`. Endpoint trạng thái và đổi bàn tiếp tục giới hạn `FNB_STAFF`, `MANAGER`, `ADMIN`.
+- Đổi bàn khóa bản ghi đặt bàn và bàn đích, sau đó kiểm tra bàn hoạt động, sức chứa và overlap trước khi lưu.
+- Tái sử dụng `BookingEmailService`: ưu tiên `contactEmail`, fallback email tài khoản; email chỉ gửi sau commit và lỗi SMTP chỉ ghi log, không rollback đặt bàn.
+- `TongQuanServiceImpl` giữ contract `datBanChoXacNhan` nhưng trả `0` vì đặt bàn không còn trạng thái chờ; không thay đổi `PENDING` của KOT, đặt phòng hoặc tour.
+
+### B. File đã sửa/tạo
+
+- Backend đặt bàn: `TableReservationStatus.java`, `DatBan.java`, `DatBanRequest.java`, `DatBanStatusRequest.java`, `DatBanChangeTableRequest.java`, `DatBanResponse.java`, `BanAnRepository.java`, `DatBanRepository.java`, `DatBanService.java`, `DatBanServiceImpl.java`, `DatBanController.java`.
+- Phụ thuộc tối thiểu: `SecurityConfig.java`, `RateLimitFilter.java`, `BookingEmailServiceImpl.java`, `TongQuanServiceImpl.java`, `05_Development/.agent/rule/backend-context.md`.
+- Kiểm thử: cập nhật `DatBanServiceImplTest.java`, `DatBanRepositoryIntegrationTest.java`; tạo `DatBanControllerContractTest.java`, `RateLimitFilterDatBanTest.java`.
+- Không sửa frontend. Không sửa hoặc chạy `05_Development/database/hotel_management.sql`; thay đổi đang có trong file SQL thuộc người dùng và được giữ nguyên.
+
+### C. API và phân quyền
+
+- Công khai đúng `POST /api/dat-ban`; các API quản lý khác vẫn yêu cầu xác thực và các thao tác staff vẫn có `@PreAuthorize`.
+- Đã loại bỏ: `PATCH /api/dat-ban/{id}/cancel`, `GET /api/dat-ban/staff/pending`, `PATCH /api/dat-ban/{id}/confirm`.
+- Giữ và cập nhật: `GET /api/dat-ban/staff`, `PATCH /api/dat-ban/{id}/status`, `PATCH /api/dat-ban/{id}/table`.
+
+### D. Kiểm thử
+
+- `.\mvnw.cmd -DskipTests compile`: PASS.
+- `.\mvnw.cmd -DskipTests test`: PASS — compile toàn bộ source test.
+- Chạy chọn lọc 6 lớp test không kết nối database thật: PASS — 44 test, 0 failure, 0 error.
+- Các case đã cover: tạo anonymous `CONFIRMED` có bàn; best-fit; email trống/sai định dạng; hết bàn/phần bàn bị overlap; ca 2 giờ qua nửa đêm; hủy `CONFIRMED`; đổi bàn inactive/thiếu sức chứa/trùng lịch/hợp lệ; khóa pessimistic; không còn enum/API `PENDING`; role staff; rate limit; regression KOT, hóa đơn F&B và món ăn.
+- `DatBanRepositoryIntegrationTest` đã được đồng bộ để không tạo `PENDING` hoặc `ban_an_id NULL`, nhưng không chạy vì hạ tầng test hiện trỏ MySQL thật và có thao tác ghi fixture. Không có SQL, migration, seed hoặc reset database nào được thực hiện.
+
+### E. Vấn đề còn tồn tại
+
+- Chưa có môi trường database test cô lập để chạy kiểm thử cạnh tranh thật bằng nhiều transaction và kiểm thử native query overlap sau khi schema runtime được cập nhật. Hiện concurrency được bảo vệ bằng transaction + `PESSIMISTIC_WRITE` và được kiểm chứng bằng unit/contract test cấu hình khóa.
+- Frontend hiện vẫn còn caller/UI của quy trình `PENDING`, `/staff/pending`, `/confirm` và hủy cũ; chưa sửa theo đúng giới hạn của bước backend này và cần đồng bộ ở bước frontend tiếp theo.
+
+## M3-07 — Đồng bộ frontend đặt bàn xác nhận trực tiếp
+
+### A. Form đặt bàn khách
+
+- Form công khai không còn yêu cầu đăng nhập và không gọi API bàn/khả dụng cần xác thực trước khi gửi; cả khách vãng lai và người dùng đã đăng nhập đều gửi trực tiếp `POST /api/dat-ban` để backend tự chọn, khóa và gán bàn.
+- Bổ sung email tùy chọn, kiểm tra định dạng và giới hạn 190 ký tự; đồng bộ các giới hạn họ tên, số điện thoại, khu vực, số khách và ghi chú theo request DTO backend.
+- Hiển thị lỗi theo từng trường, thông báo riêng cho hết bàn (`409`), giới hạn tần suất (`429`) và lỗi kết nối; giữ nguyên dữ liệu form khi thất bại và khóa gửi lặp trong lúc request đang xử lý.
+- Khi thành công, hiển thị trạng thái đã xác nhận, mã đặt bàn, bàn/khu vực được gán, thời gian, số khách và thông tin liên hệ. Không còn trạng thái chờ xác nhận hoặc nút khách tự hủy.
+- Danh sách khu vực dùng đúng dữ liệu Module 3 hiện có: `Sảnh Chính`, `Hồ Bơi`, `Sân Hiên`, `Phòng VIP`; backend vẫn quyết định cuối cùng về bàn khả dụng.
+
+### B. Màn hình quản lý nhân viên
+
+- Chỉ còn các trạng thái `CONFIRMED`, `SEATED`, `COMPLETED`, `CANCELLED`, `NO_SHOW`; bỏ tab chờ xác nhận, bộ lọc `PENDING`, polling pending và nút xác nhận.
+- Nhân viên có thể hủy bản ghi `CONFIRMED` qua popup nhập lý do và `PATCH /api/dat-ban/{id}/status`; các thao tác ngồi bàn, không đến, hoàn tất và tìm kiếm/lọc ngày/phân trang/làm mới được giữ.
+- Đổi bàn tiếp tục dùng danh sách bàn khả dụng và `PATCH /api/dat-ban/{id}/table`; chỉ tải lại danh sách sau khi API thành công nên dữ liệu bàn cũ không bị thay đổi trên giao diện nếu request thất bại.
+- Luồng tạo đặt bàn của nhân viên được đồng bộ với contract tự gán bàn: gửi khu vực mong muốn thay cho `banAnId`, bắt buộc số điện thoại và hỗ trợ email tùy chọn.
+
+### C. API client và kiểu dữ liệu
+
+- Loại bỏ caller của `PATCH /api/dat-ban/{id}/cancel`, `GET /api/dat-ban/staff/pending`, `PATCH /api/dat-ban/{id}/confirm`.
+- `DatBanRequest`, `DatBanResponse` và `TableReservationStatus` được đồng bộ với DTO backend mới; không thay đổi `PENDING` của KOT hoặc trạng thái thanh toán chuyển khoản.
+
+### D. File đã sửa/tạo
+
+- Sửa: `TableReservationPanel.tsx`, `ReservationBoard.tsx`, `restaurantService.ts`, `restaurant.interface.ts`, `restaurant.constant.ts`.
+- Tạo: `restaurantReservation.validation.ts`.
+- Cập nhật tracking: `01_Planning/M3_Change_Tracking.md`.
+- Không sửa backend, SQL, migration, seed, KOT, Room Service, Billing hoặc Dining trong My Bookings ở bước này.
+
+### E. Kiểm tra
+
+- `npx tsc -b --pretty false`: PASS.
+- `npm run lint`: PASS.
+- `npm run build`: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
+- Rà soát tĩnh trong frontend: không còn caller đặt bàn cũ `/staff/pending`, `/confirm`, `/cancel`, so sánh `reservation.status === 'PENDING'` hoặc logic bắt buộc đăng nhập trong form đặt bàn.
+- Không có test frontend tự động trong `package.json` để chạy.
+- Chưa smoke test trên trình duyệt với backend/database thật; chưa xác nhận thực tế các nhánh anonymous/authenticated, `409`, `429`, hủy và đổi bàn để tránh ghi dữ liệu vào môi trường database hiện tại.
