@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Eye, RefreshCw, Search } from 'lucide-react';
+import { Eye, RefreshCw, Search, UtensilsCrossed } from 'lucide-react';
+import MenuOrderPanel from '@/components/restaurant/MenuOrderPanel';
 import Badge from '@/components/common/Badge';
 import Button from '@/components/common/Button';
 import { useConfirm } from '@/components/common/ConfirmModal';
@@ -100,6 +101,7 @@ function terminalText(status: OrderStatus) {
   return '';
 }
 
+/** @trace UC11 - Điều phối KOT theo trạng thái đơn. */
 export default function KitchenDashboard() {
   const [orders, setOrders] = useState<DonMonResponse[]>([]);
   const [status, setStatus] = useState<'' | OrderStatus>('');
@@ -113,6 +115,7 @@ export default function KitchenDashboard() {
   const [updatingId, setUpdatingId] = useState('');
   const [error, setError] = useState('');
   const [detailOrder, setDetailOrder] = useState<DonMonResponse | null>(null);
+  const [roomServiceOpen, setRoomServiceOpen] = useState(false);
   const queryRef = useRef<KitchenQueryState>({ status: '', orderType: '', keyword: '', page: 0 });
   const requestSeq = useRef(0);
   const { confirm, confirmModal } = useConfirm();
@@ -266,26 +269,18 @@ export default function KitchenDashboard() {
               icon={<Search size={16} />}
             />
           </div>
-          <div className="min-w-0 overflow-x-auto">
-            <div className="inline-flex min-w-max rounded-sm border border-cream-300 bg-cream-50 p-1">
-              {STATUS_OPTIONS.map((option) => {
-                const active = status === option.value;
-                return (
-                  <button
-                    key={option.value || 'ALL'}
-                    type="button"
-                    onClick={() => handleStatusChange(option.value)}
-                    className={classNames(
-                      'rounded-sm px-3 py-2 text-xs font-bold transition',
-                      active ? 'bg-navy-900 text-white shadow-sm' : 'text-ink-500 hover:bg-white hover:text-navy-900'
-                    )}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <Select
+            className="lg:w-48"
+            aria-label="Trạng thái KOT"
+            value={status}
+            onChange={(event) => handleStatusChange(event.target.value as '' | OrderStatus)}
+          >
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option.value || 'ALL'} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
           <Select
             className="lg:w-48"
             aria-label="Loại đơn"
@@ -300,6 +295,10 @@ export default function KitchenDashboard() {
           </Select>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center xl:justify-end">
+          <Button variant="outline" onClick={() => setRoomServiceOpen(true)}>
+            <UtensilsCrossed size={16} />
+            Tạo Room Service
+          </Button>
           <Button variant="outline" loading={refreshing} onClick={() => loadOrders({}, true)} title="Làm mới">
             <RefreshCw size={16} />
             Làm mới
@@ -442,6 +441,21 @@ export default function KitchenDashboard() {
       )}
 
       <OrderDetailModal order={detailOrder} onClose={() => setDetailOrder(null)} />
+      <Modal
+        open={roomServiceOpen}
+        title="Tạo Room Service"
+        subtitle="Chọn phòng đang lưu trú, món ăn và ghi chú. Đơn sẽ được đưa vào luồng KOT hiện có."
+        onClose={() => setRoomServiceOpen(false)}
+        size="lg"
+      >
+        {roomServiceOpen && (
+          <MenuOrderPanel
+            mode="ROOM_SERVICE"
+            staffRoomService
+            onOrderCreated={() => void loadOrders({}, true)}
+          />
+        )}
+      </Modal>
     </div>
   );
 }

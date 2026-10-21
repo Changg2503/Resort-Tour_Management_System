@@ -10,6 +10,8 @@ import java.util.List;
 public interface BanAnService {
     BaseResponse<List<BanAnResponse>> getActiveTables();
 
+    BaseResponse<List<String>> getActiveZones();
+
     BaseResponse<List<BanAnResponse>> getAdminTables();
 
     BaseResponse<List<BanAnResponse>> getAvailableTables(BanAnAvailabilityRequest request);

@@ -710,3 +710,93 @@ Test bổ sung:
 - Rà soát tĩnh trong frontend: không còn caller đặt bàn cũ `/staff/pending`, `/confirm`, `/cancel`, so sánh `reservation.status === 'PENDING'` hoặc logic bắt buộc đăng nhập trong form đặt bàn.
 - Không có test frontend tự động trong `package.json` để chạy.
 - Chưa smoke test trên trình duyệt với backend/database thật; chưa xác nhận thực tế các nhánh anonymous/authenticated, `409`, `429`, hủy và đổi bàn để tránh ghi dữ liệu vào môi trường database hiện tại.
+
+## M3-08 — Bước 4: Dropdown KOT và rà soát phụ thuộc schema
+
+### A. Đã thực hiện
+
+- Thay dải tab lọc trạng thái ở Kitchen Dashboard bằng một dropdown duy nhất: `Tất cả`, `PENDING`, `PREPARING`, `SERVED`, `CANCELLED`.
+- Giữ nguyên state machine KOT theo đơn (`PENDING → PREPARING → SERVED`, `PENDING → CANCELLED`), cơ chế SSE/làm mới, lọc loại đơn, tìm kiếm và phân trang.
+- Không thay đổi `PENDING` của KOT và không tạo trạng thái theo từng món.
+
+### B. Phần dừng chờ thay đổi database
+
+- Mã đặt bàn ngắn, ổn định và an toàn khi đồng thời chưa thể tạo đúng với schema hiện tại vì `dat_ban` chỉ có UUID `id`, không có cột mã nghiệp vụ duy nhất. Không dùng UUID cắt ngắn làm mã hiển thị.
+- Room Service theo từng phòng chưa thể hoàn thiện an toàn vì `don_mon` chỉ liên kết `dat_phong_id`, không có `phong_id` để lưu chính xác phòng đã gọi món của một booking nhiều phòng; bảng `giao_dich_so_khach` chỉ có index thường trên nguồn, chưa có unique constraint chặn tuyệt đối giao dịch folio `FOOD_ORDER` trùng.
+- Không sửa SQL, migration, seed hoặc backend/frontend phụ thuộc hai thay đổi trên trong bước này.
+
+### C. Thay đổi database đề xuất để người dùng xem xét/chạy thủ công
+
+```sql
+-- Mã hiển thị đặt bàn, theo phong cách KOT nhưng độc lập với UUID nội bộ.
+ALTER TABLE dat_ban
+    ADD COLUMN reservation_code VARCHAR(20) NULL AFTER id,
+    ADD CONSTRAINT uq_dat_ban_reservation_code UNIQUE (reservation_code);
+
+-- Liên kết chính xác Room Service với phòng đã check-in trong một booking nhiều phòng.
+ALTER TABLE don_mon
+    ADD COLUMN phong_id CHAR(36) NULL AFTER dat_phong_id,
+    ADD CONSTRAINT fk_dm_phong FOREIGN KEY (phong_id)
+        REFERENCES phong (id) ON DELETE RESTRICT;
+CREATE INDEX ix_don_mon_phong ON don_mon (phong_id);
+
+-- Chặn tuyệt đối một nguồn nghiệp vụ được post nhiều lần vào folio.
+ALTER TABLE giao_dich_so_khach
+    ADD CONSTRAINT uq_gdsk_source UNIQUE (source_ref_type, source_ref_id);
+```
+
+- Trước khi thêm `uq_gdsk_source`, cần kiểm tra và xử lý thủ công các cặp `source_ref_type/source_ref_id` trùng trong dữ liệu hiện hữu để lệnh không thất bại.
+- Sau khi schema được xác nhận, backend sẽ sinh `DB-yyMMdd-xxx` dưới named lock tương tự KOT, trả thêm mã tương thích ngược, cập nhật email/UI; Room Service sẽ chọn bản ghi phòng CHECKED_IN thật và post folio tự động khi `SERVED` dưới transaction + khóa.
+
+### D. File đã sửa
+
+- `05_Development/frontend/src/page/admin/KitchenDashboard.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+### E. Kiểm tra
+
+- `npx eslint src/page/admin/KitchenDashboard.tsx`: PASS.
+- `npx tsc -b --pretty false`: PASS.
+- `npm run build`: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
+- Chưa smoke test KOT với backend thật để tránh ghi dữ liệu vào database.
+
+## M3-09 — Bước 4B: Room Service theo phòng thực tế và ẩn UUID đặt bàn
+
+### A. Đã thực hiện
+
+- Nhân viên tạo Room Service từ Kitchen Dashboard qua popup riêng, chọn đúng phòng đang lưu trú thay vì tự nhập mã đặt phòng hoặc số phòng.
+- API `GET /api/don-mon/room-service/stays` chỉ trả các bản ghi kết hợp `chi_tiet_dat_phong` và `dat_phong` thỏa `actual_check_in IS NOT NULL`, `actual_check_out IS NULL`, `dat_phong.status = CHECKED_IN`; response chỉ có `roomId` và số phòng, không công khai booking hoặc thông tin khách.
+- API tạo đơn chỉ nhận `roomId` từ nhân viên. Backend tự xác minh lại lượt lưu trú, tự lấy `datPhongId` ở server và lưu thông tin giao chính xác vào `don_mon.note` theo dạng `Giao phòng {số phòng}` kèm ghi chú nhân viên. Không tin `datPhongId` từ client.
+- Khi một booking có nhiều phòng, phòng giao hiển thị trên KOT được lấy ưu tiên từ ghi chú Room Service đã xác minh; dữ liệu đơn cũ vẫn fallback về phòng đầu tiên như trước.
+- Ẩn UUID nội bộ khỏi màn hình khách đặt bàn thành công; UUID vẫn được giữ trong response để không làm vỡ luồng nội bộ hiện có.
+
+### B. Folio và giới hạn chủ ý
+
+- Đã rà soát: `FolioServiceImpl.autoCreateFolioForCheckedInBooking(DatPhong)` tạo folio mở theo `dat_phong_id` sau check-in. `DonMonServiceImpl.chargeToRoom` chỉ ghi phí thủ công khi đơn `SERVED`, booking còn `CHECKED_IN` và có folio mở.
+- Không tự động ghi phí khi Room Service chuyển `SERVED`, không sửa KOT, Billing, checkout hoặc cơ chế giao dịch/folio.
+- Lý do: kiểm tra tồn tại theo `source_ref_type/source_ref_id` hiện không có khóa duy nhất hoặc khóa đồng thời ở database; hai request ghi phí đồng thời chưa được đảm bảo chống trùng tuyệt đối. Giao diện vì thế thông báo `Chờ xử lý folio`, không khẳng định đã ghi phí.
+- Không thêm `reservation_code`, `don_mon.phong_id`, unique index cho folio, SQL, migration hoặc seed.
+
+### C. File đã sửa/tạo
+
+- Backend: `DonMonRequest.java`, `RoomServiceStayResponse.java` (mới), `DatPhongRepository.java`, `DonMonService.java`, `DonMonServiceImpl.java`, `DonMonController.java`.
+- Kiểm thử backend: `DonMonServiceImplTest.java`.
+- Frontend: `MenuOrderPanel.tsx`, `FloatingCart.tsx`, `KitchenDashboard.tsx`, `TableReservationPanel.tsx`, `restaurantService.ts`, `restaurant.interface.ts`.
+- Tracking: `01_Planning/M3_Change_Tracking.md`.
+
+### D. Kiểm tra
+
+- `./mvnw.cmd -Dtest=DonMonServiceImplTest test`: PASS — 10 test, 0 failure, 0 error; gồm chọn phòng lưu trú hợp lệ và từ chối phòng không có lượt lưu trú hợp lệ.
+- `npx eslint` cho các tệp frontend thay đổi: PASS.
+- `npx tsc -b --pretty false`: PASS.
+- `npm run build`: PASS; chỉ còn cảnh báo bundle chính lớn hơn 500 kB có sẵn từ Vite.
+- Chưa smoke test với backend/database thật để tránh tạo đơn hoặc giao dịch vào dữ liệu hiện có. Cần kiểm tra thủ công API phòng đang lưu trú, booking nhiều phòng, và thao tác ghi phí thủ công sau khi môi trường kiểm thử an toàn sẵn sàng.
+
+### E. Cập nhật Bước 4C
+
+- Popup Room Service chuyển sang tìm kiếm theo số phòng thực tế. Danh sách gợi ý chỉ lọc từ các phòng đang `CHECKED_IN`; nhân viên phải bấm chọn gợi ý. Mỗi lần đổi từ khóa sẽ xóa lựa chọn phòng cũ để không gửi nhầm đơn.
+- KOT vẫn được tạo thành từng `DonMon` riêng cho từng lần gọi món, không bị gộp theo `dat_phong_id`. `dat_phong_id` chỉ là booking dùng chung; phòng giao đã xác minh được phân biệt bằng note trên chính đơn KOT. Note mới là `Giao phòng {số phòng}` hoặc `Giao phòng {số phòng} | {ghi chú nhân viên}`; parser vẫn đọc được prefix cũ để không đổi dữ liệu đã lưu.
+- Bổ sung API công khai tối giản `GET /api/ban-an/zones`, chỉ trả tên khu vực hợp lệ, không rỗng, không trùng (không phân biệt hoa thường) từ bàn đang hoạt động. `SecurityConfig` chỉ mở đúng endpoint này, không mở CRUD `/api/ban-an/**`.
+- Form đặt bàn lấy khu vực động khi tải; có lựa chọn không ưu tiên khu vực. Nếu API khu vực lỗi, form không fallback hardcode và vẫn gửi được đặt bàn không ưu tiên để backend tự gán best-fit.
+- Bổ sung `BanAnServiceImplTest` kiểm tra lọc/sắp xếp khu vực. Kiểm thử chọn lọc `BanAnServiceImplTest` và `DonMonServiceImplTest`: PASS — 11 test, 0 failure, 0 error. ESLint, TypeScript và `npm run build`: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
+- Không chạy smoke/integration test ghi dữ liệu database thật. Chưa hiển thị phân biệt riêng “phòng tồn tại nhưng chưa check-in” vì API Room Service cố ý chỉ công khai danh sách phòng có lượt lưu trú hợp lệ; giao diện thông báo không có phòng đang nhận phòng phù hợp.

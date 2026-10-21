@@ -15,6 +15,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.function.Function;
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +40,25 @@ public class BanAnServiceImpl implements BanAnService {
                 .stream()
                 .map(banAnMapper::toResponse)
                 .toList());
+    }
+
+    /** @trace UC12 - Chỉ công khai tên khu vực hợp lệ từ bàn đang hoạt động. */
+    @Override
+    @Transactional(readOnly = true)
+    public BaseResponse<List<String>> getActiveZones() {
+        List<String> zones = banAnRepository.findByIsActiveTrueOrderByTableNumberAsc().stream()
+                .map(BanAn::getZone)
+                .map(this::trimToNull)
+                .filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toMap(
+                        zone -> zone.toLowerCase(Locale.ROOT),
+                        Function.identity(),
+                        (existing, ignored) -> existing,
+                        LinkedHashMap::new))
+                .values().stream()
+                .sorted(Comparator.comparing(String::toLowerCase))
+                .toList();
+        return BaseResponse.success(zones);
     }
 
     @Override

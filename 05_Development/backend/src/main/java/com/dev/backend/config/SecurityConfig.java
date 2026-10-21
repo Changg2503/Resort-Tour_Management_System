@@ -150,7 +150,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/hang-phong/**",
                                 "/api/tours/**",
-                                "/api/mon-an/**").permitAll()
+                                "/api/mon-an/**",
+                                "/api/ban-an/zones").permitAll()
                         // PAY-08: khach khong co tai khoan van dat phong / tour va thanh toan 100% qua SePay.
                         // Trang thai thanh toan dung paymentCode ngau nhien lam "ve" (response khong co PII);
                         // tra cuu don can ma don + email. Cac endpoint nay da bi RateLimitFilter gioi han.

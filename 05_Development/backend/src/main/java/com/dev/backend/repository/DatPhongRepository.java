@@ -154,6 +154,39 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
             """, nativeQuery = true)
     Optional<String> findModule3RoomNumberByBookingId(@Param("datPhongId") String datPhongId);
 
+    /** UC11: chỉ trả phòng đã check-in thực tế, chưa check-out và thuộc booking CHECKED_IN. */
+    @Query(value = """
+            select p.id as roomId,
+                   p.room_number as roomNumber,
+                   dp.id as datPhongId
+            from chi_tiet_dat_phong ctdp
+            join dat_phong dp on dp.id = ctdp.dat_phong_id
+            join phong p on p.id = ctdp.phong_id
+            where dp.status = :status
+              and ctdp.actual_check_in is not null
+              and ctdp.actual_check_out is null
+            order by p.room_number asc, dp.booking_code asc
+            """, nativeQuery = true)
+    List<RoomServiceStayInfo> findModule3RoomServiceStays(@Param("status") String status);
+
+    /** UC11: khóa logic xác minh phòng giao trước khi tạo KOT; không tin datPhongId từ client. */
+    @Query(value = """
+            select p.id as roomId,
+                   p.room_number as roomNumber,
+                   dp.id as datPhongId
+            from chi_tiet_dat_phong ctdp
+            join dat_phong dp on dp.id = ctdp.dat_phong_id
+            join phong p on p.id = ctdp.phong_id
+            where p.id = :roomId
+              and dp.status = :status
+              and ctdp.actual_check_in is not null
+              and ctdp.actual_check_out is null
+            limit 1
+            """, nativeQuery = true)
+    Optional<RoomServiceStayInfo> findModule3RoomServiceStayByRoomId(
+            @Param("roomId") String roomId,
+            @Param("status") String status);
+
     interface Module3BookingInfo {
         String getId();
 
@@ -162,5 +195,11 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
         String getStatus();
 
         String getNguoiDungId();
+    }
+
+    interface RoomServiceStayInfo {
+        String getRoomId();
+        String getRoomNumber();
+        String getDatPhongId();
     }
 }

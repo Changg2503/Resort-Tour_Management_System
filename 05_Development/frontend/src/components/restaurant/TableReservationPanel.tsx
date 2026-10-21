@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import Button from '@/components/common/Button';
 import { Alert } from '@/components/common/Feedback';
 import { Input, Select, Textarea } from '@/components/common/Field';
-import { RESTAURANT_RESERVATION_ZONES } from '@/constants/restaurant.constant';
 import { useAuth } from '@/context/useAuth';
 import { toApiError } from '@/services/http';
 import { restaurantService } from '@/services/restaurantService';
@@ -37,6 +36,9 @@ export default function TableReservationPanel() {
   const [slotStart, setSlotStart] = useState(nextStartTime);
   const [partySize, setPartySize] = useState('2');
   const [preferredZone, setPreferredZone] = useState('');
+  const [reservationZones, setReservationZones] = useState<string[]>([]);
+  const [zonesLoading, setZonesLoading] = useState(true);
+  const [zonesError, setZonesError] = useState('');
   const [contactName, setContactName] = useState(user?.fullName ?? '');
   const [contactPhone, setContactPhone] = useState(user?.phone ?? '');
   const [contactEmail, setContactEmail] = useState(user?.email ?? '');
@@ -54,6 +56,25 @@ export default function TableReservationPanel() {
     });
     return () => window.clearTimeout(timer);
   }, [user?.email, user?.fullName, user?.phone]);
+
+  useEffect(() => {
+    let mounted = true;
+    const timer = window.setTimeout(() => {
+      setZonesLoading(true);
+      restaurantService.listReservationZones()
+        .then((zones) => {
+          if (!mounted) return;
+          setReservationZones(zones);
+          setZonesError('');
+        })
+        .catch(() => mounted && setZonesError('Không thể tải danh sách khu vực. Bạn vẫn có thể để hệ thống tự chọn bàn phù hợp.'))
+        .finally(() => mounted && setZonesLoading(false));
+    });
+    return () => {
+      mounted = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const refreshCurrentTime = () => {
@@ -97,7 +118,7 @@ export default function TableReservationPanel() {
     setSubmitting(true);
     try {
       const created = await restaurantService.createReservation({
-        preferredZone: preferredZone.trim(),
+        preferredZone: preferredZone.trim() || undefined,
         reservationDate,
         slotStart,
         partySize: Number(partySize),
@@ -130,7 +151,6 @@ export default function TableReservationPanel() {
           <div className="mt-4 rounded-xl border border-green-200 bg-green-50 p-4">
             <p className="font-black text-green-800">Đặt bàn đã được xác nhận</p>
             <div className="mt-2 space-y-1 text-sm font-semibold text-green-900">
-              <p>Mã đặt bàn: {result.id}</p>
               <p>Bàn {result.tableNumber} · {result.zone} · sức chứa {result.capacity} khách</p>
               <p>{result.reservationDate}, {result.slotStart.slice(0, 5)} - {result.slotEnd.slice(0, 5)} · {result.partySize} khách</p>
               <p>Liên hệ: {result.contactName} · {result.contactPhone}{result.contactEmail ? ` · ${result.contactEmail}` : ''}</p>
@@ -143,11 +163,13 @@ export default function TableReservationPanel() {
           <Input label="Ngày đặt bàn" type="date" min={todayIso()} required value={reservationDate} error={fieldErrors.reservationDate} onChange={(event) => { setReservationDate(event.target.value); clearFieldError('reservationDate'); }} />
           <Input label="Giờ bắt đầu" type="time" required value={slotStart} error={fieldErrors.slotStart} onChange={(event) => { setSlotStart(event.target.value); clearFieldError('slotStart'); }} />
           <Input label="Số lượng khách" type="number" min={1} required value={partySize} error={fieldErrors.partySize} onChange={(event) => { setPartySize(event.target.value); clearFieldError('partySize'); }} />
-          <Select label="Khu vực mong muốn" required value={preferredZone} error={fieldErrors.preferredZone} onChange={(event) => { setPreferredZone(event.target.value); clearFieldError('preferredZone'); }}>
-            <option value="">Chọn khu vực</option>
-            {RESTAURANT_RESERVATION_ZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+          <Select label="Khu vực mong muốn" value={preferredZone} error={fieldErrors.preferredZone} disabled={zonesLoading} onChange={(event) => { setPreferredZone(event.target.value); clearFieldError('preferredZone'); }}>
+            <option value="">{zonesLoading ? 'Đang tải khu vực...' : 'Không có'}</option>
+            {reservationZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
           </Select>
         </div>
+
+        {zonesError && <p className="mt-2 text-xs font-semibold text-amber-700">{zonesError}</p>}
 
         <p className="mt-3 text-xs font-semibold text-ink-500">Thời lượng đặt bàn là 2 giờ. Hệ thống sẽ tự động chọn bàn phù hợp và xác nhận ngay nếu còn bàn.</p>
 

@@ -1,6 +1,7 @@
 package com.dev.backend.controller;
 
 import java.lang.reflect.Field;
+import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,7 @@ import com.dev.backend.dto.request.DonMonRequest;
 import com.dev.backend.dto.request.DonMonStatusRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DonMonResponse;
+import com.dev.backend.dto.response.RoomServiceStayResponse;
 import com.dev.backend.security.CustomUserDetails;
 import com.dev.backend.service.DonMonService;
 import com.dev.backend.service.KotRealtimeService;
@@ -75,6 +77,14 @@ public class DonMonController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "9") int size) {
         return ResponseEntity.ok(donMonService.getBillingOrders(orderType, folioCharged, keyword, page, size));
+    }
+
+    /** @trace UC11 | GET /api/don-mon/room-service/stays */
+    @GetMapping("/room-service/stays")
+    @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
+    @Operation(summary = "Phong dang luu tru de tao Room Service")
+    public ResponseEntity<BaseResponse<List<RoomServiceStayResponse>>> getRoomServiceStays() {
+        return ResponseEntity.ok(donMonService.getRoomServiceStays());
     }
 
     @GetMapping("/kitchen/stream")

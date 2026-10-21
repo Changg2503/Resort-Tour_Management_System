@@ -13,6 +13,7 @@ import com.dev.backend.dto.request.DonMonRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DonMonItemResponse;
 import com.dev.backend.dto.response.DonMonResponse;
+import com.dev.backend.dto.response.RoomServiceStayResponse;
 import com.dev.backend.entity.BanAn;
 import com.dev.backend.entity.ChiTietDonMon;
 import com.dev.backend.entity.DatPhong;
@@ -67,6 +68,9 @@ public class DonMonServiceImpl implements DonMonService {
     private static final int ORDER_CODE_LOCK_TIMEOUT_SECONDS = 5;
     private static final int DEFAULT_KITCHEN_PAGE_SIZE = 9;
     private static final int MAX_KITCHEN_PAGE_SIZE = 100;
+    private static final int ORDER_NOTE_MAX_LENGTH = 300;
+    private static final String ROOM_SERVICE_DELIVERY_PREFIX = "Giao phòng ";
+    private static final String LEGACY_ROOM_SERVICE_DELIVERY_PREFIX = "Room Service - Giao phòng ";
     private static final Map<OrderStatus, List<OrderStatus>> ALLOWED_TRANSITIONS = new EnumMap<>(OrderStatus.class);
 
     static {
@@ -101,15 +105,28 @@ public class DonMonServiceImpl implements DonMonService {
         DatPhong datPhong = null;
         BanAn banAn = null;
         DatBan datBan = null;
+        String deliveryRoomNumber = null;
 
         if (request.getOrderType() == OrderType.ROOM_SERVICE) {
-            // PAY-11: nhân viên order hộ theo mã đơn / số phòng — áp dụng cả khách không có tài khoản
-            bookingInfo = staffOrder
-                    ? resolveCheckedInBookingForStaff(request)
-                    : resolveCheckedInBooking(request, nguoiDungId);
+            // [UC11] Nhân viên phải chọn phòng thực tế; không tin datPhongId do client tự gửi.
+            if (staffOrder) {
+                if (request.getRoomId() == null || request.getRoomId().isBlank()) {
+                    return BaseResponse.error(400, "Vui lòng chọn phòng đang lưu trú để tạo Room Service.");
+                }
+                DatPhongRepository.RoomServiceStayInfo stay = datPhongRepository
+                        .findModule3RoomServiceStayByRoomId(request.getRoomId().trim(), BookingStatus.CHECKED_IN.name())
+                        .orElse(null);
+                if (stay == null) {
+                    return BaseResponse.error(400, "Phòng đã chọn không có lượt lưu trú hợp lệ đang CHECKED_IN.");
+                }
+                bookingInfo = datPhongRepository.findModule3BookingInfoById(stay.getDatPhongId()).orElse(null);
+                deliveryRoomNumber = stay.getRoomNumber();
+            } else {
+                bookingInfo = resolveCheckedInBooking(request, nguoiDungId);
+            }
             if (bookingInfo == null) {
                 return BaseResponse.error(400, staffOrder
-                        ? "Khong tim thay luot luu tru CHECKED_IN theo ma don / so phong da nhap"
+                        ? "Không tìm thấy lượt lưu trú CHECKED_IN của phòng đã chọn."
                         : "Room Service chi ap dung cho booking CHECKED_IN cua tai khoan hien tai");
             }
             datPhong = entityManager.getReference(DatPhong.class, bookingInfo.getId());
@@ -176,6 +193,13 @@ public class DonMonServiceImpl implements DonMonService {
                     .build());
         }
 
+        String orderNote = request.getOrderType() == OrderType.ROOM_SERVICE && deliveryRoomNumber != null
+                ? buildRoomServiceNote(deliveryRoomNumber, request.getNote())
+                : trimToNull(request.getNote());
+        if (orderNote != null && orderNote.length() > ORDER_NOTE_MAX_LENGTH) {
+            return BaseResponse.error(400, "Ghi chú đơn Room Service vượt quá 300 ký tự sau khi thêm thông tin phòng giao.");
+        }
+
         DonMon donMon = DonMon.builder()
                 .orderCode(generateOrderCode())
                 .orderType(request.getOrderType())
@@ -186,7 +210,7 @@ public class DonMonServiceImpl implements DonMonService {
                 .status(OrderStatus.PENDING)
                 .chargeToRoom(Boolean.TRUE.equals(request.getChargeToRoom()) && datPhong != null)
                 .totalAmount(totalAmount)
-                .note(trimToNull(request.getNote()))
+                .note(orderNote)
                 .items(details)
                 .build();
 
@@ -259,6 +283,21 @@ public class DonMonServiceImpl implements DonMonService {
         }
 
         return BaseResponse.success(new PageImpl<>(responses, pageable, pageResult.getTotalElements()));
+    }
+
+    /** @trace UC11 - Danh sách phòng thực tế đang lưu trú cho nhân viên tạo Room Service. */
+    @Override
+    @Transactional(readOnly = true)
+    public BaseResponse<List<RoomServiceStayResponse>> getRoomServiceStays() {
+        List<RoomServiceStayResponse> stays = datPhongRepository
+                .findModule3RoomServiceStays(BookingStatus.CHECKED_IN.name())
+            .stream()
+            .map(stay -> RoomServiceStayResponse.builder()
+                    .roomId(stay.getRoomId())
+                    .roomNumber(stay.getRoomNumber())
+                    .build())
+                .toList();
+        return BaseResponse.success(stays);
     }
 
     private int safePageSize(int size) {
@@ -499,7 +538,7 @@ public class DonMonServiceImpl implements DonMonService {
                 .orderedAt(donMon.getOrderedAt())
                 .datPhongId(datPhongId)
                 .bookingCode(bookingInfo != null ? bookingInfo.getBookingCode() : null)
-                .roomNumber(resolveRoomNumber(datPhongId))
+                .roomNumber(resolveRoomNumber(donMon, datPhongId))
                 .banAnId(donMon.getBanAn() != null ? donMon.getBanAn().getId() : null)
                 .datBanId(donMon.getDatBan() != null ? donMon.getDatBan().getId() : null)
                 .tableNumber(donMon.getBanAn() != null ? donMon.getBanAn().getTableNumber() : null)
@@ -514,11 +553,43 @@ public class DonMonServiceImpl implements DonMonService {
         return donMon.getDatPhong().getId();
     }
 
-    private String resolveRoomNumber(String datPhongId) {
+    private String resolveRoomNumber(DonMon donMon, String datPhongId) {
+        String deliveryRoomNumber = extractDeliveryRoomNumber(donMon.getNote());
+        if (deliveryRoomNumber != null) {
+            return deliveryRoomNumber;
+        }
         if (datPhongId == null || datPhongId.isBlank()) {
             return null;
         }
         return datPhongRepository.findModule3RoomNumberByBookingId(datPhongId).orElse(null);
+    }
+
+    private String buildRoomServiceNote(String roomNumber, String note) {
+        String delivery = ROOM_SERVICE_DELIVERY_PREFIX + roomNumber;
+        String staffNote = trimToNull(note);
+        if (staffNote == null || staffNote.equals(delivery)) {
+            return delivery;
+        }
+        return staffNote.startsWith(delivery + " | ") ? staffNote : delivery + " | " + staffNote;
+    }
+
+    /** Chuỗi này chỉ phục vụ hiển thị; phòng đã được xác minh trước khi lưu KOT. */
+    private String extractDeliveryRoomNumber(String note) {
+        if (note == null) {
+            return null;
+        }
+        String prefix = note.startsWith(ROOM_SERVICE_DELIVERY_PREFIX)
+                ? ROOM_SERVICE_DELIVERY_PREFIX
+                : note.startsWith(LEGACY_ROOM_SERVICE_DELIVERY_PREFIX)
+                ? LEGACY_ROOM_SERVICE_DELIVERY_PREFIX
+                : null;
+        if (prefix == null) {
+            return null;
+        }
+        String roomNumber = note.substring(prefix.length());
+        int separator = roomNumber.indexOf(" | ");
+        String value = (separator >= 0 ? roomNumber.substring(0, separator) : roomNumber).trim();
+        return value.isEmpty() ? null : value;
     }
 
     private DonMonItemResponse toItemResponse(ChiTietDonMon item) {

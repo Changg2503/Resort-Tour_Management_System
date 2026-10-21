@@ -15,6 +15,7 @@ import type {
   OrderStatus,
   OrderType,
   PageResponse,
+  RoomServiceStayResponse,
   SessionPaymentMethod,
   TableReservationStatus,
 } from '../types';
@@ -128,6 +129,11 @@ export const restaurantService = {
     return request<BanAnResponse[]>({ url: '/ban-an', method: 'GET' });
   },
 
+  /** @trace UC12 | GET /api/ban-an/zones - Danh sách khu vực công khai cho khách đặt bàn. */
+  listReservationZones() {
+    return request<string[]>({ url: '/ban-an/zones', method: 'GET' });
+  },
+
   listAdminTables() {
     return request<BanAnResponse[]>({ url: '/ban-an/admin', method: 'GET' });
   },
@@ -163,6 +169,11 @@ export const restaurantService = {
 
   placeOrder(payload: DonMonRequest) {
     return request<DonMonResponse>({ url: '/don-mon', method: 'POST', data: payload });
+  },
+
+  /** @trace UC11 | GET /api/don-mon/room-service/stays */
+  listRoomServiceStays() {
+    return request<RoomServiceStayResponse[]>({ url: '/don-mon/room-service/stays', method: 'GET' });
   },
 
   /** @trace UC12 - Tạo đặt bàn công khai, backend tự gán bàn và xác nhận. */

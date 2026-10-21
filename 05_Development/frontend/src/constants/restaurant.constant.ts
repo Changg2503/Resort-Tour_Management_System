@@ -28,11 +28,3 @@ export const RESTAURANT_PROFILE = {
     },
   ],
 } as const;
-
-/** Các khu vực bàn dùng chung trong nghiệp vụ đặt bàn Module 3. */
-export const RESTAURANT_RESERVATION_ZONES = [
-  'Sảnh Chính',
-  'Hồ Bơi',
-  'Sân Hiên',
-  'Phòng VIP',
-] as const;

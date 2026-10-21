@@ -73,6 +73,7 @@ export interface DonMonRequest {
   orderType: OrderType;
   datPhongId?: string;
   bookingCode?: string;
+  roomId?: string;
   banAnId?: string;
   datBanId?: string;
   chargeToRoom?: boolean;
@@ -118,6 +119,12 @@ export interface DatBanRequest {
   contactPhone: string;
   contactEmail?: string;
   note?: string;
+}
+
+/** Phòng thực tế đang lưu trú để nhân viên chọn giao Room Service. */
+export interface RoomServiceStayResponse {
+  roomId: string;
+  roomNumber: string;
 }
 
 export interface DatBanResponse {

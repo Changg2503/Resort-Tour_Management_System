@@ -6,7 +6,7 @@ export const restaurantReservationSchema = z.object({
   reservationDate: z.string().min(1, 'Vui lòng chọn ngày đặt bàn.'),
   slotStart: z.string().min(1, 'Vui lòng chọn giờ bắt đầu.'),
   partySize: z.coerce.number().int('Số khách phải là số nguyên.').min(1, 'Số khách phải lớn hơn 0.'),
-  preferredZone: z.string().trim().min(1, 'Vui lòng chọn khu vực mong muốn.').max(50, 'Khu vực không được vượt quá 50 ký tự.'),
+  preferredZone: z.string().trim().max(50, 'Khu vực không được vượt quá 50 ký tự.'),
   contactName: z.string().trim().min(1, 'Vui lòng nhập họ tên người liên hệ.').max(150, 'Họ tên không được vượt quá 150 ký tự.'),
   contactPhone: z.string().trim().min(1, 'Vui lòng nhập số điện thoại.').regex(PHONE_PATTERN, 'Số điện thoại không hợp lệ.'),
   contactEmail: z.string().trim().max(190, 'Email không được vượt quá 190 ký tự.').refine(

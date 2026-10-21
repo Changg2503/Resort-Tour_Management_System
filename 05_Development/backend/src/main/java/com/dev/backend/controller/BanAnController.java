@@ -32,6 +32,13 @@ public class BanAnController {
         return ResponseEntity.ok(banAnService.getActiveTables());
     }
 
+    /** @trace UC12 - Khách vãng lai chỉ nhận tên khu vực, không nhận dữ liệu quản trị bàn. */
+    @GetMapping("/zones")
+    @Operation(summary = "Danh sach khu vuc dat ban cong khai")
+    public ResponseEntity<BaseResponse<List<String>>> getActiveZones() {
+        return ResponseEntity.ok(banAnService.getActiveZones());
+    }
+
     @GetMapping("/admin")
     @PreAuthorize("hasAnyRole('MANAGER','ADMIN')")
     @Operation(summary = "Danh sach ban cho quan tri, bao gom inactive")
