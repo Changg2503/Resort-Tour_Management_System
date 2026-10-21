@@ -20,6 +20,27 @@ public interface DonMonRepository extends JpaRepository<DonMon, String> {
 
     List<DonMon> findByStatusOrderByOrderedAtDesc(OrderStatus status);
 
+    @Query("""
+            SELECT d FROM DonMon d
+            LEFT JOIN d.nguoiDung orderUser
+            LEFT JOIN d.datBan db
+            LEFT JOIN d.datPhong dp
+            WHERE orderUser.id = :nguoiDungId
+               OR db.nguoiDung.id = :nguoiDungId
+               OR dp.nguoiDung.id = :nguoiDungId
+            ORDER BY d.orderedAt DESC, d.orderCode DESC
+            """)
+    Page<DonMon> findMyDiningOrdersPage(@Param("nguoiDungId") String nguoiDungId, Pageable pageable);
+
+    @Query("""
+            SELECT DISTINCT d FROM DonMon d
+            LEFT JOIN FETCH d.banAn
+            LEFT JOIN FETCH d.items item
+            LEFT JOIN FETCH item.monAn
+            WHERE d.id IN :ids
+            """)
+    List<DonMon> findMyDiningOrdersWithDetails(@Param("ids") List<String> ids);
+
     @Query(value = """
             SELECT d FROM DonMon d
             LEFT JOIN d.banAn ba

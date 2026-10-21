@@ -73,6 +73,11 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
             TableReservationStatus status);
 
     @EntityGraph(attributePaths = "banAn")
+    Page<DatBan> findByNguoiDung_IdOrderByReservationDateDescSlotStartDescCreatedAtDesc(
+            String nguoiDungId,
+            Pageable pageable);
+
+    @EntityGraph(attributePaths = "banAn")
     @Query(value = """
             SELECT db FROM DatBan db
             LEFT JOIN db.banAn ba

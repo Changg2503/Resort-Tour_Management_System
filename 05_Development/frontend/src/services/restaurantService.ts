@@ -10,6 +10,8 @@ import type {
   KitchenStreamEventName,
   MonAnRequest,
   MonAnResponse,
+  MyDiningOrderResponse,
+  MyDiningReservationResponse,
   NhomMonAnRequest,
   NhomMonAnResponse,
   OrderStatus,
@@ -179,6 +181,20 @@ export const restaurantService = {
   /** @trace UC12 - Tạo đặt bàn công khai, backend tự gán bàn và xác nhận. */
   createReservation(payload: DatBanRequest) {
     return request<DatBanResponse>({ url: '/dat-ban', method: 'POST', data: payload });
+  },
+
+  /** @trace UC12 | Lịch sử đặt bàn mà backend đã xác minh thuộc tài khoản hiện tại. */
+  getMyReservations(page = 0, size = 10) {
+    return request<PageResponse<MyDiningReservationResponse>>({
+      url: '/dat-ban/my', method: 'GET', params: { page, size },
+    });
+  },
+
+  /** @trace UC11 | Lịch sử KOT mà backend đã xác minh thuộc tài khoản hiện tại. */
+  getMyDiningOrders(page = 0, size = 10) {
+    return request<PageResponse<MyDiningOrderResponse>>({
+      url: '/don-mon/my', method: 'GET', params: { page, size },
+    });
   },
 
   /** @trace UC12 - Danh sách đặt bàn dành cho nhân viên. */

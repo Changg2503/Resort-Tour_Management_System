@@ -8,6 +8,7 @@ import com.dev.backend.dto.request.ThanhToanPhienBanRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DatBanResponse;
 import com.dev.backend.dto.response.HoaDonPhienBanResponse;
+import com.dev.backend.dto.response.MyDiningReservationResponse;
 import com.dev.backend.security.CustomUserDetails;
 import com.dev.backend.service.DatBanService;
 import com.dev.backend.service.HoaDonPhienBanService;
@@ -68,6 +69,21 @@ public class DatBanController {
                 status,
                 keyword,
                 PageRequest.of(safePage, safeSize)));
+    }
+
+    /** @trace UC12 - Khách chỉ xem đặt bàn có nguoi_dung_id trùng JWT hiện tại. */
+    @GetMapping("/my")
+    @Operation(summary = "Lịch sử đặt bàn của tài khoản hiện tại")
+    public ResponseEntity<BaseResponse<Page<MyDiningReservationResponse>>> getMyReservations(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        BaseResponse<Page<MyDiningReservationResponse>> response = datBanService.getMyReservations(
+                userDetails != null ? userDetails.getId() : null,
+                PageRequest.of(safePage, safeSize));
+        return ResponseEntity.status(response.getCode()).body(response);
     }
 
     @PatchMapping("/{id}/status")

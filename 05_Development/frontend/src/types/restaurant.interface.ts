@@ -147,6 +147,43 @@ export interface DatBanResponse {
   activeSlot: string | null;
 }
 
+/** Lịch sử đặt bàn đã được backend giới hạn cho tài khoản đang đăng nhập. */
+export interface MyDiningReservationResponse {
+  tableNumber: string | null;
+  zone: string | null;
+  reservationDate: string;
+  slotStart: string;
+  slotEnd: string;
+  partySize: number;
+  contactName: string;
+  contactPhone: string | null;
+  contactEmail: string | null;
+  status: TableReservationStatus;
+  note: string | null;
+  createdAt: string | null;
+}
+
+export interface MyDiningOrderItemResponse {
+  monAnName: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  note: string | null;
+}
+
+/** KOT đã được backend xác minh liên kết với tài khoản đang đăng nhập. */
+export interface MyDiningOrderResponse {
+  orderCode: string;
+  orderType: OrderType;
+  status: OrderStatus;
+  totalAmount: number;
+  note: string | null;
+  orderedAt: string | null;
+  roomNumber: string | null;
+  tableNumber: string | null;
+  items: MyDiningOrderItemResponse[];
+}
+
 export interface HoaDonPhienBanKotResponse {
   id: string;
   orderCode: string;

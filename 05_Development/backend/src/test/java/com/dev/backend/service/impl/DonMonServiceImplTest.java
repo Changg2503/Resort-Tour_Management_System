@@ -7,6 +7,7 @@ import com.dev.backend.dto.request.DonMonRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DonMonResponse;
 import com.dev.backend.entity.BanAn;
+import com.dev.backend.entity.ChiTietDonMon;
 import com.dev.backend.entity.DatBan;
 import com.dev.backend.entity.DatPhong;
 import com.dev.backend.entity.MonAn;
@@ -31,10 +32,12 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.data.domain.PageImpl;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -226,6 +229,43 @@ class DonMonServiceImplTest {
 
         assertThat(result.getCode()).isEqualTo(400);
         verify(donMonRepository, never()).save(any());
+    }
+
+    @Test
+    void myDiningOrders_returnsOnlyCustomerSafeFieldsForVerifiedOrders() {
+        MonAn item = menuItem();
+        ChiTietDonMon detail = ChiTietDonMon.builder()
+                .monAn(item)
+                .quantity(2)
+                .unitPrice(BigDecimal.TEN)
+                .note("Không hành")
+                .build();
+        com.dev.backend.entity.DonMon order = com.dev.backend.entity.DonMon.builder()
+                .orderCode("KOT-261022-001")
+                .orderType(OrderType.ROOM_SERVICE)
+                .status(com.dev.backend.constant.enums.OrderStatus.PREPARING)
+                .totalAmount(BigDecimal.valueOf(20))
+                .note("Giao phòng 201")
+                .orderedAt(LocalDateTime.of(2026, 10, 22, 10, 0))
+                .items(java.util.List.of(detail))
+                .build();
+        order.setId("internal-order-id");
+        when(donMonRepository.findMyDiningOrdersPage(anyString(), any()))
+                .thenReturn(new PageImpl<>(java.util.List.of(order)));
+        when(donMonRepository.findMyDiningOrdersWithDetails(java.util.List.of("internal-order-id")))
+                .thenReturn(java.util.List.of(order));
+
+        BaseResponse<org.springframework.data.domain.Page<com.dev.backend.dto.response.MyDiningOrderResponse>> result =
+                service.getMyDiningOrders("customer-id", 0, 10);
+
+        assertThat(result.getData().getContent()).singleElement().satisfies(response -> {
+            assertThat(response.getOrderCode()).isEqualTo("KOT-261022-001");
+            assertThat(response.getRoomNumber()).isEqualTo("201");
+            assertThat(response.getItems()).singleElement().satisfies(orderItem -> {
+                assertThat(orderItem.getMonAnName()).isEqualTo("Mon mau");
+                assertThat(orderItem.getLineTotal()).isEqualByComparingTo("20");
+            });
+        });
     }
 
     private DonMonRequest request(String datBanId, String banAnId) {

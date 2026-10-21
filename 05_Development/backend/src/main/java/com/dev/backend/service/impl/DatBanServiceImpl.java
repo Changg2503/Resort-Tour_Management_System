@@ -4,6 +4,7 @@ import com.dev.backend.constant.enums.TableReservationStatus;
 import com.dev.backend.dto.request.DatBanRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DatBanResponse;
+import com.dev.backend.dto.response.MyDiningReservationResponse;
 import com.dev.backend.entity.BanAn;
 import com.dev.backend.entity.DatBan;
 import com.dev.backend.entity.NguoiDung;
@@ -143,6 +144,19 @@ public class DatBanServiceImpl implements DatBanService {
                         trimToNull(keyword),
                         pageable)
                 .map(this::toResponse);
+        return BaseResponse.success(reservations);
+    }
+
+    /** @trace UC12 - Không suy diễn đơn khách vãng lai từ email hoặc số điện thoại. */
+    @Override
+    @Transactional(readOnly = true)
+    public BaseResponse<Page<MyDiningReservationResponse>> getMyReservations(String nguoiDungId, Pageable pageable) {
+        if (nguoiDungId == null || nguoiDungId.isBlank()) {
+            return BaseResponse.error(401, "Bạn chưa đăng nhập hoặc phiên đã hết hạn");
+        }
+        Page<MyDiningReservationResponse> reservations = datBanRepository
+                .findByNguoiDung_IdOrderByReservationDateDescSlotStartDescCreatedAtDesc(nguoiDungId, pageable)
+                .map(this::toMyReservationResponse);
         return BaseResponse.success(reservations);
     }
 
@@ -316,6 +330,24 @@ public class DatBanServiceImpl implements DatBanService {
                 .note(datBan.getNote())
                 .createdAt(datBan.getCreatedAt())
                 .activeSlot(datBan.getActiveSlot())
+                .build();
+    }
+
+    private MyDiningReservationResponse toMyReservationResponse(DatBan datBan) {
+        BanAn banAn = datBan.getBanAn();
+        return MyDiningReservationResponse.builder()
+                .tableNumber(banAn != null ? banAn.getTableNumber() : null)
+                .zone(banAn != null ? banAn.getZone() : datBan.getPreferredZone())
+                .reservationDate(datBan.getReservationDate())
+                .slotStart(datBan.getSlotStart())
+                .slotEnd(datBan.getSlotEnd())
+                .partySize(datBan.getPartySize())
+                .contactName(datBan.getContactName())
+                .contactPhone(datBan.getContactPhone())
+                .contactEmail(datBan.getContactEmail())
+                .status(datBan.getStatus())
+                .note(datBan.getNote())
+                .createdAt(datBan.getCreatedAt())
                 .build();
     }
 

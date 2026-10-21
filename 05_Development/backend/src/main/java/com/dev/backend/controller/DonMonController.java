@@ -24,6 +24,7 @@ import com.dev.backend.dto.request.DonMonRequest;
 import com.dev.backend.dto.request.DonMonStatusRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DonMonResponse;
+import com.dev.backend.dto.response.MyDiningOrderResponse;
 import com.dev.backend.dto.response.RoomServiceStayResponse;
 import com.dev.backend.security.CustomUserDetails;
 import com.dev.backend.service.DonMonService;
@@ -85,6 +86,18 @@ public class DonMonController {
     @Operation(summary = "Phong dang luu tru de tao Room Service")
     public ResponseEntity<BaseResponse<List<RoomServiceStayResponse>>> getRoomServiceStays() {
         return ResponseEntity.ok(donMonService.getRoomServiceStays());
+    }
+
+    /** @trace UC11 - Khách chỉ xem KOT gắn trực tiếp với tài khoản theo JWT. */
+    @GetMapping("/my")
+    @Operation(summary = "Lịch sử đơn món của tài khoản hiện tại")
+    public ResponseEntity<BaseResponse<Page<MyDiningOrderResponse>>> getMyDiningOrders(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        BaseResponse<Page<MyDiningOrderResponse>> response = donMonService.getMyDiningOrders(
+                currentUserId(userDetails), page, size);
+        return ResponseEntity.status(responseCode(response)).body(response);
     }
 
     @GetMapping("/kitchen/stream")

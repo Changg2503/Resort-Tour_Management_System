@@ -13,6 +13,8 @@ import com.dev.backend.dto.request.DonMonRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DonMonItemResponse;
 import com.dev.backend.dto.response.DonMonResponse;
+import com.dev.backend.dto.response.MyDiningOrderItemResponse;
+import com.dev.backend.dto.response.MyDiningOrderResponse;
 import com.dev.backend.dto.response.RoomServiceStayResponse;
 import com.dev.backend.entity.BanAn;
 import com.dev.backend.entity.ChiTietDonMon;
@@ -298,6 +300,29 @@ public class DonMonServiceImpl implements DonMonService {
                     .build())
                 .toList();
         return BaseResponse.success(stays);
+    }
+
+    /** @trace UC11 - Lịch sử KOT chỉ gồm đơn liên kết trực tiếp với tài khoản hiện tại. */
+    @Override
+    @Transactional(readOnly = true)
+    public BaseResponse<Page<MyDiningOrderResponse>> getMyDiningOrders(String nguoiDungId, int page, int size) {
+        if (nguoiDungId == null || nguoiDungId.isBlank()) {
+            return BaseResponse.error(401, "Bạn chưa đăng nhập hoặc phiên đã hết hạn");
+        }
+        Pageable pageable = PageRequest.of(Math.max(page, 0), safePageSize(size));
+        Page<DonMon> orders = donMonRepository.findMyDiningOrdersPage(nguoiDungId, pageable);
+        List<String> ids = orders.getContent().stream().map(DonMon::getId).toList();
+        if (ids.isEmpty()) {
+            return BaseResponse.success(new PageImpl<>(List.of(), pageable, orders.getTotalElements()));
+        }
+        Map<String, DonMon> ordersById = donMonRepository.findMyDiningOrdersWithDetails(ids).stream()
+                .collect(Collectors.toMap(DonMon::getId, Function.identity(), (first, second) -> first));
+        List<MyDiningOrderResponse> responses = ids.stream()
+                .map(ordersById::get)
+                .filter(Objects::nonNull)
+                .map(this::toMyDiningOrderResponse)
+                .toList();
+        return BaseResponse.success(new PageImpl<>(responses, pageable, orders.getTotalElements()));
     }
 
     private int safePageSize(int size) {
@@ -602,6 +627,28 @@ public class DonMonServiceImpl implements DonMonService {
                 .unitPrice(item.getUnitPrice())
                 .lineTotal(lineTotal)
                 .note(item.getNote())
+                .build();
+    }
+
+    private MyDiningOrderResponse toMyDiningOrderResponse(DonMon donMon) {
+        return MyDiningOrderResponse.builder()
+                .orderCode(donMon.getOrderCode())
+                .orderType(donMon.getOrderType())
+                .status(donMon.getStatus())
+                .totalAmount(donMon.getTotalAmount())
+                .note(donMon.getNote())
+                .orderedAt(donMon.getOrderedAt())
+                .roomNumber(extractDeliveryRoomNumber(donMon.getNote()))
+                .tableNumber(donMon.getBanAn() != null ? donMon.getBanAn().getTableNumber() : null)
+                .items(donMon.getItems().stream()
+                        .map(item -> MyDiningOrderItemResponse.builder()
+                                .monAnName(item.getMonAn().getName())
+                                .quantity(item.getQuantity())
+                                .unitPrice(item.getUnitPrice())
+                                .lineTotal(item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
+                                .note(item.getNote())
+                                .build())
+                        .toList())
                 .build();
     }
 

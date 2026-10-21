@@ -800,3 +800,27 @@ ALTER TABLE giao_dich_so_khach
 - Form đặt bàn lấy khu vực động khi tải; có lựa chọn không ưu tiên khu vực. Nếu API khu vực lỗi, form không fallback hardcode và vẫn gửi được đặt bàn không ưu tiên để backend tự gán best-fit.
 - Bổ sung `BanAnServiceImplTest` kiểm tra lọc/sắp xếp khu vực. Kiểm thử chọn lọc `BanAnServiceImplTest` và `DonMonServiceImplTest`: PASS — 11 test, 0 failure, 0 error. ESLint, TypeScript và `npm run build`: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
 - Không chạy smoke/integration test ghi dữ liệu database thật. Chưa hiển thị phân biệt riêng “phòng tồn tại nhưng chưa check-in” vì API Room Service cố ý chỉ công khai danh sách phòng có lượt lưu trú hợp lệ; giao diện thông báo không có phòng đang nhận phòng phù hợp.
+
+## M3-10 — Bước 5: Tích hợp Nhà hàng vào My Bookings
+
+### A. Thay đổi mới
+
+- Thay toàn bộ dữ liệu mẫu trong tab Nhà hàng của My Bookings bằng dữ liệu API thật. Tab có hai phần riêng: lịch sử đặt bàn và lịch sử đơn món/KOT; hỗ trợ tải lại, loading, lỗi, rỗng và phân trang.
+- Thêm `GET /api/dat-ban/my`: chỉ trả đặt bàn có `dat_ban.nguoi_dung_id` trùng người dùng trong JWT. Không đối chiếu email hoặc số điện thoại, nên đặt bàn khách vãng lai không tự xuất hiện trong My Bookings.
+- Thêm `GET /api/don-mon/my`: chỉ trả KOT có liên kết trực tiếp với tài khoản qua người tạo đơn, đặt bàn, hoặc booking phòng. Backend phân trang trước, rồi fetch món ăn và bàn theo danh sách ID để tránh N+1.
+- Response My Bookings là DTO tối giản, không trả UUID nội bộ, `datPhongId`, `datBanId`, mã booking hoặc trạng thái folio. KOT dùng mã KOT hiện có; `SERVED` chỉ hiển thị “Đã phục vụ”, không được hiểu là đã thanh toán.
+- Với Room Service nhiều phòng, từng `DonMon` vẫn được hiển thị riêng. Số phòng giao chỉ đọc từ note `Giao phòng ...` đã lưu (kể cả prefix legacy), không suy ra từ `dat_phong_id` và không sửa note cũ.
+
+### B. File đã sửa/tạo
+
+- Backend: `DatBanController.java`, `DonMonController.java`, `DatBanService.java`, `DonMonService.java`, `DatBanServiceImpl.java`, `DonMonServiceImpl.java`, `DatBanRepository.java`, `DonMonRepository.java`.
+- DTO mới: `MyDiningReservationResponse.java`, `MyDiningOrderResponse.java`, `MyDiningOrderItemResponse.java`.
+- Frontend: `DiningBookingsTab.tsx`, `restaurantService.ts`, `restaurant.interface.ts`.
+- Kiểm thử: `DonMonServiceImplTest.java`.
+
+### C. Kiểm tra và giới hạn
+
+- `DatBanServiceImplTest` và `DonMonServiceImplTest`: PASS — 26 test, 0 failure, 0 error sau clean build.
+- ESLint, TypeScript và production build frontend: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
+- Không chạy integration/smoke test với database thật. Cần kiểm tra thủ công hai tài khoản khác nhau, đặt bàn khách vãng lai, KOT DINE_IN do nhân viên tạo, Room Service booking nhiều phòng và tải lại trạng thái sau khi nhân viên/bếp cập nhật.
+- Mô hình hiện tại chỉ xác định được chủ booking `dat_phong.nguoi_dung_id`; các người ở cùng phòng nhưng không phải chủ booking không có quan hệ quyền riêng để xem Room Service, nên không được suy diễn quyền cho họ.
