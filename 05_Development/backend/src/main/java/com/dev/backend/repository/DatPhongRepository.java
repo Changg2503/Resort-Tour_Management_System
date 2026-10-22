@@ -154,7 +154,11 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
             """, nativeQuery = true)
     Optional<String> findModule3RoomNumberByBookingId(@Param("datPhongId") String datPhongId);
 
-    /** UC11: chỉ trả phòng đã check-in thực tế, chưa check-out và thuộc booking CHECKED_IN. */
+    /**
+     * UC11: phòng Room Service phải thuộc booking CHECKED_IN, đã được gán, chưa checkout.
+     * Luồng check-in Module 2 hiện đánh dấu phòng vật lý OCCUPIED nhưng chưa luôn ghi actual_check_in;
+     * vì vậy chấp nhận một trong hai dấu hiệu, đồng thời loại các liên kết phòng đang mơ hồ.
+     */
     @Query(value = """
             select p.id as roomId,
                    p.room_number as roomNumber,
@@ -163,13 +167,25 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
             join dat_phong dp on dp.id = ctdp.dat_phong_id
             join phong p on p.id = ctdp.phong_id
             where dp.status = :status
-              and ctdp.actual_check_in is not null
+              and ctdp.phong_id is not null
               and ctdp.actual_check_out is null
+              and (ctdp.actual_check_in is not null or p.occupancy_status = 'OCCUPIED')
+              and not exists (
+                  select 1
+                  from chi_tiet_dat_phong other_ctdp
+                  join dat_phong other_dp on other_dp.id = other_ctdp.dat_phong_id
+                  join phong other_p on other_p.id = other_ctdp.phong_id
+                  where other_ctdp.phong_id = ctdp.phong_id
+                    and other_ctdp.id <> ctdp.id
+                    and other_dp.status = :status
+                    and other_ctdp.actual_check_out is null
+                    and (other_ctdp.actual_check_in is not null or other_p.occupancy_status = 'OCCUPIED')
+              )
             order by p.room_number asc, dp.booking_code asc
             """, nativeQuery = true)
     List<RoomServiceStayInfo> findModule3RoomServiceStays(@Param("status") String status);
 
-    /** UC11: khóa logic xác minh phòng giao trước khi tạo KOT; không tin datPhongId từ client. */
+    /** UC11: cùng tiêu chí với danh sách Room Service để xác minh lại phòng trước khi tạo KOT. */
     @Query(value = """
             select p.id as roomId,
                    p.room_number as roomNumber,
@@ -179,8 +195,20 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
             join phong p on p.id = ctdp.phong_id
             where p.id = :roomId
               and dp.status = :status
-              and ctdp.actual_check_in is not null
+              and ctdp.phong_id is not null
               and ctdp.actual_check_out is null
+              and (ctdp.actual_check_in is not null or p.occupancy_status = 'OCCUPIED')
+              and not exists (
+                  select 1
+                  from chi_tiet_dat_phong other_ctdp
+                  join dat_phong other_dp on other_dp.id = other_ctdp.dat_phong_id
+                  join phong other_p on other_p.id = other_ctdp.phong_id
+                  where other_ctdp.phong_id = ctdp.phong_id
+                    and other_ctdp.id <> ctdp.id
+                    and other_dp.status = :status
+                    and other_ctdp.actual_check_out is null
+                    and (other_ctdp.actual_check_in is not null or other_p.occupancy_status = 'OCCUPIED')
+              )
             limit 1
             """, nativeQuery = true)
     Optional<RoomServiceStayInfo> findModule3RoomServiceStayByRoomId(

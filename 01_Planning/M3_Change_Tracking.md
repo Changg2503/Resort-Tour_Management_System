@@ -845,3 +845,19 @@ ALTER TABLE giao_dich_so_khach
 - Bổ sung khung giới thiệu viền kép vàng champagne, số thứ tự, các đoạn giới thiệu, thông tin dạng dotted leader, phần Điểm nhấn và nút `XEM MENU` dùng chung đường dẫn thực đơn.
 - Dùng lại asset có sẵn trong `RESTAURANT_PROFILE`, không tải ảnh hay thêm asset mới. Chưa có asset cục bộ thể hiện rõ khu ẩm thực ngoài trời sát biển cho Sơn Trà.
 - Mở rộng riêng vùng nội dung trang Ẩm thực từ `1120px` lên `1280px`; hàng giới thiệu nhà hàng chuyển về tỷ lệ hai cột gần bằng nhau để khung Hải Vân rộng hơn, giảm chiều dài trang do xuống dòng.
+
+## M3-12 — Room Service và bộ đếm My Bookings
+
+### A. Thay đổi mới
+
+- Không sửa source Module 2, SQL, migration hoặc dữ liệu check-in. Nguyên nhân Room Service bỏ sót phòng là `DatPhongServiceImpl.checkInLuuTru()` hiện chuyển booking sang `CHECKED_IN` và phòng vật lý sang `OCCUPIED` nhưng không luôn ghi `chi_tiet_dat_phong.actual_check_in`; truy vấn Module 3 cũ yêu cầu cột này khác `NULL`.
+- Tiêu chí Room Service mới dùng nhất quán cho cả danh sách và bước xác minh trước tạo KOT: booking `CHECKED_IN`, chi tiết đã gán phòng, `actual_check_out IS NULL`, và có `actual_check_in` hoặc phòng vật lý `OCCUPIED`. Liên kết trùng/mơ hồ của cùng một phòng bị loại thay vì liên kết KOT với booking không xác định.
+- Bổ sung test mô phỏng một booking có hai phòng đã xác minh `DGV-K5` và `DOV-K9`; API trả hai lựa chọn độc lập, hai KOT được tạo với note `Giao phòng ...` tương ứng.
+- Tab `Ẩm thực & Nhà hàng` của My Bookings tải song song trang đầu kích thước một từ hai API My Dining và hiển thị badge bằng tổng `totalElements`; khi tải lỗi, badge được ẩn thay vì hiển thị `0`.
+
+### B. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/repository/DatPhongRepository.java`.
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DonMonServiceImplTest.java`.
+- `05_Development/frontend/src/page/MyBookings.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.

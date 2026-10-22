@@ -6,6 +6,7 @@ import { Loading } from '@/components/common/Feedback';
 import { toast } from 'sonner';
 import { datPhongService, tourService } from '../services';
 import { getErrorMessage } from '../services/http';
+import { restaurantService } from '@/services/restaurantService';
 import { useNavigate } from 'react-router-dom';
 import type { DatPhongResponse, DatTourResponse } from '../types';
 import BookingDetailModal from '../components/booking/accommodation/BookingDetailModal';
@@ -26,7 +27,7 @@ export const MyBookings: React.FC = () => {
   );
   const [roomBookings, setRoomBookings] = useState<DatPhongResponse[]>([]);
   const [tourBookings, setTourBookings] = useState<DatTourResponse[]>([]);
-  // const [diningBookings, setDiningBookings] = useState<DatPhongResponse[]>([]);
+  const [diningServiceCount, setDiningServiceCount] = useState<number | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
   // Pagination state
@@ -62,10 +63,25 @@ export const MyBookings: React.FC = () => {
     }
   };
 
+  /** @trace UC11, UC12 - Chỉ lấy tổng phân trang, không tải toàn bộ lịch sử để đếm badge. */
+  const fetchDiningServiceCount = async () => {
+    try {
+      const [reservations, orders] = await Promise.all([
+        restaurantService.getMyReservations(0, 1),
+        restaurantService.getMyDiningOrders(0, 1),
+      ]);
+      setDiningServiceCount(reservations.totalElements + orders.totalElements);
+    } catch (err: unknown) {
+      setDiningServiceCount(null);
+      toast.error(getErrorMessage(err));
+    }
+  };
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchMyBookings();
     fetchMyTourBookings();
+    fetchDiningServiceCount();
   }, []);
 
   /** UC05: yêu cầu xóa dữ liệu chuyển sang trang Hồ sơ (PrivacySection — xác nhận mật khẩu, lịch sử yêu cầu). */
@@ -133,6 +149,11 @@ export const MyBookings: React.FC = () => {
             }`}
         >
           <Utensils size={18} /> Ẩm thực & Nhà hàng
+          {diningServiceCount !== null && diningServiceCount > 0 && (
+            <span className="ml-1 rounded-full bg-gold-200 px-2 py-0.5 text-xs text-gold-800">
+              {diningServiceCount}
+            </span>
+          )}
         </button>
       </div>
 

@@ -38,6 +38,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -232,6 +233,48 @@ class DonMonServiceImplTest {
     }
 
     @Test
+    void roomServiceStays_returnsEachVerifiedRoomOfOneCheckedInBooking() {
+        DatPhongRepository.RoomServiceStayInfo firstStay = mock(DatPhongRepository.RoomServiceStayInfo.class);
+        DatPhongRepository.RoomServiceStayInfo secondStay = mock(DatPhongRepository.RoomServiceStayInfo.class);
+        when(firstStay.getRoomId()).thenReturn("room-dgv-k5");
+        when(firstStay.getRoomNumber()).thenReturn("DGV-K5");
+        when(secondStay.getRoomId()).thenReturn("room-dov-k9");
+        when(secondStay.getRoomNumber()).thenReturn("DOV-K9");
+        when(datPhongRepository.findModule3RoomServiceStays("CHECKED_IN"))
+                .thenReturn(List.of(firstStay, secondStay));
+
+        BaseResponse<List<com.dev.backend.dto.response.RoomServiceStayResponse>> result = service.getRoomServiceStays();
+
+        assertThat(result.getData()).extracting("roomNumber").containsExactly("DGV-K5", "DOV-K9");
+    }
+
+    @Test
+    void staffRoomServiceCreatesIndependentKotsForEachVerifiedRoom() {
+        DatPhongRepository.RoomServiceStayInfo firstStay = roomStay("booking-id", "DGV-K5");
+        DatPhongRepository.RoomServiceStayInfo secondStay = roomStay("booking-id", "DOV-K9");
+        DatPhongRepository.Module3BookingInfo booking = mock(DatPhongRepository.Module3BookingInfo.class);
+        when(booking.getId()).thenReturn("booking-id");
+        when(datPhongRepository.findModule3RoomServiceStayByRoomId("room-dgv-k5", "CHECKED_IN"))
+                .thenReturn(Optional.of(firstStay));
+        when(datPhongRepository.findModule3RoomServiceStayByRoomId("room-dov-k9", "CHECKED_IN"))
+                .thenReturn(Optional.of(secondStay));
+        when(datPhongRepository.findModule3BookingInfoById("booking-id")).thenReturn(Optional.of(booking));
+        when(entityManager.getReference(DatPhong.class, "booking-id")).thenReturn(new DatPhong());
+        when(monAnRepository.findById("menu-id")).thenReturn(Optional.of(menuItem()));
+        when(donMonRepository.acquireOrderCodeLock(anyString(), anyInt())).thenReturn(1);
+        when(donMonRepository.findMaxOrderCodeByPrefix(anyString())).thenReturn(null);
+        when(donMonRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.placeOrder(roomServiceRequest("room-dgv-k5"), "staff-id", true);
+        service.placeOrder(roomServiceRequest("room-dov-k9"), "staff-id", true);
+
+        ArgumentCaptor<com.dev.backend.entity.DonMon> captor = ArgumentCaptor.forClass(com.dev.backend.entity.DonMon.class);
+        verify(donMonRepository, org.mockito.Mockito.times(2)).save(captor.capture());
+        assertThat(captor.getAllValues()).extracting(com.dev.backend.entity.DonMon::getNote)
+                .containsExactly("Giao phòng DGV-K5", "Giao phòng DOV-K9");
+    }
+
+    @Test
     void myDiningOrders_returnsOnlyCustomerSafeFieldsForVerifiedOrders() {
         MonAn item = menuItem();
         ChiTietDonMon detail = ChiTietDonMon.builder()
@@ -278,6 +321,21 @@ class DonMonServiceImplTest {
                         .quantity(1)
                         .build()))
                 .build();
+    }
+
+    private DonMonRequest roomServiceRequest(String roomId) {
+        return DonMonRequest.builder()
+                .orderType(OrderType.ROOM_SERVICE)
+                .roomId(roomId)
+                .items(List.of(DonMonItemRequest.builder().monAnId("menu-id").quantity(1).build()))
+                .build();
+    }
+
+    private DatPhongRepository.RoomServiceStayInfo roomStay(String datPhongId, String roomNumber) {
+        DatPhongRepository.RoomServiceStayInfo stay = mock(DatPhongRepository.RoomServiceStayInfo.class);
+        when(stay.getDatPhongId()).thenReturn(datPhongId);
+        when(stay.getRoomNumber()).thenReturn(roomNumber);
+        return stay;
     }
 
     private DatBan seatedReservation(String id, String tableId) {
