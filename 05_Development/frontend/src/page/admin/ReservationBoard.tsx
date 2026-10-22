@@ -31,10 +31,10 @@ type CancellationReasonOption = '' | 'Hết bàn' | 'OTHER';
 const STATUS_OPTIONS: Array<{ value: '' | TableReservationStatus; label: string }> = [
   { value: '', label: 'Tất cả' },
   { value: 'CONFIRMED', label: 'Đã xác nhận' },
-  { value: 'SEATED', label: 'Đã vào bàn' },
-  { value: 'COMPLETED', label: 'Hoàn tất' },
+  { value: 'SEATED', label: 'Đã nhận bàn' },
+  { value: 'COMPLETED', label: 'Hoàn thành' },
   { value: 'CANCELLED', label: 'Đã hủy' },
-  { value: 'NO_SHOW', label: 'Không đến' },
+  { value: 'NO_SHOW', label: 'Khách không đến' },
 ];
 
 const STATUS_LABEL: Record<
@@ -42,10 +42,10 @@ const STATUS_LABEL: Record<
   { text: string; tone: 'gold' | 'green' | 'red' | 'amber' | 'slate' | 'blue' }
 > = {
   CONFIRMED: { text: 'Đã xác nhận', tone: 'amber' },
-  SEATED: { text: 'Đã vào bàn', tone: 'blue' },
-  COMPLETED: { text: 'Hoàn tất', tone: 'green' },
+  SEATED: { text: 'Đã nhận bàn', tone: 'blue' },
+  COMPLETED: { text: 'Hoàn thành', tone: 'green' },
   CANCELLED: { text: 'Đã hủy', tone: 'red' },
-  NO_SHOW: { text: 'Không đến', tone: 'slate' },
+  NO_SHOW: { text: 'Khách không đến', tone: 'slate' },
 };
 
 type AvailabilityWindow = {
@@ -702,7 +702,7 @@ export default function ReservationBoard() {
                                 onClick={() => updateStatus(reservation.id, 'COMPLETED')}
                               >
                                 <CheckCircle2 className="h-4 w-4" />
-                                Hoàn tất
+                                Hoàn thành
                               </Button>
                             </>
                           )}

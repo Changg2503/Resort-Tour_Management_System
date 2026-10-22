@@ -113,13 +113,13 @@ public class DonMonServiceImpl implements DonMonService {
             // [UC11] Nhân viên phải chọn phòng thực tế; không tin datPhongId do client tự gửi.
             if (staffOrder) {
                 if (request.getRoomId() == null || request.getRoomId().isBlank()) {
-                    return BaseResponse.error(400, "Vui lòng chọn phòng đang lưu trú để tạo Room Service.");
+                    return BaseResponse.error(400, "Vui lòng chọn phòng đang lưu trú để tạo dịch vụ tại phòng.");
                 }
                 DatPhongRepository.RoomServiceStayInfo stay = datPhongRepository
                         .findModule3RoomServiceStayByRoomId(request.getRoomId().trim(), BookingStatus.CHECKED_IN.name())
                         .orElse(null);
                 if (stay == null) {
-                    return BaseResponse.error(400, "Phòng đã chọn không có lượt lưu trú hợp lệ đang CHECKED_IN.");
+                    return BaseResponse.error(400, "Phòng đã chọn không có lượt lưu trú hợp lệ đang lưu trú.");
                 }
                 bookingInfo = datPhongRepository.findModule3BookingInfoById(stay.getDatPhongId()).orElse(null);
                 deliveryRoomNumber = stay.getRoomNumber();
@@ -128,40 +128,40 @@ public class DonMonServiceImpl implements DonMonService {
             }
             if (bookingInfo == null) {
                 return BaseResponse.error(400, staffOrder
-                        ? "Không tìm thấy lượt lưu trú CHECKED_IN của phòng đã chọn."
-                        : "Room Service chi ap dung cho booking CHECKED_IN cua tai khoan hien tai");
+                        ? "Không tìm thấy lượt lưu trú hợp lệ của phòng đã chọn."
+                        : "Dịch vụ tại phòng chỉ áp dụng cho lượt lưu trú hiện tại của tài khoản.");
             }
             datPhong = entityManager.getReference(DatPhong.class, bookingInfo.getId());
         }
 
         if (request.getOrderType() == OrderType.DINE_IN) {
             if (request.getBanAnId() == null || request.getBanAnId().isBlank()) {
-                return BaseResponse.error(400, "Dine-in phai chon ban an");
+                return BaseResponse.error(400, "Đơn dùng tại nhà hàng phải chọn bàn ăn.");
             }
             if (request.getDatBanId() == null || request.getDatBanId().isBlank()) {
-                return BaseResponse.error(400, "Dine-in phai gan voi phien dat ban dang phuc vu");
+                return BaseResponse.error(400, "Đơn dùng tại nhà hàng phải gắn với phiên đặt bàn đang phục vụ.");
             }
             datBan = datBanRepository.findByIdForUpdate(request.getDatBanId()).orElse(null);
             if (datBan == null) {
-                return BaseResponse.error(404, "Khong tim thay phien dat ban");
+                return BaseResponse.error(404, "Không tìm thấy phiên đặt bàn.");
             }
             if (datBan.getStatus() != TableReservationStatus.SEATED) {
-                return BaseResponse.error(409, "Phien dat ban chua san sang phuc vu");
+                return BaseResponse.error(409, "Phiên đặt bàn chưa sẵn sàng phục vụ.");
             }
             if (datBan.getBanAn() == null || !request.getBanAnId().equals(datBan.getBanAn().getId())) {
-                return BaseResponse.error(409, "Ban an khong thuoc phien dat ban dang phuc vu");
+                return BaseResponse.error(409, "Bàn ăn không thuộc phiên đặt bàn đang phục vụ.");
             }
             if (!Boolean.TRUE.equals(datBan.getBanAn().getIsActive())) {
-                return BaseResponse.error(409, "Ban an hien khong kha dung");
+                return BaseResponse.error(409, "Bàn ăn hiện không khả dụng.");
             }
             banAn = banAnRepository.findByIdForUpdate(request.getBanAnId()).orElse(null);
             if (banAn == null || !Boolean.TRUE.equals(banAn.getIsActive())) {
-                return BaseResponse.error(404, "Khong tim thay ban an dang hoat dong");
+                return BaseResponse.error(404, "Không tìm thấy bàn ăn đang hoạt động.");
             }
             if (!isReservationServingNow(datBan)) {
                 return BaseResponse.error(409, staffOrder
                         ? "Bàn chưa có lượt đặt bàn đang sử dụng. Vui lòng tạo đặt bàn hoặc xếp khách vào bàn trước khi tạo đơn tại bàn."
-                        : "Ban chua san sang phuc vu. Vui long dat ban hoac lien he nhan vien nha hang.");
+                        : "Bàn chưa sẵn sàng phục vụ. Vui lòng đặt bàn hoặc liên hệ nhân viên nhà hàng.");
             }
         }
 
@@ -176,12 +176,12 @@ public class DonMonServiceImpl implements DonMonService {
 
             MonAn monAn = monAnRepository.findById(itemRequest.getMonAnId()).orElse(null);
             if (monAn == null) {
-                return BaseResponse.error(404, "Khong tim thay mon an: " + itemRequest.getMonAnId());
+                return BaseResponse.error(404, "Không tìm thấy món ăn đã chọn.");
             }
             if (!Boolean.TRUE.equals(monAn.getIsAvailable())
                     || monAn.getNhomMonAn() == null
                     || !Boolean.TRUE.equals(monAn.getNhomMonAn().getIsActive())) {
-                return BaseResponse.error(400, "Mon an hien khong kha dung: " + monAn.getName());
+                return BaseResponse.error(400, "Món ăn đã chọn hiện không khả dụng.");
             }
 
             BigDecimal lineTotal = monAn.getPrice().multiply(BigDecimal.valueOf(itemRequest.getQuantity()));
@@ -199,7 +199,7 @@ public class DonMonServiceImpl implements DonMonService {
                 ? buildRoomServiceNote(deliveryRoomNumber, request.getNote())
                 : trimToNull(request.getNote());
         if (orderNote != null && orderNote.length() > ORDER_NOTE_MAX_LENGTH) {
-            return BaseResponse.error(400, "Ghi chú đơn Room Service vượt quá 300 ký tự sau khi thêm thông tin phòng giao.");
+            return BaseResponse.error(400, "Ghi chú đơn dịch vụ tại phòng vượt quá 300 ký tự sau khi thêm thông tin phòng giao.");
         }
 
         DonMon donMon = DonMon.builder()
@@ -222,7 +222,7 @@ public class DonMonServiceImpl implements DonMonService {
         kotRealtimeService.publishOrderCreated(response);
         return BaseResponse.<DonMonResponse>builder()
                 .code(201)
-                .msg("Dat mon thanh cong")
+                .msg("Đặt món thành công.")
                 .data(response)
                 .build();
     }
@@ -336,17 +336,17 @@ public class DonMonServiceImpl implements DonMonService {
     @Transactional
     public BaseResponse<DonMonResponse> updateStatus(String id, OrderStatus targetStatus, String nguoiDungId) {
         if (targetStatus == null) {
-            return BaseResponse.error(400, "Trang thai dich khong duoc de trong");
+            return BaseResponse.error(400, "Trạng thái cần cập nhật không được để trống.");
         }
 
         DonMon donMon = donMonRepository.findById(id).orElse(null);
         if (donMon == null) {
-            return BaseResponse.error(404, "Khong tim thay don mon");
+            return BaseResponse.error(404, "Không tìm thấy đơn món.");
         }
 
         OrderStatus currentStatus = donMon.getStatus();
         if (!ALLOWED_TRANSITIONS.getOrDefault(currentStatus, List.of()).contains(targetStatus)) {
-            return BaseResponse.error(422, "Khong the chuyen trang thai tu " + currentStatus + " sang " + targetStatus);
+            return BaseResponse.error(422, "Không thể chuyển trạng thái đơn món theo thao tác đã chọn.");
         }
 
         NguoiDung actor = resolveNguoiDung(nguoiDungId);
@@ -372,32 +372,32 @@ public class DonMonServiceImpl implements DonMonService {
     public BaseResponse<DonMonResponse> chargeToRoom(String id, String nguoiDungId) {
         DonMon donMon = donMonRepository.findById(id).orElse(null);
         if (donMon == null) {
-            return BaseResponse.error(404, "Khong tim thay don mon");
+            return BaseResponse.error(404, "Không tìm thấy đơn món.");
         }
         if (donMon.getOrderType() != OrderType.ROOM_SERVICE) {
-            return BaseResponse.error(400, "Chi co the tinh Room Service vao hoa don phong.");
+            return BaseResponse.error(400, "Chỉ có thể ghi phí dịch vụ tại phòng vào hóa đơn phòng.");
         }
         if (donMon.getStatus() != OrderStatus.SERVED) {
-            return BaseResponse.error(400, "Chi co the tinh vao hoa don phong sau khi don da duoc phuc vu.");
+            return BaseResponse.error(400, "Chỉ có thể ghi phí vào hóa đơn phòng sau khi đơn đã được phục vụ.");
         }
         if (!Boolean.TRUE.equals(donMon.getChargeToRoom()) || donMon.getDatPhong() == null) {
-            return BaseResponse.error(400, "Don mon khong lien ket luot luu tru de tinh phi.");
+            return BaseResponse.error(400, "Đơn món không liên kết với lượt lưu trú để ghi phí.");
         }
         String datPhongId = resolveDatPhongId(donMon);
         DatPhongRepository.Module3BookingInfo bookingInfo = datPhongRepository.findModule3BookingInfoById(datPhongId)
                 .orElse(null);
         if (bookingInfo == null || !BookingStatus.CHECKED_IN.name().equals(bookingInfo.getStatus())) {
-            return BaseResponse.error(400, "Khach hien khong co luot luu tru dang check-in de tinh phi.");
+            return BaseResponse.error(400, "Khách hiện không có lượt lưu trú hợp lệ để ghi phí.");
         }
         if (giaoDichSoKhachRepository.existsBySourceRefTypeAndSourceRefId(SourceRefType.FOOD_ORDER, donMon.getId())) {
-            return BaseResponse.error(400, "Don mon nay da duoc tinh vao hoa don phong truoc do.");
+            return BaseResponse.error(400, "Đơn món này đã được ghi phí vào hóa đơn phòng trước đó.");
         }
 
         SoKhach soKhach = soKhachRepository
                 .findByDatPhong_IdAndStatus(datPhongId, OpenClosedStatus.OPEN)
                 .orElse(null);
         if (soKhach == null) {
-            return BaseResponse.error(400, "Khong tim thay hoa don luu tru dang mo cho khach.");
+            return BaseResponse.error(400, "Không tìm thấy hóa đơn lưu trú đang mở của khách.");
         }
 
         giaoDichSoKhachRepository.insertFolioTransaction(
@@ -405,7 +405,7 @@ public class DonMonServiceImpl implements DonMonService {
                 TransactionType.FNB.name(),
                 Direction.DEBIT.name(),
                 donMon.getTotalAmount(),
-                "Dich vu an uong - don " + donMon.getOrderCode(),
+                "Dịch vụ ăn uống - đơn " + donMon.getOrderCode(),
                 SourceRefType.FOOD_ORDER.name(),
                 donMon.getId(),
                 LocalDate.now(),
@@ -416,26 +416,26 @@ public class DonMonServiceImpl implements DonMonService {
 
     private BaseResponse<DonMonResponse> validateBaseRequest(DonMonRequest request) {
         if (request == null) {
-            return BaseResponse.error(400, "Thong tin dat mon khong duoc de trong");
+            return BaseResponse.error(400, "Thông tin đặt món không được để trống.");
         }
         if (request.getOrderType() == null) {
-            return BaseResponse.error(400, "Loai order khong duoc de trong");
+            return BaseResponse.error(400, "Loại đơn không được để trống.");
         }
         if (request.getOrderType() == OrderType.TAKEAWAY) {
-            return BaseResponse.error(400, "UC11 chi ho tro ROOM_SERVICE hoac DINE_IN");
+            return BaseResponse.error(400, "Chỉ hỗ trợ đơn dịch vụ tại phòng hoặc dùng tại nhà hàng.");
         }
         if (request.getItems() == null || request.getItems().isEmpty()) {
-            return BaseResponse.error(400, "Danh sach mon khong duoc de trong");
+            return BaseResponse.error(400, "Danh sách món không được để trống.");
         }
         return null;
     }
 
     private BaseResponse<DonMonResponse> validateItemRequest(DonMonItemRequest itemRequest) {
         if (itemRequest == null || itemRequest.getMonAnId() == null || itemRequest.getMonAnId().isBlank()) {
-            return BaseResponse.error(400, "Mon an khong duoc de trong");
+            return BaseResponse.error(400, "Món ăn không được để trống.");
         }
         if (itemRequest.getQuantity() == null || itemRequest.getQuantity() <= 0) {
-            return BaseResponse.error(400, "So luong mon phai lon hon 0");
+            return BaseResponse.error(400, "Số lượng món phải lớn hơn 0.");
         }
         return null;
     }
@@ -506,7 +506,7 @@ public class DonMonServiceImpl implements DonMonService {
         String lockName = "don_mon_order_code_" + datePart;
         Integer locked = donMonRepository.acquireOrderCodeLock(lockName, ORDER_CODE_LOCK_TIMEOUT_SECONDS);
         if (!Integer.valueOf(1).equals(locked)) {
-            throw new IllegalStateException("Khong the khoa bo dem ma KOT");
+            throw new IllegalStateException("Không thể tạo mã KOT vào lúc này.");
         }
         boolean releaseImmediately = !TransactionSynchronizationManager.isSynchronizationActive();
         if (!releaseImmediately) {

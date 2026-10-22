@@ -114,7 +114,7 @@ export default function RestaurantLandingPage() {
         </div>
         <div className="relative min-h-[24rem] lg:min-h-[32rem]">
           <img src={RESTAURANT_PROFILE.signatureImage} alt="Món ăn được trình bày tinh tế tại Hải Vân" className="h-full min-h-[24rem] w-full object-cover lg:min-h-[32rem]" loading="lazy" />
-          <div className="absolute bottom-4 left-4 border border-white/70 px-3 py-2 text-[10px] tracking-[0.2em] text-white">HAI VAN · RESORT DINING</div>
+          <div className="absolute bottom-4 left-4 border border-white/70 px-3 py-2 text-[10px] tracking-[0.2em] text-white">HẢI VÂN · ẨM THỰC TẠI KHU NGHỈ DƯỠNG</div>
         </div>
       </section>
 

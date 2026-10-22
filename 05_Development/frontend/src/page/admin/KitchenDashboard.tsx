@@ -27,7 +27,7 @@ type KitchenQueryState = {
 
 const STATUS_OPTIONS: Array<{ value: '' | OrderStatus; label: string }> = [
   { value: '', label: 'Tất cả' },
-  { value: 'PENDING', label: 'Chờ xử lý' },
+  { value: 'PENDING', label: 'Chờ chế biến' },
   { value: 'PREPARING', label: 'Đang chế biến' },
   { value: 'SERVED', label: 'Đã phục vụ' },
   { value: 'CANCELLED', label: 'Đã hủy' },
@@ -35,13 +35,13 @@ const STATUS_OPTIONS: Array<{ value: '' | OrderStatus; label: string }> = [
 
 const ORDER_TYPE_OPTIONS: Array<{ value: OrderTypeFilter; label: string }> = [
   { value: '', label: 'Tất cả loại đơn' },
-  { value: 'DINE_IN', label: 'Tại bàn' },
-  { value: 'ROOM_SERVICE', label: 'Phục vụ phòng' },
+  { value: 'DINE_IN', label: 'Dùng tại nhà hàng' },
+  { value: 'ROOM_SERVICE', label: 'Dịch vụ tại phòng' },
 ];
 
 function orderTypeLabel(orderType: OrderType) {
-  if (orderType === 'ROOM_SERVICE') return 'Phục vụ phòng';
-  if (orderType === 'DINE_IN') return 'Tại bàn';
+  if (orderType === 'ROOM_SERVICE') return 'Dịch vụ tại phòng';
+  if (orderType === 'DINE_IN') return 'Dùng tại nhà hàng';
   return 'Khác';
 }
 
@@ -55,10 +55,10 @@ function kotCode(order: DonMonResponse) {
 
 function sourceLabel(order: DonMonResponse) {
   if (order.orderType === 'ROOM_SERVICE') {
-    return order.roomNumber ? `Phòng ${order.roomNumber}` : 'Phục vụ phòng';
+    return order.roomNumber ? `Phòng ${order.roomNumber}` : 'Dịch vụ tại phòng';
   }
   if (order.orderType === 'DINE_IN') {
-    return order.tableNumber ? `Bàn ${order.tableNumber}` : 'Tại bàn';
+    return order.tableNumber ? `Bàn ${order.tableNumber}` : 'Dùng tại nhà hàng';
   }
   return orderTypeLabel(order.orderType);
 }
@@ -254,7 +254,7 @@ export default function KitchenDashboard() {
       {confirmModal}
 
       <div>
-        <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ Nhà hàng POS</p>
+        <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ nhà hàng</p>
         <h1 className="text-2xl font-black text-navy-900">Điều phối Bếp (KOT)</h1>
       </div>
 
@@ -297,7 +297,7 @@ export default function KitchenDashboard() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center xl:justify-end">
           <Button variant="outline" onClick={() => setRoomServiceOpen(true)}>
             <UtensilsCrossed size={16} />
-            Tạo Room Service
+            Tạo dịch vụ tại phòng
           </Button>
           <Button variant="outline" loading={refreshing} onClick={() => loadOrders({}, true)} title="Làm mới">
             <RefreshCw size={16} />
@@ -443,7 +443,7 @@ export default function KitchenDashboard() {
       <OrderDetailModal order={detailOrder} onClose={() => setDetailOrder(null)} />
       <Modal
         open={roomServiceOpen}
-        title="Tạo Room Service"
+        title="Tạo dịch vụ tại phòng"
         subtitle="Chọn phòng đang lưu trú, món ăn và ghi chú. Đơn sẽ được đưa vào luồng KOT hiện có."
         onClose={() => setRoomServiceOpen(false)}
         size="lg"

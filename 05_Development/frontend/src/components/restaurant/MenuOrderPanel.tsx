@@ -162,11 +162,11 @@ export default function MenuOrderPanel({
       return;
     }
     if (mode === 'DINE_IN' && (!banAnId || !datBanId)) {
-      setError('Ăn tại bàn cần chọn bàn đang phục vụ.');
+      setError('Đơn dùng tại nhà hàng cần chọn bàn đang phục vụ.');
       return;
     }
     if (mode === 'ROOM_SERVICE' && staffRoomService && !selectedRoom) {
-      setError('Vui lòng chọn phòng đang lưu trú trước khi tạo Room Service.');
+      setError('Vui lòng chọn phòng đang lưu trú trước khi tạo dịch vụ tại phòng.');
       return;
     }
 
@@ -233,7 +233,7 @@ export default function MenuOrderPanel({
             }}
           />
           {!roomServiceStaysLoading && roomSearch.trim() && matchingRoomStays.length === 0 && (
-            <p className="mt-3 text-sm font-semibold text-ink-500">Không tìm thấy phòng đang có khách nhận phòng phù hợp.</p>
+            <p className="mt-3 text-sm font-semibold text-ink-500">Không tìm thấy phòng đang lưu trú phù hợp.</p>
           )}
           {!roomServiceStaysLoading && matchingRoomStays.length > 0 && (
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -256,10 +256,10 @@ export default function MenuOrderPanel({
           )}
           {selectedRoom ? (
             <p className="mt-3 text-sm font-semibold text-ink-600">
-              Đã chọn giao đến phòng {selectedRoom.roomNumber}. Chi phí sẽ chờ xử lý theo luồng folio hiện có sau khi phục vụ.
+              Đã chọn giao đến phòng {selectedRoom.roomNumber}. Chi phí sẽ được ghi vào hóa đơn phòng sau khi phục vụ.
             </p>
           ) : !roomServiceStaysLoading && roomServiceStays.length === 0 ? (
-            <p className="mt-3 text-sm font-semibold text-ink-500">Không có phòng nào đang lưu trú hợp lệ để tạo Room Service.</p>
+            <p className="mt-3 text-sm font-semibold text-ink-500">Không có phòng nào đang lưu trú hợp lệ để tạo dịch vụ tại phòng.</p>
           ) : null}
         </div>
       )}
@@ -308,8 +308,8 @@ export default function MenuOrderPanel({
         tableLabel={tableLabel}
         roomServiceLabel={mode === 'ROOM_SERVICE' && staffRoomService
           ? selectedRoom
-            ? `Dịch vụ phòng · Giao phòng ${selectedRoom.roomNumber} · Chờ xử lý folio`
-            : 'Dịch vụ phòng · Chọn phòng đang lưu trú trước khi đặt'
+            ? `Dịch vụ tại phòng · Giao phòng ${selectedRoom.roomNumber} · Chờ ghi phí vào hóa đơn phòng`
+            : 'Dịch vụ tại phòng · Chọn phòng đang lưu trú trước khi đặt'
           : undefined}
         banAnId={banAnId}
         cart={cart}

@@ -170,7 +170,7 @@ public class BanAnServiceImpl implements BanAnService {
             return BaseResponse.error(404, "Không tìm thấy bàn ăn");
         }
         if (datBanRepository.existsByBanAn_Id(id)) {
-            return BaseResponse.error(400, "Bàn ăn đã có lịch sử đặt bàn, không thể xóa. Hãy cập nhật isActive=false để ngừng sử dụng");
+            return BaseResponse.error(400, "Bàn ăn đã có lịch sử đặt bàn nên không thể xóa. Hãy ngừng sử dụng bàn ăn này thay vì xóa.");
         }
 
         banAnRepository.delete(banAn);

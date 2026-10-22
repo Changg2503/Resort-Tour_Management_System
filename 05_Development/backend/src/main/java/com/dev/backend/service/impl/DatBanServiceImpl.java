@@ -179,8 +179,7 @@ public class DatBanServiceImpl implements DatBanService {
 
         TableReservationStatus currentStatus = datBan.getStatus();
         if (!ALLOWED_TRANSITIONS.getOrDefault(currentStatus, List.of()).contains(targetStatus)) {
-            return BaseResponse.error(422,
-                    "Không thể chuyển trạng thái đặt bàn từ " + currentStatus + " sang " + targetStatus);
+            return BaseResponse.error(422, "Không thể chuyển trạng thái đặt bàn theo thao tác đã chọn.");
         }
         if (targetStatus == TableReservationStatus.CANCELLED) {
             String normalizedReason = trimToNull(cancellationReason);
@@ -221,7 +220,7 @@ public class DatBanServiceImpl implements DatBanService {
         }
         if (datBan.getStatus() != TableReservationStatus.CONFIRMED
                 && datBan.getStatus() != TableReservationStatus.SEATED) {
-            return BaseResponse.error(422, "Chỉ đặt bàn CONFIRMED hoặc SEATED mới được đổi bàn");
+            return BaseResponse.error(422, "Chỉ có thể đổi bàn cho lượt đặt bàn đã xác nhận hoặc đang phục vụ.");
         }
         if (banAnId.equals(datBan.getBanAn().getId())) {
             return BaseResponse.success(toResponse(datBan));

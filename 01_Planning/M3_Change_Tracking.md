@@ -861,3 +861,35 @@ ALTER TABLE giao_dich_so_khach
 - `05_Development/backend/src/test/java/com/dev/backend/service/impl/DonMonServiceImplTest.java`.
 - `05_Development/frontend/src/page/MyBookings.tsx`.
 - `01_Planning/M3_Change_Tracking.md`.
+
+## M3-13 — Chuẩn hóa thông báo giao diện Module 3
+
+### A. Thay đổi mới
+
+- Chuẩn hóa nhãn trạng thái KOT `PENDING` thành “Chờ chế biến” ở các bộ lọc và màn hình bếp; giữ nguyên giá trị enum và luồng chuyển trạng thái.
+- Thống nhất thuật ngữ hiển thị: `ROOM_SERVICE` là “Dịch vụ tại phòng”, `DINE_IN` là “Dùng tại nhà hàng”; không đổi enum, API hoặc dữ liệu đã lưu.
+- Việt hóa các phản hồi trực tiếp của backend cho đặt món, tạo/cập nhật KOT, ghi phí phòng, đổi trạng thái/đổi bàn và thao tác menu/bàn ăn. Các mã kỹ thuật như `CHECKED_IN`, `CONFIRMED`, `SEATED`, `ROOM_SERVICE`, `DINE_IN`, UUID món ăn và cờ `isActive` không còn xuất hiện trong thông báo gửi người dùng.
+- Restaurant Billing hiển thị nhãn tiếng Việt cho trạng thái phiên bàn và KOT thay vì hiển thị trực tiếp enum; Landing Page đổi nhãn giới thiệu “HAI VAN · RESORT DINING” sang tiếng Việt.
+
+### B. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/BanAnServiceImpl.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DonMonServiceImpl.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/MonAnServiceImpl.java`.
+- `05_Development/frontend/src/constants/bep.constant.ts`.
+- `05_Development/frontend/src/constants/restaurant.constant.ts`.
+- `05_Development/frontend/src/components/booking/restaurant/DiningBookingsTab.tsx`.
+- `05_Development/frontend/src/components/restaurant/FloatingCart.tsx`.
+- `05_Development/frontend/src/components/restaurant/MenuOrderPanel.tsx`.
+- `05_Development/frontend/src/page/RestaurantLandingPage.tsx`.
+- `05_Development/frontend/src/page/admin/KitchenDashboard.tsx`.
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`.
+- `05_Development/frontend/src/page/admin/RestaurantBillingPage.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+### C. Kiểm chứng
+
+- `DonMonServiceImplTest` và `DatBanServiceImplTest`: PASS — 28 test, 0 failure, 0 error.
+- ESLint, TypeScript và `npm run build`: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
+- Không chạy SQL, migration, seed hoặc integration test có ghi dữ liệu database thật.

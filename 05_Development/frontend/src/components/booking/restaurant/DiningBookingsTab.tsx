@@ -15,10 +15,10 @@ const PAGE_SIZE = 10;
 
 const reservationStatus: Record<TableReservationStatus, { label: string; tone: 'green' | 'blue' | 'slate' | 'red' | 'amber' }> = {
   CONFIRMED: { label: 'Đã xác nhận', tone: 'green' },
-  SEATED: { label: 'Đang phục vụ', tone: 'blue' },
-  COMPLETED: { label: 'Hoàn tất', tone: 'slate' },
+  SEATED: { label: 'Đã nhận bàn', tone: 'blue' },
+  COMPLETED: { label: 'Hoàn thành', tone: 'slate' },
   CANCELLED: { label: 'Đã hủy', tone: 'red' },
-  NO_SHOW: { label: 'Không đến', tone: 'amber' },
+  NO_SHOW: { label: 'Khách không đến', tone: 'amber' },
 };
 
 const orderStatus: Record<OrderStatus, { label: string; tone: 'amber' | 'blue' | 'green' | 'red' }> = {
@@ -113,14 +113,14 @@ function ReservationList({ page, onPageChange }: { page: PageResponse<MyDiningRe
 }
 
 function OrderList({ page, onPageChange }: { page: PageResponse<MyDiningOrderResponse>; onPageChange: (page: number) => void }) {
-  if (page.empty) return <EmptyState title="Chưa có đơn món" description="Đơn ăn tại bàn và Room Service thuộc tài khoản của bạn sẽ hiển thị tại đây." />;
+  if (page.empty) return <EmptyState title="Chưa có đơn món" description="Đơn dùng tại nhà hàng và dịch vụ tại phòng thuộc tài khoản của bạn sẽ hiển thị tại đây." />;
   return <>
     <div className="space-y-4">
       {page.content.map((order) => {
         const status = orderStatus[order.status];
         const source = order.orderType === 'ROOM_SERVICE'
-          ? `Room Service${order.roomNumber ? ` · Giao phòng ${order.roomNumber}` : ''}`
-          : order.orderType === 'DINE_IN' ? `Ăn tại bàn${order.tableNumber ? ` · Bàn ${order.tableNumber}` : ''}` : 'Đơn món';
+          ? `Dịch vụ tại phòng${order.roomNumber ? ` · Giao phòng ${order.roomNumber}` : ''}`
+          : order.orderType === 'DINE_IN' ? `Dùng tại nhà hàng${order.tableNumber ? ` · Bàn ${order.tableNumber}` : ''}` : 'Đơn món';
         return <article key={order.orderCode} className="rounded-2xl border border-cream-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-mono text-xs font-bold text-gold-700">{order.orderCode}</p><h3 className="mt-1 flex items-center gap-2 text-lg font-black text-navy-900"><UtensilsCrossed size={18} /> {source}</h3><p className="mt-1 text-sm text-ink-500">Tạo lúc {formatDateTime(order.orderedAt)}</p></div><Badge tone={status.tone}>{status.label}</Badge></div>
           <div className="mt-4 divide-y divide-cream-100 rounded-xl bg-cream-50 px-4">
