@@ -132,7 +132,7 @@ export const MyBookings: React.FC = () => {
             : 'border-transparent text-ink-400 hover:text-navy-900'
             }`}
         >
-          <Utensils size={18} /> Nhà hàng & Thức uống
+          <Utensils size={18} /> Ẩm thực & Nhà hàng
         </button>
       </div>
 

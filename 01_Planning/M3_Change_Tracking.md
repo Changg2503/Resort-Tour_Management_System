@@ -824,3 +824,24 @@ ALTER TABLE giao_dich_so_khach
 - ESLint, TypeScript và production build frontend: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
 - Không chạy integration/smoke test với database thật. Cần kiểm tra thủ công hai tài khoản khác nhau, đặt bàn khách vãng lai, KOT DINE_IN do nhân viên tạo, Room Service booking nhiều phòng và tải lại trạng thái sau khi nhân viên/bếp cập nhật.
 - Mô hình hiện tại chỉ xác định được chủ booking `dat_phong.nguoi_dung_id`; các người ở cùng phòng nhưng không phải chủ booking không có quan hệ quyền riêng để xem Room Service, nên không được suy diễn quyền cho họ.
+
+## M3-11 — Bước 6: Hoàn thiện Điểm đến ẩm thực
+
+### A. Thay đổi mới
+
+- Cập nhật riêng section “Điểm đến ẩm thực” trên `RestaurantLandingPage` thành đúng hai nhà hàng: Hải Vân và Sơn Trà; đã loại toàn bộ nội dung quầy bar Phúc Nguyên khỏi section.
+- Hai nhà hàng dùng cùng bố cục cũ của Hải Vân: một ảnh và khung giới thiệu đặt cạnh nhau trên desktop; màn hình nhỏ tự chuyển thành một cột.
+- Nút Đặt bàn của cả hai nhà hàng vẫn điều hướng đến biểu mẫu đặt bàn chung hiện có, không thêm tham số nhà hàng hoặc thay đổi hành vi.
+- Tái sử dụng hai ảnh nhà hàng đã có trong `RESTAURANT_PROFILE`; không tải thêm ảnh hay tạo asset mới. Chưa có asset cục bộ thể hiện rõ không gian ngoài trời sát biển cho Sơn Trà, cần bổ sung sau nếu muốn ảnh khớp hoàn toàn với mô tả.
+
+### B. File đã sửa
+
+- `05_Development/frontend/src/page/RestaurantLandingPage.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+## M3-11A — Thiết kế Điểm đến ẩm thực theo bố cục editorial
+
+- Tái thiết kế riêng section “Điểm đến ẩm thực” trên `RestaurantLandingPage` theo hai hàng editorial: Hải Vân có ảnh bên trái, Sơn Trà đảo chiều ảnh sang bên phải ở desktop; mobile luôn giữ ảnh trước, nội dung sau.
+- Bổ sung khung giới thiệu viền kép vàng champagne, số thứ tự, các đoạn giới thiệu, thông tin dạng dotted leader, phần Điểm nhấn và nút `XEM MENU` dùng chung đường dẫn thực đơn.
+- Dùng lại asset có sẵn trong `RESTAURANT_PROFILE`, không tải ảnh hay thêm asset mới. Chưa có asset cục bộ thể hiện rõ khu ẩm thực ngoài trời sát biển cho Sơn Trà.
+- Mở rộng riêng vùng nội dung trang Ẩm thực từ `1120px` lên `1280px`; hàng giới thiệu nhà hàng chuyển về tỷ lệ hai cột gần bằng nhau để khung Hải Vân rộng hơn, giảm chiều dài trang do xuống dòng.

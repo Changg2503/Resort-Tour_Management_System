@@ -199,7 +199,6 @@ export default function RestaurantBillingPage() {
           <h1 className="text-2xl font-black text-navy-900">Thanh toán Nhà hàng & F&B</h1>
           <p className="mt-1 text-sm text-ink-500">Theo dõi hóa đơn phiên bàn và các đơn phục vụ phòng.</p>
         </div>
-        <p className="rounded-sm bg-white px-4 py-3 text-sm font-bold text-ink-500 shadow-soft ring-1 ring-cream-200">{rows.length} dòng dữ liệu</p>
       </div>
 
       <div className="flex flex-col gap-3 rounded-sm bg-white p-4 shadow-soft xl:flex-row xl:items-center">
