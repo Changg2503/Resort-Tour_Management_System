@@ -29,13 +29,18 @@ interface Props {
   onExpired?: () => void;
   /** Khách tự bỏ đơn chưa thanh toán (PAY-14). Không truyền thì dùng onExpired. */
   onCancelled?: () => void;
+  /**
+   * Lưu đơn chờ thanh toán vào trình duyệt để khách mở lại QR (mặc định bật).
+   * Tắt khi lễ tân đặt hộ tại quầy — máy quầy dùng chung, không được nhắc đơn của khách khác.
+   */
+  rememberPending?: boolean;
 }
 
 /**
  * Thanh toán 100% qua SePay VietQR (PAY-01): hiển thị QR, đếm ngược thời gian giữ chỗ, tự cập nhật khi
  * webhook SePay xác nhận (polling 3s) và nút "Tôi đã chuyển khoản" khi chạy localhost không có webhook.
  */
-export default function SepayPaymentPanel({ initialPayment, loai, doiTuongId, onPaid, onExpired, onCancelled }: Props) {
+export default function SepayPaymentPanel({ initialPayment, loai, doiTuongId, onPaid, onExpired, onCancelled, rememberPending = true }: Props) {
   const [payment, setPayment] = useState<ThanhToanResponse | null>(initialPayment ?? null);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -72,7 +77,7 @@ export default function SepayPaymentPanel({ initialPayment, loai, doiTuongId, on
 
   // Khách không có tài khoản không có "Đặt chỗ của tôi" — lưu mã để lỡ đóng modal / tab vẫn mở lại đúng QR này
   useEffect(() => {
-    if (payment?.status === 'INITIATED' && payment.bookingCode) {
+    if (rememberPending && payment?.status === 'INITIATED' && payment.bookingCode) {
       savePendingPayment({
         paymentCode: payment.paymentCode,
         bookingCode: payment.bookingCode,
@@ -80,7 +85,7 @@ export default function SepayPaymentPanel({ initialPayment, loai, doiTuongId, on
         expiresAt: payment.expiresAt,
       });
     }
-  }, [payment]);
+  }, [payment, rememberPending]);
 
   // Polling: mỗi 3s đọc trạng thái trong DB (webhook SePay cập nhật DB), mỗi ~15s nhờ backend tự hỏi SePay API
   // (dùng được khi webhook không tới được backend, vd chạy localhost không có ngrok).

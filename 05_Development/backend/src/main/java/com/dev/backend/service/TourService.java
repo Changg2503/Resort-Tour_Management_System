@@ -83,6 +83,14 @@ public interface TourService {
     DatTourResponse huongDanVienCapNhatTrangThai(String bookingId, BookingStatus status, String hdvEmail);
 
     /**
+     * UC17 — HDV điểm danh từng người tham gia (Có mặt / Vắng mặt).
+     * Trạng thái đơn tự suy ra: còn người chưa điểm danh → CONFIRMED; đủ cả đoàn → COMPLETED nếu có
+     * ít nhất 1 người Có mặt, ngược lại NO_SHOW.
+     */
+    DatTourResponse diemDanhKhachThamGia(String bookingId, String participantId,
+                                         com.dev.backend.constant.enums.ParticipantAttendance status, String hdvEmail);
+
+    /**
      * UC17 — HDV ghi chú điểm danh cho một đơn (tối đa 500 ký tự; rỗng = xóa ghi chú).
      * Chỉ được sửa khi danh sách điểm danh chưa đóng.
      */

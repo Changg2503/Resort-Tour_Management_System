@@ -14,6 +14,7 @@ import com.dev.backend.repository.DatTourRepository;
 import com.dev.backend.repository.NguoiDungRepository;
 import com.dev.backend.repository.NhatKyThongBaoRepository;
 import com.dev.backend.service.DanhGiaService;
+import com.dev.backend.util.JsonPayloadBuilder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -154,12 +155,12 @@ public class DanhGiaServiceImpl implements DanhGiaService {
     /** UC18 bước 6: báo cho Admin/Manager có review mới cần kiểm duyệt (UC19). */
     private void notifyModerators(DanhGia danhGia, DatTour datTour) {
         String tourName = datTour.getLichKhoiHanh().getTour().getName();
-        String payload = "{"
-                + "\"danhGiaId\":\"" + danhGia.getId() + "\","
-                + "\"bookingCode\":\"" + json(datTour.getBookingCode()) + "\","
-                + "\"tourName\":\"" + json(tourName) + "\","
-                + "\"rating\":" + danhGia.getRating()
-                + "}";
+        String payload = JsonPayloadBuilder.create()
+                .putAsText("danhGiaId", danhGia.getId())
+                .put("bookingCode", datTour.getBookingCode())
+                .put("tourName", tourName)
+                .putNumber("rating", danhGia.getRating())
+                .build();
         for (String role : new String[]{"ADMIN", "MANAGER"}) {
             for (NguoiDung moderator : nguoiDungRepository.findByRoleCodeAndStatus(role, UserStatus.ACTIVE)) {
                 nhatKyThongBaoRepository.save(NhatKyThongBao.builder()
@@ -234,28 +235,5 @@ public class DanhGiaServiceImpl implements DanhGiaService {
 
     private static String truncate(String value, int max) {
         return value.length() <= max ? value : value.substring(0, max);
-    }
-
-    /** Escape chuỗi để nhúng vào JSON (RFC 8259): \\, ", và ký tự điều khiển như xuống dòng trong lịch trình tour. */
-    private static String json(String value) {
-        if (value == null) return "";
-        StringBuilder sb = new StringBuilder(value.length() + 16);
-        for (int i = 0; i < value.length(); i++) {
-            char c = value.charAt(i);
-            switch (c) {
-                case '\\' -> sb.append("\\\\");
-                case '"' -> sb.append("\\\"");
-                case '\n' -> sb.append("\\n");
-                case '\r' -> sb.append("\\r");
-                case '\t' -> sb.append("\\t");
-                case '\b' -> sb.append("\\b");
-                case '\f' -> sb.append("\\f");
-                default -> {
-                    if (c < 0x20) sb.append(String.format("\\u%04x", (int) c));
-                    else sb.append(c);
-                }
-            }
-        }
-        return sb.toString();
     }
 }

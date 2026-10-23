@@ -123,6 +123,12 @@ public interface DatTourRepository extends JpaRepository<DatTour, String> {
      * Kiểm tra người dùng đã có booking PENDING/CONFIRMED cho cùng lịch khởi hành chưa.
      * Dùng để ngăn đặt trùng tour cùng lịch (BR-BIZ-31 mở rộng).
      */
+    boolean existsByNguoiDung_IdAndLichKhoiHanh_IdAndStatusIn(
+            String nguoiDungId,
+            String lichKhoiHanhId,
+            List<BookingStatus> statuses
+    );
+
     boolean existsByNguoiDung_EmailAndLichKhoiHanh_IdAndStatusIn(
             String email,
             String lichKhoiHanhId,

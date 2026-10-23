@@ -137,6 +137,13 @@ public class DataAnonymizationService {
                 .setParameter("uid", userId)
                 .executeUpdate();
 
+        // 4b'. UC16: người tham gia tour do user đặt — họ tên/SĐT/ngày sinh
+        entityManager.createQuery("update KhachThamGiaTour k set k.fullName = :name, k.phone = null, k.dateOfBirth = null "
+                        + "where k.datTour.id in (select t.id from DatTour t where t.nguoiDung.id = :uid)")
+                .setParameter("name", anonName)
+                .setParameter("uid", userId)
+                .executeUpdate();
+
         // 4c. W2-m7: ghi chú đơn món (có thể chứa dị ứng = dữ liệu sức khỏe) — của user hoặc gắn booking của user
         entityManager.createQuery("update DonMon m set m.note = null where m.note is not null and ("
                         + "m.nguoiDung.id = :uid or m.datPhong.id in (select d.id from DatPhong d where d.nguoiDung.id = :uid))")

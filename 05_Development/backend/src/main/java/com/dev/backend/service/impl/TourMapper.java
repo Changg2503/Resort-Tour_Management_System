@@ -4,6 +4,7 @@ import com.dev.backend.constant.enums.AttendanceOverdueReason;
 import com.dev.backend.constant.enums.BookingStatus;
 import com.dev.backend.constant.enums.DepartureStatus;
 import com.dev.backend.dto.response.DatTourResponse;
+import com.dev.backend.dto.response.KhachThamGiaTourResponse;
 import com.dev.backend.dto.response.LichKhoiHanhResponse;
 import com.dev.backend.dto.response.TourResponse;
 import com.dev.backend.entity.*;
@@ -188,6 +189,17 @@ public class TourMapper {
                 .guideEmail(lich.getGuide() != null ? lich.getGuide().getEmail() : null)
                 .departureStatus(lich.getStatus())                // UC17
                 .numParticipants(dt.getNumParticipants())
+                .participants(dt.getParticipants().stream()
+                        .map(p -> KhachThamGiaTourResponse.builder()
+                                .id(p.getId())
+                                .sortOrder(p.getSortOrder())
+                                .fullName(p.getFullName())
+                                .phone(p.getPhone())
+                                .dateOfBirth(p.getDateOfBirth())
+                                .isBooker(p.getIsBooker())
+                                .attendanceStatus(p.getAttendanceStatus())
+                                .build())
+                        .toList())
                 .unitPrice(dt.getUnitPrice())
                 .totalAmount(total)
                 .chargeToRoom(dt.getChargeToRoom())
