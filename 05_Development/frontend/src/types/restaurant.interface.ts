@@ -2,7 +2,7 @@ import type { PaymentMethod, ThanhToanResponse } from './payment.interface';
 
 export type OrderType = 'ROOM_SERVICE' | 'DINE_IN' | 'TAKEAWAY';
 export type OrderStatus = 'PENDING' | 'PREPARING' | 'SERVED' | 'CANCELLED';
-export type TableReservationStatus = 'PENDING' | 'CONFIRMED' | 'SEATED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
+export type TableReservationStatus = 'CONFIRMED' | 'SEATED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
 
 export interface NhomMonAnResponse {
   id: string;
@@ -73,6 +73,7 @@ export interface DonMonRequest {
   orderType: OrderType;
   datPhongId?: string;
   bookingCode?: string;
+  roomId?: string;
   banAnId?: string;
   datBanId?: string;
   chargeToRoom?: boolean;
@@ -110,23 +111,45 @@ export interface DonMonResponse {
 }
 
 export interface DatBanRequest {
-  banAnId?: string;
   preferredZone?: string;
   reservationDate: string;
   slotStart: string;
-  slotEnd?: string;
   partySize: number;
   contactName: string;
-  contactPhone?: string;
+  contactPhone: string;
+  contactEmail?: string;
   note?: string;
+}
+
+/** Phòng thực tế đang lưu trú để nhân viên chọn giao Room Service. */
+export interface RoomServiceStayResponse {
+  roomId: string;
+  roomNumber: string;
 }
 
 export interface DatBanResponse {
   id: string;
-  banAnId: string | null;
-  preferredZone: string | null;
+  banAnId: string;
+  preferredZone: string;
+  tableNumber: string;
+  capacity: number;
+  zone: string;
+  reservationDate: string;
+  slotStart: string;
+  slotEnd: string;
+  partySize: number;
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string | null;
+  status: TableReservationStatus;
+  note: string | null;
+  createdAt: string | null;
+  activeSlot: string | null;
+}
+
+/** Lịch sử đặt bàn đã được backend giới hạn cho tài khoản đang đăng nhập. */
+export interface MyDiningReservationResponse {
   tableNumber: string | null;
-  capacity: number | null;
   zone: string | null;
   reservationDate: string;
   slotStart: string;
@@ -134,10 +157,31 @@ export interface DatBanResponse {
   partySize: number;
   contactName: string;
   contactPhone: string | null;
+  contactEmail: string | null;
   status: TableReservationStatus;
   note: string | null;
   createdAt: string | null;
-  activeSlot: string | null;
+}
+
+export interface MyDiningOrderItemResponse {
+  monAnName: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  note: string | null;
+}
+
+/** KOT đã được backend xác minh liên kết với tài khoản đang đăng nhập. */
+export interface MyDiningOrderResponse {
+  orderCode: string;
+  orderType: OrderType;
+  status: OrderStatus;
+  totalAmount: number;
+  note: string | null;
+  orderedAt: string | null;
+  roomNumber: string | null;
+  tableNumber: string | null;
+  items: MyDiningOrderItemResponse[];
 }
 
 export interface HoaDonPhienBanKotResponse {

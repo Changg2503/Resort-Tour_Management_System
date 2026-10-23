@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Eye, RefreshCw, Search } from 'lucide-react';
+import { Eye, RefreshCw, Search, UtensilsCrossed } from 'lucide-react';
+import MenuOrderPanel from '@/components/restaurant/MenuOrderPanel';
 import Badge from '@/components/common/Badge';
 import Button from '@/components/common/Button';
 import { useConfirm } from '@/components/common/ConfirmModal';
@@ -26,7 +27,7 @@ type KitchenQueryState = {
 
 const STATUS_OPTIONS: Array<{ value: '' | OrderStatus; label: string }> = [
   { value: '', label: 'Tất cả' },
-  { value: 'PENDING', label: 'Chờ xử lý' },
+  { value: 'PENDING', label: 'Chờ chế biến' },
   { value: 'PREPARING', label: 'Đang chế biến' },
   { value: 'SERVED', label: 'Đã phục vụ' },
   { value: 'CANCELLED', label: 'Đã hủy' },
@@ -34,13 +35,13 @@ const STATUS_OPTIONS: Array<{ value: '' | OrderStatus; label: string }> = [
 
 const ORDER_TYPE_OPTIONS: Array<{ value: OrderTypeFilter; label: string }> = [
   { value: '', label: 'Tất cả loại đơn' },
-  { value: 'DINE_IN', label: 'Tại bàn' },
-  { value: 'ROOM_SERVICE', label: 'Phục vụ phòng' },
+  { value: 'DINE_IN', label: 'Dùng tại nhà hàng' },
+  { value: 'ROOM_SERVICE', label: 'Dịch vụ tại phòng' },
 ];
 
 function orderTypeLabel(orderType: OrderType) {
-  if (orderType === 'ROOM_SERVICE') return 'Phục vụ phòng';
-  if (orderType === 'DINE_IN') return 'Tại bàn';
+  if (orderType === 'ROOM_SERVICE') return 'Dịch vụ tại phòng';
+  if (orderType === 'DINE_IN') return 'Dùng tại nhà hàng';
   return 'Khác';
 }
 
@@ -54,10 +55,10 @@ function kotCode(order: DonMonResponse) {
 
 function sourceLabel(order: DonMonResponse) {
   if (order.orderType === 'ROOM_SERVICE') {
-    return order.roomNumber ? `Phòng ${order.roomNumber}` : 'Phục vụ phòng';
+    return order.roomNumber ? `Phòng ${order.roomNumber}` : 'Dịch vụ tại phòng';
   }
   if (order.orderType === 'DINE_IN') {
-    return order.tableNumber ? `Bàn ${order.tableNumber}` : 'Tại bàn';
+    return order.tableNumber ? `Bàn ${order.tableNumber}` : 'Dùng tại nhà hàng';
   }
   return orderTypeLabel(order.orderType);
 }
@@ -100,6 +101,7 @@ function terminalText(status: OrderStatus) {
   return '';
 }
 
+/** @trace UC11 - Điều phối KOT theo trạng thái đơn. */
 export default function KitchenDashboard() {
   const [orders, setOrders] = useState<DonMonResponse[]>([]);
   const [status, setStatus] = useState<'' | OrderStatus>('');
@@ -113,6 +115,7 @@ export default function KitchenDashboard() {
   const [updatingId, setUpdatingId] = useState('');
   const [error, setError] = useState('');
   const [detailOrder, setDetailOrder] = useState<DonMonResponse | null>(null);
+  const [roomServiceOpen, setRoomServiceOpen] = useState(false);
   const queryRef = useRef<KitchenQueryState>({ status: '', orderType: '', keyword: '', page: 0 });
   const requestSeq = useRef(0);
   const { confirm, confirmModal } = useConfirm();
@@ -251,7 +254,7 @@ export default function KitchenDashboard() {
       {confirmModal}
 
       <div>
-        <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ Nhà hàng POS</p>
+        <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ nhà hàng</p>
         <h1 className="text-2xl font-black text-navy-900">Điều phối Bếp (KOT)</h1>
       </div>
 
@@ -266,26 +269,18 @@ export default function KitchenDashboard() {
               icon={<Search size={16} />}
             />
           </div>
-          <div className="min-w-0 overflow-x-auto">
-            <div className="inline-flex min-w-max rounded-sm border border-cream-300 bg-cream-50 p-1">
-              {STATUS_OPTIONS.map((option) => {
-                const active = status === option.value;
-                return (
-                  <button
-                    key={option.value || 'ALL'}
-                    type="button"
-                    onClick={() => handleStatusChange(option.value)}
-                    className={classNames(
-                      'rounded-sm px-3 py-2 text-xs font-bold transition',
-                      active ? 'bg-navy-900 text-white shadow-sm' : 'text-ink-500 hover:bg-white hover:text-navy-900'
-                    )}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <Select
+            className="lg:w-48"
+            aria-label="Trạng thái KOT"
+            value={status}
+            onChange={(event) => handleStatusChange(event.target.value as '' | OrderStatus)}
+          >
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option.value || 'ALL'} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
           <Select
             className="lg:w-48"
             aria-label="Loại đơn"
@@ -300,6 +295,10 @@ export default function KitchenDashboard() {
           </Select>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center xl:justify-end">
+          <Button variant="outline" onClick={() => setRoomServiceOpen(true)}>
+            <UtensilsCrossed size={16} />
+            Tạo dịch vụ tại phòng
+          </Button>
           <Button variant="outline" loading={refreshing} onClick={() => loadOrders({}, true)} title="Làm mới">
             <RefreshCw size={16} />
             Làm mới
@@ -442,6 +441,21 @@ export default function KitchenDashboard() {
       )}
 
       <OrderDetailModal order={detailOrder} onClose={() => setDetailOrder(null)} />
+      <Modal
+        open={roomServiceOpen}
+        title="Tạo dịch vụ tại phòng"
+        subtitle="Chọn phòng đang lưu trú, món ăn và ghi chú. Đơn sẽ được đưa vào luồng KOT hiện có."
+        onClose={() => setRoomServiceOpen(false)}
+        size="lg"
+      >
+        {roomServiceOpen && (
+          <MenuOrderPanel
+            mode="ROOM_SERVICE"
+            staffRoomService
+            onOrderCreated={() => void loadOrders({}, true)}
+          />
+        )}
+      </Modal>
     </div>
   );
 }

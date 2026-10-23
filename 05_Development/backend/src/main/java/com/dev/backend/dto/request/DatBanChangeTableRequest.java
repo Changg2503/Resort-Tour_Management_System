@@ -1,5 +1,6 @@
 package com.dev.backend.dto.request;
 
+import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
@@ -10,5 +11,6 @@ import lombok.experimental.FieldDefaults;
 @NoArgsConstructor
 @Builder
 public class DatBanChangeTableRequest {
+    @NotBlank(message = "Bàn mới không được để trống")
     String banAnId;
 }

@@ -632,3 +632,264 @@ Test bổ sung:
 - Mô phỏng qua nửa đêm: PASS — so sánh đúng `16/10 23:50` và `17/10 00:20` tại `17/10 00:00` bằng timestamp đầy đủ.
 - `npm run build`: FAIL do 3 lỗi TypeScript có sẵn ngoài phạm vi tại `PhongPage.tsx`, `VerifyEmail.tsx`, `ChangePassword.tsx`; không ghi nhận lỗi mới tại `ReservationBoard.tsx`.
 - Smoke UI với dữ liệu nhiều hơn một trang: chưa thực hiện vì frontend local không chạy.
+
+## M3-06 — Triển khai backend đặt bàn xác nhận trực tiếp
+
+### A. Nội dung thay đổi
+
+- Đồng bộ entity và contract đặt bàn với schema mới: `ban_an_id` bắt buộc, bổ sung `contactEmail` tùy chọn tối đa 190 ký tự và loại bỏ `PENDING` riêng khỏi `TableReservationStatus`.
+- `POST /api/dat-ban` được mở công khai cho khách chưa đăng nhập, có Bean Validation, rate limit theo IP và vẫn liên kết đúng tài khoản khi request có JWT hợp lệ.
+- Mọi đặt bàn mới được tạo trực tiếp ở trạng thái `CONFIRMED`; backend tự khóa danh sách bàn ứng viên đang hoạt động theo thứ tự sức chứa tăng dần, lọc khu vực, loại các bàn trùng khoảng thời gian và gán bàn best-fit trong cùng transaction.
+- Giữ thời lượng phục vụ 2 giờ và logic overlap theo timestamp đầy đủ qua ranh giới ngày. UNIQUE theo giờ bắt đầu chỉ là lớp bảo vệ bổ sung, không thay cho kiểm tra overlap.
+- Loại bỏ API khách tự hủy `PATCH /api/dat-ban/{id}/cancel`, API `/staff/pending`, API `PATCH /api/dat-ban/{id}/confirm` cùng service/repository tương ứng.
+- Cho phép nhân viên chuyển `CONFIRMED -> CANCELLED` khi có lý do; giữ `CONFIRMED -> SEATED/NO_SHOW`, `SEATED -> COMPLETED`. Endpoint trạng thái và đổi bàn tiếp tục giới hạn `FNB_STAFF`, `MANAGER`, `ADMIN`.
+- Đổi bàn khóa bản ghi đặt bàn và bàn đích, sau đó kiểm tra bàn hoạt động, sức chứa và overlap trước khi lưu.
+- Tái sử dụng `BookingEmailService`: ưu tiên `contactEmail`, fallback email tài khoản; email chỉ gửi sau commit và lỗi SMTP chỉ ghi log, không rollback đặt bàn.
+- `TongQuanServiceImpl` giữ contract `datBanChoXacNhan` nhưng trả `0` vì đặt bàn không còn trạng thái chờ; không thay đổi `PENDING` của KOT, đặt phòng hoặc tour.
+
+### B. File đã sửa/tạo
+
+- Backend đặt bàn: `TableReservationStatus.java`, `DatBan.java`, `DatBanRequest.java`, `DatBanStatusRequest.java`, `DatBanChangeTableRequest.java`, `DatBanResponse.java`, `BanAnRepository.java`, `DatBanRepository.java`, `DatBanService.java`, `DatBanServiceImpl.java`, `DatBanController.java`.
+- Phụ thuộc tối thiểu: `SecurityConfig.java`, `RateLimitFilter.java`, `BookingEmailServiceImpl.java`, `TongQuanServiceImpl.java`, `05_Development/.agent/rule/backend-context.md`.
+- Kiểm thử: cập nhật `DatBanServiceImplTest.java`, `DatBanRepositoryIntegrationTest.java`; tạo `DatBanControllerContractTest.java`, `RateLimitFilterDatBanTest.java`.
+- Không sửa frontend. Không sửa hoặc chạy `05_Development/database/hotel_management.sql`; thay đổi đang có trong file SQL thuộc người dùng và được giữ nguyên.
+
+### C. API và phân quyền
+
+- Công khai đúng `POST /api/dat-ban`; các API quản lý khác vẫn yêu cầu xác thực và các thao tác staff vẫn có `@PreAuthorize`.
+- Đã loại bỏ: `PATCH /api/dat-ban/{id}/cancel`, `GET /api/dat-ban/staff/pending`, `PATCH /api/dat-ban/{id}/confirm`.
+- Giữ và cập nhật: `GET /api/dat-ban/staff`, `PATCH /api/dat-ban/{id}/status`, `PATCH /api/dat-ban/{id}/table`.
+
+### D. Kiểm thử
+
+- `.\mvnw.cmd -DskipTests compile`: PASS.
+- `.\mvnw.cmd -DskipTests test`: PASS — compile toàn bộ source test.
+- Chạy chọn lọc 6 lớp test không kết nối database thật: PASS — 44 test, 0 failure, 0 error.
+- Các case đã cover: tạo anonymous `CONFIRMED` có bàn; best-fit; email trống/sai định dạng; hết bàn/phần bàn bị overlap; ca 2 giờ qua nửa đêm; hủy `CONFIRMED`; đổi bàn inactive/thiếu sức chứa/trùng lịch/hợp lệ; khóa pessimistic; không còn enum/API `PENDING`; role staff; rate limit; regression KOT, hóa đơn F&B và món ăn.
+- `DatBanRepositoryIntegrationTest` đã được đồng bộ để không tạo `PENDING` hoặc `ban_an_id NULL`, nhưng không chạy vì hạ tầng test hiện trỏ MySQL thật và có thao tác ghi fixture. Không có SQL, migration, seed hoặc reset database nào được thực hiện.
+
+### E. Vấn đề còn tồn tại
+
+- Chưa có môi trường database test cô lập để chạy kiểm thử cạnh tranh thật bằng nhiều transaction và kiểm thử native query overlap sau khi schema runtime được cập nhật. Hiện concurrency được bảo vệ bằng transaction + `PESSIMISTIC_WRITE` và được kiểm chứng bằng unit/contract test cấu hình khóa.
+- Frontend hiện vẫn còn caller/UI của quy trình `PENDING`, `/staff/pending`, `/confirm` và hủy cũ; chưa sửa theo đúng giới hạn của bước backend này và cần đồng bộ ở bước frontend tiếp theo.
+
+## M3-07 — Đồng bộ frontend đặt bàn xác nhận trực tiếp
+
+### A. Form đặt bàn khách
+
+- Form công khai không còn yêu cầu đăng nhập và không gọi API bàn/khả dụng cần xác thực trước khi gửi; cả khách vãng lai và người dùng đã đăng nhập đều gửi trực tiếp `POST /api/dat-ban` để backend tự chọn, khóa và gán bàn.
+- Bổ sung email tùy chọn, kiểm tra định dạng và giới hạn 190 ký tự; đồng bộ các giới hạn họ tên, số điện thoại, khu vực, số khách và ghi chú theo request DTO backend.
+- Hiển thị lỗi theo từng trường, thông báo riêng cho hết bàn (`409`), giới hạn tần suất (`429`) và lỗi kết nối; giữ nguyên dữ liệu form khi thất bại và khóa gửi lặp trong lúc request đang xử lý.
+- Khi thành công, hiển thị trạng thái đã xác nhận, mã đặt bàn, bàn/khu vực được gán, thời gian, số khách và thông tin liên hệ. Không còn trạng thái chờ xác nhận hoặc nút khách tự hủy.
+- Danh sách khu vực dùng đúng dữ liệu Module 3 hiện có: `Sảnh Chính`, `Hồ Bơi`, `Sân Hiên`, `Phòng VIP`; backend vẫn quyết định cuối cùng về bàn khả dụng.
+
+### B. Màn hình quản lý nhân viên
+
+- Chỉ còn các trạng thái `CONFIRMED`, `SEATED`, `COMPLETED`, `CANCELLED`, `NO_SHOW`; bỏ tab chờ xác nhận, bộ lọc `PENDING`, polling pending và nút xác nhận.
+- Nhân viên có thể hủy bản ghi `CONFIRMED` qua popup nhập lý do và `PATCH /api/dat-ban/{id}/status`; các thao tác ngồi bàn, không đến, hoàn tất và tìm kiếm/lọc ngày/phân trang/làm mới được giữ.
+- Đổi bàn tiếp tục dùng danh sách bàn khả dụng và `PATCH /api/dat-ban/{id}/table`; chỉ tải lại danh sách sau khi API thành công nên dữ liệu bàn cũ không bị thay đổi trên giao diện nếu request thất bại.
+- Luồng tạo đặt bàn của nhân viên được đồng bộ với contract tự gán bàn: gửi khu vực mong muốn thay cho `banAnId`, bắt buộc số điện thoại và hỗ trợ email tùy chọn.
+
+### C. API client và kiểu dữ liệu
+
+- Loại bỏ caller của `PATCH /api/dat-ban/{id}/cancel`, `GET /api/dat-ban/staff/pending`, `PATCH /api/dat-ban/{id}/confirm`.
+- `DatBanRequest`, `DatBanResponse` và `TableReservationStatus` được đồng bộ với DTO backend mới; không thay đổi `PENDING` của KOT hoặc trạng thái thanh toán chuyển khoản.
+
+### D. File đã sửa/tạo
+
+- Sửa: `TableReservationPanel.tsx`, `ReservationBoard.tsx`, `restaurantService.ts`, `restaurant.interface.ts`, `restaurant.constant.ts`.
+- Tạo: `restaurantReservation.validation.ts`.
+- Cập nhật tracking: `01_Planning/M3_Change_Tracking.md`.
+- Không sửa backend, SQL, migration, seed, KOT, Room Service, Billing hoặc Dining trong My Bookings ở bước này.
+
+### E. Kiểm tra
+
+- `npx tsc -b --pretty false`: PASS.
+- `npm run lint`: PASS.
+- `npm run build`: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
+- Rà soát tĩnh trong frontend: không còn caller đặt bàn cũ `/staff/pending`, `/confirm`, `/cancel`, so sánh `reservation.status === 'PENDING'` hoặc logic bắt buộc đăng nhập trong form đặt bàn.
+- Không có test frontend tự động trong `package.json` để chạy.
+- Chưa smoke test trên trình duyệt với backend/database thật; chưa xác nhận thực tế các nhánh anonymous/authenticated, `409`, `429`, hủy và đổi bàn để tránh ghi dữ liệu vào môi trường database hiện tại.
+
+## M3-08 — Bước 4: Dropdown KOT và rà soát phụ thuộc schema
+
+### A. Đã thực hiện
+
+- Thay dải tab lọc trạng thái ở Kitchen Dashboard bằng một dropdown duy nhất: `Tất cả`, `PENDING`, `PREPARING`, `SERVED`, `CANCELLED`.
+- Giữ nguyên state machine KOT theo đơn (`PENDING → PREPARING → SERVED`, `PENDING → CANCELLED`), cơ chế SSE/làm mới, lọc loại đơn, tìm kiếm và phân trang.
+- Không thay đổi `PENDING` của KOT và không tạo trạng thái theo từng món.
+
+### B. Phần dừng chờ thay đổi database
+
+- Mã đặt bàn ngắn, ổn định và an toàn khi đồng thời chưa thể tạo đúng với schema hiện tại vì `dat_ban` chỉ có UUID `id`, không có cột mã nghiệp vụ duy nhất. Không dùng UUID cắt ngắn làm mã hiển thị.
+- Room Service theo từng phòng chưa thể hoàn thiện an toàn vì `don_mon` chỉ liên kết `dat_phong_id`, không có `phong_id` để lưu chính xác phòng đã gọi món của một booking nhiều phòng; bảng `giao_dich_so_khach` chỉ có index thường trên nguồn, chưa có unique constraint chặn tuyệt đối giao dịch folio `FOOD_ORDER` trùng.
+- Không sửa SQL, migration, seed hoặc backend/frontend phụ thuộc hai thay đổi trên trong bước này.
+
+### C. Thay đổi database đề xuất để người dùng xem xét/chạy thủ công
+
+```sql
+-- Mã hiển thị đặt bàn, theo phong cách KOT nhưng độc lập với UUID nội bộ.
+ALTER TABLE dat_ban
+    ADD COLUMN reservation_code VARCHAR(20) NULL AFTER id,
+    ADD CONSTRAINT uq_dat_ban_reservation_code UNIQUE (reservation_code);
+
+-- Liên kết chính xác Room Service với phòng đã check-in trong một booking nhiều phòng.
+ALTER TABLE don_mon
+    ADD COLUMN phong_id CHAR(36) NULL AFTER dat_phong_id,
+    ADD CONSTRAINT fk_dm_phong FOREIGN KEY (phong_id)
+        REFERENCES phong (id) ON DELETE RESTRICT;
+CREATE INDEX ix_don_mon_phong ON don_mon (phong_id);
+
+-- Chặn tuyệt đối một nguồn nghiệp vụ được post nhiều lần vào folio.
+ALTER TABLE giao_dich_so_khach
+    ADD CONSTRAINT uq_gdsk_source UNIQUE (source_ref_type, source_ref_id);
+```
+
+- Trước khi thêm `uq_gdsk_source`, cần kiểm tra và xử lý thủ công các cặp `source_ref_type/source_ref_id` trùng trong dữ liệu hiện hữu để lệnh không thất bại.
+- Sau khi schema được xác nhận, backend sẽ sinh `DB-yyMMdd-xxx` dưới named lock tương tự KOT, trả thêm mã tương thích ngược, cập nhật email/UI; Room Service sẽ chọn bản ghi phòng CHECKED_IN thật và post folio tự động khi `SERVED` dưới transaction + khóa.
+
+### D. File đã sửa
+
+- `05_Development/frontend/src/page/admin/KitchenDashboard.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+### E. Kiểm tra
+
+- `npx eslint src/page/admin/KitchenDashboard.tsx`: PASS.
+- `npx tsc -b --pretty false`: PASS.
+- `npm run build`: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
+- Chưa smoke test KOT với backend thật để tránh ghi dữ liệu vào database.
+
+## M3-09 — Bước 4B: Room Service theo phòng thực tế và ẩn UUID đặt bàn
+
+### A. Đã thực hiện
+
+- Nhân viên tạo Room Service từ Kitchen Dashboard qua popup riêng, chọn đúng phòng đang lưu trú thay vì tự nhập mã đặt phòng hoặc số phòng.
+- API `GET /api/don-mon/room-service/stays` chỉ trả các bản ghi kết hợp `chi_tiet_dat_phong` và `dat_phong` thỏa `actual_check_in IS NOT NULL`, `actual_check_out IS NULL`, `dat_phong.status = CHECKED_IN`; response chỉ có `roomId` và số phòng, không công khai booking hoặc thông tin khách.
+- API tạo đơn chỉ nhận `roomId` từ nhân viên. Backend tự xác minh lại lượt lưu trú, tự lấy `datPhongId` ở server và lưu thông tin giao chính xác vào `don_mon.note` theo dạng `Giao phòng {số phòng}` kèm ghi chú nhân viên. Không tin `datPhongId` từ client.
+- Khi một booking có nhiều phòng, phòng giao hiển thị trên KOT được lấy ưu tiên từ ghi chú Room Service đã xác minh; dữ liệu đơn cũ vẫn fallback về phòng đầu tiên như trước.
+- Ẩn UUID nội bộ khỏi màn hình khách đặt bàn thành công; UUID vẫn được giữ trong response để không làm vỡ luồng nội bộ hiện có.
+
+### B. Folio và giới hạn chủ ý
+
+- Đã rà soát: `FolioServiceImpl.autoCreateFolioForCheckedInBooking(DatPhong)` tạo folio mở theo `dat_phong_id` sau check-in. `DonMonServiceImpl.chargeToRoom` chỉ ghi phí thủ công khi đơn `SERVED`, booking còn `CHECKED_IN` và có folio mở.
+- Không tự động ghi phí khi Room Service chuyển `SERVED`, không sửa KOT, Billing, checkout hoặc cơ chế giao dịch/folio.
+- Lý do: kiểm tra tồn tại theo `source_ref_type/source_ref_id` hiện không có khóa duy nhất hoặc khóa đồng thời ở database; hai request ghi phí đồng thời chưa được đảm bảo chống trùng tuyệt đối. Giao diện vì thế thông báo `Chờ xử lý folio`, không khẳng định đã ghi phí.
+- Không thêm `reservation_code`, `don_mon.phong_id`, unique index cho folio, SQL, migration hoặc seed.
+
+### C. File đã sửa/tạo
+
+- Backend: `DonMonRequest.java`, `RoomServiceStayResponse.java` (mới), `DatPhongRepository.java`, `DonMonService.java`, `DonMonServiceImpl.java`, `DonMonController.java`.
+- Kiểm thử backend: `DonMonServiceImplTest.java`.
+- Frontend: `MenuOrderPanel.tsx`, `FloatingCart.tsx`, `KitchenDashboard.tsx`, `TableReservationPanel.tsx`, `restaurantService.ts`, `restaurant.interface.ts`.
+- Tracking: `01_Planning/M3_Change_Tracking.md`.
+
+### D. Kiểm tra
+
+- `./mvnw.cmd -Dtest=DonMonServiceImplTest test`: PASS — 10 test, 0 failure, 0 error; gồm chọn phòng lưu trú hợp lệ và từ chối phòng không có lượt lưu trú hợp lệ.
+- `npx eslint` cho các tệp frontend thay đổi: PASS.
+- `npx tsc -b --pretty false`: PASS.
+- `npm run build`: PASS; chỉ còn cảnh báo bundle chính lớn hơn 500 kB có sẵn từ Vite.
+- Chưa smoke test với backend/database thật để tránh tạo đơn hoặc giao dịch vào dữ liệu hiện có. Cần kiểm tra thủ công API phòng đang lưu trú, booking nhiều phòng, và thao tác ghi phí thủ công sau khi môi trường kiểm thử an toàn sẵn sàng.
+
+### E. Cập nhật Bước 4C
+
+- Popup Room Service chuyển sang tìm kiếm theo số phòng thực tế. Danh sách gợi ý chỉ lọc từ các phòng đang `CHECKED_IN`; nhân viên phải bấm chọn gợi ý. Mỗi lần đổi từ khóa sẽ xóa lựa chọn phòng cũ để không gửi nhầm đơn.
+- KOT vẫn được tạo thành từng `DonMon` riêng cho từng lần gọi món, không bị gộp theo `dat_phong_id`. `dat_phong_id` chỉ là booking dùng chung; phòng giao đã xác minh được phân biệt bằng note trên chính đơn KOT. Note mới là `Giao phòng {số phòng}` hoặc `Giao phòng {số phòng} | {ghi chú nhân viên}`; parser vẫn đọc được prefix cũ để không đổi dữ liệu đã lưu.
+- Bổ sung API công khai tối giản `GET /api/ban-an/zones`, chỉ trả tên khu vực hợp lệ, không rỗng, không trùng (không phân biệt hoa thường) từ bàn đang hoạt động. `SecurityConfig` chỉ mở đúng endpoint này, không mở CRUD `/api/ban-an/**`.
+- Form đặt bàn lấy khu vực động khi tải; có lựa chọn không ưu tiên khu vực. Nếu API khu vực lỗi, form không fallback hardcode và vẫn gửi được đặt bàn không ưu tiên để backend tự gán best-fit.
+- Bổ sung `BanAnServiceImplTest` kiểm tra lọc/sắp xếp khu vực. Kiểm thử chọn lọc `BanAnServiceImplTest` và `DonMonServiceImplTest`: PASS — 11 test, 0 failure, 0 error. ESLint, TypeScript và `npm run build`: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
+- Không chạy smoke/integration test ghi dữ liệu database thật. Chưa hiển thị phân biệt riêng “phòng tồn tại nhưng chưa check-in” vì API Room Service cố ý chỉ công khai danh sách phòng có lượt lưu trú hợp lệ; giao diện thông báo không có phòng đang nhận phòng phù hợp.
+
+## M3-10 — Bước 5: Tích hợp Nhà hàng vào My Bookings
+
+### A. Thay đổi mới
+
+- Thay toàn bộ dữ liệu mẫu trong tab Nhà hàng của My Bookings bằng dữ liệu API thật. Tab có hai phần riêng: lịch sử đặt bàn và lịch sử đơn món/KOT; hỗ trợ tải lại, loading, lỗi, rỗng và phân trang.
+- Thêm `GET /api/dat-ban/my`: chỉ trả đặt bàn có `dat_ban.nguoi_dung_id` trùng người dùng trong JWT. Không đối chiếu email hoặc số điện thoại, nên đặt bàn khách vãng lai không tự xuất hiện trong My Bookings.
+- Thêm `GET /api/don-mon/my`: chỉ trả KOT có liên kết trực tiếp với tài khoản qua người tạo đơn, đặt bàn, hoặc booking phòng. Backend phân trang trước, rồi fetch món ăn và bàn theo danh sách ID để tránh N+1.
+- Response My Bookings là DTO tối giản, không trả UUID nội bộ, `datPhongId`, `datBanId`, mã booking hoặc trạng thái folio. KOT dùng mã KOT hiện có; `SERVED` chỉ hiển thị “Đã phục vụ”, không được hiểu là đã thanh toán.
+- Với Room Service nhiều phòng, từng `DonMon` vẫn được hiển thị riêng. Số phòng giao chỉ đọc từ note `Giao phòng ...` đã lưu (kể cả prefix legacy), không suy ra từ `dat_phong_id` và không sửa note cũ.
+
+### B. File đã sửa/tạo
+
+- Backend: `DatBanController.java`, `DonMonController.java`, `DatBanService.java`, `DonMonService.java`, `DatBanServiceImpl.java`, `DonMonServiceImpl.java`, `DatBanRepository.java`, `DonMonRepository.java`.
+- DTO mới: `MyDiningReservationResponse.java`, `MyDiningOrderResponse.java`, `MyDiningOrderItemResponse.java`.
+- Frontend: `DiningBookingsTab.tsx`, `restaurantService.ts`, `restaurant.interface.ts`.
+- Kiểm thử: `DonMonServiceImplTest.java`.
+
+### C. Kiểm tra và giới hạn
+
+- `DatBanServiceImplTest` và `DonMonServiceImplTest`: PASS — 26 test, 0 failure, 0 error sau clean build.
+- ESLint, TypeScript và production build frontend: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
+- Không chạy integration/smoke test với database thật. Cần kiểm tra thủ công hai tài khoản khác nhau, đặt bàn khách vãng lai, KOT DINE_IN do nhân viên tạo, Room Service booking nhiều phòng và tải lại trạng thái sau khi nhân viên/bếp cập nhật.
+- Mô hình hiện tại chỉ xác định được chủ booking `dat_phong.nguoi_dung_id`; các người ở cùng phòng nhưng không phải chủ booking không có quan hệ quyền riêng để xem Room Service, nên không được suy diễn quyền cho họ.
+
+## M3-11 — Bước 6: Hoàn thiện Điểm đến ẩm thực
+
+### A. Thay đổi mới
+
+- Cập nhật riêng section “Điểm đến ẩm thực” trên `RestaurantLandingPage` thành đúng hai nhà hàng: Hải Vân và Sơn Trà; đã loại toàn bộ nội dung quầy bar Phúc Nguyên khỏi section.
+- Hai nhà hàng dùng cùng bố cục cũ của Hải Vân: một ảnh và khung giới thiệu đặt cạnh nhau trên desktop; màn hình nhỏ tự chuyển thành một cột.
+- Nút Đặt bàn của cả hai nhà hàng vẫn điều hướng đến biểu mẫu đặt bàn chung hiện có, không thêm tham số nhà hàng hoặc thay đổi hành vi.
+- Tái sử dụng hai ảnh nhà hàng đã có trong `RESTAURANT_PROFILE`; không tải thêm ảnh hay tạo asset mới. Chưa có asset cục bộ thể hiện rõ không gian ngoài trời sát biển cho Sơn Trà, cần bổ sung sau nếu muốn ảnh khớp hoàn toàn với mô tả.
+
+### B. File đã sửa
+
+- `05_Development/frontend/src/page/RestaurantLandingPage.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+## M3-11A — Thiết kế Điểm đến ẩm thực theo bố cục editorial
+
+- Tái thiết kế riêng section “Điểm đến ẩm thực” trên `RestaurantLandingPage` theo hai hàng editorial: Hải Vân có ảnh bên trái, Sơn Trà đảo chiều ảnh sang bên phải ở desktop; mobile luôn giữ ảnh trước, nội dung sau.
+- Bổ sung khung giới thiệu viền kép vàng champagne, số thứ tự, các đoạn giới thiệu, thông tin dạng dotted leader, phần Điểm nhấn và nút `XEM MENU` dùng chung đường dẫn thực đơn.
+- Dùng lại asset có sẵn trong `RESTAURANT_PROFILE`, không tải ảnh hay thêm asset mới. Chưa có asset cục bộ thể hiện rõ khu ẩm thực ngoài trời sát biển cho Sơn Trà.
+- Mở rộng riêng vùng nội dung trang Ẩm thực từ `1120px` lên `1280px`; hàng giới thiệu nhà hàng chuyển về tỷ lệ hai cột gần bằng nhau để khung Hải Vân rộng hơn, giảm chiều dài trang do xuống dòng.
+
+## M3-12 — Room Service và bộ đếm My Bookings
+
+### A. Thay đổi mới
+
+- Không sửa source Module 2, SQL, migration hoặc dữ liệu check-in. Nguyên nhân Room Service bỏ sót phòng là `DatPhongServiceImpl.checkInLuuTru()` hiện chuyển booking sang `CHECKED_IN` và phòng vật lý sang `OCCUPIED` nhưng không luôn ghi `chi_tiet_dat_phong.actual_check_in`; truy vấn Module 3 cũ yêu cầu cột này khác `NULL`.
+- Tiêu chí Room Service mới dùng nhất quán cho cả danh sách và bước xác minh trước tạo KOT: booking `CHECKED_IN`, chi tiết đã gán phòng, `actual_check_out IS NULL`, và có `actual_check_in` hoặc phòng vật lý `OCCUPIED`. Liên kết trùng/mơ hồ của cùng một phòng bị loại thay vì liên kết KOT với booking không xác định.
+- Bổ sung test mô phỏng một booking có hai phòng đã xác minh `DGV-K5` và `DOV-K9`; API trả hai lựa chọn độc lập, hai KOT được tạo với note `Giao phòng ...` tương ứng.
+- Tab `Ẩm thực & Nhà hàng` của My Bookings tải song song trang đầu kích thước một từ hai API My Dining và hiển thị badge bằng tổng `totalElements`; khi tải lỗi, badge được ẩn thay vì hiển thị `0`.
+
+### B. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/repository/DatPhongRepository.java`.
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DonMonServiceImplTest.java`.
+- `05_Development/frontend/src/page/MyBookings.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+## M3-13 — Chuẩn hóa thông báo giao diện Module 3
+
+### A. Thay đổi mới
+
+- Chuẩn hóa nhãn trạng thái KOT `PENDING` thành “Chờ chế biến” ở các bộ lọc và màn hình bếp; giữ nguyên giá trị enum và luồng chuyển trạng thái.
+- Thống nhất thuật ngữ hiển thị: `ROOM_SERVICE` là “Dịch vụ tại phòng”, `DINE_IN` là “Dùng tại nhà hàng”; không đổi enum, API hoặc dữ liệu đã lưu.
+- Việt hóa các phản hồi trực tiếp của backend cho đặt món, tạo/cập nhật KOT, ghi phí phòng, đổi trạng thái/đổi bàn và thao tác menu/bàn ăn. Các mã kỹ thuật như `CHECKED_IN`, `CONFIRMED`, `SEATED`, `ROOM_SERVICE`, `DINE_IN`, UUID món ăn và cờ `isActive` không còn xuất hiện trong thông báo gửi người dùng.
+- Restaurant Billing hiển thị nhãn tiếng Việt cho trạng thái phiên bàn và KOT thay vì hiển thị trực tiếp enum; Landing Page đổi nhãn giới thiệu “HAI VAN · RESORT DINING” sang tiếng Việt.
+
+### B. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/BanAnServiceImpl.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DonMonServiceImpl.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/MonAnServiceImpl.java`.
+- `05_Development/frontend/src/constants/bep.constant.ts`.
+- `05_Development/frontend/src/constants/restaurant.constant.ts`.
+- `05_Development/frontend/src/components/booking/restaurant/DiningBookingsTab.tsx`.
+- `05_Development/frontend/src/components/restaurant/FloatingCart.tsx`.
+- `05_Development/frontend/src/components/restaurant/MenuOrderPanel.tsx`.
+- `05_Development/frontend/src/page/RestaurantLandingPage.tsx`.
+- `05_Development/frontend/src/page/admin/KitchenDashboard.tsx`.
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`.
+- `05_Development/frontend/src/page/admin/RestaurantBillingPage.tsx`.
+- `01_Planning/M3_Change_Tracking.md`.
+
+### C. Kiểm chứng
+
+- `DonMonServiceImplTest` và `DatBanServiceImplTest`: PASS — 28 test, 0 failure, 0 error.
+- ESLint, TypeScript và `npm run build`: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
+- Không chạy SQL, migration, seed hoặc integration test có ghi dữ liệu database thật.

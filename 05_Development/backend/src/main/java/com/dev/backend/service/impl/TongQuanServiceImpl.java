@@ -181,12 +181,11 @@ public class TongQuanServiceImpl implements TongQuanService {
             else donDangLam = dong.getSoLuong();
         }
 
-        long datBanHomNay = 0, datBanChoXacNhan = 0, banDangPhucVu = 0;
+        long datBanHomNay = 0, banDangPhucVu = 0;
         for (TongQuanRepository.DatBanTheoTrangThai dong : tongQuanRepository.demDatBanTrongNgay(homNay)) {
             TableReservationStatus status = dong.getStatus();
             if (status == TableReservationStatus.CANCELLED || status == TableReservationStatus.NO_SHOW) continue;
             datBanHomNay += dong.getSoLuong();
-            if (status == TableReservationStatus.PENDING) datBanChoXacNhan = dong.getSoLuong();
             if (status == TableReservationStatus.SEATED) banDangPhucVu = dong.getSoLuong();
         }
 
@@ -194,7 +193,7 @@ public class TongQuanServiceImpl implements TongQuanService {
                 .donChoXuLy(donChoXuLy)
                 .donDangLam(donDangLam)
                 .datBanHomNay(datBanHomNay)
-                .datBanChoXacNhan(datBanChoXacNhan)
+                .datBanChoXacNhan(0L)
                 .banDangPhucVu(banDangPhucVu)
                 .build();
     }

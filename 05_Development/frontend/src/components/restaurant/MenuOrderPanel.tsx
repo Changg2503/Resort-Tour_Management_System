@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, EmptyState, Loading } from '@/components/common/Feedback';
+import { Input } from '@/components/common/Field';
 import Pagination from '@/components/common/Pagination';
 import { formatVnd } from '../../lib/format';
 import { getErrorMessage } from '../../services/http';
 import { restaurantService } from '../../services/restaurantService';
 import { useAuth } from '../../context/useAuth';
-import type { DonMonResponse, MonAnResponse, NhomMonAnResponse, OrderType, RestaurantCartItem } from '../../types';
+import type { DonMonResponse, MonAnResponse, NhomMonAnResponse, OrderType, RestaurantCartItem, RoomServiceStayResponse } from '../../types';
 import FloatingCart from './FloatingCart';
 import MenuItemCard from './MenuItemCard';
 
@@ -14,11 +15,22 @@ type Props = {
   banAnId?: string;
   datBanId?: string;
   tableLabel?: string;
+  /** UC11: nhân viên tạo Room Service cho phòng thực tế đang lưu trú. */
+  staffRoomService?: boolean;
+  onOrderCreated?: (order: DonMonResponse) => void;
 };
 
 const PAGE_SIZE = 9;
 
-export default function MenuOrderPanel({ mode, banAnId, datBanId, tableLabel }: Props) {
+/** @trace UC11 - Chọn thực đơn và tạo KOT cho phục vụ phòng hoặc tại bàn. */
+export default function MenuOrderPanel({
+  mode,
+  banAnId,
+  datBanId,
+  tableLabel,
+  staffRoomService = false,
+  onOrderCreated,
+}: Props) {
   const { isAuthenticated } = useAuth();
   const [categories, setCategories] = useState<NhomMonAnResponse[]>([]);
   const [items, setItems] = useState<MonAnResponse[]>([]);
@@ -32,6 +44,21 @@ export default function MenuOrderPanel({ mode, banAnId, datBanId, tableLabel }: 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState<DonMonResponse | null>(null);
+  const [roomServiceStays, setRoomServiceStays] = useState<RoomServiceStayResponse[]>([]);
+  const [selectedRoomId, setSelectedRoomId] = useState('');
+  const [roomSearch, setRoomSearch] = useState('');
+  const [roomServiceStaysLoading, setRoomServiceStaysLoading] = useState(false);
+
+  const selectedRoom = useMemo(
+    () => roomServiceStays.find((stay) => stay.roomId === selectedRoomId) ?? null,
+    [roomServiceStays, selectedRoomId],
+  );
+
+  const matchingRoomStays = useMemo(() => {
+    const keyword = roomSearch.trim().toLowerCase();
+    if (!keyword) return roomServiceStays;
+    return roomServiceStays.filter((stay) => stay.roomNumber.toLowerCase().includes(keyword));
+  }, [roomSearch, roomServiceStays]);
 
   useEffect(() => {
     let mounted = true;
@@ -65,6 +92,26 @@ export default function MenuOrderPanel({ mode, banAnId, datBanId, tableLabel }: 
       mounted = false;
     };
   }, [selectedCategory, page]);
+
+  useEffect(() => {
+    if (mode !== 'ROOM_SERVICE' || !staffRoomService) return undefined;
+
+    let mounted = true;
+    const timer = window.setTimeout(() => {
+      setRoomServiceStaysLoading(true);
+      restaurantService.listRoomServiceStays()
+        .then((stays) => {
+          if (!mounted) return;
+          setRoomServiceStays(stays);
+        })
+        .catch((err) => mounted && setError(getErrorMessage(err)))
+        .finally(() => mounted && setRoomServiceStaysLoading(false));
+    });
+    return () => {
+      mounted = false;
+      window.clearTimeout(timer);
+    };
+  }, [mode, staffRoomService]);
   const total = useMemo(
     () => cart.reduce((sum, row) => sum + row.item.price * row.quantity, 0),
     [cart]
@@ -115,7 +162,11 @@ export default function MenuOrderPanel({ mode, banAnId, datBanId, tableLabel }: 
       return;
     }
     if (mode === 'DINE_IN' && (!banAnId || !datBanId)) {
-      setError('Ăn tại bàn cần chọn bàn đang phục vụ.');
+      setError('Đơn dùng tại nhà hàng cần chọn bàn đang phục vụ.');
+      return;
+    }
+    if (mode === 'ROOM_SERVICE' && staffRoomService && !selectedRoom) {
+      setError('Vui lòng chọn phòng đang lưu trú trước khi tạo dịch vụ tại phòng.');
       return;
     }
 
@@ -123,6 +174,7 @@ export default function MenuOrderPanel({ mode, banAnId, datBanId, tableLabel }: 
     try {
       const result = await restaurantService.placeOrder({
         orderType: mode,
+        roomId: mode === 'ROOM_SERVICE' && staffRoomService ? selectedRoom?.roomId : undefined,
         banAnId: mode === 'DINE_IN' ? banAnId : undefined,
         datBanId: mode === 'DINE_IN' ? datBanId : undefined,
         chargeToRoom: mode === 'ROOM_SERVICE',
@@ -134,6 +186,7 @@ export default function MenuOrderPanel({ mode, banAnId, datBanId, tableLabel }: 
         })),
       });
       setSuccess(result);
+      onOrderCreated?.(result);
       setCart([]);
       setNote('');
     } catch (err) {
@@ -161,6 +214,53 @@ export default function MenuOrderPanel({ mode, banAnId, datBanId, tableLabel }: 
             Đặt món thành công! Đơn món đã được gửi đến bếp. Mã đơn: {success.orderCode}, tổng tiền:{' '}
             {formatVnd(success.totalAmount)}.
           </Alert>
+        </div>
+      )}
+
+      {mode === 'ROOM_SERVICE' && staffRoomService && (
+        <div className="mb-5 rounded-sm border border-cream-200 bg-cream-50 p-4">
+          <Input
+            label="Tìm phòng giao món"
+            required
+            value={roomSearch}
+            placeholder="Nhập số phòng, ví dụ 201"
+            disabled={roomServiceStaysLoading || submitting}
+            onChange={(event) => {
+              setRoomSearch(event.target.value);
+              setSelectedRoomId('');
+              setError('');
+              setSuccess(null);
+            }}
+          />
+          {!roomServiceStaysLoading && roomSearch.trim() && matchingRoomStays.length === 0 && (
+            <p className="mt-3 text-sm font-semibold text-ink-500">Không tìm thấy phòng đang lưu trú phù hợp.</p>
+          )}
+          {!roomServiceStaysLoading && matchingRoomStays.length > 0 && (
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {matchingRoomStays.map((stay) => (
+                <button
+                  key={stay.roomId}
+                  type="button"
+                  className={`rounded-lg border px-3 py-2 text-left text-sm font-bold transition ${selectedRoomId === stay.roomId ? 'border-gold-500 bg-gold-100 text-navy-900' : 'border-cream-300 bg-white text-ink-700 hover:border-gold-400'}`}
+                  onClick={() => {
+                    setSelectedRoomId(stay.roomId);
+                    setRoomSearch(stay.roomNumber);
+                    setError('');
+                    setSuccess(null);
+                  }}
+                >
+                  Phòng {stay.roomNumber}
+                </button>
+              ))}
+            </div>
+          )}
+          {selectedRoom ? (
+            <p className="mt-3 text-sm font-semibold text-ink-600">
+              Đã chọn giao đến phòng {selectedRoom.roomNumber}. Chi phí sẽ được ghi vào hóa đơn phòng sau khi phục vụ.
+            </p>
+          ) : !roomServiceStaysLoading && roomServiceStays.length === 0 ? (
+            <p className="mt-3 text-sm font-semibold text-ink-500">Không có phòng nào đang lưu trú hợp lệ để tạo dịch vụ tại phòng.</p>
+          ) : null}
         </div>
       )}
 
@@ -206,6 +306,11 @@ export default function MenuOrderPanel({ mode, banAnId, datBanId, tableLabel }: 
         open={cartOpen}
         mode={mode}
         tableLabel={tableLabel}
+        roomServiceLabel={mode === 'ROOM_SERVICE' && staffRoomService
+          ? selectedRoom
+            ? `Dịch vụ tại phòng · Giao phòng ${selectedRoom.roomNumber} · Chờ ghi phí vào hóa đơn phòng`
+            : 'Dịch vụ tại phòng · Chọn phòng đang lưu trú trước khi đặt'
+          : undefined}
         banAnId={banAnId}
         cart={cart}
         note={note}

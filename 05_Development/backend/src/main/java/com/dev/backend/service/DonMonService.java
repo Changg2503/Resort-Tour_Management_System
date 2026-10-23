@@ -5,7 +5,11 @@ import com.dev.backend.constant.enums.OrderType;
 import com.dev.backend.dto.request.DonMonRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DonMonResponse;
+import com.dev.backend.dto.response.MyDiningOrderResponse;
+import com.dev.backend.dto.response.RoomServiceStayResponse;
 import org.springframework.data.domain.Page;
+
+import java.util.List;
 
 public interface DonMonService {
     BaseResponse<DonMonResponse> placeOrder(DonMonRequest request, String nguoiDungId, boolean staffOrder);
@@ -13,6 +17,10 @@ public interface DonMonService {
     BaseResponse<Page<DonMonResponse>> getKitchenOrders(OrderStatus status, OrderType orderType, String keyword, int page, int size);
 
     BaseResponse<Page<DonMonResponse>> getBillingOrders(OrderType orderType, Boolean folioCharged, String keyword, int page, int size);
+
+    BaseResponse<List<RoomServiceStayResponse>> getRoomServiceStays();
+
+    BaseResponse<Page<MyDiningOrderResponse>> getMyDiningOrders(String nguoiDungId, int page, int size);
 
     BaseResponse<DonMonResponse> updateStatus(String id, OrderStatus targetStatus, String nguoiDungId);
 

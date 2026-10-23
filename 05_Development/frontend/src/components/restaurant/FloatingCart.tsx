@@ -10,6 +10,7 @@ type Props = {
   open: boolean;
   mode: Extract<OrderType, 'ROOM_SERVICE' | 'DINE_IN'>;
   tableLabel?: string;
+  roomServiceLabel?: string;
   banAnId?: string;
   cart: RestaurantCartItem[];
   note: string;
@@ -29,6 +30,7 @@ export default function FloatingCart({
   open,
   mode,
   tableLabel,
+  roomServiceLabel,
   banAnId,
   cart,
   note,
@@ -82,7 +84,7 @@ export default function FloatingCart({
                 <span className="rounded-full bg-gold-500/15 px-2 py-0.5 text-[11px] font-bold text-gold-700">{itemCount} sản phẩm</span>
               </div>
               <p className="mt-0.5 truncate text-xs text-ink-400">
-                {mode === 'ROOM_SERVICE' ? 'Dịch vụ phòng · tính vào booking đang lưu trú' : `Ăn tại ${tableLabel ?? banAnId ?? 'bàn đã chọn'}`}
+                {mode === 'ROOM_SERVICE' ? roomServiceLabel ?? 'Dịch vụ tại phòng · áp dụng cho lượt lưu trú hiện tại' : `Dùng tại ${tableLabel ?? banAnId ?? 'bàn đã chọn'}`}
               </p>
             </div>
             <button type="button" aria-label="Đóng" onClick={onClose} className="rounded-lg p-2 text-ink-400 hover:bg-cream-100 hover:text-navy-900">

@@ -8,6 +8,7 @@ import com.dev.backend.dto.request.ThanhToanPhienBanRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DatBanResponse;
 import com.dev.backend.dto.response.HoaDonPhienBanResponse;
+import com.dev.backend.dto.response.MyDiningReservationResponse;
 import com.dev.backend.security.CustomUserDetails;
 import com.dev.backend.service.DatBanService;
 import com.dev.backend.service.HoaDonPhienBanService;
@@ -28,16 +29,16 @@ import java.time.LocalDate;
 @RestController
 @RequestMapping("/api/dat-ban")
 @RequiredArgsConstructor
-@Tag(name = "Dat ban", description = "Dat va huy reservation ban nha hang")
+@Tag(name = "Đặt bàn", description = "Đặt bàn và vận hành phiên bàn nhà hàng")
 public class DatBanController {
 
     private final DatBanService datBanService;
     private final HoaDonPhienBanService hoaDonPhienBanService;
 
     @PostMapping
-    @Operation(summary = "Tao reservation ban theo UC12")
+    @Operation(summary = "Tạo đặt bàn và tự động gán bàn theo UC12")
     public ResponseEntity<BaseResponse<DatBanResponse>> createReservation(
-            @RequestBody DatBanRequest request,
+            @Valid @RequestBody DatBanRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         String nguoiDungId = userDetails != null ? userDetails.getId() : null;
         boolean staffRequest = userDetails != null && userDetails.getAuthorities().stream()
@@ -45,23 +46,16 @@ public class DatBanController {
                 .anyMatch(authority -> authority.equals("ROLE_FNB_STAFF")
                         || authority.equals("ROLE_MANAGER")
                         || authority.equals("ROLE_ADMIN"));
-        BaseResponse<DatBanResponse> response = datBanService.createReservation(request, nguoiDungId, staffRequest);
-        return ResponseEntity.status(response.getCode()).body(response);
-    }
-
-    @PatchMapping("/{id}/cancel")
-    @Operation(summary = "Huy reservation ban theo UC12")
-    public ResponseEntity<BaseResponse<DatBanResponse>> cancelReservation(
-            @PathVariable String id,
-            @AuthenticationPrincipal CustomUserDetails userDetails) {
-        String nguoiDungId = userDetails != null ? userDetails.getId() : null;
-        BaseResponse<DatBanResponse> response = datBanService.cancelReservation(id, nguoiDungId);
+        BaseResponse<DatBanResponse> response = datBanService.createReservation(
+                request,
+                nguoiDungId,
+                staffRequest);
         return ResponseEntity.status(response.getCode()).body(response);
     }
 
     @GetMapping("/staff")
     @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
-    @Operation(summary = "Hostess board: danh sach reservation theo ngay/trang thai")
+    @Operation(summary = "Danh sách đặt bàn theo ngày và trạng thái dành cho nhân viên")
     public ResponseEntity<BaseResponse<Page<DatBanResponse>>> getStaffReservations(
             @RequestParam(required = false) LocalDate reservationDate,
             @RequestParam(required = false) TableReservationStatus status,
@@ -77,23 +71,29 @@ public class DatBanController {
                 PageRequest.of(safePage, safeSize)));
     }
 
-    @GetMapping("/staff/pending")
-    @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
-    @Operation(summary = "Danh sach reservation PENDING toan bo ngay")
-    public ResponseEntity<BaseResponse<Page<DatBanResponse>>> getPendingReservations(
+    /** @trace UC12 - Khách chỉ xem đặt bàn có nguoi_dung_id trùng JWT hiện tại. */
+    @GetMapping("/my")
+    @Operation(summary = "Lịch sử đặt bàn của tài khoản hiện tại")
+    public ResponseEntity<BaseResponse<Page<MyDiningReservationResponse>>> getMyReservations(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "9") int size) {
-        return ResponseEntity.ok(datBanService.getPendingReservations(page, size));
+            @RequestParam(defaultValue = "10") int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        BaseResponse<Page<MyDiningReservationResponse>> response = datBanService.getMyReservations(
+                userDetails != null ? userDetails.getId() : null,
+                PageRequest.of(safePage, safeSize));
+        return ResponseEntity.status(response.getCode()).body(response);
     }
 
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
-    @Operation(summary = "Cap nhat trang thai reservation theo UC25")
+    @Operation(summary = "Cập nhật trạng thái đặt bàn theo UC25")
     public ResponseEntity<BaseResponse<DatBanResponse>> updateReservationStatus(
             @PathVariable String id,
-            @RequestBody DatBanStatusRequest request) {
-        TableReservationStatus targetStatus = request != null ? request.getStatus() : null;
-        String cancellationReason = request != null ? request.getCancellationReason() : null;
+            @Valid @RequestBody DatBanStatusRequest request) {
+        TableReservationStatus targetStatus = request.getStatus();
+        String cancellationReason = request.getCancellationReason();
         BaseResponse<DatBanResponse> response = datBanService.updateReservationStatus(
                 id,
                 targetStatus,
@@ -103,23 +103,12 @@ public class DatBanController {
 
     @PatchMapping("/{id}/table")
     @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
-    @Operation(summary = "Doi ban cho reservation theo UC25")
+    @Operation(summary = "Đổi bàn cho lượt đặt bàn theo UC25")
     public ResponseEntity<BaseResponse<DatBanResponse>> changeTable(
             @PathVariable String id,
-            @RequestBody DatBanChangeTableRequest request) {
-        String banAnId = request != null ? request.getBanAnId() : null;
+            @Valid @RequestBody DatBanChangeTableRequest request) {
+        String banAnId = request.getBanAnId();
         BaseResponse<DatBanResponse> response = datBanService.changeTable(id, banAnId);
-        return ResponseEntity.status(response.getCode()).body(response);
-    }
-
-    @PatchMapping("/{id}/confirm")
-    @PreAuthorize("hasAnyRole('FNB_STAFF','MANAGER','ADMIN')")
-    @Operation(summary = "Xac nhan reservation PENDING va gan ban")
-    public ResponseEntity<BaseResponse<DatBanResponse>> confirmReservation(
-            @PathVariable String id,
-            @RequestBody DatBanChangeTableRequest request) {
-        String banAnId = request != null ? request.getBanAnId() : null;
-        BaseResponse<DatBanResponse> response = datBanService.confirmReservation(id, banAnId);
         return ResponseEntity.status(response.getCode()).body(response);
     }
 

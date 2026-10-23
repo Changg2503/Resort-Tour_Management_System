@@ -79,7 +79,7 @@ Public endpoint chính:
 - `/api/auth/**`, `/api/weather/**`, Swagger.
 - GET catalog `/api/hang-phong/**`, `/api/tours/**`, `/api/mon-an/**`.
 - POST filter catalog tương ứng.
-- Guest được POST `/api/dat-phong`, `/api/dat-tour` và thanh toán cọc booking phòng.
+- Guest được POST `/api/dat-phong`, `/api/dat-tour`, `/api/dat-ban` và thanh toán cọc booking phòng.
 - Các endpoint còn lại yêu cầu JWT; quyền chi tiết nằm ở `@PreAuthorize`.
 
 ### Controllers và API domain
@@ -90,7 +90,7 @@ Public endpoint chính:
 - `PhongController` — `/api/phong`: filter, CRUD và trạng thái phòng.
 - `DatPhongController` — `/api/dat-phong`: booking phòng, danh sách cá nhân/admin, xác nhận, cọc, check-in, đổi phòng, check-out, no-show, sửa pending, hủy.
 - `BanAnController` — `/api/ban-an`: danh sách/khả dụng bàn.
-- `DatBanController` — `/api/dat-ban`: đặt bàn, hủy, vận hành staff, đổi bàn, walk-in.
+- `DatBanController` — `/api/dat-ban`: tạo đặt bàn xác nhận trực tiếp với bàn được tự động gán; staff vận hành trạng thái và đổi bàn.
 - `MonAnController` — `/api/mon-an`: nhóm món, menu, chi tiết.
 - `DonMonController` — `/api/don-mon`: đặt món, kitchen queue/SSE, đổi trạng thái, charge-to-room.
 - `TourController`: catalog `/api/tours`, booking `/api/dat-tour`, guide `/api/guide`.

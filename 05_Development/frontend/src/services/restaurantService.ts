@@ -10,11 +10,14 @@ import type {
   KitchenStreamEventName,
   MonAnRequest,
   MonAnResponse,
+  MyDiningOrderResponse,
+  MyDiningReservationResponse,
   NhomMonAnRequest,
   NhomMonAnResponse,
   OrderStatus,
   OrderType,
   PageResponse,
+  RoomServiceStayResponse,
   SessionPaymentMethod,
   TableReservationStatus,
 } from '../types';
@@ -128,6 +131,11 @@ export const restaurantService = {
     return request<BanAnResponse[]>({ url: '/ban-an', method: 'GET' });
   },
 
+  /** @trace UC12 | GET /api/ban-an/zones - Danh sách khu vực công khai cho khách đặt bàn. */
+  listReservationZones() {
+    return request<string[]>({ url: '/ban-an/zones', method: 'GET' });
+  },
+
   listAdminTables() {
     return request<BanAnResponse[]>({ url: '/ban-an/admin', method: 'GET' });
   },
@@ -165,14 +173,31 @@ export const restaurantService = {
     return request<DonMonResponse>({ url: '/don-mon', method: 'POST', data: payload });
   },
 
+  /** @trace UC11 | GET /api/don-mon/room-service/stays */
+  listRoomServiceStays() {
+    return request<RoomServiceStayResponse[]>({ url: '/don-mon/room-service/stays', method: 'GET' });
+  },
+
+  /** @trace UC12 - Tạo đặt bàn công khai, backend tự gán bàn và xác nhận. */
   createReservation(payload: DatBanRequest) {
     return request<DatBanResponse>({ url: '/dat-ban', method: 'POST', data: payload });
   },
 
-  cancelReservation(id: string) {
-    return request<DatBanResponse>({ url: `/dat-ban/${id}/cancel`, method: 'PATCH' });
+  /** @trace UC12 | Lịch sử đặt bàn mà backend đã xác minh thuộc tài khoản hiện tại. */
+  getMyReservations(page = 0, size = 10) {
+    return request<PageResponse<MyDiningReservationResponse>>({
+      url: '/dat-ban/my', method: 'GET', params: { page, size },
+    });
   },
 
+  /** @trace UC11 | Lịch sử KOT mà backend đã xác minh thuộc tài khoản hiện tại. */
+  getMyDiningOrders(page = 0, size = 10) {
+    return request<PageResponse<MyDiningOrderResponse>>({
+      url: '/don-mon/my', method: 'GET', params: { page, size },
+    });
+  },
+
+  /** @trace UC12 - Danh sách đặt bàn dành cho nhân viên. */
   getStaffReservations(params: {
     reservationDate?: string;
     status?: TableReservationStatus;
@@ -191,14 +216,6 @@ export const restaurantService = {
         page: params.page ?? 0,
         size: params.size ?? 9,
       },
-    });
-  },
-
-  getPendingReservationsPage(page = 0, size = 9) {
-    return request<PageResponse<DatBanResponse>>({
-      url: '/dat-ban/staff/pending',
-      method: 'GET',
-      params: { page, size },
     });
   },
 
@@ -231,14 +248,6 @@ export const restaurantService = {
       url: `/dat-ban/${id}/status`,
       method: 'PATCH',
       data: { status, ...(cancellationReason ? { cancellationReason } : {}) },
-    });
-  },
-
-  confirmReservation(id: string, banAnId: string) {
-    return request<DatBanResponse>({
-      url: `/dat-ban/${id}/confirm`,
-      method: 'PATCH',
-      data: { banAnId },
     });
   },
 

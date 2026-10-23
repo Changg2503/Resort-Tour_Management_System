@@ -7,7 +7,9 @@ import com.dev.backend.dto.request.DonMonRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DonMonResponse;
 import com.dev.backend.entity.BanAn;
+import com.dev.backend.entity.ChiTietDonMon;
 import com.dev.backend.entity.DatBan;
+import com.dev.backend.entity.DatPhong;
 import com.dev.backend.entity.MonAn;
 import com.dev.backend.entity.NhomMonAn;
 import com.dev.backend.repository.BanAnRepository;
@@ -21,6 +23,7 @@ import com.dev.backend.repository.SoKhachRepository;
 import com.dev.backend.service.KotRealtimeService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,10 +31,14 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.data.domain.PageImpl;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,6 +46,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -58,6 +66,11 @@ class DonMonServiceImplTest {
 
     @InjectMocks
     private DonMonServiceImpl service;
+
+    @BeforeEach
+    void setUpPersistenceContext() {
+        ReflectionTestUtils.setField(service, "entityManager", entityManager);
+    }
 
     @Test
     void dineInWithoutDatBanId_isRejected() {
@@ -167,6 +180,137 @@ class DonMonServiceImplTest {
         verify(datBanRepository, never()).findByIdForUpdate(anyString());
     }
 
+    @Test
+    void staffRoomServiceUsesVerifiedStayAndStoresDeliveryRoomInNote() {
+        DatPhongRepository.RoomServiceStayInfo stay = mock(DatPhongRepository.RoomServiceStayInfo.class);
+        DatPhongRepository.Module3BookingInfo booking = mock(DatPhongRepository.Module3BookingInfo.class);
+        DatPhong datPhong = new DatPhong();
+        MonAn item = menuItem();
+        when(stay.getDatPhongId()).thenReturn("booking-id");
+        when(stay.getRoomNumber()).thenReturn("201");
+        when(booking.getId()).thenReturn("booking-id");
+        when(datPhongRepository.findModule3RoomServiceStayByRoomId("room-201", "CHECKED_IN"))
+                .thenReturn(Optional.of(stay));
+        when(datPhongRepository.findModule3BookingInfoById("booking-id")).thenReturn(Optional.of(booking));
+        when(entityManager.getReference(DatPhong.class, "booking-id")).thenReturn(datPhong);
+        when(monAnRepository.findById("menu-id")).thenReturn(Optional.of(item));
+        when(donMonRepository.acquireOrderCodeLock(anyString(), anyInt())).thenReturn(1);
+        when(donMonRepository.findMaxOrderCodeByPrefix(anyString())).thenReturn(null);
+        when(donMonRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        DonMonRequest request = DonMonRequest.builder()
+                .orderType(OrderType.ROOM_SERVICE)
+                .roomId("room-201")
+                .chargeToRoom(true)
+                .note("Ít cay")
+                .items(java.util.List.of(DonMonItemRequest.builder().monAnId("menu-id").quantity(1).build()))
+                .build();
+
+        BaseResponse<DonMonResponse> result = service.placeOrder(request, "staff-id", true);
+
+        assertThat(result.getCode()).isEqualTo(201);
+        ArgumentCaptor<com.dev.backend.entity.DonMon> captor = ArgumentCaptor.forClass(com.dev.backend.entity.DonMon.class);
+        verify(donMonRepository).save(captor.capture());
+        assertThat(captor.getValue().getDatPhong()).isSameAs(datPhong);
+        assertThat(captor.getValue().getNote()).isEqualTo("Giao phòng 201 | Ít cay");
+        assertThat(captor.getValue().getChargeToRoom()).isTrue();
+    }
+
+    @Test
+    void staffRoomServiceRejectsRoomWithoutActiveStay() {
+        DonMonRequest request = DonMonRequest.builder()
+                .orderType(OrderType.ROOM_SERVICE)
+                .roomId("room-vacant")
+                .items(java.util.List.of(DonMonItemRequest.builder().monAnId("menu-id").quantity(1).build()))
+                .build();
+        when(datPhongRepository.findModule3RoomServiceStayByRoomId("room-vacant", "CHECKED_IN"))
+                .thenReturn(Optional.empty());
+
+        BaseResponse<DonMonResponse> result = service.placeOrder(request, "staff-id", true);
+
+        assertThat(result.getCode()).isEqualTo(400);
+        verify(donMonRepository, never()).save(any());
+    }
+
+    @Test
+    void roomServiceStays_returnsEachVerifiedRoomOfOneCheckedInBooking() {
+        DatPhongRepository.RoomServiceStayInfo firstStay = mock(DatPhongRepository.RoomServiceStayInfo.class);
+        DatPhongRepository.RoomServiceStayInfo secondStay = mock(DatPhongRepository.RoomServiceStayInfo.class);
+        when(firstStay.getRoomId()).thenReturn("room-dgv-k5");
+        when(firstStay.getRoomNumber()).thenReturn("DGV-K5");
+        when(secondStay.getRoomId()).thenReturn("room-dov-k9");
+        when(secondStay.getRoomNumber()).thenReturn("DOV-K9");
+        when(datPhongRepository.findModule3RoomServiceStays("CHECKED_IN"))
+                .thenReturn(List.of(firstStay, secondStay));
+
+        BaseResponse<List<com.dev.backend.dto.response.RoomServiceStayResponse>> result = service.getRoomServiceStays();
+
+        assertThat(result.getData()).extracting("roomNumber").containsExactly("DGV-K5", "DOV-K9");
+    }
+
+    @Test
+    void staffRoomServiceCreatesIndependentKotsForEachVerifiedRoom() {
+        DatPhongRepository.RoomServiceStayInfo firstStay = roomStay("booking-id", "DGV-K5");
+        DatPhongRepository.RoomServiceStayInfo secondStay = roomStay("booking-id", "DOV-K9");
+        DatPhongRepository.Module3BookingInfo booking = mock(DatPhongRepository.Module3BookingInfo.class);
+        when(booking.getId()).thenReturn("booking-id");
+        when(datPhongRepository.findModule3RoomServiceStayByRoomId("room-dgv-k5", "CHECKED_IN"))
+                .thenReturn(Optional.of(firstStay));
+        when(datPhongRepository.findModule3RoomServiceStayByRoomId("room-dov-k9", "CHECKED_IN"))
+                .thenReturn(Optional.of(secondStay));
+        when(datPhongRepository.findModule3BookingInfoById("booking-id")).thenReturn(Optional.of(booking));
+        when(entityManager.getReference(DatPhong.class, "booking-id")).thenReturn(new DatPhong());
+        when(monAnRepository.findById("menu-id")).thenReturn(Optional.of(menuItem()));
+        when(donMonRepository.acquireOrderCodeLock(anyString(), anyInt())).thenReturn(1);
+        when(donMonRepository.findMaxOrderCodeByPrefix(anyString())).thenReturn(null);
+        when(donMonRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.placeOrder(roomServiceRequest("room-dgv-k5"), "staff-id", true);
+        service.placeOrder(roomServiceRequest("room-dov-k9"), "staff-id", true);
+
+        ArgumentCaptor<com.dev.backend.entity.DonMon> captor = ArgumentCaptor.forClass(com.dev.backend.entity.DonMon.class);
+        verify(donMonRepository, org.mockito.Mockito.times(2)).save(captor.capture());
+        assertThat(captor.getAllValues()).extracting(com.dev.backend.entity.DonMon::getNote)
+                .containsExactly("Giao phòng DGV-K5", "Giao phòng DOV-K9");
+    }
+
+    @Test
+    void myDiningOrders_returnsOnlyCustomerSafeFieldsForVerifiedOrders() {
+        MonAn item = menuItem();
+        ChiTietDonMon detail = ChiTietDonMon.builder()
+                .monAn(item)
+                .quantity(2)
+                .unitPrice(BigDecimal.TEN)
+                .note("Không hành")
+                .build();
+        com.dev.backend.entity.DonMon order = com.dev.backend.entity.DonMon.builder()
+                .orderCode("KOT-261022-001")
+                .orderType(OrderType.ROOM_SERVICE)
+                .status(com.dev.backend.constant.enums.OrderStatus.PREPARING)
+                .totalAmount(BigDecimal.valueOf(20))
+                .note("Giao phòng 201")
+                .orderedAt(LocalDateTime.of(2026, 10, 22, 10, 0))
+                .items(java.util.List.of(detail))
+                .build();
+        order.setId("internal-order-id");
+        when(donMonRepository.findMyDiningOrdersPage(anyString(), any()))
+                .thenReturn(new PageImpl<>(java.util.List.of(order)));
+        when(donMonRepository.findMyDiningOrdersWithDetails(java.util.List.of("internal-order-id")))
+                .thenReturn(java.util.List.of(order));
+
+        BaseResponse<org.springframework.data.domain.Page<com.dev.backend.dto.response.MyDiningOrderResponse>> result =
+                service.getMyDiningOrders("customer-id", 0, 10);
+
+        assertThat(result.getData().getContent()).singleElement().satisfies(response -> {
+            assertThat(response.getOrderCode()).isEqualTo("KOT-261022-001");
+            assertThat(response.getRoomNumber()).isEqualTo("201");
+            assertThat(response.getItems()).singleElement().satisfies(orderItem -> {
+                assertThat(orderItem.getMonAnName()).isEqualTo("Mon mau");
+                assertThat(orderItem.getLineTotal()).isEqualByComparingTo("20");
+            });
+        });
+    }
+
     private DonMonRequest request(String datBanId, String banAnId) {
         return DonMonRequest.builder()
                 .orderType(OrderType.DINE_IN)
@@ -177,6 +321,21 @@ class DonMonServiceImplTest {
                         .quantity(1)
                         .build()))
                 .build();
+    }
+
+    private DonMonRequest roomServiceRequest(String roomId) {
+        return DonMonRequest.builder()
+                .orderType(OrderType.ROOM_SERVICE)
+                .roomId(roomId)
+                .items(List.of(DonMonItemRequest.builder().monAnId("menu-id").quantity(1).build()))
+                .build();
+    }
+
+    private DatPhongRepository.RoomServiceStayInfo roomStay(String datPhongId, String roomNumber) {
+        DatPhongRepository.RoomServiceStayInfo stay = mock(DatPhongRepository.RoomServiceStayInfo.class);
+        when(stay.getDatPhongId()).thenReturn(datPhongId);
+        when(stay.getRoomNumber()).thenReturn(roomNumber);
+        return stay;
     }
 
     private DatBan seatedReservation(String id, String tableId) {

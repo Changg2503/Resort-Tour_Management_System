@@ -23,7 +23,7 @@ export const RESTAURANT_PROFILE = {
       description: 'Thực đơn gọi món với hải sản địa phương, món nướng, pasta, salad và món Việt được tinh chỉnh nhẹ nhàng.',
     },
     {
-      title: 'Room Service',
+      title: 'Dịch vụ tại phòng',
       description: 'Khách đang lưu trú có thể chọn món trực tuyến và gửi yêu cầu phục vụ về phòng.',
     },
   ],

@@ -103,7 +103,7 @@ public class MonAnServiceImpl implements MonAnService {
             return BaseResponse.error(404, "Không tìm thấy nhóm món");
         }
         if (monAnRepository.existsByNhomMonAn_Id(id)) {
-            return BaseResponse.error(400, "Nhóm món đã có món ăn liên quan, không thể xóa. Hãy cập nhật isActive=false để ngừng sử dụng");
+            return BaseResponse.error(400, "Nhóm món đã có món ăn liên quan nên không thể xóa. Hãy ngừng sử dụng nhóm món này thay vì xóa.");
         }
 
         nhomMonAnRepository.delete(category);
@@ -131,7 +131,7 @@ public class MonAnServiceImpl implements MonAnService {
     public BaseResponse<MonAnResponse> getAvailableItemDetail(String id) {
         MonAn item = monAnRepository.findByIdAndIsAvailableTrueAndNhomMonAn_IsActiveTrue(id).orElse(null);
         if (item == null) {
-            return BaseResponse.error(404, "Khong tim thay mon an dang kha dung");
+            return BaseResponse.error(404, "Không tìm thấy món ăn đang khả dụng.");
         }
         return BaseResponse.success(monAnMapper.toResponse(item));
     }
@@ -225,7 +225,7 @@ public class MonAnServiceImpl implements MonAnService {
             return BaseResponse.error(404, "Không tìm thấy món ăn");
         }
         if (chiTietDonMonRepository.existsByMonAn_Id(id)) {
-            return BaseResponse.error(400, "Món ăn đã có trong đơn cũ, không thể xóa. Hãy cập nhật isAvailable=false để ngừng bán");
+            return BaseResponse.error(400, "Món ăn đã có trong đơn cũ nên không thể xóa. Hãy ngừng bán món ăn này thay vì xóa.");
         }
 
         monAnRepository.delete(item);

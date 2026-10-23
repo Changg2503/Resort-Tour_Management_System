@@ -1,6 +1,7 @@
 package com.dev.backend.dto.request;
 
 import com.dev.backend.constant.enums.TableReservationStatus;
+import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
@@ -11,6 +12,7 @@ import lombok.experimental.FieldDefaults;
 @NoArgsConstructor
 @Builder
 public class DatBanStatusRequest {
+    @NotNull(message = "Trạng thái đích không được để trống")
     TableReservationStatus status;
     String cancellationReason;
 }

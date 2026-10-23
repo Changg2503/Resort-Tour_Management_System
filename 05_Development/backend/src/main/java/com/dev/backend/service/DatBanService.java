@@ -4,6 +4,7 @@ import com.dev.backend.constant.enums.TableReservationStatus;
 import com.dev.backend.dto.request.DatBanRequest;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.DatBanResponse;
+import com.dev.backend.dto.response.MyDiningReservationResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -17,22 +18,18 @@ public interface DatBanService {
             String nguoiDungId,
             boolean staffRequest);
 
-    BaseResponse<DatBanResponse> cancelReservation(String id, String nguoiDungId);
-
     BaseResponse<Page<DatBanResponse>> getStaffReservations(
             LocalDate reservationDate,
             TableReservationStatus status,
             String keyword,
             Pageable pageable);
 
-    BaseResponse<Page<DatBanResponse>> getPendingReservations(int page, int size);
+    BaseResponse<Page<MyDiningReservationResponse>> getMyReservations(String nguoiDungId, Pageable pageable);
 
     BaseResponse<DatBanResponse> updateReservationStatus(
             String id,
             TableReservationStatus targetStatus,
             String cancellationReason);
-
-    BaseResponse<DatBanResponse> confirmReservation(String id, String banAnId);
 
     BaseResponse<DatBanResponse> changeTable(String id, String banAnId);
 }
