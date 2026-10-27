@@ -7,7 +7,7 @@ import { HOTLINE, RESORT_NAME } from "@/constants/system.constant";
  */
 export const PRIVACY_POLICY: LegalDocument = {
   title: "Chính sách bảo mật thông tin khách hàng",
-  updatedAt: "07/10/2026",
+  updatedAt: "20/10/2026",
   intro: [
     `${RESORT_NAME} "PhucNguyen", "chúng tôi" tôn trọng và cam kết bảo vệ thông tin cá nhân của Khách hàng khi truy cập Trang Web và sử dụng các dịch vụ lưu trú, ẩm thực, tour trải nghiệm của chúng tôi. Chính sách này giải thích PhucNguyen thu thập những thông tin nào, sử dụng vào mục đích gì, lưu trữ trong bao lâu và Khách hàng có những quyền gì đối với dữ liệu của mình.`,
     "Chính sách được xây dựng phù hợp với quy định pháp luật Việt Nam về bảo vệ dữ liệu cá nhân và Luật Cư trú.",
@@ -74,11 +74,21 @@ export const PRIVACY_POLICY: LegalDocument = {
       blocks: [
         {
           type: "p",
-          text: "Dữ liệu cá nhân của Khách hàng được lưu trữ cho đến khi có yêu cầu hủy bỏ hoặc Khách hàng tự đăng nhập và gửi yêu cầu xóa dữ liệu (xem mục 5).Trong thời gian lưu trữ, thông tin cá nhân của Khách hàng được bảo mật trên máy chủ của PhucNguyen.",
+          text: "PhucNguyen chỉ lưu dữ liệu cá nhân trong thời gian cần thiết để cung cấp dịch vụ:",
+        },
+        {
+          type: "list",
+          items: [
+            "Dữ liệu trên mỗi đơn đặt phòng / đặt tour (họ tên, email, số điện thoại người liên hệ, số giấy tờ tùy thân, ghi chú yêu cầu đặc biệt, danh sách người tham gia tour, thông tin người chuyển khoản) được tự động xóa 07 ngày sau khi đơn kết thúc — tức là khi trả phòng và quyết toán xong, khi tour hoàn tất, khi khách không đến hoặc khi đơn bị hủy. Quy định này áp dụng cho mọi khách, kể cả khách không có tài khoản và đơn đặt hộ người khác.",
+            "Trường hợp đang có khiếu nại, tra soát giao dịch hoặc sự cố bảo hiểm liên quan tới một đơn, PhucNguyen có thể tạm hoãn việc xóa đơn đó cho tới khi giải quyết xong.",
+            "Sau khi xóa, PhucNguyen chỉ giữ các thông tin không định danh được Khách hàng (mã đơn, ngày lưu trú, số khách, hạng phòng, số tiền, mã giao dịch) để phục vụ thống kê và chứng từ kế toán.",
+            "Thông tin khai báo lưu trú được lưu theo Luật Cư trú và tự động xóa 30 ngày sau khi trả phòng, sau khi đã thông báo lưu trú với cơ quan công an. Ảnh giấy tờ tùy thân trong hồ sơ tài khoản cũng được xóa 30 ngày sau lần trả phòng gần nhất.",
+            "Thông tin tài khoản (họ tên, email, số điện thoại đăng ký) được lưu cho đến khi Khách hàng yêu cầu xóa tài khoản (xem mục 5).",
+          ],
         },
         {
           type: "p",
-          text: "Riêng các dữ liệu mà pháp luật bắt buộc phải lưu giữ (như thông tin khai báo lưu trú, chứng từ kế toán, hóa đơn) sẽ được lưu trong thời hạn luật định ngay cả khi Khách hàng yêu cầu xóa, và chỉ được sử dụng cho mục đích tuân thủ pháp luật.",
+          text: "Trong thời gian lưu trữ, thông tin cá nhân của Khách hàng được bảo mật trên máy chủ của PhucNguyen. Các dữ liệu mà pháp luật bắt buộc phải lưu giữ (chứng từ kế toán, hóa đơn) được lưu trong thời hạn luật định và chỉ được sử dụng cho mục đích tuân thủ pháp luật.",
         },
       ],
     },
@@ -122,7 +132,8 @@ export const PRIVACY_POLICY: LegalDocument = {
           type: "list",
           items: [
             "Đăng nhập và chỉnh sửa thông tin tại trang Hồ sơ cá nhân;",
-            "Gửi yêu cầu xóa dữ liệu cá nhân tại trang Đặt chỗ của tôi — yêu cầu sẽ được bộ phận quản lý xem xét và phản hồi kết quả;",
+            "Gửi yêu cầu xóa tài khoản và dữ liệu cá nhân tại trang Hồ sơ cá nhân, mục Quyền riêng tư — yêu cầu sẽ được bộ phận quản lý xem xét và phản hồi kết quả;",
+            "Muốn xóa dữ liệu của một đơn sớm hơn thời hạn 07 ngày (kể cả khách không có tài khoản): liên hệ lễ tân, cung cấp mã đơn và giấy tờ tùy thân để xác minh;",
             `Hoặc liên hệ trực tiếp PhucNguyen qua email callcenter@phucnguyen-resort.vn hoặc hotline ${HOTLINE} để được hỗ trợ.`,
           ],
         },

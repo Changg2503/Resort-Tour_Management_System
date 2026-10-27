@@ -4,7 +4,7 @@
 >
 > **Cập nhật 16/10/2026:** đã đối chiếu `00_Policy/` (mục 2.4) và chốt các điểm còn mở (mục 10).
 >
-> Tài liệu này là **đề xuất thiết kế, chưa có code**. Mục 1 mô tả hiện trạng đã đối chiếu với code. Mục 2 là đánh giá ý tưởng.
+> **Đã triển khai giai đoạn 1 (20/10/2026)** — xem **mục 11** để biết file nào làm gì và các điểm khác so với bản đề xuất ban đầu. Mục 1 mô tả hiện trạng _trước khi_ triển khai. Mục 2 là đánh giá ý tưởng.
 
 ---
 
@@ -113,7 +113,7 @@
 
 - **Xóa** `contact_name` (ẩn danh), `contact_email`, `contact_phone`, `special_requests` theo cùng thời hạn 7 ngày sau khi tour COMPLETED / NO_SHOW / CANCELLED.
 - **Giữ** lịch khởi hành, số người, đơn giá, tổng tiền, trạng thái, mã vé (báo cáo, thống kê) và chứng từ thanh toán (kế toán).
-- Hệ thống hiện chỉ lưu **người liên hệ**, không lưu từng người tham gia. Nếu sau này cần danh sách người tham gia cho bảo hiểm thì đó là tính năng mới, và dữ liệu đó cũng phải vào hàng chờ xóa.
+- Hệ thống có lưu **danh sách người tham gia** (`khach_tham_gia_tour`: họ tên, SĐT, ngày sinh — UC16). Bảng này cũng được xóa theo cùng thời hạn: họ tên đổi thành `Khách 1`, `Khách 2`…, SĐT và ngày sinh về `NULL`; **giữ** số người và kết quả điểm danh.
 
 #### d) Khai báo lưu trú (Luật Cư trú)
 
@@ -170,7 +170,9 @@ stateDiagram-v2
 | `dat_phong`: ngày ở, số khách, hạng phòng, tổng tiền, trạng thái, `booking_code` | **Giữ**                                                                                                                   | Không định danh được người; cần cho báo cáo công suất, doanh thu     |
 | `khai_bao_luu_tru` của đơn                                                       | **Không xóa ở job này.** Giữ tới khi đã khai báo công an **và** quá 30 ngày sau check-out, job BR-LEGAL-08 hiện có sẽ xóa | Luật Cư trú                                                          |
 | `dat_tour.contact_name`                                                          | → ẩn danh                                                                                                                 |                                                                      |
-| `dat_tour.contact_email`, `contact_phone`, `special_requests`                    | → `NULL`                                                                                                                  | `special_requests` có thể chứa thông tin sức khỏe                    |
+| `dat_tour.contact_email`, `contact_phone`, `special_requests`, `attendance_note` | → `NULL`                                                                                                                  | `special_requests` có thể chứa thông tin sức khỏe                    |
+| `khach_tham_gia_tour.full_name` / `phone`, `date_of_birth`                       | → `Khách <thứ tự>` / `NULL`                                                                                               | Giữ số người + kết quả điểm danh                                     |
+| `nhat_ky_thong_bao.recipient` (email/SMS đã gửi cho đơn, khớp `payload.bookingCode`) | → `[đã xóa]`                                                                                                          | Địa chỉ người nhận là dữ liệu cá nhân                                |
 | `dat_tour`: lịch khởi hành, số người, đơn giá, trạng thái, `qr_ticket_code`      | **Giữ**                                                                                                                   | Báo cáo tour, số khách đã phục vụ                                    |
 | `thanh_toan.gateway_response` (JSON SePay)                                       | → `NULL`                                                                                                                  | Chứa số tài khoản / nội dung chuyển khoản của người trả              |
 | `thanh_toan`: số tiền, mã thanh toán, mã giao dịch, thời gian                    | **Giữ**                                                                                                                   | Chứng từ kế toán                                                     |
@@ -267,7 +269,7 @@ app:
 
 | Nơi                                                     | Thay đổi                                                                                                                                                                                                |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Admin → Hàng chờ xóa dữ liệu** (trang mới)            | Bảng: mã đơn, loại, trạng thái kích hoạt, `due_at` (đếm ngược), trạng thái hàng chờ. Nút **Tạm hoãn** (bắt nhập lý do) và **Gỡ hoãn** cho Lễ tân / Quản lý / Admin; nút **Xóa ngay** chỉ hiện với Admin |
+| **Admin → Xóa dữ liệu cá nhân**, tab "Tự động xóa theo đơn" (dùng chung trang `/admin/yeu-cau-du-lieu` với tab UC05) | Bảng: mã đơn, loại, trạng thái kích hoạt, `due_at` (đếm ngược), trạng thái hàng chờ. Nút **Tạm hoãn** (bắt nhập lý do) và **Gỡ hoãn** cho Lễ tân / Quản lý / Admin; nút **Xóa ngay** chỉ hiện với Admin |
 | **Admin → Chi tiết đơn**                                | Nhãn "Dữ liệu cá nhân sẽ bị xóa lúc …" hoặc "Đã xóa lúc …"                                                                                                                                              |
 | **Khách → Đặt chỗ của tôi**                             | Đơn đã xóa: badge "Dữ liệu cá nhân đã xóa theo chính sách"                                                                                                                                              |
 | **Profile → Quyền riêng tư**                            | Đổi nội dung giải thích: dữ liệu trên đơn tự xóa 7 ngày sau khi hoàn tất; nút "Yêu cầu xóa dữ liệu" đổi thành **"Xóa tài khoản"** (UC05)                                                                |
@@ -281,7 +283,7 @@ app:
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Check-out nhưng folio còn dư nợ             | Chưa enqueue; enqueue khi folio đóng                                                                                                                                                     |
 | Khách khiếu nại sau check-out               | Lễ tân (hoặc Quản lý / Admin) bấm **Tạm hoãn** trước `due_at`; xử lý xong thì **Gỡ hoãn**                                                                                                |
-| Khách (kể cả không tài khoản) muốn xóa ngay | Liên hệ lễ tân, xác minh bằng mã đơn + giấy tờ; lễ tân chuyển yêu cầu, **Admin** bấm **Xóa ngay** (NĐ 356/2025 Điều 5 khoản 4: phản hồi trong 02 ngày làm việc, thực hiện trong 20 ngày) |
+| Khách (kể cả không tài khoản) muốn xóa ngay | Lễ tân xác minh (mã đơn + giấy tờ khớp đơn) → bấm **Yêu cầu xóa ngay**, bắt buộc ghi cách xác minh → đơn được gắn cờ, **không đổi trạng thái** (vẫn đếm ngược) → **Admin** thấy ở bộ lọc "Khách yêu cầu xóa ngay" và bấm **Xóa ngay**. Admin chưa xử lý thì tới hạn job vẫn xóa. Admin không đồng ý (vd đang tranh chấp) thì **Tạm hoãn** kèm lý do — tạm hoãn tự bỏ cờ yêu cầu (NĐ 356/2025 Điều 5 khoản 4: thực hiện trong 20 ngày) |
 | Một khách có nhiều đơn                      | Mỗi đơn có đồng hồ 7 ngày riêng theo thời điểm kết thúc của đơn đó                                                                                                                       |
 | Tour **Charge-to-Room** gắn với đơn phòng   | Xóa dữ liệu tour khi tour kết thúc; folio thuộc đơn phòng, đã xử lý ở dòng đơn phòng                                                                                                     |
 | A xóa tài khoản khi đơn đặt hộ B còn đang ở | UC05 đã chặn nếu còn booking CONFIRMED/CHECKED_IN. Sau khi B check-out, đơn vào hàng chờ như thường                                                                                      |
@@ -324,3 +326,51 @@ Các luồng S2/S3 (OTP, trang public yêu cầu xóa) của bản cũ **bỏ**.
 - Thời hạn giữ `khai_bao_luu_tru` sau khi đã thông báo công an: giữ 30 ngày như BR-LEGAL-08 hay rút về 7 ngày (mục 2.4d).
 - Bổ sung Luật BVDLCN 91/2025 và Luật Kế toán vào `00_Policy/`; đổi tên 2 file nghị định cho đúng.
 - Sửa căn cứ SLA 72h của UC05 trong Business Rules sang NĐ 356/2025 (02 ngày làm việc + 20 ngày).
+
+---
+
+## 11. Đã triển khai (giai đoạn 1 — 20/10/2026)
+
+### 11.1. Khác so với đề xuất ở mục 5
+
+| Đề xuất                                                                  | Thực tế                                                                                                                                                                                                                                                                      | Lý do                                                                                                                                                                 |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gọi `enqueue(...)` ở từng chỗ đổi trạng thái (check-out, no-show, hủy…) | **Job quét đối soát**: mỗi lượt `INSERT IGNORE … SELECT` các đơn đã kết thúc chưa có trong hàng chờ. Đơn `CHECKED_OUT` còn folio `OPEN` thì chưa vào; folio đóng thì lượt sau tự vào | Không phải sửa `DatPhongServiceImpl` / `TourServiceImpl` / `FolioServiceImpl` (nhiều thành viên cùng sửa, dễ conflict) và không sót luồng mới. Lệch thời điểm bắt đầu đếm ≤ 1 giờ so với 7 ngày |
+| Cột `dat_phong.pii_purged_at`, `dat_tour.pii_purged_at`                  | **Chưa làm**                                                                                                                                                                                                                                                                 | Màn hàng chờ đã có `purged_at`; badge "đã xóa" ở "Đặt chỗ của tôi" để giai đoạn 2                                                                                     |
+| Bảng hàng chờ                                                            | Thêm `held_at`, `purged_by` (NULL = job tự động) và CHECK `ON_HOLD` phải có lý do                                                                                                                                                                                           | Màn admin hiển thị ai hoãn / ai xóa, lúc nào                                                                                                                         |
+| Xóa ngay đơn đang `ON_HOLD`                                              | **Không cho**, phải gỡ hoãn trước (409)                                                                                                                                                                                                                                      | Đơn hoãn vì đang tranh chấp, xóa ngay sẽ mất bằng chứng                                                                                                              |
+| Lễ tân chuyển yêu cầu xóa ngay cho Admin (mục 8)                         | Cột `purge_requested_at`, `purge_requested_by`, `purge_request_note` — **cờ**, không thêm status. API `POST /{id}/yeu-cau-xoa-ngay {note}` (RECEPTIONIST, MANAGER, ADMIN); danh sách lọc `requested=true`; thống kê `purgeRequested`; audit `PERSONAL_DATA_PURGE_REQUESTED` | Không phải sửa job / truy vấn tới hạn; đơn không bao giờ kẹt nếu admin quên. Ghi chú xác minh bắt buộc để không ai chỉ biết mã đơn mà xóa được dữ liệu người khác |
+
+### 11.2. Danh sách file
+
+| Phần                    | File                                                                                                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database                | `hotel_management.sql`: bảng `hang_cho_xoa_du_lieu`; seed 3 dòng demo (BK-DEMO-005 đang đếm ngược, BK-DEMO-006 đã xóa, BK-DEMO-007 tạm hoãn); kiểm tra `invalid_purged_bookings` |
+| Backend — dữ liệu       | `PurgeTargetType`, `PurgeQueueStatus`, `HangChoXoaDuLieu`, `HangChoXoaDuLieuRepository`                                                                                          |
+| Backend — nghiệp vụ     | `service/privacy/PersonalDataPurgeService` (quét, xóa theo bảng 3.3, hoãn / gỡ hoãn / xóa ngay), `scheduler/PersonalDataPurgeScheduler`                                         |
+| Backend — API           | `AdminPrivacyController` `/api/admin/hang-cho-xoa` (GET, `/thong-ke`, `/{id}/hoan`, `/{id}/go-hoan`, `/{id}/xoa-ngay`); DTO `TamHoanXoaRequest`, `HangChoXoaResponse`, `HangChoXoaThongKeResponse` |
+| Backend — khác          | `AuditAction` + 4 hằng `PERSONAL_DATA_PURGE_*`; `application.yml` `app.privacy.*`; `.env.example` (tùy chọn)                                                                      |
+| Frontend                | Gộp vào trang có sẵn `page/admin/YeuCauDuLieuPage.tsx` (`/admin/yeu-cau-du-lieu`, menu "Xóa Dữ liệu (NĐ 356)") thành 2 tab: **Tự động xóa theo đơn** (`components/admin/privacy/PurgeQueueTab.tsx`, lễ tân trở lên) và **Yêu cầu xóa tài khoản** (UC05, chỉ MANAGER/ADMIN thấy); `services/hangChoXoaService.ts`; nội dung `privacyPolicy.constant.ts` (mục 3, 5) và `PrivacySection.tsx` |
+
+### 11.3. Cấu hình & demo
+
+```yaml
+app.privacy.purge-after-hours: ${PRIVACY_PURGE_AFTER_HOURS:168}     # 7 ngày
+app.privacy.purge-job-cron: ${PRIVACY_PURGE_JOB_CRON:0 15 * * * *}  # phút 15 mỗi giờ
+```
+
+Demo nhanh: đặt `PRIVACY_PURGE_AFTER_HOURS=0` và `PRIVACY_PURGE_JOB_CRON=*/20 * * * * *` trong `backend/.env` → đơn vừa kết thúc bị xóa sau ≤ 20 giây. **Trả về mặc định trước khi nộp.**
+
+### 11.4. Đã kiểm thử (DB tạm, app thật)
+
+- Job: đơn tour `COMPLETED` vào hàng chờ và bị xóa (liên hệ, người tham gia, JSON SePay, người nhận email); đơn đang hoãn / chưa tới hạn / đang `CONFIRMED` không bị đụng.
+- Đơn `CHECKED_OUT` còn folio `OPEN` → **không** vào hàng chờ; đóng folio → lượt sau vào và bị xóa.
+- API (24/24): 401 khi chưa đăng nhập; GUEST, FNB_STAFF → 403; lễ tân hoãn / gỡ hoãn được, xóa ngay → 403; admin xóa ngay được; xóa đơn đang hoãn / xóa lại / hoãn đơn đã xóa → 409; gỡ hoãn đảm bảo còn ≥ 24 giờ; response không chứa email; tra cứu đơn đã xóa → 404 chung; tài khoản người đặt vẫn đăng nhập được.
+
+Kịch bản test đầy đủ (hàng chờ, xóa tài khoản UC05, danh sách tài khoản): [09_Data_Erasure_Test_Plan.md](09_Data_Erasure_Test_Plan.md).
+
+### 11.5. Giai đoạn 2 (chưa làm)
+
+- Điểm móc cho module email (mục 6): phát sự kiện trong `PersonalDataPurgeService.enqueueEndedBookings` — cần đổi câu `INSERT … SELECT` sang lấy danh sách id vừa thêm.
+- Rút gọn UC05 còn xóa tài khoản; đặt bàn nhà hàng (`DAT_BAN` đã có trong enum, job chưa quét).
+- Badge "Dữ liệu cá nhân đã xóa" ở "Đặt chỗ của tôi" và chi tiết đơn admin.

@@ -4,6 +4,7 @@ import com.dev.backend.constant.enums.DataRequestStatus;
 import com.dev.backend.dto.request.YeuCauDuLieuCreateRequest;
 import com.dev.backend.dto.request.YeuCauDuLieuRejectRequest;
 import com.dev.backend.dto.response.BaseResponse;
+import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.YeuCauDuLieuResponse;
 import com.dev.backend.service.YeuCauDuLieuService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -48,10 +49,12 @@ public class YeuCauDuLieuController {
 
     @GetMapping("/admin/all")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
-    @Operation(summary = "Danh sách yêu cầu (lọc theo trạng thái)")
-    public ResponseEntity<BaseResponse<List<YeuCauDuLieuResponse>>> layTatCaYeuCauAdmin(
-            @RequestParam(required = false) DataRequestStatus status) {
-        return ResponseEntity.ok(BaseResponse.success(yeuCauDuLieuService.layTatCaYeuCauAdmin(status)));
+    @Operation(summary = "Danh sách yêu cầu (lọc theo trạng thái, phân trang)")
+    public ResponseEntity<BaseResponse<BaseResponsePaging<YeuCauDuLieuResponse>>> layTatCaYeuCauAdmin(
+            @RequestParam(required = false) DataRequestStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(BaseResponse.success(yeuCauDuLieuService.layTatCaYeuCauAdmin(status, page, size)));
     }
 
     @PostMapping("/admin/{id}/duyet")

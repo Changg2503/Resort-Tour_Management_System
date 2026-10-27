@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -134,4 +135,7 @@ public interface DatTourRepository extends JpaRepository<DatTour, String> {
             String lichKhoiHanhId,
             List<BookingStatus> statuses
     );
+
+    /** UC05: còn booking tour đang hoạt động thì chưa cho xóa tài khoản. */
+    boolean existsByNguoiDung_IdAndStatusIn(String nguoiDungId, Collection<BookingStatus> statuses);
 }

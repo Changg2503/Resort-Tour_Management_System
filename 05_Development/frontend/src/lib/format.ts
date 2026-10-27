@@ -32,6 +32,23 @@ export function formatDate(value: string | null | undefined): string {
   return d.toLocaleDateString("vi-VN");
 }
 
+/**
+ * Thời gian còn lại tới mốc `target`: "còn 2 ngày 3 giờ" / "còn 4 giờ 15 phút" / "còn 45 phút".
+ * Trả null khi mốc không hợp lệ hoặc đã qua — nơi gọi tự hiển thị câu phù hợp ngữ cảnh.
+ * `now` truyền vào (thay vì gọi Date.now() bên trong) để component tự quyết nhịp cập nhật.
+ */
+export function formatTimeLeft(target: string | null | undefined, now: number): string | null {
+  if (!target) return null;
+  const ms = new Date(target).getTime() - now;
+  if (Number.isNaN(ms) || ms <= 0) return null;
+  const minutes = Math.floor(ms / 60_000);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  if (days > 0) return `còn ${days} ngày ${hours} giờ`;
+  if (hours > 0) return `còn ${hours} giờ ${minutes % 60} phút`;
+  return `còn ${minutes} phút`;
+}
+
 /** amenities lưu dưới dạng chuỗi JSON '["wifi","tv"]' -> mảng string */
 export function parseAmenities(raw: string | null | undefined): string[] {
   if (!raw) return [];

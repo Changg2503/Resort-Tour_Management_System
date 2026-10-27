@@ -11,6 +11,12 @@ export type AccountStatus = 'PENDING_VERIFICATION' | 'ACTIVE' | 'LOCKED' | 'DISA
 export const STAFF_ROLE_CODES = ['RECEPTIONIST', 'FNB_STAFF', 'TOUR_GUIDE', 'MANAGER', 'ADMIN'] as const;
 export type StaffRoleCode = (typeof STAFF_ROLE_CODES)[number];
 
+/** Vai trò khách hàng — chỉ để lọc / hiển thị, không gán được qua màn quản lý tài khoản. */
+export const GUEST_ROLE = 'GUEST' as const;
+
+/** Bộ lọc vai trò ở danh sách tài khoản: rỗng = tất cả, STAFF = mọi nhân viên, GUEST = khách hàng. */
+export const ALL_STAFF_FILTER = 'STAFF' as const;
+
 /** BR03-3: MANAGER chỉ tạo/gán các vai trò này. */
 export const MANAGER_ASSIGNABLE_ROLES: StaffRoleCode[] = ['RECEPTIONIST', 'FNB_STAFF', 'TOUR_GUIDE'];
 
@@ -20,7 +26,8 @@ export interface StaffResponse {
   fullName: string;
   phone: string | null;
   status: AccountStatus;
-  role: StaffRoleCode | null;
+  /** GUEST = tài khoản khách hàng (danh sách hiện mọi tài khoản; khách chỉ khóa / mở được) */
+  role: StaffRoleCode | typeof GUEST_ROLE | null;
   lastLoginAt: string | null;
   lockedUntil: string | null;
   mustChangePassword: boolean;
@@ -69,10 +76,18 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
-/** BR-BIZ-01 / BR01-1: 8–64 ký tự, có chữ hoa, chữ thường, chữ số (khớp @StrongPassword). */
-export function validateStrongPassword(value: string): string | null {
-  if (value.length < 8 || value.length > 64) return 'Mật khẩu phải từ 8–64 ký tự';
-  if (!/[A-Z]/.test(value) || !/[a-z]/.test(value) || !/\d/.test(value))
-    return 'Mật khẩu phải có chữ hoa, chữ thường và chữ số';
-  return null;
+/* ------------------------- Màn quản lý tài khoản ------------------------- */
+
+/** Giá trị form tạo / sửa tài khoản nhân viên */
+export interface StaffFormValues {
+  fullName: string;
+  email: string;
+  phone: string;
+  roleCode: StaffRoleCode;
+}
+
+/** Mật khẩu tạm hiển thị sau khi tạo / reset (chỉ dev mode) */
+export interface StaffCredential {
+  staff: StaffResponse;
+  title: string;
 }

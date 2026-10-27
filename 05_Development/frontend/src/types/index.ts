@@ -16,3 +16,4 @@ export * from "./profile.interface";
 export * from "./payment.interface";
 export * from "./sidebar.interface";
 export * from "./tong-quan.interface";
+export * from "./privacy.interface";

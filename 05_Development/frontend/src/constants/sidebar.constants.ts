@@ -108,7 +108,8 @@ export const ADMIN_SIDE_BAR: SidebarItem[] = [
       {
         to: PATH.ADMIN_DATA_REQUESTS,
         label: "Xóa Dữ liệu (NĐ 356)",
-        roles: ["ADMIN", "MANAGER"], // UC05: MANAGER xem danh sách, chỉ ADMIN duyệt/từ chối
+        // Tab hàng chờ: lễ tân trở lên (xóa ngay chỉ ADMIN). Tab yêu cầu UC05: MANAGER xem, chỉ ADMIN duyệt/từ chối
+        roles: ["RECEPTIONIST", "MANAGER", "ADMIN"],
       },
     ],
   },

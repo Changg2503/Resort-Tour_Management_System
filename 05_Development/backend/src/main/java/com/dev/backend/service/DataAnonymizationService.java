@@ -95,22 +95,17 @@ public class DataAnonymizationService {
         activeTypes.forEach(type -> consentService.revoke(userId, type));
 
         // 3. Đặt phòng: xóa liên hệ, số giấy tờ, ghi chú tự do (W2-m7); GIỮ số tiền/ngày/trạng thái (chứng từ kế toán).
-        //    Đơn PENDING (chưa cọc) bị hủy: không còn liên hệ được khách để giữ đơn (W2-m1).
-        int pendingCancelled = 0;
+        //    Không còn tự hủy đơn PENDING ở đây: YeuCauDuLieuService chặn xóa khi còn đơn chờ thanh toán, vì hủy thẳng
+        //    trạng thái sẽ không trả phòng / chỗ tour đang giữ và không đóng yêu cầu thanh toán SePay.
         List<DatPhong> bookings = datPhongRepository.findByNguoiDung_IdOrderByCreatedAtDesc(userId);
-        for (DatPhong dp : bookings) {
-            dp.setContactName(anonName);
-            dp.setContactEmail(null);
-            dp.setContactPhone(null);
-            dp.setSpecialRequest(null);
-            clearLegacyIdNumber(dp);
-            dp.setIdNumberEncrypted(null);
-            dp.setIdNumberHash(null);
-            if (dp.getStatus() == BookingStatus.PENDING) {
-                dp.setStatus(BookingStatus.CANCELLED);
-                dp.setCancelledAt(now);
-                pendingCancelled++;
-            }
+        for (DatPhong booking : bookings) {
+            booking.setContactName(anonName);
+            booking.setContactEmail(null);
+            booking.setContactPhone(null);
+            booking.setSpecialRequest(null);
+            clearLegacyIdNumber(booking);
+            booking.setIdNumberEncrypted(null);
+            booking.setIdNumberHash(null);
         }
         datPhongRepository.saveAll(bookings);
 
@@ -130,8 +125,9 @@ public class DataAnonymizationService {
                 .setParameter("uid", userId)
                 .executeUpdate();
 
-        // 4b. W2-M1: đặt tour — tên/SĐT liên hệ (bảng dat_tour không có email/ghi chú)
-        entityManager.createQuery("update DatTour t set t.contactName = :name, t.contactPhone = null "
+        // 4b. W2-M1: đặt tour — liên hệ, ghi chú yêu cầu đặc biệt (có thể chứa sức khỏe), ghi chú điểm danh của HDV
+        entityManager.createQuery("update DatTour t set t.contactName = :name, t.contactEmail = null, "
+                        + "t.contactPhone = null, t.specialRequests = null, t.attendanceNote = null "
                         + "where t.nguoiDung.id = :uid")
                 .setParameter("name", anonName)
                 .setParameter("uid", userId)
@@ -196,7 +192,7 @@ public class DataAnonymizationService {
                             + "Trân trọng.");
         }
         log.info("Đã ẩn danh hóa người dùng {}", userId);
-        return "pending_cancelled=" + pendingCancelled + ", residence_deleted=" + residenceDeleted
+        return "residence_deleted=" + residenceDeleted
                 + ", residence_kept=" + residenceKept;
     }
 
