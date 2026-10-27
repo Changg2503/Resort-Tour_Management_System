@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { classNames } from '../../lib/format';
 
-type Tone = 'gold' | 'green' | 'red' | 'amber' | 'slate' | 'blue' | 'sky';
+/** Màu của Badge — export để các bảng map trạng thái -> màu dùng chung, không tự khai báo lại. */
+export type BadgeTone = 'gold' | 'green' | 'red' | 'amber' | 'slate' | 'blue' | 'sky';
+type Tone = BadgeTone;
 
 const TONES: Record<Tone, string> = {
   gold: 'bg-gold-500/15 text-gold-700 ring-gold-500/30',

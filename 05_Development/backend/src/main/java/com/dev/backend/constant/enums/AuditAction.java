@@ -43,6 +43,14 @@ public enum AuditAction {
     /** Thực thi ẩn danh hóa thất bại (giữ PROCESSING, job thử lại — BR-LEGAL-03). */
     DATA_ERASURE_EXECUTION_FAILED,
 
+    // Tự động xóa dữ liệu cá nhân theo đơn (04_Implement/08_Data_Erasure_Request_Design.md)
+    PERSONAL_DATA_PURGE_SCHEDULED,
+    PERSONAL_DATA_PURGED,
+    PERSONAL_DATA_PURGE_HELD,
+    PERSONAL_DATA_PURGE_RELEASED,
+    /** Lễ tân đánh dấu khách yêu cầu xóa ngay, chờ ADMIN thực hiện. */
+    PERSONAL_DATA_PURGE_REQUESTED,
+
     // Thanh toán SePay (PAY-01..11)
     PAYMENT_SUCCEEDED,
     PAYMENT_EXPIRED,

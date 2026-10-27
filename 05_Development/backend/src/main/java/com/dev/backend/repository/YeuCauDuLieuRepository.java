@@ -4,6 +4,8 @@ import com.dev.backend.constant.enums.DataRequestStatus;
 import com.dev.backend.constant.enums.DataRequestType;
 import com.dev.backend.entity.YeuCauDuLieu;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -19,6 +21,9 @@ public interface YeuCauDuLieuRepository extends JpaRepository<YeuCauDuLieu, Stri
     List<YeuCauDuLieu> findAllByOrderByRequestedAtDesc();
 
     List<YeuCauDuLieu> findByStatusOrderByRequestedAtDesc(DataRequestStatus status);
+
+    /** Màn quản trị: lọc theo trạng thái, phân trang. */
+    Page<YeuCauDuLieu> findByStatus(DataRequestStatus status, Pageable pageable);
 
     /** UC05: chặn gửi trùng khi đã có yêu cầu đang RECEIVED/PROCESSING. */
     boolean existsByNguoiDung_IdAndRequestTypeAndStatusIn(String nguoiDungId, DataRequestType requestType,
