@@ -98,9 +98,15 @@ export default function RoomSelectionSidebar({
                   </div>
                   <div className="flex items-center gap-2">
                     {selected ? (
-                      <span className="shrink-0 font-semibold text-gold-700">
-                        {formatVnd(selected.basePrice)}
-                      </span>
+                      (() => {
+                        const vatRate = selected.vatRate != null ? Number(selected.vatRate) : 8;
+                        const priceWithVat = Math.round(Number(selected.basePrice) * (1 + vatRate / 100));
+                        return (
+                          <span className="shrink-0 font-semibold text-gold-700">
+                            {formatVnd(priceWithVat)}
+                          </span>
+                        );
+                      })()
                     ) : (
                       <span className="shrink-0 text-ink-400 italic">Chọn ngay</span>
                     )}

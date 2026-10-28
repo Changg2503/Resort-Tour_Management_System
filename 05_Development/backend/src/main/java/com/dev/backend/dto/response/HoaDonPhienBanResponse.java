@@ -33,6 +33,8 @@ public class HoaDonPhienBanResponse {
     private LocalTime slotEnd;
     private String tableNumber;
     private String zone;
+    private String contactName;
+    private String contactPhone;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<HoaDonPhienBanKotResponse> kots;

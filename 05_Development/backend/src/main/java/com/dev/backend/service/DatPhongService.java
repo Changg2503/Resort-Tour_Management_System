@@ -13,6 +13,12 @@ public interface DatPhongService {
     /** Tạo đơn PENDING (giữ phòng). Đơn online trả kèm QR SePay để thanh toán 100% (PAY-01). */
     DatPhongResponse taoDatPhong(DatPhongCreateRequest request, String username);
 
+    /**
+     * @trace UC08, UC09 | Lễ tân tạo đơn đặt phòng trực tiếp tại quầy (Walk-in Desk).
+     * Khách làm thủ tục nhận phòng trực tiếp theo Luật Cư trú, không cần tài khoản online / consent.
+     */
+    DatPhongResponse taoDatPhongTaiQuay(DatPhongCreateRequest request, String staffUsername);
+
     List<DatPhongResponse> layDanhSachDatPhongCuaToi(String username);
 
     BaseResponsePaging<DatPhongResponse> layTatCaDatPhongAdmin(int page, int size, String search, String status);

@@ -1,21 +1,19 @@
-import { BookOpen, CheckCircle, PlusCircle, Printer, X } from 'lucide-react';
+import { BookOpen, CheckCircle, Printer, X } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Table, TableBody, TableHeader } from '@/components/ui/table';
-import { formatVnd } from '@/lib/format';
+import { formatFolioDescription, formatVnd } from '@/lib/format';
 import type { FolioItem } from '@/types/folio.interface';
 
 interface FolioDetailModalProps {
   folio: FolioItem;
   onClose: () => void;
-  onPostCharge: () => void;
   onSettle: () => void;
 }
 
 export function FolioDetailModal({
   folio,
   onClose,
-  onPostCharge,
   onSettle,
 }: FolioDetailModalProps) {
   const isClosed = folio.status === 'CLOSED';
@@ -32,7 +30,7 @@ export function FolioDetailModal({
             </div>
             <div>
               <h2 className="text-xl font-black text-navy-900">
-                Sổ Ghi Nợ Folio #{folio.folioNumber}
+                Sổ Folio
               </h2>
               <p className="text-xs text-ink-400">
                 Đơn đặt phòng: <strong className="font-mono text-gold-700">#{folio.bookingCode}</strong> — Phòng: <strong className="text-navy-900">{folio.roomNumber || 'Chưa gán'}</strong>
@@ -47,7 +45,7 @@ export function FolioDetailModal({
         {/* THÔNG TIN KHÁCH HÀNG & TỔNG TÀI KHOẢN */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div className="p-3.5 rounded-xl bg-cream-50 border border-cream-200 space-y-1">
-            <span className="text-ink-400 uppercase font-bold text-[10px]">Khách hàng lưu trú</span>
+            <span className="text-ink-400 uppercase font-bold text-[10px]">Khách hàng</span>
             <p className="font-bold text-navy-900 text-sm">{folio.contactName}</p>
             <p className="text-ink-500">{folio.contactPhone}</p>
           </div>
@@ -58,12 +56,12 @@ export function FolioDetailModal({
             <p className="text-ink-500">Mở ngày: {folio.openedAt ? new Date(folio.openedAt).toLocaleDateString('vi-VN') : 'Mới tạo'}</p>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-navy-900 text-white space-y-1">
-            <span className="text-gold-400 uppercase font-bold text-[10px]">Dư Nợ Hiện Tại (Balance)</span>
-            <p className="font-serif text-xl font-black text-gold-400">
+          <div className="p-3.5 rounded-xl bg-cream-50 border border-cream-200 space-y-1">
+            <span className="text-ink-400 uppercase font-bold text-[10px]">Dư Nợ Hiện Tại</span>
+            <p className="font-bold text-navy-900 text-sm">
               {formatVnd(balance)}
             </p>
-            <p className="text-[11px] text-ink-300">
+            <p className="text-ink-500">
               {isClosed ? 'Đã thanh toán đủ' : balance > 0 ? 'Cần thanh toán khi Check-out' : 'Đã thanh toán trước đủ / Dư tiền'}
             </p>
           </div>
@@ -72,7 +70,7 @@ export function FolioDetailModal({
         {/* BẢNG LỊCH SỬ GIAO DỊCH (APPEND-ONLY LEDGER) */}
         <div className="space-y-2">
           <h4 className="text-xs font-bold uppercase tracking-wider text-navy-900">
-            Nhật Ký Giao Dịch Folio (Append-only Ledger)
+            Nhật Ký Giao Dịch
           </h4>
 
           <div className="rounded-xl border border-cream-200 overflow-hidden max-h-64 overflow-y-auto scroll-thin">
@@ -80,10 +78,10 @@ export function FolioDetailModal({
               <TableHeader className="bg-cream-100/70 text-navy-900 font-bold sticky top-0">
                 <tr>
                   <th className="px-3 py-2">Thời gian</th>
-                  <th className="px-3 py-2">Loại phát sinh</th>
-                  <th className="px-3 py-2">Nội dung / Mô tả</th>
-                  <th className="px-3 py-2 text-right">Ghi Nợ (Debit +)</th>
-                  <th className="px-3 py-2 text-right">Ghi Có (Credit -)</th>
+                  <th className="px-3 py-2">Dịch vụ</th>
+                  <th className="px-3 py-2">Nội dung</th>
+                  <th className="px-3 py-2 text-right">Phí dịch vụ</th>
+                  <th className="px-3 py-2 text-right">Đã thanh toán</th>
                 </tr>
               </TableHeader>
               <TableBody className="divide-y divide-cream-200">
@@ -111,7 +109,7 @@ export function FolioDetailModal({
                           {tx.transactionType === 'VAT' && 'Thuế VAT'}
                           {tx.transactionType === 'ADJUSTMENT' && 'Điều chỉnh'}
                         </td>
-                        <td className="px-3 py-2 text-ink-700">{tx.description}</td>
+                        <td className="px-3 py-2 text-ink-700">{formatFolioDescription(tx.description)}</td>
                         <td className="px-3 py-2 text-right font-bold text-red-600">
                           {isDebit ? formatVnd(tx.amount) : '—'}
                         </td>
@@ -130,15 +128,15 @@ export function FolioDetailModal({
         {/* SUMMARY STATS */}
         <div className="flex justify-between items-center text-xs p-3 rounded-xl bg-cream-50 border border-cream-200 font-semibold text-navy-900">
           <div>
-            <span>Tổng ghi nợ (Debit): </span>
+            <span>Tổng: </span>
             <strong className="text-red-600">{formatVnd(folio.totalDebit ?? 0)}</strong>
           </div>
           <div>
-            <span>Đã thanh toán (Credit): </span>
+            <span>Đã thanh toán: </span>
             <strong className="text-emerald-600">{formatVnd(folio.totalCredit ?? 0)}</strong>
           </div>
           <div>
-            <span>Dư nợ Folio: </span>
+            <span>Số tiền còn phải trả: </span>
             <strong className="text-gold-700 text-sm font-black">{formatVnd(balance)}</strong>
           </div>
         </div>
@@ -151,22 +149,13 @@ export function FolioDetailModal({
 
           <div className="flex items-center gap-2">
             {!isClosed && (
-              <>
-                <Button
-                  size="sm"
-                  onClick={onPostCharge}
-                  className="bg-gold-600 hover:bg-gold-700 text-navy-950 font-bold flex items-center gap-1 text-xs"
-                >
-                  <PlusCircle size={15} /> Ghi nợ dịch vụ
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={onSettle}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1 text-xs"
-                >
-                  <CheckCircle size={15} /> Quyết toán & Đóng Folio
-                </Button>
-              </>
+              <Button
+                size="sm"
+                onClick={onSettle}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1 text-xs"
+              >
+                <CheckCircle size={15} /> Quyết toán & Đóng Folio
+              </Button>
             )}
             <Button variant="outline" size="sm" onClick={onClose} className="text-xs">
               Đóng

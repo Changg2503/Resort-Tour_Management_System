@@ -72,10 +72,20 @@ export default function RoomCard({
         </div>
 
         {/* Right price & button */}
-        <div className="flex shrink-0 flex-col items-end justify-between border-t border-cream-100 bg-cream-50/50 p-5 sm:w-52 sm:border-l sm:border-t-0">
+        <div className="flex shrink-0 flex-col items-end justify-between border-t border-cream-100 bg-cream-50/50 p-5 sm:w-56 sm:border-l sm:border-t-0">
           <div className="text-right">
-            <span className="font-serif text-xl font-bold text-ink-900">{formatVnd(room.basePrice)}</span>
-            <span className="block text-[11px] font-normal text-ink-400">/đêm</span>
+            {(() => {
+              const vatRate = room.vatRate != null ? Number(room.vatRate) : 8;
+              const priceWithVat = Math.round(Number(room.basePrice) * (1 + vatRate / 100));
+              return (
+                <div className="flex items-baseline justify-end gap-1 whitespace-nowrap">
+                  <span className="font-serif text-xl font-bold text-ink-900">
+                    {formatVnd(priceWithVat)}
+                  </span>
+                  <span className="text-xs font-normal text-ink-400">/đêm</span>
+                </div>
+              );
+            })()}
           </div>
 
           <button
@@ -128,10 +138,16 @@ export default function RoomCard({
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-cream-200 pt-4">
           <div>
             <p className="text-xs text-ink-400">Giá chỉ từ</p>
-            <p className="font-serif text-2xl text-ink-800">
-              {formatVnd(room.basePrice)}
-              <span className="font-sans text-xs text-ink-400"> /đêm</span>
-            </p>
+            {(() => {
+              const vatRate = room.vatRate != null ? Number(room.vatRate) : 8;
+              const priceWithVat = Math.round(Number(room.basePrice) * (1 + vatRate / 100));
+              return (
+                <p className="font-serif text-2xl text-ink-800">
+                  {formatVnd(priceWithVat)}
+                  <span className="font-sans text-xs text-ink-400"> /đêm</span>
+                </p>
+              );
+            })()}
           </div>
           <Link to={`/rooms/${room.id}`} className="link-explore text-base">
             Chi tiết phòng <ArrowRight size={18} strokeWidth={1.5} />

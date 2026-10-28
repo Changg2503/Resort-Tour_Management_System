@@ -9,5 +9,7 @@ import java.util.Optional;
 
 @Repository
 public interface SoKhachRepository extends JpaRepository<SoKhach, String> {
+    Optional<SoKhach> findByDatPhong_Id(String datPhongId);
     Optional<SoKhach> findByDatPhong_IdAndStatus(String datPhongId, OpenClosedStatus status);
 }
+

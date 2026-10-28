@@ -204,8 +204,13 @@ export function useRooms() {
     }
   };
 
-  // Tính tổng giá tạm tính các phòng đã chọn
-  const totalPrice = selectedRooms.reduce((sum, r) => sum + (r ? Number(r.basePrice) : 0), 0);
+  // [BR-BIZ-40] Tính tổng giá tạm tính các phòng đã chọn (đã gồm % VAT của từng phòng)
+  const totalPrice = selectedRooms.reduce((sum, room) => {
+    if (!room) return sum;
+    const vatRate = room.vatRate != null ? Number(room.vatRate) : 8;
+    const priceWithVat = Math.round(Number(room.basePrice) * (1 + vatRate / 100));
+    return sum + priceWithVat;
+  }, 0);
   const isAllRoomsSelected = selectedRooms.every((r) => r !== null);
 
   // Thêm slot phòng trực tiếp từ sidebar "Chuyến đi"
