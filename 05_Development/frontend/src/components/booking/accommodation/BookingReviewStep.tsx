@@ -31,9 +31,15 @@ export default function BookingReviewStep({
   onProceedToPayment,
   loading = false,
 }: BookingReviewStepProps) {
+  const vatRate = hangPhong?.vatRate != null ? Number(hangPhong.vatRate) : 8;
   const estimate = hangPhong
-    ? computeBookingEstimate(hangPhong.basePrice, payload.checkInDate, payload.checkOutDate)
-    : { nights: nightsCount || 1, estimatedTotal: totalAmount || 0 };
+    ? computeBookingEstimate(hangPhong.basePrice, payload.checkInDate, payload.checkOutDate, vatRate)
+    : {
+      nights: nightsCount || 1,
+      roomSubtotal: totalAmount || 0,
+      vatAmount: Math.round((totalAmount || 0) * (vatRate / 100)),
+      estimatedTotal: Math.round((totalAmount || 0) * (1 + vatRate / 100)),
+    };
 
   const nights = nightsCount ?? estimate.nights;
   const estimatedTotal = totalAmount ?? estimate.estimatedTotal;
@@ -98,6 +104,14 @@ export default function BookingReviewStep({
         <div className="flex justify-between">
           <span className="text-gray-600">Số đêm:</span>
           <span className="font-semibold text-gray-900">{nights}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-gray-600">Tiền phòng (tạm tính):</span>
+          <span className="font-semibold text-gray-900">{formatCurrency(estimate.roomSubtotal)}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-gray-600">Thuế VAT ({vatRate}%):</span>
+          <span className="font-semibold text-gray-900">{formatCurrency(estimate.vatAmount)}</span>
         </div>
         <div className="flex justify-between border-t border-emerald-200 pt-2 font-bold">
           <span className="text-emerald-800">Tổng thanh toán:</span>

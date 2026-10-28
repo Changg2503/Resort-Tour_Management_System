@@ -30,6 +30,18 @@ public class DatPhongController {
         return ResponseEntity.ok(datPhongService.taoDatPhong(request, username));
     }
 
+    /**
+     * @trace UC08, UC09 | Lễ tân tạo đơn đặt phòng trực tiếp tại quầy (Walk-in Desk)
+     */
+    @PostMapping("/admin/walk-in")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN')")
+    public ResponseEntity<DatPhongResponse> taoDatPhongTaiQuay(
+            @Valid @RequestBody DatPhongCreateRequest request,
+            Authentication authentication) {
+        String staffUsername = authentication != null ? authentication.getName() : null;
+        return ResponseEntity.ok(datPhongService.taoDatPhongTaiQuay(request, staffUsername));
+    }
+
     @GetMapping("/my-bookings")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<DatPhongResponse>> layDanhSachCuaToi(Authentication authentication) {

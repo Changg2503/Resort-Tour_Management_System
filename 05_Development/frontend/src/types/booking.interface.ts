@@ -96,6 +96,7 @@ export interface SelectedRoomItem {
   hangPhongId: string;
   hangPhongName: string;
   basePrice: number;
+  vatRate?: number;
   numAdults: number;
   numChildren: number;
   assignedRoomId?: string;

@@ -1,4 +1,4 @@
-import { PlusCircle, CheckCircle, Eye } from 'lucide-react';
+import { CheckCircle, Eye } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { Table, TableBody, TableHeader } from '@/components/ui/table';
 import { formatVnd } from '@/lib/format';
@@ -7,14 +7,12 @@ import type { FolioItem } from '@/types/folio.interface';
 interface FolioTableProps {
   folios: FolioItem[];
   onViewDetail: (folio: FolioItem) => void;
-  onPostCharge: (folio: FolioItem) => void;
   onSettle: (folio: FolioItem) => void;
 }
 
 export function FolioTable({
   folios,
   onViewDetail,
-  onPostCharge,
   onSettle,
 }: FolioTableProps) {
   return (
@@ -23,12 +21,11 @@ export function FolioTable({
         <TableHeader className="bg-cream-100/60 text-navy-900 font-bold border-b border-cream-200 text-xs uppercase tracking-wider">
           <tr>
             <th className="px-4 py-3">Mã Folio</th>
-            <th className="px-4 py-3">Mã Đặt Phòng</th>
             <th className="px-4 py-3">Khách hàng</th>
             <th className="px-4 py-3">Số Phòng</th>
-            <th className="px-4 py-3 text-right">Tổng Nợ (Debit)</th>
-            <th className="px-4 py-3 text-right">Đã Thu (Credit)</th>
-            <th className="px-4 py-3 text-right">Dư Nợ (Balance)</th>
+            <th className="px-4 py-3 text-right">Chi phí</th>
+            <th className="px-4 py-3 text-right">Đã Thu</th>
+            <th className="px-4 py-3 text-right">Dư Nợ</th>
             <th className="px-4 py-3 text-center">Trạng Thái</th>
             <th className="px-4 py-3 text-right">Thao Tác Lễ Tân</th>
           </tr>
@@ -36,7 +33,7 @@ export function FolioTable({
         <TableBody className="divide-y divide-cream-200 text-ink-700">
           {folios.length === 0 ? (
             <tr>
-              <td colSpan={9} className="p-8 text-center text-ink-400">
+              <td colSpan={8} className="p-8 text-center text-ink-400">
                 Chưa có Folio lưu trú nào được tạo.
               </td>
             </tr>
@@ -50,12 +47,6 @@ export function FolioTable({
                   <td className="px-4 py-3">
                     <span className="font-mono font-bold text-navy-900 bg-cream-100 px-2.5 py-1 rounded-md border border-cream-300">
                       {f.folioNumber}
-                    </span>
-                  </td>
-
-                  <td className="px-4 py-3">
-                    <span className="font-mono font-bold text-gold-700 bg-gold-50 px-2 py-0.5 rounded border border-gold-200">
-                      #{f.bookingCode}
                     </span>
                   </td>
 
@@ -92,10 +83,11 @@ export function FolioTable({
 
                   <td className="px-4 py-3 text-center">
                     <span
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-full border ${isClosed
+                      className={`px-2.5 py-1 text-[11px] font-bold rounded-full border ${
+                        isClosed
                           ? 'bg-gray-100 text-gray-700 border-gray-300'
                           : 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                        }`}
+                      }`}
                     >
                       {isClosed ? 'ĐÃ ĐÓNG' : 'ĐANG MỞ'}
                     </span>
@@ -109,27 +101,17 @@ export function FolioTable({
                         onClick={() => onViewDetail(f)}
                         className="text-navy-900 border-cream-300 hover:bg-cream-100 flex items-center gap-1 text-[11px]"
                       >
-                        <Eye size={13} /> Sổ nợ
+                        <Eye size={13} /> Chi tiết
                       </Button>
 
                       {!isClosed && (
-                        <>
-                          <Button
-                            size="sm"
-                            onClick={() => onPostCharge(f)}
-                            className="bg-gold-600 hover:bg-gold-700 text-navy-950 flex items-center gap-1 text-[11px] font-bold"
-                          >
-                            <PlusCircle size={13} /> Ghi nợ
-                          </Button>
-
-                          <Button
-                            size="sm"
-                            onClick={() => onSettle(f)}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1 text-[11px]"
-                          >
-                            <CheckCircle size={13} /> Quyết toán
-                          </Button>
-                        </>
+                        <Button
+                          size="sm"
+                          onClick={() => onSettle(f)}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1 text-[11px]"
+                        >
+                          <CheckCircle size={13} /> Quyết toán
+                        </Button>
                       )}
                     </div>
                   </td>

@@ -79,6 +79,9 @@ class HoaDonPhienBanServiceImplTest {
     @Mock
     private AuditLogService auditLogService;
 
+    @Mock
+    private com.dev.backend.repository.DatPhongRepository datPhongRepository;
+
     @InjectMocks
     private HoaDonPhienBanServiceImpl service;
 

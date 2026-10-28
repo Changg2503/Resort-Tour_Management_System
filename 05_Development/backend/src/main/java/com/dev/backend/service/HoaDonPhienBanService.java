@@ -14,6 +14,9 @@ public interface HoaDonPhienBanService {
     /** Khách đang lưu trú: ghi toàn bộ KOT của phiên vào folio phòng thay vì thu trực tiếp. */
     BaseResponse<HoaDonPhienBanResponse> ghiNoPhong(String datBanId, String nguoiDungId);
 
+    /** Khách đang lưu trú: ghi toàn bộ KOT của phiên vào folio phòng (chỉ định mã đặt phòng cụ thể). */
+    BaseResponse<HoaDonPhienBanResponse> ghiNoPhong(String datBanId, String datPhongId, String nguoiDungId);
+
     /** PaymentConfirmer gọi khi SePay xác nhận chuyển khoản FNB_DIRECT — chạy trong cùng transaction. */
     void xacNhanDaThanhToan(ThanhToan thanhToan);
 }

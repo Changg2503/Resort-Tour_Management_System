@@ -19,6 +19,7 @@ public class HangPhongResponse {
     String name;
     String description;
     BigDecimal basePrice;
+    BigDecimal vatRate;
     Integer maxAdults;
     Integer maxChildren;
     String bedType;

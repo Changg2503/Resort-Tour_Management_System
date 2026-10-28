@@ -1,6 +1,7 @@
 export const BANK_TRANSFER_INFO = {
-  bankCode: 'VCB',
-  bankName: 'Vietcombank - CN Hồ Chí Minh',
-  accountNumber: '1023456789',
-  accountHolder: 'KHACH SAN PHUC NGUYEN',
+  bankCode: 'MBBank',
+  bankName: 'MBBank',
+  accountNumber: '02221072004',
+  accountHolder: 'HA TUAN KHOI',
 } as const;
+
