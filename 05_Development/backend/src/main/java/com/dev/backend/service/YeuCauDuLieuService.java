@@ -3,6 +3,7 @@ package com.dev.backend.service;
 import com.dev.backend.constant.enums.DataRequestStatus;
 import com.dev.backend.dto.request.YeuCauDuLieuCreateRequest;
 import com.dev.backend.dto.request.YeuCauDuLieuRejectRequest;
+import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.YeuCauDuLieuResponse;
 
 import java.time.LocalDateTime;
@@ -19,8 +20,8 @@ public interface YeuCauDuLieuService {
 
     List<YeuCauDuLieuResponse> cuaToi();
 
-    /** status null = tất cả. */
-    List<YeuCauDuLieuResponse> layTatCaYeuCauAdmin(DataRequestStatus status);
+    /** status null = tất cả; mới gửi lên đầu, phân trang. */
+    BaseResponsePaging<YeuCauDuLieuResponse> layTatCaYeuCauAdmin(DataRequestStatus status, int page, int size);
 
     /** Duyệt (RECEIVED -> PROCESSING) rồi thực thi ngay ở transaction riêng (-> COMPLETED; lỗi thì giữ PROCESSING). */
     YeuCauDuLieuResponse duyetYeuCau(String id);

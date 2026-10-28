@@ -8,7 +8,7 @@ import AuthShell from '../components/layout/AuthShell';
 import Button from '@/components/common/Button';
 import { Input } from '@/components/common/Field';
 import { Alert } from '@/components/common/Feedback';
-import { validateStrongPassword } from '../types/staff.interface';
+import { validateStrongPassword } from '../validations/auth.validation';
 
 const EMPTY = { currentPassword: '', newPassword: '', confirmPassword: '' };
 

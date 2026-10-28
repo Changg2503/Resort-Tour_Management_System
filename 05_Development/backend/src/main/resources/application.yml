@@ -112,6 +112,11 @@ app:
     id-document-days-after-checkout: 30   # BR-LEGAL-08
     erasure-sla-hours: 72                 # BR-LEGAL-03
     job-cron: "0 0 2 * * *"               # 02:00 hằng ngày
+  privacy:
+    # Tự động xóa dữ liệu cá nhân theo đơn: số giờ từ lúc đơn kết thúc tới lúc xóa (168 = 7 ngày,
+    # căn cứ: 04_Implement/08_Data_Erasure_Request_Design.md mục 2.4). Demo có thể đặt PRIVACY_PURGE_AFTER_HOURS=1.
+    purge-after-hours: ${PRIVACY_PURGE_AFTER_HOURS:}
+    purge-job-cron: ${PRIVACY_PURGE_JOB_CRON:}
   payment:
     # PAY-03: thời gian giữ phòng / chỗ tour chờ khách chuyển khoản; quá hạn -> hệ thống tự hủy đơn
     hold-minutes: 8

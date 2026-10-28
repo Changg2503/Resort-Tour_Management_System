@@ -1,3 +1,5 @@
+import type { LucideIcon } from 'lucide-react';
+
 /* ==========================================================================
  * UC02 — Hồ sơ định danh (CCCD/Hộ chiếu) — khớp HoSoKhachController (/api/me/ho-so)
  * ========================================================================== */
@@ -42,4 +44,24 @@ export interface ConsentResponse {
   policyVersion: string;
   grantedAt: string | null;
   revokedAt: string | null;
+}
+
+/* ------------------------- Trang "Tài khoản của tôi" ------------------------- */
+
+/** Tab của trang Hồ sơ — gắn với hash URL (#thong-tin, #bao-mat, #dinh-danh, #quyen-rieng-tu) */
+export type ProfileTabKey = 'thong-tin' | 'bao-mat' | 'dinh-danh' | 'quyen-rieng-tu';
+
+export interface ProfileTabDef {
+  key: ProfileTabKey;
+  label: string;
+  desc: string;
+  icon: LucideIcon;
+  /** Chỉ tài khoản khách (GUEST) */
+  guestOnly?: boolean;
+}
+
+/** Form "Thông tin cá nhân" (PUT /api/user/me) */
+export interface MyProfileFormValues {
+  fullName: string;
+  phone: string;
 }
