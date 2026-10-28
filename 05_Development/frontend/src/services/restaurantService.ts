@@ -219,10 +219,11 @@ export const restaurantService = {
   },
 
   /** Khách đang lưu trú: ghi nợ toàn bộ hóa đơn phiên bàn vào folio phòng. */
-  chargeSessionInvoiceToRoom(datBanId: string) {
+  chargeSessionInvoiceToRoom(datBanId: string, datPhongId?: string) {
     return request<HoaDonPhienBanResponse>({
       url: `/dat-ban/${datBanId}/invoice/charge-to-room`,
       method: 'POST',
+      data: datPhongId ? { datPhongId } : undefined,
     });
   },
 

@@ -9,13 +9,14 @@ import Pagination from '@/components/common/Pagination';
 import { toast } from 'sonner';
 import BookingFilterBar from '@/components/admin/accommodation-booking/BookingFilterBar';
 import BookingTable from '@/components/admin/accommodation-booking/BookingTable';
-import CheckInDrawer from '@/components/admin/accommodation-booking/CheckInDrawer';
 import BookingDetailModal from '../../components/booking/accommodation/BookingDetailModal';
-import { datPhongService, phongService } from '../../services';
+import { datPhongService } from '../../services';
+import { folioService } from '@/services/folioService';
 import { getErrorMessage } from '../../services/http';
-import type { DatPhongResponse, PhongResponse } from '../../types';
+import type { DatPhongResponse } from '../../types';
 import PATH from '@/configs/path';
 import { formatVnd } from '@/lib/format';
+
 
 /**
  * Màn hình quản lý đặt phòng cho lễ tân.
@@ -28,7 +29,6 @@ export default function DatPhongPage() {
   const navigate = useNavigate();
   const { confirm, confirmModal } = useConfirm();
   const [bookings, setBookings] = useState<DatPhongResponse[]>([]);
-  const [rooms, setRooms] = useState<PhongResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false); // đã tải xong lần đầu -> các lần sau giữ bảng, không nháy spinner
   const latestRequestId = useRef(0);
@@ -41,16 +41,7 @@ export default function DatPhongPage() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
   // Modals state
-  const [checkInBooking, setCheckInBooking] = useState<DatPhongResponse | null>(null);
   const [detailBooking, setDetailBooking] = useState<DatPhongResponse | null>(null);
-
-  // Tải danh sách phòng vật lý cho thủ tục check-in
-  useEffect(() => {
-    phongService
-      .filter({ size: 100 })
-      .then((roomPaging) => setRooms(roomPaging.data))
-      .catch((error: unknown) => toast.error(getErrorMessage(error)));
-  }, []);
 
   // Debounce search input 400ms
   useEffect(() => {
@@ -115,16 +106,29 @@ export default function DatPhongPage() {
     }
   };
 
+  // [BR-BIZ-19] Còn nợ Folio thì chặn check-out, yêu cầu lễ tân quyết toán trước
   const handleCheckOutBooking = async (id: string) => {
-    if (!window.confirm('Xác nhận hoàn tất Check-out và thanh toán cho đơn này?')) return;
+    try {
+      const folio = await folioService.layChiTietFolioTheoBookingId(id);
+      const balance = folio?.balance ?? 0;
+      if (balance > 0) {
+        toast.error('Chưa thể Check-out: Khách còn dư nợ Folio');
+        return;
+      }
+    } catch {
+      // Nếu khách chưa có folio thì tiếp tục luồng check-out bình thường
+    }
+
+    if (!window.confirm('Xác nhận hoàn tất Check-out cho đơn này?')) return;
     try {
       await datPhongService.checkOutAdmin(id);
-      toast.success('Đã hoàn tất Check-out');
+      toast.success('Đã hoàn tất Check-out thành công');
       await loadData();
     } catch (error: unknown) {
       toast.error(getErrorMessage(error));
     }
   };
+
 
   const handleNoShowBooking = async (id: string) => {
     if (!window.confirm('Đánh dấu khách NO SHOW (Không đến nhận phòng)?')) return;
@@ -178,7 +182,7 @@ export default function DatPhongPage() {
         <div aria-busy={loading} className={loading ? 'pointer-events-none opacity-60 transition-opacity' : 'transition-opacity'}>
           <BookingTable
             bookings={bookings}
-            onOpenCheckIn={(booking) => setCheckInBooking(booking)}
+            onOpenCheckIn={(booking) => navigate(`${PATH.ADMIN_CHECK_IN_ONLINE}?bookingId=${booking.id}`)}
             onConfirmBooking={handleConfirmBooking}
             onEditBooking={(booking) => navigate(`${PATH.ADMIN_WALK_IN_BOOKING}?editBookingId=${booking.id}`)}
             onCheckOutBooking={handleCheckOutBooking}
@@ -189,19 +193,6 @@ export default function DatPhongPage() {
           {/* Phân trang */}
           <Pagination page={page} size={PAGE_SIZE} total={total} onChange={setPage} />
         </div>
-      )}
-
-      {/* Modal / Drawer Check-in Component */}
-      {checkInBooking && (
-        <CheckInDrawer
-          booking={checkInBooking}
-          rooms={rooms}
-          onClose={() => setCheckInBooking(null)}
-          onSuccess={() => {
-            setCheckInBooking(null);
-            loadData();
-          }}
-        />
       )}
 
       {/* Detail Modal */}

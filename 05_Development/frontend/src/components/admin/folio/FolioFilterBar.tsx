@@ -16,11 +16,11 @@ export function FolioFilterBar({
 }: FolioFilterBarProps) {
   return (
     <div className="rounded-2xl bg-white p-4 shadow-sm border border-cream-200 flex flex-col md:flex-row gap-4 items-center justify-between">
-      <div className="relative w-full md:w-80">
+      <div className="relative w-full md:w-96">
         <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
         <Input
           type="text"
-          placeholder="Tìm theo Mã Folio, Mã Đơn, Khách hàng, Phòng..."
+          placeholder="Tìm theo số phòng, mã phòng, số điện thoại, tên khách..."
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           className="pl-9 text-xs"

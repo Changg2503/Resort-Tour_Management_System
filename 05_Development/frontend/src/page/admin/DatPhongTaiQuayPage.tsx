@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, Crown, Edit3, FileCheck, Receipt, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Crown, Edit3, FileCheck, Receipt, ShieldCheck, X } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { Loading } from '@/components/common/Feedback';
 import BankTransferDetails from '@/components/common/BankTransferDetails';
@@ -27,6 +27,7 @@ export default function DatPhongTaiQuayPage() {
     selectedRooms,
     checkInDate,
     setCheckInDate,
+    isCheckInToday,
     checkOutDate,
     setCheckOutDate,
     contactName,
@@ -42,8 +43,6 @@ export default function DatPhongTaiQuayPage() {
     setSpecialRequest,
     connectingRoomRequired,
     setConnectingRoomRequired,
-    consentAccepted,
-    setConsentAccepted,
     selectedAddons,
     discountPercent,
     setDiscountPercent,
@@ -60,7 +59,6 @@ export default function DatPhongTaiQuayPage() {
     roomSubtotal,
     addonTotal,
     discountAmount,
-    serviceCharge,
     vatAmount,
     estimatedTotal,
     cashTenderedNum,
@@ -199,7 +197,6 @@ export default function DatPhongTaiQuayPage() {
                 addonTotal={addonTotal}
                 discountAmount={discountAmount}
                 discountPercent={discountPercent}
-                serviceCharge={serviceCharge}
                 vatAmount={vatAmount}
                 estimatedTotal={estimatedTotal}
                 paymentMethod={paymentMethod}
@@ -219,17 +216,11 @@ export default function DatPhongTaiQuayPage() {
                 checkOutDate={checkOutDate}
                 selectedAddons={selectedAddons}
               />
-
-              {/* ĐIỀU KHOẢN NĐ 356 */}
-              <label className="flex items-center gap-2 text-xs text-ink-600 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={consentAccepted}
-                  onChange={(e) => setConsentAccepted(e.target.checked)}
-                  className="h-4 w-4 rounded accent-gold-500"
-                />
-                <span>Đồng ý xử lý dữ liệu cá nhân theo NĐ 356/2025/NĐ-CP</span>
-              </label>
+              {/* CĂN CỨ PHÁP LÝ TẠI QUẦY (LUẬT CƯ TRÚ) */}
+              <div className="flex items-center gap-2 rounded-xl border border-cream-200 bg-cream-50/80 px-3 py-2 text-xs text-ink-600">
+                <ShieldCheck size={16} className="shrink-0 text-emerald-600" />
+                <span>Khai báo lưu trú trực tiếp tại quầy theo quy định Luật Cư trú (không cần tài khoản trực tuyến).</span>
+              </div>
 
               {/* ACTION BUTTONS */}
               <div className="pt-2 space-y-2">
@@ -240,12 +231,18 @@ export default function DatPhongTaiQuayPage() {
                   className="w-full bg-gold-600 hover:bg-gold-700 text-navy-950 font-black flex items-center justify-center gap-2 shadow-lg"
                 >
                   <FileCheck size={20} />{' '}
-                  {editingBooking ? 'Lưu & Cập nhật đơn đặt phòng' : 'Xác nhận & Check-in ngay'}
+                  {editingBooking
+                    ? 'Lưu & Cập nhật đơn đặt phòng'
+                    : isCheckInToday
+                    ? 'Xác nhận & Check-in ngay'
+                    : 'Xác nhận đặt trước phòng'}
                 </Button>
                 <p className="text-center text-[11px] text-ink-400">
                   {editingBooking
                     ? `Cập nhật thông tin đơn đặt phòng #${editingBooking.bookingCode}`
-                    : 'Hệ thống tự động phát hành 1 mã hóa đơn master duy nhất cho khách hàng'}
+                    : isCheckInToday
+                    ? 'Đơn sẽ được thanh toán và làm thủ tục nhận phòng ngay tại quầy'
+                    : 'Đơn đặt trước sẽ được xác nhận (Khách làm thủ tục nhận phòng khi đến nơi)'}
                 </p>
               </div>
             </div>
@@ -261,7 +258,9 @@ export default function DatPhongTaiQuayPage() {
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                 <CheckCircle2 size={32} />
               </div>
-              <h2 className="text-2xl font-black text-navy-900">Tạo Hóa Đơn Master Thành Công!</h2>
+              <h2 className="text-2xl font-black text-navy-900">
+                {createdBooking.status === 'CHECKED_IN' ? 'Check-in Nhận Phòng Thành Công!' : 'Tạo Đơn Đặt Trước Thành Công!'}
+              </h2>
               <p className="text-sm text-ink-500">
                 Mã Hóa Đơn Master: <strong className="font-mono text-gold-700">#{createdBooking.bookingCode}</strong>
               </p>
@@ -293,7 +292,11 @@ export default function DatPhongTaiQuayPage() {
               <div className="flex justify-between">
                 <span className="text-ink-500">Trạng thái:</span>
                 <span className="font-bold text-emerald-600">
-                  {createdBooking.status === 'CONFIRMED' ? 'ĐÃ XÁC NHẬN (MASTER)' : createdBooking.status}
+                  {createdBooking.status === 'CONFIRMED'
+                    ? 'ĐÃ XÁC NHẬN (ĐẶT TRƯỚC)'
+                    : createdBooking.status === 'CHECKED_IN'
+                    ? 'ĐÃ NHẬN PHÒNG (CHECKED_IN)'
+                    : createdBooking.status}
                 </span>
               </div>
             </div>

@@ -57,7 +57,9 @@ export default function BookingTripSummary({
           <p className="mb-2 text-xs font-semibold text-gold-700">Chi tiết phòng đã chọn:</p>
           <div className="space-y-2.5">
             {selectedRooms.map((room, idx) => {
-              const roomPriceForNights = Number(room.basePrice || 0) * nights;
+              const vatRate = room.vatRate != null ? Number(room.vatRate) : 8;
+              const pricePerNightWithVat = Math.round(Number(room.basePrice || 0) * (1 + vatRate / 100));
+              const roomPriceForNights = pricePerNightWithVat * nights;
               return (
                 <div key={idx} className="rounded-lg border border-cream-200 bg-cream-50/70 p-3 text-xs">
                   <div className="flex items-center justify-between font-semibold text-ink-800">
@@ -68,7 +70,7 @@ export default function BookingTripSummary({
                   </div>
                   <div className="mt-1 flex items-center justify-between text-[11px] text-ink-500">
                     <span>
-                      {formatVnd(room.basePrice)} /đêm x {nights} đêm
+                      {formatVnd(pricePerNightWithVat)} /đêm x {nights} đêm
                     </span>
                     <span>{room.bedType || 'Tiêu chuẩn'}</span>
                   </div>

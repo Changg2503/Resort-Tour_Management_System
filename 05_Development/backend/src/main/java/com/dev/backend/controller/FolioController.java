@@ -20,25 +20,25 @@ public class FolioController {
     private final FolioService folioService;
 
     @GetMapping("/admin/all")
-    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN', 'FNB_STAFF')")
     public ResponseEntity<List<FolioResponse>> layTatCaFolioAdmin() {
         return ResponseEntity.ok(folioService.layTatCaFolioAdmin());
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN', 'FNB_STAFF')")
     public ResponseEntity<FolioResponse> layChiTietFolio(@PathVariable String id) {
         return ResponseEntity.ok(folioService.layChiTietFolio(id));
     }
 
     @GetMapping("/booking/{bookingId}")
-    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN', 'FNB_STAFF')")
     public ResponseEntity<FolioResponse> layChiTietFolioTheoBookingId(@PathVariable String bookingId) {
         return ResponseEntity.ok(folioService.layChiTietFolioTheoBookingId(bookingId));
     }
 
     @PostMapping("/admin/{id}/post-charge")
-    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN', 'FNB_STAFF')")
     public ResponseEntity<FolioResponse> ghiNoFolio(
             @PathVariable String id,
             @Valid @RequestBody FolioPostChargeRequest request,

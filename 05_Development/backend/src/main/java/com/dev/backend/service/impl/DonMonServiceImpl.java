@@ -341,7 +341,7 @@ public class DonMonServiceImpl implements DonMonService {
                 TransactionType.FNB.name(),
                 Direction.DEBIT.name(),
                 donMon.getTotalAmount(),
-                "Dich vu an uong - don " + donMon.getOrderCode(),
+                "Dịch vụ ăn uống tại phòng (Room Service)",
                 SourceRefType.FOOD_ORDER.name(),
                 donMon.getId(),
                 LocalDate.now(),

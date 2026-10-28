@@ -29,6 +29,7 @@ const PATH = {
   ADMIN_ACCOUNTS: "/admin/tai-khoan",
   ADMIN_RESERVATIONS: "/admin/dat-phong",
   ADMIN_WALK_IN_BOOKING: "/admin/dat-phong-tai-quay",
+  ADMIN_CHECK_IN_ONLINE: "/admin/checkin-booking-online",
   ADMIN_FOLIO: "/admin/folio",
   ADMIN_KITCHEN: "/admin/kitchen",
   ADMIN_TABLE_RESERVATIONS: "/admin/table-reservations",

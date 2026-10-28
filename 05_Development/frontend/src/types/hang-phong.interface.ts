@@ -20,6 +20,7 @@ export interface HangPhongRequest {
   name: string;
   description?: string;
   basePrice: number;
+  vatRate?: number;
   maxAdults?: number;
   maxChildren?: number;
   bedType?: string;
@@ -34,6 +35,7 @@ export interface HangPhongResponse {
   name: string;
   description: string | null;
   basePrice: number;
+  vatRate?: number | null;
   maxAdults: number | null;
   maxChildren: number | null;
   bedType: string | null;

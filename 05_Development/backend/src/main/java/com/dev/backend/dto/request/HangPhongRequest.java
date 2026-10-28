@@ -29,6 +29,11 @@ public class HangPhongRequest {
     @DecimalMin(value = "0", message = "Giá không được âm")
     BigDecimal basePrice;
 
+    /** [BR-BIZ-40] Tỷ lệ thuế VAT (%) */
+    @DecimalMin(value = "0", message = "% VAT không được âm")
+    @DecimalMax(value = "100", message = "% VAT tối đa 100%")
+    BigDecimal vatRate;
+
     @Min(1) @Max(10)
     Integer maxAdults;
 

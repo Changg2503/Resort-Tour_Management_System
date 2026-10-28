@@ -164,7 +164,11 @@ export function useBookingPayment() {
   const checkOut = checkOutDate ? new Date(checkOutDate) : new Date();
   const nights = Math.max(1, Math.round((checkOut.getTime() - checkIn.getTime()) / (1000 * 3600 * 24)));
 
-  const totalPerNightSum = selectedRooms.reduce((sum, r) => sum + Number(r.basePrice || 0), 0);
+  // [BR-BIZ-40] Giá phòng mỗi đêm đã gồm % VAT của từng phòng
+  const totalPerNightSum = selectedRooms.reduce((sum, room) => {
+    const vatRate = room.vatRate != null ? Number(room.vatRate) : 8;
+    return sum + Math.round(Number(room.basePrice || 0) * (1 + vatRate / 100));
+  }, 0);
   const grandTotal = totalPerNightSum * nights;
 
   const searchParamsBack = new URLSearchParams({

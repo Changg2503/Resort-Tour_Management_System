@@ -37,11 +37,10 @@ public class DatBanServiceImpl implements DatBanService {
     private static final int NOTE_MAX_LENGTH = 300;
     private static final String CANCELLATION_NOTE_PREFIX = "Lý do hủy: ";
 
-    private static final String SLOT_CONFLICT_MESSAGE =
-            "Bàn này không còn khả dụng trong khung giờ đã chọn.";
+    private static final String SLOT_CONFLICT_MESSAGE = "Bàn này không còn khả dụng trong khung giờ đã chọn.";
 
-    private static final Map<TableReservationStatus, List<TableReservationStatus>> ALLOWED_TRANSITIONS =
-            new EnumMap<>(TableReservationStatus.class);
+    private static final Map<TableReservationStatus, List<TableReservationStatus>> ALLOWED_TRANSITIONS = new EnumMap<>(
+            TableReservationStatus.class);
 
     static {
         ALLOWED_TRANSITIONS.put(TableReservationStatus.PENDING, List.of(TableReservationStatus.CANCELLED));
@@ -80,18 +79,18 @@ public class DatBanServiceImpl implements DatBanService {
         BanAn banAn = null;
         if (staffRequest) {
             banAn = banAnRepository.findById(request.getBanAnId()).orElse(null);
-        if (banAn == null) {
-            return BaseResponse.error(404, "Không tìm thấy bàn ăn");
-        }
-        if (!Boolean.TRUE.equals(banAn.getIsActive())) {
-            return BaseResponse.error(400, "Bàn ăn không hoạt động");
-        }
-        if (banAn.getCapacity() < request.getPartySize()) {
-            return BaseResponse.error(400, "Sức chứa của bàn không đủ cho số khách");
-        }
-        if (preferredZone != null && !preferredZone.equalsIgnoreCase(trimToNull(banAn.getZone()))) {
-            return BaseResponse.error(400, "Bàn không thuộc khu vực đã chọn");
-        }
+            if (banAn == null) {
+                return BaseResponse.error(404, "Không tìm thấy bàn ăn");
+            }
+            if (!Boolean.TRUE.equals(banAn.getIsActive())) {
+                return BaseResponse.error(400, "Bàn ăn không hoạt động");
+            }
+            if (banAn.getCapacity() < request.getPartySize()) {
+                return BaseResponse.error(400, "Sức chứa của bàn không đủ cho số khách");
+            }
+            if (preferredZone != null && !preferredZone.equalsIgnoreCase(trimToNull(banAn.getZone()))) {
+                return BaseResponse.error(400, "Bàn không thuộc khu vực đã chọn");
+            }
         }
         LocalTime slotEnd = calculateSlotEnd(request.getSlotStart());
 
@@ -108,8 +107,8 @@ public class DatBanServiceImpl implements DatBanService {
                 return BaseResponse.error(409, SLOT_CONFLICT_MESSAGE);
             }
         } else {
-            BaseResponse<List<com.dev.backend.dto.response.BanAnResponse>> availability =
-                    banAnService.getAvailableTables(availabilityRequest);
+            BaseResponse<List<com.dev.backend.dto.response.BanAnResponse>> availability = banAnService
+                    .getAvailableTables(availabilityRequest);
             if (availability.getData() == null || availability.getData().isEmpty()) {
                 return BaseResponse.error(409,
                         "Khu vực này hiện không còn bàn phù hợp trong khung giờ đã chọn. Vui lòng chọn khu vực khác.");
@@ -171,10 +170,10 @@ public class DatBanServiceImpl implements DatBanService {
         LocalDate targetDate = reservationDate != null ? reservationDate : LocalDate.now();
         String normalizedKeyword = trimToNull(keyword);
         Page<DatBanResponse> reservations = datBanRepository.findStaffReservationsPage(
-                        targetDate,
-                        status,
-                        normalizedKeyword,
-                        pageable)
+                targetDate,
+                status,
+                normalizedKeyword,
+                pageable)
                 .map(this::toResponse);
         return BaseResponse.success(reservations);
     }
@@ -185,7 +184,7 @@ public class DatBanServiceImpl implements DatBanService {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 50);
         Page<DatBanResponse> reservations = datBanRepository.findPendingReservationsPage(
-                        PageRequest.of(safePage, safeSize))
+                PageRequest.of(safePage, safeSize))
                 .map(this::toResponse);
         return BaseResponse.success(reservations);
     }
@@ -211,7 +210,8 @@ public class DatBanServiceImpl implements DatBanService {
             return BaseResponse.error(422, "Đặt bàn đã xác nhận không thể hủy");
         }
         if (!ALLOWED_TRANSITIONS.getOrDefault(currentStatus, List.of()).contains(targetStatus)) {
-            return BaseResponse.error(422, "Không thể chuyển trạng thái đặt bàn từ " + currentStatus + " sang " + targetStatus);
+            return BaseResponse.error(422,
+                    "Không thể chuyển trạng thái đặt bàn từ " + currentStatus + " sang " + targetStatus);
         }
         if (targetStatus == TableReservationStatus.CANCELLED) {
             String normalizedReason = trimToNull(cancellationReason);

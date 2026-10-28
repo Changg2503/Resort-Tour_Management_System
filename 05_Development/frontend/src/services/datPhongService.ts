@@ -12,6 +12,12 @@ export const datPhongService = {
     return res.data;
   },
 
+  /** @trace UC08, UC09 | POST /api/dat-phong/admin/walk-in */
+  async taoDatPhongTaiQuay(data: DatPhongCreateRequest): Promise<DatPhongResponse> {
+    const res = await http.post<DatPhongResponse>("/dat-phong/admin/walk-in", data);
+    return res.data;
+  },
+
   async layDanhSachCuaToi(): Promise<DatPhongResponse[]> {
     const res = await http.get<DatPhongResponse[]>("/dat-phong/my-bookings");
     return res.data;
