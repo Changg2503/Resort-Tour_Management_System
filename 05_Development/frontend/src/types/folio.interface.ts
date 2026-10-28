@@ -37,6 +37,7 @@ export interface FolioItem {
   contactEmail?: string;
   roomNumber?: string;
   hangPhongName?: string;
+  hangPhongCode?: string;
   status: 'OPEN' | 'CLOSED';
   openedAt: string;
   closedAt?: string;

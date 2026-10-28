@@ -37,14 +37,13 @@ public class DatBanServiceImpl implements DatBanService {
     private static final int DEFAULT_RESERVATION_HOURS = 2;
     private static final int NOTE_MAX_LENGTH = 300;
     private static final String CANCELLATION_NOTE_PREFIX = "Lý do hủy: ";
-    private static final String NO_AVAILABLE_TABLE_MESSAGE =
-            "Không còn bàn đang hoạt động, đủ sức chứa và phù hợp trong khung giờ đã chọn.";
+    private static final String NO_AVAILABLE_TABLE_MESSAGE = "Không còn bàn đang hoạt động, đủ sức chứa và phù hợp trong khung giờ đã chọn.";
     private static final List<TableReservationStatus> OCCUPYING_STATUSES = List.of(
             TableReservationStatus.CONFIRMED,
             TableReservationStatus.SEATED);
 
-    private static final Map<TableReservationStatus, List<TableReservationStatus>> ALLOWED_TRANSITIONS =
-            new EnumMap<>(TableReservationStatus.class);
+    private static final Map<TableReservationStatus, List<TableReservationStatus>> ALLOWED_TRANSITIONS = new EnumMap<>(
+            TableReservationStatus.class);
 
     static {
         ALLOWED_TRANSITIONS.put(TableReservationStatus.CONFIRMED,
@@ -70,8 +69,10 @@ public class DatBanServiceImpl implements DatBanService {
 
     // @trace UC12 | BR-BIZ-26
     /**
-     * Tự động chọn bàn theo sức chứa nhỏ nhất phù hợp. Khóa các bàn ứng viên theo cùng một thứ tự
-     * trước khi kiểm tra overlap để hai request đồng thời không thể cùng gán một bàn.
+     * Tự động chọn bàn theo sức chứa nhỏ nhất phù hợp. Khóa các bàn ứng viên theo
+     * cùng một thứ tự
+     * trước khi kiểm tra overlap để hai request đồng thời không thể cùng gán một
+     * bàn.
      */
     @Override
     @Transactional
@@ -139,15 +140,17 @@ public class DatBanServiceImpl implements DatBanService {
             Pageable pageable) {
         LocalDate targetDate = reservationDate != null ? reservationDate : LocalDate.now();
         Page<DatBanResponse> reservations = datBanRepository.findStaffReservationsPage(
-                        targetDate,
-                        status,
-                        trimToNull(keyword),
-                        pageable)
+                targetDate,
+                status,
+                trimToNull(keyword),
+                pageable)
                 .map(this::toResponse);
         return BaseResponse.success(reservations);
     }
 
-    /** @trace UC12 - Không suy diễn đơn khách vãng lai từ email hoặc số điện thoại. */
+    /**
+     * @trace UC12 - Không suy diễn đơn khách vãng lai từ email hoặc số điện thoại.
+     */
     @Override
     @Transactional(readOnly = true)
     public BaseResponse<Page<MyDiningReservationResponse>> getMyReservations(String nguoiDungId, Pageable pageable) {
@@ -161,7 +164,9 @@ public class DatBanServiceImpl implements DatBanService {
     }
 
     // @trace UC12 | BR-BIZ-26
-    /** Các endpoint gọi method này đều được giới hạn cho nhân viên tại Controller. */
+    /**
+     * Các endpoint gọi method này đều được giới hạn cho nhân viên tại Controller.
+     */
     @Override
     @Transactional
     public BaseResponse<DatBanResponse> updateReservationStatus(
@@ -206,7 +211,10 @@ public class DatBanServiceImpl implements DatBanService {
     }
 
     // @trace UC12 | BR-BIZ-26
-    /** Khóa bàn đích trước khi kiểm tra overlap; cùng cơ chế khóa với luồng tự động gán bàn. */
+    /**
+     * Khóa bàn đích trước khi kiểm tra overlap; cùng cơ chế khóa với luồng tự động
+     * gán bàn.
+     */
     @Override
     @Transactional
     public BaseResponse<DatBanResponse> changeTable(String id, String banAnId) {

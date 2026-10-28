@@ -17,7 +17,7 @@ import { Input, Select } from '@/components/common/Field';
 import BankTransferDetails from '@/components/common/BankTransferDetails';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { datPhongService } from '../../../services';
-import { formatVnd } from '@/lib/format';
+import { formatVnd, formatDate, getTodayLocalDateString } from '@/lib/format';
 import type {
   DatPhongResponse,
   PhongResponse,
@@ -130,6 +130,15 @@ export default function CheckInDrawer({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // [BR-BIZ-10] Chặn check-in trước ngày nhận phòng (so sánh theo ngày địa phương)
+    const todayStr = getTodayLocalDateString();
+    if (booking.checkInDate && booking.checkInDate > todayStr) {
+      toast.error(
+        `Chưa đến ngày nhận phòng (${formatDate(booking.checkInDate)}). Chỉ có thể làm thủ tục Check-in từ ngày nhận phòng!`
+      );
+      return;
+    }
 
     // Kiểm tra đã chọn phòng cho tất cả các chi tiết chưa
     for (let i = 0; i < detailsToAssign.length; i++) {

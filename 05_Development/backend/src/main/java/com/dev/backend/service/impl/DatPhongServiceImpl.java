@@ -8,6 +8,7 @@ import com.dev.backend.dto.request.GuestDeclarationDto;
 import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.ChiTietDatPhongResponse;
 import com.dev.backend.dto.response.DatPhongResponse;
+import com.dev.backend.dto.response.FolioResponse;
 import com.dev.backend.entity.*;
 import com.dev.backend.exception.customize.CommonException;
 import com.dev.backend.repository.*;
@@ -39,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -78,6 +80,16 @@ public class DatPhongServiceImpl implements DatPhongService {
     @Override
     @Transactional
     public DatPhongResponse taoDatPhong(DatPhongCreateRequest request, String username) {
+        return taoDatPhongInternal(request, username, !isBookingStaff());
+    }
+
+    @Override
+    @Transactional
+    public DatPhongResponse taoDatPhongTaiQuay(DatPhongCreateRequest request, String staffUsername) {
+        return taoDatPhongInternal(request, staffUsername, false);
+    }
+
+    private DatPhongResponse taoDatPhongInternal(DatPhongCreateRequest request, String username, boolean donOnline) {
         // Backend Validation
         LocalDate today = LocalDate.now();
         if (request.getCheckInDate() == null || request.getCheckInDate().isBefore(today)) {
@@ -93,10 +105,8 @@ public class DatPhongServiceImpl implements DatPhongService {
             throw new CommonException("Số lượng trẻ em không được là số âm");
         }
         // Đơn online (khách tự đặt, có hoặc không có tài khoản) phải thanh toán 100%
-        // qua SePay; email bắt buộc
-        // để khách tra cứu đơn (PAY-08, PAY-10). Đơn lễ tân tạo tại quầy thì không bắt
-        // buộc email.
-        boolean donOnline = !isBookingStaff();
+        // qua SePay; email bắt buộc để khách tra cứu đơn (PAY-08, PAY-10).
+        // Đơn lễ tân tạo trực tiếp tại quầy (Walk-in) thì không bắt buộc email, chỉ bắt buộc số điện thoại.
         if (request.getContactPhone() != null && !request.getContactPhone().isBlank()) {
             if (!request.getContactPhone().matches("^0[0-9]{9,10}$")) {
                 throw new CommonException(
@@ -106,28 +116,21 @@ public class DatPhongServiceImpl implements DatPhongService {
             throw new CommonException("Số điện thoại liên hệ không được để trống khi đặt tại quầy");
         }
         if (donOnline) {
+            if (!Boolean.TRUE.equals(request.getConsentAccepted())) {
+                throw new CommonException(HttpStatus.UNPROCESSABLE_ENTITY, "Bạn cần đồng ý với Điều khoản bảo vệ dữ liệu cá nhân");
+            }
             if (request.getContactEmail() == null || request.getContactEmail().isBlank()) {
                 throw new CommonException("Email liên hệ là bắt buộc để nhận mã đơn và xác nhận đặt phòng");
             }
             assertPendingLimit(request.getContactEmail(), request.getContactPhone());
         }
-        // CCCD/Hộ chiếu KHÔNG bắt buộc khi đặt online - lễ tân sẽ xác minh & bổ sung
-        // khi check-in.
-        // Nếu khách đã điền thì vẫn kiểm tra đúng định dạng.
+        // CCCD/Hộ chiếu: tại quầy Lễ tân nhập theo Luật Cư trú; online thì kiểm tra định dạng
         String idNumber = request.getIdNumber() != null && !request.getIdNumber().isBlank()
                 ? CryptoService.normalizeIdNumber(request.getIdNumber())
                 : null;
         if (idNumber != null && !idNumber.matches("^[0-9A-Z]{8,20}$")) {
             throw new CommonException("Số CCCD/CMND/Hộ chiếu phải từ 8 đến 20 ký tự số/chữ");
         }
-        // BR-LEGAL-02 (review W1-M6): chỉ nhận số giấy tờ khi chính khách đã đăng nhập
-        // tự đặt và đồng ý tường minh
-        // (bảng dong_y_du_lieu cần nguoi_dung_id). Khách vãng lai / nhân viên đặt hộ:
-        // xuất trình tại quầy khi check-in.
-        if (idNumber != null) {
-            assertIdNumberAllowedAtBooking(request);
-        }
-
         HangPhong hangPhong = hangPhongRepository.findById(request.getHangPhongId())
                 .orElseThrow(() -> new CommonException("Hạng phòng không tồn tại: " + request.getHangPhongId()));
 
@@ -136,18 +139,23 @@ public class DatPhongServiceImpl implements DatPhongService {
             nguoiDung = nguoiDungRepository.findByEmail(username).orElse(null);
         }
 
-        // Lưu vết Consent theo NĐ 356/2025 — BR-LEGAL-02: timestamp + IP thật
-        // (RequestUtils), ghi TRƯỚC khi lưu CCCD.
-        // Chỉ khi chính khách (GUEST) tự đặt; nhân viên đặt hộ thì consent không thuộc
-        // về tài khoản nhân viên.
+        // BR-LEGAL-02 & Luật Cư trú:
+        // - Đơn Online: Chỉ nhận số giấy tờ khi chính khách đã đăng nhập (GUEST) tự đặt và đồng ý tường minh (consent).
+        // - Đơn Tại Quầy (Walk-in, !donOnline): Khách làm thủ tục nhận phòng trực tiếp tại quầy, lễ tân nhập CCCD
+        //   để khai báo lưu trú theo Luật Cư trú (căn cứ pháp lý: LUAT_CU_TRU), không cần tài khoản online / consent.
         DongYDuLieu consent = null;
-        if (nguoiDung != null && Boolean.TRUE.equals(request.getConsentAccepted())
-                && SecurityUtils.hasAnyRole("GUEST")) {
-            consent = consentService.grant(nguoiDung, ConsentType.IDENTITY_DOCUMENT);
-        }
-        if (idNumber != null && consent == null) {
-            // Phòng thủ: không có bản ghi consent thì tuyệt đối không lưu số giấy tờ
-            throw new CommonException(HttpStatus.UNPROCESSABLE_ENTITY, HoSoKhachService.CONSENT_REQUIRED_MESSAGE);
+        if (donOnline) {
+            if (idNumber != null) {
+                assertIdNumberAllowedAtBooking(request);
+            }
+            if (nguoiDung != null && Boolean.TRUE.equals(request.getConsentAccepted())
+                    && SecurityUtils.hasAnyRole("GUEST")) {
+                consent = consentService.grant(nguoiDung, ConsentType.IDENTITY_DOCUMENT);
+            }
+            if (idNumber != null && consent == null) {
+                // Phòng thủ: không có bản ghi consent thì tuyệt đối không lưu số giấy tờ cho đơn online
+                throw new CommonException(HttpStatus.UNPROCESSABLE_ENTITY, HoSoKhachService.CONSENT_REQUIRED_MESSAGE);
+            }
         }
 
         // Tính số đêm lưu trú
@@ -167,7 +175,11 @@ public class DatPhongServiceImpl implements DatPhongService {
                     .orElseThrow(() -> new CommonException("Hạng phòng không tồn tại: " + hId));
             hangPhongs.add(hp);
             BigDecimal giaDem = hp.getBasePrice() != null ? hp.getBasePrice() : BigDecimal.ZERO;
-            grandTotal = grandTotal.add(giaDem.multiply(BigDecimal.valueOf(nights)));
+            // [BR-BIZ-40] Tiền phòng mỗi đêm khách phải trả đã gồm % VAT: giá_cơ_bản * (1 + vatRate / 100)
+            BigDecimal vatRate = hp.getVatRate() != null ? hp.getVatRate() : new BigDecimal("8.00");
+            BigDecimal vatMultiplier = BigDecimal.ONE.add(vatRate.divide(new BigDecimal("100"), 4, java.math.RoundingMode.HALF_UP));
+            BigDecimal giaDemCoThue = giaDem.multiply(vatMultiplier).setScale(0, java.math.RoundingMode.HALF_UP);
+            grandTotal = grandTotal.add(giaDemCoThue.multiply(BigDecimal.valueOf(nights)));
         }
 
         // Giữ phòng NGAY khi tạo đơn (chống đặt trùng): hết phòng ở bất kỳ đêm nào ->
@@ -214,9 +226,15 @@ public class DatPhongServiceImpl implements DatPhongService {
         }
 
         if (idNumber != null) {
-            // BR-LEGAL-05: ghi rõ căn cứ pháp lý = consent của chính khách
-            auditLogService.log(AuditAction.IDENTITY_UPDATE, "DAT_PHONG", savedDatPhong.getId(),
-                    "fields=[idNumber], source=booking, legalBasis=CONSENT, consentId=" + consent.getId());
+            if (donOnline) {
+                // BR-LEGAL-05: ghi rõ căn cứ pháp lý = consent của chính khách
+                auditLogService.log(AuditAction.IDENTITY_UPDATE, "DAT_PHONG", savedDatPhong.getId(),
+                        "fields=[idNumber], source=booking, legalBasis=CONSENT, consentId=" + (consent != null ? consent.getId() : "null"));
+            } else {
+                // Đặt phòng tại quầy (Walk-in): Lễ tân thu thập CCCD làm thủ tục nhận phòng theo Luật Cư trú
+                auditLogService.log(AuditAction.IDENTITY_UPDATE, "DAT_PHONG", savedDatPhong.getId(),
+                        "fields=[idNumber], source=counter_walkin, legalBasis=LUAT_CU_TRU");
+            }
         }
 
         DatPhongResponse response = toDatPhongResponse(savedDatPhong, firstChiTiet);
@@ -338,6 +356,15 @@ public class DatPhongServiceImpl implements DatPhongService {
     public DatPhongResponse checkInLuuTru(String datPhongId, CheckInRequest request) {
         DatPhong datPhong = datPhongRepository.findById(datPhongId)
                 .orElseThrow(() -> new CommonException("Không tìm thấy đơn đặt phòng: " + datPhongId));
+
+        // [BR-BIZ-10] Quy tắc nghiệp vụ nhận phòng: Chỉ được làm thủ tục Check-in từ ngày khách đăng ký nhận phòng
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        if (today.isBefore(datPhong.getCheckInDate())) {
+            throw new CommonException("Chưa đến ngày nhận phòng (" + datPhong.getCheckInDate() + "). Chỉ có thể làm thủ tục Check-in từ ngày nhận phòng!");
+        }
+        if (datPhong.getStatus() == BookingStatus.CANCELLED || datPhong.getStatus() == BookingStatus.NO_SHOW || datPhong.getStatus() == BookingStatus.CHECKED_OUT) {
+            throw new CommonException("Không thể làm thủ tục Check-in cho đơn đặt phòng ở trạng thái " + datPhong.getStatus());
+        }
 
         List<ChiTietDatPhong> existingDetails = datPhong.getDetails();
         List<ChiTietDatPhong> processedDetails = new ArrayList<>();
@@ -533,6 +560,22 @@ public class DatPhongServiceImpl implements DatPhongService {
             throw new CommonException("Chỉ có thể Check-out khi khách đang ở trạng thái CHECKED_IN");
         }
 
+        // [BR-BIZ-19] Còn nợ Folio thì không cho check-out, tránh thất thoát doanh thu
+        try {
+            FolioResponse folio = folioService.layChiTietFolioTheoBookingId(datPhongId);
+            if (folio != null && folio.getBalance() != null && folio.getBalance().compareTo(BigDecimal.ZERO) > 0) {
+                String formattedBalance = String.format("%,d", folio.getBalance().longValue()).replace(',', '.');
+                throw new CommonException(HttpStatus.BAD_REQUEST, "Không thể hoàn tất Check-out: Khách hàng vẫn còn dư nợ "
+                        + formattedBalance + " VNĐ trên Sổ Folio #"
+                        + folio.getFolioNumber() + ". Vui lòng quyết toán chi phí trước khi làm thủ tục trả phòng!");
+            }
+        } catch (CommonException e) {
+            throw e;
+        }
+
+
+
+
         ChiTietDatPhong chiTiet = datPhong.getDetails().isEmpty() ? null : datPhong.getDetails().get(0);
         if (chiTiet != null && chiTiet.getPhong() != null) {
             Phong phong = chiTiet.getPhong();
@@ -615,7 +658,15 @@ public class DatPhongServiceImpl implements DatPhongService {
         datPhong.setContactEmail(request.getContactEmail());
         datPhong.setContactPhone(request.getContactPhone());
         if (request.getIdNumber() != null && !request.getIdNumber().isBlank()) {
-            datPhong.setIdNumberRaw(request.getIdNumber());
+            String norm = CryptoService.normalizeIdNumber(request.getIdNumber().trim());
+            if (!norm.matches("^[0-9A-Z]{8,20}$")) {
+                throw new CommonException("Số CCCD/CMND/Hộ chiếu phải từ 8 đến 20 ký tự số/chữ");
+            }
+            datPhong.setIdNumberEncrypted(cryptoService.encryptString(norm));
+            datPhong.setIdNumberHash(cryptoService.idNumberHash(norm));
+            datPhong.setIdNumberRaw(null);
+            auditLogService.log(AuditAction.IDENTITY_UPDATE, "DAT_PHONG", datPhong.getId(),
+                    "fields=[idNumber], source=admin-update, legalBasis=LUAT_CU_TRU");
         }
         // Đổi ngày lưu trú: trả phòng khoảng cũ, giữ phòng khoảng mới (hết phòng ->
         // 409, rollback)

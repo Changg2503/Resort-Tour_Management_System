@@ -203,6 +203,7 @@ CREATE TABLE hang_phong (
                             name           VARCHAR(120)  NOT NULL,
                             description    TEXT              NULL,
                             base_price     DECIMAL(15,2) NOT NULL,
+                            vat_rate       DECIMAL(5,2)  NOT NULL DEFAULT 8.00,  -- [BR-BIZ-40] % Thuế VAT
                             max_adults     TINYINT       NOT NULL DEFAULT 2,
                             max_children   TINYINT       NOT NULL DEFAULT 1,
                             bed_type       VARCHAR(60)       NULL,
@@ -214,7 +215,8 @@ CREATE TABLE hang_phong (
                                 ON UPDATE CURRENT_TIMESTAMP,
                             CONSTRAINT pk_hang_phong PRIMARY KEY (id),
                             CONSTRAINT uq_hang_phong_code UNIQUE (code),
-                            CONSTRAINT ck_hang_phong_price CHECK (base_price >= 0)
+                            CONSTRAINT ck_hang_phong_price CHECK (base_price >= 0),
+                            CONSTRAINT ck_hang_phong_vat CHECK (vat_rate >= 0 AND vat_rate <= 100)
 ) ENGINE = InnoDB;
 
 CREATE TABLE anh_hang_phong (
@@ -1368,26 +1370,26 @@ SET @amen_base = JSON_ARRAY(
     'private_bathroom', 'shower', 'hair_dryer', 'vanity_mirror', 'towels', 'free_toiletries', 'razor', 'bath_slippers',
     'daily_housekeeping', 'reception_24h', 'laundry', 'dry_cleaning', 'luggage_storage', 'wake_up_call');
 
-INSERT INTO hang_phong (id, code, name, description, base_price, max_adults, max_children, bed_type, area_sqm, amenities) VALUES
+INSERT INTO hang_phong (id, code, name, description, base_price, vat_rate, max_adults, max_children, bed_type, area_sqm, amenities) VALUES
 ('20000000-0000-0000-0000-000000000001', 'DGV', 'Deluxe Garden View',
  'Deluxe Garden View là lựa chọn nhẹ nhàng cho những ai muốn thức dậy giữa màu xanh của khu vườn nhiệt đới. Căn phòng rộng 38 m², thiết kế theo phong cách Đông Dương hiện đại với sàn gỗ ấm, trần cao và tông màu kem dịu mắt; cửa kính lớn mở ra ban công riêng nhìn thẳng xuống vườn hoa sứ và hàng dừa của resort.\n\nKhách có thể chọn 1 giường King 1m8 hoặc 2 giường Twin 1m2, phù hợp cho cặp đôi, bạn bè hoặc khách công tác. Góc làm việc có bàn gỗ, đèn đọc sách và ổ cắm đa năng; rèm cản sáng cùng cửa sổ cách âm giúp giấc ngủ trọn vẹn. Phòng tắm riêng ốp đá có bồn tắm và vòi sen tách biệt, trang bị áo choàng, dép và bộ amenities thảo mộc.\n\nPhòng có thể bố trí thông nhau với phòng bên cạnh cho gia đình đi cùng. Hạng phòng phù hợp tối đa 2 người lớn và 1 trẻ em.',
- 5000000, 2, 1, '1 King hoặc 2 Twin', 38,
+ 5000000, 8.00, 2, 1, '1 King hoặc 2 Twin', 38,
  JSON_MERGE_PRESERVE(@amen_base, JSON_ARRAY('work_desk', 'balcony', 'bathtub', 'garden_view', 'connecting_room'))),
 ('20000000-0000-0000-0000-000000000002', 'DOV', 'Deluxe Ocean View',
  'Deluxe Ocean View mang biển Đà Nẵng vào tận phòng nghỉ: mỗi sáng, ánh bình minh trên mặt biển Mỹ Khê là thứ đầu tiên khách nhìn thấy qua khung cửa kính kịch trần. Phòng rộng 42 m² nằm ở các tầng cao, nội thất tông xanh – trắng gợi cảm giác thoáng đãng, ban công riêng đặt sẵn đôi ghế thư giãn để ngắm biển hoặc thưởng thức cà phê buổi chiều.\n\nPhòng có 1 giường King 1m8 hoặc 2 giường Twin 1m2, bàn làm việc, Smart TV màn hình phẳng và máy pha cà phê viên nén miễn phí. Phòng tắm có bồn tắm đặt cạnh cửa sổ, vòi sen tách biệt và bộ đồ dùng cao cấp.\n\nĐây là hạng phòng được các cặp đôi và khách lần đầu đến Đà Nẵng yêu thích nhất. Phù hợp tối đa 2 người lớn và 1 trẻ em.',
- 6500000, 2, 1, '1 King hoặc 2 Twin', 42,
+ 6500000, 8.00, 2, 1, '1 King hoặc 2 Twin', 42,
  JSON_MERGE_PRESERVE(@amen_base, JSON_ARRAY('work_desk', 'balcony', 'bathtub', 'ocean_view', 'coffee_machine'))),
 ('20000000-0000-0000-0000-000000000003', 'SGV', 'Suite Garden View',
  'Suite Garden View rộng 86 m², chia thành hai không gian riêng biệt: phòng khách và phòng ngủ ngăn bằng cửa trượt gỗ. Phòng khách có sofa lớn, bàn tiếp khách và bàn làm việc rộng, thuận tiện cho khách công tác cần họp trực tuyến hoặc gia đình muốn có góc sinh hoạt chung. Phòng ngủ đặt 1 giường King cỡ lớn, nhìn ra ban công dài hướng về khu vườn nhiệt đới và hồ bơi chính.\n\nPhòng tắm rộng có bồn tắm ngâm, vòi sen mưa, bàn trang điểm đôi và gương trang điểm có đèn. Suite trang bị máy pha cà phê, minibar và bộ tiện ích trẻ em (theo yêu cầu). Khách lưu trú được sử dụng miễn phí phòng gym và phòng xông hơi của resort.\n\nHạng phòng lý tưởng cho kỳ trăng mật hoặc kỳ nghỉ dài ngày, phù hợp tối đa 2 người lớn và 1 trẻ em.',
- 8000000, 2, 1, '1 King', 86,
+ 8000000, 8.00, 2, 1, '1 King', 86,
  JSON_MERGE_PRESERVE(@amen_base, JSON_ARRAY('work_desk', 'balcony', 'bathtub', 'garden_view', 'living_room', 'coffee_machine', 'kids_kit', 'gym', 'sauna'))),
 ('20000000-0000-0000-0000-000000000005', 'VGV', 'Pool Villa Garden View',
  'Pool Villa Garden View là biệt thự 2 tầng rộng 340 m² nằm biệt lập giữa vườn cây xanh, có cổng và lối đi riêng. Tầng trệt gồm phòng khách lớn, phòng ăn 8 chỗ, bếp riêng đầy đủ dụng cụ và sân hiên mở ra hồ bơi riêng dài 10 m, bao quanh là ghế tắm nắng và chòi nghỉ.\n\nTầng trên có 3 phòng ngủ: 1 phòng Master với phòng tắm có bồn ngâm và 2 phòng giường King, phòng nào cũng có phòng tắm riêng và ban công nhìn xuống hồ bơi. Villa có bộ tiện ích trẻ em, máy pha cà phê và minibar. Khách được đưa đón sân bay miễn phí, sử dụng phòng gym và phòng xông hơi của resort.\n\nVilla phù hợp cho đại gia đình hoặc nhóm bạn tối đa 6 người lớn và 3 trẻ em muốn có không gian riêng tư tuyệt đối.',
- 18000000, 6, 3, '1 Master + 2 King', 340,
+ 18000000, 8.00, 6, 3, '1 Master + 2 King', 340,
  JSON_MERGE_PRESERVE(@amen_base, JSON_ARRAY('balcony', 'bathtub', 'garden_view', 'private_pool', 'living_room', 'kitchenette', 'coffee_machine', 'kids_kit', 'gym', 'sauna', 'airport_shuttle'))),
 ('20000000-0000-0000-0000-000000000010', 'VBF', 'Pool Villa Beachfront',
  'Pool Villa Beachfront là hạng nghỉ dưỡng cao nhất của Phúc Nguyên Resort: biệt thự 2 tầng rộng 340 m² nằm sát bãi biển, chỉ vài bước chân từ sân vườn là chạm cát. Hồ bơi tràn bờ riêng hướng thẳng ra biển, nơi khách có thể ngâm mình ngắm bình minh hoặc tổ chức tiệc nướng BBQ buổi tối trên sân cỏ.\n\nTầng trệt có phòng khách với cửa kính trượt toàn phần, phòng ăn độc lập và bếp riêng. Tầng trên gồm 1 phòng Master hướng biển có bồn tắm ngâm cạnh cửa sổ, cùng 2 phòng ngủ giường King, mỗi phòng đều có phòng tắm và ban công riêng. Villa có bộ tiện ích trẻ em, máy pha cà phê, minibar; khách được đưa đón sân bay, sử dụng phòng gym và phòng xông hơi.\n\nPhù hợp cho gia đình hoặc nhóm tối đa 6 người lớn và 3 trẻ em muốn kỳ nghỉ sát biển trọn vẹn và riêng tư.',
- 24000000, 6, 3, '1 Master + 2 King', 340,
+ 24000000, 8.00, 6, 3, '1 Master + 2 King', 340,
  JSON_MERGE_PRESERVE(@amen_base, JSON_ARRAY('balcony', 'bathtub', 'beachfront', 'ocean_view', 'private_pool', 'living_room', 'kitchenette', 'coffee_machine', 'kids_kit', 'gym', 'sauna', 'airport_shuttle')));
 
 INSERT INTO anh_hang_phong (hang_phong_id, image_url, caption, sort_order) VALUES

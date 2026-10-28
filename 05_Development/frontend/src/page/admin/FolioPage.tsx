@@ -1,36 +1,69 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { BookOpen, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import Button from '@/components/common/Button';
 import { Loading } from '@/components/common/Feedback';
+import Pagination from '@/components/common/Pagination';
 import { folioService } from '@/services/folioService';
 import { getErrorMessage } from '@/services/http';
-import type { FolioItem, FolioPostChargePayload } from '@/types/folio.interface';
+import type { FolioItem } from '@/types/folio.interface';
 import { FolioFilterBar } from '@/components/admin/folio/FolioFilterBar';
 import { FolioTable } from '@/components/admin/folio/FolioTable';
 import { FolioDetailModal } from '@/components/admin/folio/FolioDetailModal';
-import { FolioPostChargeModal } from '@/components/admin/folio/FolioPostChargeModal';
+import { FolioPaymentModal } from '@/components/admin/folio/FolioPaymentModal';
+
+const PAGE_SIZE = 10;
 
 export default function FolioPage() {
+  const [searchParams] = useSearchParams();
   const [folios, setFolios] = useState<FolioItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
 
-  // Search & Filter state
-  const [search, setSearch] = useState('');
+  // Pagination & Filter state
+  const [page, setPage] = useState(0);
+  const [searchInput, setSearchInput] = useState(() => searchParams.get('search') ?? '');
+  const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
   // Modal states
   const [selectedFolio, setSelectedFolio] = useState<FolioItem | null>(null);
-  const [postChargeFolio, setPostChargeFolio] = useState<FolioItem | null>(null);
+  const [folioToSettle, setFolioToSettle] = useState<FolioItem | null>(null);
+
+  // Đồng bộ URL query param khi người dùng chuyển trang từ bên ngoài sang
+  useEffect(() => {
+    const query = searchParams.get('search');
+    if (query !== null) {
+      setSearchInput(query);
+      setSearch(query.trim());
+      setPage(0);
+    }
+  }, [searchParams]);
+
+  // Debounce search input 400ms giống bên đặt phòng & check-in
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(0);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const handleStatusFilterChange = (value: string) => {
+    setStatusFilter(value);
+    setPage(0);
+  };
 
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
       const data = await folioService.layTatCaFolioAdmin();
       setFolios(data);
+      setLoaded(true);
 
-      // Nếu đang mở modal chi tiết thì cập nhật lại thông tin mới nhất (functional update -> không đọc state cũ trong closure)
+      // Nếu đang mở modal chi tiết thì cập nhật lại thông tin mới nhất
       setSelectedFolio((current) =>
         current ? (data.find((folio) => folio.id === current.id) ?? current) : current
       );
@@ -45,47 +78,97 @@ export default function FolioPage() {
     loadData();
   }, [loadData]);
 
-  const handlePostCharge = async (payload: FolioPostChargePayload) => {
-    if (!postChargeFolio) return;
-    try {
-      await folioService.ghiNoFolio(postChargeFolio.id, payload);
-      toast.success(`Đã ghi nợ ${payload.description} vào Folio #${postChargeFolio.folioNumber}`);
-      await loadData();
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    }
-  };
-
   const handleSettle = async (folio: FolioItem) => {
-    if (!window.confirm(`Xác nhận quyết toán toàn bộ dư nợ và ĐÓNG Folio #${folio.folioNumber}?`)) {
-      return;
-    }
-    try {
-      await folioService.thanhToanQuyetToanFolio(folio.id);
-      toast.success(`Đã quyết toán & đóng Folio #${folio.folioNumber} thành công!`);
-      await loadData();
-    } catch (err) {
-      toast.error(getErrorMessage(err));
+    const balance = folio.balance ?? 0;
+    if (balance > 0) {
+      // Thiếu tiền -> hiển thị modal thanh toán QR / chuyển khoản SePay
+      setSelectedFolio(null);
+      setFolioToSettle(folio);
+    } else {
+      if (!window.confirm(`Xác nhận quyết toán toàn bộ và ĐÓNG Folio #${folio.folioNumber}?`)) {
+        return;
+      }
+      try {
+        await folioService.thanhToanQuyetToanFolio(folio.id);
+        toast.success(`Đã quyết toán & đóng Folio #${folio.folioNumber} thành công!`);
+        setSelectedFolio(null);
+        await loadData();
+      } catch (err) {
+        toast.error(getErrorMessage(err));
+      }
     }
   };
 
   // Filtered folios
-  const filteredFolios = folios.filter((f) => {
-    const matchesSearch =
-      search.trim() === '' ||
-      f.folioNumber?.toLowerCase().includes(search.toLowerCase()) ||
-      f.bookingCode?.toLowerCase().includes(search.toLowerCase()) ||
-      f.contactName?.toLowerCase().includes(search.toLowerCase()) ||
-      f.contactPhone?.toLowerCase().includes(search.toLowerCase()) ||
-      f.roomNumber?.toLowerCase().includes(search.toLowerCase());
+  const filteredFolios = useMemo(() => {
+    const rawQuery = search.trim();
+    const normalizeSearch = (text: string | null | undefined): string => {
+      if (!text) return '';
+      return text
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    };
 
-    const matchesStatus =
-      statusFilter === 'ALL' || f.status === statusFilter;
+    if (!rawQuery) {
+      return statusFilter === 'ALL'
+        ? folios
+        : folios.filter((folioItem) => folioItem.status === statusFilter);
+    }
 
-    return matchesSearch && matchesStatus;
-  });
+    const normQuery = normalizeSearch(rawQuery);
+    const digitsQuery = rawQuery.replace(/\D/g, '');
 
-  if (loading && folios.length === 0) return <Loading label="Đang tải danh sách Folio lưu trú..." />;
+    return folios.filter((folioItem) => {
+      // 1. Tên khách hàng (hỗ trợ cả có dấu và không dấu tiếng Việt)
+      const nameNorm = normalizeSearch(folioItem.contactName);
+      const nameMatch = nameNorm.includes(normQuery);
+
+      // 2. Số điện thoại (tìm theo chuỗi hoặc số liên tiếp)
+      const phoneRaw = folioItem.contactPhone || '';
+      const phoneDigits = phoneRaw.replace(/\D/g, '');
+      const phoneMatch =
+        phoneRaw.toLowerCase().includes(normQuery) ||
+        (digitsQuery.length >= 3 && phoneDigits.includes(digitsQuery));
+
+      // 3. Số phòng / Mã phòng (hỗ trợ 101, P101, Phòng 101, DGV-T2, v.v.)
+      const roomRaw = folioItem.roomNumber || '';
+      const roomNorm = normalizeSearch(roomRaw);
+      const roomMatch =
+        roomNorm.includes(normQuery) ||
+        normalizeSearch(`Phòng ${roomRaw}`).includes(normQuery) ||
+        (normQuery.startsWith('phong ') && roomNorm.includes(normQuery.replace('phong ', '').trim())) ||
+        (normQuery.startsWith('p') && roomNorm.includes(normQuery.substring(1).trim()));
+
+      // 4. Mã Folio & Mã Đơn đặt phòng
+      const folioMatch = folioItem.folioNumber?.toLowerCase().includes(normQuery);
+      const bookingMatch = normalizeSearch(folioItem.bookingCode).includes(normQuery);
+
+      // 5. Mã & Tên Hạng phòng
+      const hangPhongMatch =
+        normalizeSearch(folioItem.hangPhongName).includes(normQuery) ||
+        normalizeSearch(folioItem.hangPhongCode).includes(normQuery);
+
+      const matchesSearch =
+        nameMatch || phoneMatch || roomMatch || folioMatch || bookingMatch || hangPhongMatch;
+
+      const matchesStatus =
+        statusFilter === 'ALL' || folioItem.status === statusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [folios, search, statusFilter]);
+
+  const total = filteredFolios.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const safePage = Math.min(page, Math.max(0, totalPages - 1));
+
+  // Cắt đúng 10 bản ghi theo trang hiện tại
+  const pagedFolios = useMemo(() => {
+    const start = safePage * PAGE_SIZE;
+    return filteredFolios.slice(start, start + PAGE_SIZE);
+  }, [filteredFolios, safePage]);
 
   return (
     <div className="space-y-6 pb-12">
@@ -118,40 +201,48 @@ export default function FolioPage() {
 
       {/* FILTER BAR */}
       <FolioFilterBar
-        search={search}
-        onSearchChange={setSearch}
+        search={searchInput}
+        onSearchChange={setSearchInput}
         statusFilter={statusFilter}
-        onStatusFilterChange={setStatusFilter}
+        onStatusFilterChange={handleStatusFilterChange}
       />
 
-      {/* TABLE COMPONENT */}
-      <FolioTable
-        folios={filteredFolios}
-        onViewDetail={(f) => setSelectedFolio(f)}
-        onPostCharge={(f) => setPostChargeFolio(f)}
-        onSettle={handleSettle}
-      />
+      {/* TABLE COMPONENT & PHÂN TRANG */}
+      {loading && !loaded ? (
+        <Loading label="Đang tải danh sách Folio lưu trú..." />
+      ) : (
+        <div aria-busy={loading} className={loading ? 'pointer-events-none opacity-60 transition-opacity space-y-4' : 'transition-opacity space-y-4'}>
+          <FolioTable
+            folios={pagedFolios}
+            onViewDetail={(f) => setSelectedFolio(f)}
+            onSettle={handleSettle}
+          />
+
+          {/* Phân trang chuẩn giống Đặt phòng & Check-in */}
+          <Pagination page={safePage} size={PAGE_SIZE} total={total} onChange={setPage} />
+        </div>
+      )}
 
       {/* MODAL CHI TIẾT SỔ NỢ FOLIO */}
       {selectedFolio && (
         <FolioDetailModal
           folio={selectedFolio}
           onClose={() => setSelectedFolio(null)}
-          onPostCharge={() => {
-            setPostChargeFolio(selectedFolio);
-          }}
           onSettle={() => handleSettle(selectedFolio)}
         />
       )}
 
-      {/* MODAL GHI NỢ PHÍ MỚI VÀO FOLIO */}
-      {postChargeFolio && (
-        <FolioPostChargeModal
-          folio={postChargeFolio}
-          onClose={() => setPostChargeFolio(null)}
-          onSubmit={handlePostCharge}
-        />
-      )}
+      {/* MODAL THANH TOÁN QUYẾT TOÁN FOLIO KHI THIẾU TIỀN */}
+      <FolioPaymentModal
+        folio={folioToSettle}
+        onClose={() => setFolioToSettle(null)}
+        onSuccess={async () => {
+          setFolioToSettle(null);
+          setSelectedFolio(null);
+          await loadData();
+        }}
+      />
     </div>
   );
 }
+

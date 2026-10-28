@@ -5,7 +5,7 @@ import { hangPhongService } from '@/services/hangPhongService';
 import { phongService } from '@/services/phongService';
 import { datPhongService } from '@/services/datPhongService';
 import { getErrorMessage } from '@/services/http';
-import { formatVnd } from '@/lib/format';
+import { formatVnd, formatDate, getTodayLocalDateString, getTomorrowLocalDateString } from '@/lib/format';
 import { UPSELL_PACKAGES } from '@/constants/datPhong.constant';
 import type {
   DatPhongCreateRequest,
@@ -25,7 +25,7 @@ const generateUniqueId = (prefix = '') => {
   return prefix ? `${prefix}-${randomStr}` : randomStr;
 };
 
-export const getTodayString = () => new Date().toISOString().split('T')[0];
+export const getTodayString = () => getTodayLocalDateString();
 
 /**
  * Custom hook quản lý toàn bộ nghiệp vụ và state của màn hình Đặt phòng tại quầy (POS Desk)
@@ -46,8 +46,8 @@ export function useDatPhongTaiQuay() {
   const [selectedRooms, setSelectedRooms] = useState<SelectedRoomItem[]>([]);
 
   // Form states
-  const [checkInDate, setCheckInDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [checkOutDate, setCheckOutDate] = useState(() => new Date(Date.now() + 86400000).toISOString().split('T')[0]);
+  const [checkInDate, setCheckInDate] = useState(() => getTodayLocalDateString());
+  const [checkOutDate, setCheckOutDate] = useState(() => getTomorrowLocalDateString());
   const [contactName, setContactName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [contactEmail, setContactEmail] = useState('');
@@ -121,6 +121,7 @@ export function useDatPhongTaiQuay() {
                   : targetHp
                     ? Number(targetHp.basePrice)
                     : Math.round((bookingDetail.estimatedTotal || 0) / (bookingDetail.details?.length || 1)),
+                vatRate: targetHp?.vatRate != null ? Number(targetHp.vatRate) : 8,
                 numAdults: targetHp?.maxAdults || 2,
                 numChildren: 0,
                 assignedRoomId: assignedRoomObj?.id || d.phongId || undefined,
@@ -154,6 +155,7 @@ export function useDatPhongTaiQuay() {
                   basePrice: targetHp
                     ? Number(targetHp.basePrice)
                     : Math.round((bookingDetail.estimatedTotal || 0) / qty),
+                  vatRate: targetHp?.vatRate != null ? Number(targetHp.vatRate) : 8,
                   numAdults: targetHp?.maxAdults || 2,
                   numChildren: 0,
                   assignedRoomId: foundRoomObj?.id || (i === 0 ? bookingDetail.phongId || undefined : undefined),
@@ -175,6 +177,7 @@ export function useDatPhongTaiQuay() {
                   hangPhongId: targetHp?.id || bookingDetail.hangPhongId || '',
                   hangPhongName: targetHp?.name || partName,
                   basePrice: targetHp ? Number(targetHp.basePrice) : 0,
+                  vatRate: targetHp?.vatRate != null ? Number(targetHp.vatRate) : 8,
                   numAdults: targetHp?.maxAdults || 2,
                   numChildren: 0,
                   assignedRoomId: foundRoomObj?.id || (i === 0 ? bookingDetail.phongId || undefined : undefined),
@@ -192,6 +195,7 @@ export function useDatPhongTaiQuay() {
                   basePrice: targetHp
                     ? Number(targetHp.basePrice)
                     : Math.round((bookingDetail.estimatedTotal || 0) / 1),
+                  vatRate: targetHp?.vatRate != null ? Number(targetHp.vatRate) : 8,
                   numAdults: bookingDetail.numAdults || targetHp?.maxAdults || 2,
                   numChildren: bookingDetail.numChildren || 0,
                   assignedRoomId: bookingDetail.phongId || undefined,
@@ -225,11 +229,13 @@ export function useDatPhongTaiQuay() {
 
   // Thao tác thêm phòng vào giỏ
   const handleAddRoomType = (hp: HangPhongResponse) => {
+    const vatRate = hp.vatRate != null ? Number(hp.vatRate) : 8;
     const newItem: SelectedRoomItem = {
       cartItemId: generateUniqueId(`room-${hp.id}`),
       hangPhongId: hp.id,
       hangPhongName: hp.name,
       basePrice: Number(hp.basePrice),
+      vatRate,
       numAdults: hp.maxAdults ?? 2,
       numChildren: 0,
     };
@@ -278,18 +284,23 @@ export function useDatPhongTaiQuay() {
   const discountAmount = Math.round((rawTotal * discountPercent) / 100);
   const subtotalAfterDiscount = Math.max(0, rawTotal - discountAmount);
 
-  // Phí dịch vụ 5% & VAT 8%
-  const serviceCharge = Math.round(subtotalAfterDiscount * 0.05);
-  const vatAmount = Math.round((subtotalAfterDiscount + serviceCharge) * 0.08);
-  const estimatedTotal = subtotalAfterDiscount + serviceCharge + vatAmount;
+  // [BR-BIZ-40] Công thức: Tiền khách phải trả = Tiền phòng (sau chiết khấu) + Thuế VAT (Không tính 5% SVC)
+  const discountRatio = rawTotal > 0 ? subtotalAfterDiscount / rawTotal : 1;
+  const vatAmount = selectedRooms.reduce((sum, item) => {
+    const roomRate = item.vatRate != null ? Number(item.vatRate) : 8;
+    const roomTotal = item.basePrice * nights * discountRatio;
+    return sum + Math.round(roomTotal * (roomRate / 100));
+  }, 0) + (addonTotal > 0 ? Math.round(addonTotal * discountRatio * 0.08) : 0);
+
+  const estimatedTotal = subtotalAfterDiscount + vatAmount;
 
   // Tính toán tiền thừa khi trả tiền mặt
   const cashTenderedNum = Number(cashTendered) || 0;
   const cashChange = cashTenderedNum - estimatedTotal;
 
-  // Chênh lệch giá khi chỉnh sửa đơn (Giá ban đầu đã gồm 5% SVC & 8% VAT)
+  // Chênh lệch giá khi chỉnh sửa đơn (Giá ban đầu đã gồm VAT do backend tính)
   const originalTotal = editingBooking
-    ? Math.round(Number(editingBooking.estimatedTotal || 0) * 1.05 * 1.08)
+    ? Math.round(Number(editingBooking.estimatedTotal || 0))
     : 0;
   const priceDiff = estimatedTotal - originalTotal;
 
@@ -440,21 +451,24 @@ export function useDatPhongTaiQuay() {
       return;
     }
 
-    // TRƯỜNG HỢP 2: TẠO ĐƠN MỚI TẠI QUẦY
+    // TRƯỜNG HỢP 2: TẠO ĐƠN MỚI TẠI QUẦY (WALK-IN)
     setSubmitting(true);
     try {
-      const created = await datPhongService.taoDatPhong(payload);
+      const created = await datPhongService.taoDatPhongTaiQuay(payload);
       let finalBooking = created;
       try {
         const confirmed = await datPhongService.xacNhanThanhToanTaiQuay(created.id, 'CASH');
         finalBooking = confirmed;
 
-        // TỰ ĐỘNG CHECK-IN NGAY LẬP TỨC CHO ĐƠN ĐẶT TẠI QUẦY (CHUYỂN THẲNG SANG TRẠNG THÁI CHECKED_IN)
+        // [BR-BIZ-10] Chỉ tự động Check-in khi khách nhận phòng NGAY HÔM NAY (checkInDate === today).
+        // Nếu đặt phòng cho ngày tương lai (checkInDate > today), đơn giữ ở trạng thái CONFIRMED (đã xác nhận)
+        // và phòng giữ ở trạng thái VACANT để khách làm thủ tục Check-in khi đến nơi vào đúng ngày nhận phòng.
+        const isCheckInTodayNow = checkInDate === getTodayString();
         const targetPhongId =
           selectedRooms[0]?.assignedRoomId ||
           allRooms.find((r) => r.hangPhongId === selectedRooms[0]?.hangPhongId && r.occupancyStatus === 'VACANT')?.id;
 
-        if (targetPhongId && confirmed.chiTietDatPhongId) {
+        if (isCheckInTodayNow && targetPhongId && confirmed.chiTietDatPhongId) {
           try {
             const checkedIn = await datPhongService.checkInLuuTru(confirmed.id, {
               chiTietDatPhongId: confirmed.chiTietDatPhongId,
@@ -488,7 +502,13 @@ export function useDatPhongTaiQuay() {
         finalBooking = created;
       }
       setCreatedBooking(finalBooking);
-      toast.success('Đặt phòng & Check-in tại quầy thành công! Khách đã nhận phòng.');
+      if (checkInDate === getTodayString()) {
+        toast.success('Đặt phòng & Check-in tại quầy thành công! Khách đã nhận phòng.');
+      } else {
+        toast.success(
+          `Đặt trước phòng tại quầy thành công! Đơn ở trạng thái Đã xác nhận (Ngày nhận phòng: ${formatDate(checkInDate)}).`
+        );
+      }
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
@@ -539,7 +559,6 @@ export function useDatPhongTaiQuay() {
     roomSubtotal,
     addonTotal,
     discountAmount,
-    serviceCharge,
     vatAmount,
     estimatedTotal,
     cashTenderedNum,
@@ -557,5 +576,6 @@ export function useDatPhongTaiQuay() {
     toggleAddon,
     handleCreateWalkInBooking,
     getTodayString,
+    isCheckInToday: checkInDate === getTodayString(),
   };
 }

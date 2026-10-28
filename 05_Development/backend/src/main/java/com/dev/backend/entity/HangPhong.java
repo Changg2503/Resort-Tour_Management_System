@@ -26,6 +26,11 @@ public class HangPhong extends BaseEntity {
     @Column(name = "base_price", nullable = false, precision = 15, scale = 2)
     private BigDecimal basePrice;
 
+    /** [BR-BIZ-40] Tỷ lệ thuế VAT (%) */
+    @Column(name = "vat_rate", nullable = false, precision = 5, scale = 2)
+    @Builder.Default
+    private BigDecimal vatRate = new BigDecimal("8.00");
+
     @Column(name = "max_adults", nullable = false)
     @Builder.Default
     private Integer maxAdults = 2;

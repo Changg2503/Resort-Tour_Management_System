@@ -137,9 +137,11 @@ public class DatBanController {
     @Operation(summary = "Ghi nợ hóa đơn phiên bàn vào folio phòng của khách đang lưu trú")
     public ResponseEntity<BaseResponse<HoaDonPhienBanResponse>> chargeSessionInvoiceToRoom(
             @PathVariable String datBanId,
+            @RequestBody(required = false) com.dev.backend.dto.request.GhiNoPhienBanRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         String nguoiDungId = userDetails != null ? userDetails.getId() : null;
-        return ResponseEntity.ok(hoaDonPhienBanService.ghiNoPhong(datBanId, nguoiDungId));
+        String datPhongId = request != null ? request.getDatPhongId() : null;
+        return ResponseEntity.ok(hoaDonPhienBanService.ghiNoPhong(datBanId, datPhongId, nguoiDungId));
     }
 
 }

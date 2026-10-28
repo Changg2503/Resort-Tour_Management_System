@@ -52,7 +52,6 @@ public class DatPhongCreateRequest {
     @Size(max = 500)
     private String specialRequest;
 
-    /** Checkbox đồng ý xử lý dữ liệu cá nhân theo Nghị định 356/2025/NĐ-CP */
-    @NotNull(message = "Bạn cần đồng ý với Điều khoản bảo vệ dữ liệu cá nhân")
+    /** Checkbox đồng ý xử lý dữ liệu cá nhân theo Nghị định 356/2025/NĐ-CP (bắt buộc khi đặt phòng online) */
     private Boolean consentAccepted;
 }

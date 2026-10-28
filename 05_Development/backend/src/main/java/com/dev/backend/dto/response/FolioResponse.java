@@ -21,6 +21,7 @@ public class FolioResponse {
     private String contactEmail;
     private String roomNumber;
     private String hangPhongName;
+    private String hangPhongCode;
     private OpenClosedStatus status;
     private LocalDateTime openedAt;
     private LocalDateTime closedAt;

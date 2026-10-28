@@ -9,7 +9,6 @@ interface WalkInPaymentOptionsCardProps {
   addonTotal: number;
   discountAmount: number;
   discountPercent: number;
-  serviceCharge: number;
   vatAmount: number;
   estimatedTotal: number;
   paymentMethod: 'CASH' | 'VIETQR';
@@ -35,7 +34,6 @@ export default function WalkInPaymentOptionsCard({
   addonTotal,
   discountAmount,
   discountPercent,
-  serviceCharge,
   vatAmount,
   estimatedTotal,
   paymentMethod,
@@ -82,11 +80,6 @@ export default function WalkInPaymentOptionsCard({
         )}
 
         <div className="flex justify-between text-xs text-ink-300">
-          <span>Phí dịch vụ 5★ (5% SVC):</span>
-          <span>+{formatVnd(serviceCharge)}</span>
-        </div>
-
-        <div className="flex justify-between text-xs text-ink-300">
           <span>Thuế GTGT (8% VAT):</span>
           <span>+{formatVnd(vatAmount)}</span>
         </div>
@@ -94,7 +87,7 @@ export default function WalkInPaymentOptionsCard({
         <div className="border-t border-white/20 pt-3 flex items-center justify-between">
           <div>
             <p className="text-xs text-gold-400 uppercase font-bold">Tổng hóa đơn master</p>
-            <p className="text-xs text-ink-300">Đã gồm thuế & phí SVC</p>
+            <p className="text-xs text-ink-300">Đã gồm thuế VAT</p>
           </div>
           <span className="font-serif text-2xl font-black text-gold-400">
             {formatVnd(estimatedTotal)}
@@ -128,7 +121,7 @@ export default function WalkInPaymentOptionsCard({
                 {editingBooking.checkInDate} ➔ {editingBooking.checkOutDate}
               </p>
               <div className="border-t border-cream-200 pt-1 flex justify-between font-bold text-navy-900">
-                <span>Giá ban đầu (gồm thuế & phí):</span>
+                <span>Giá ban đầu (đã gồm VAT):</span>
                 <span>{formatVnd(originalTotal)}</span>
               </div>
             </div>
@@ -215,24 +208,22 @@ export default function WalkInPaymentOptionsCard({
             <button
               type="button"
               onClick={() => onPaymentMethodChange('CASH')}
-              className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
-                paymentMethod === 'CASH'
-                  ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
-                  : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
-              }`}
+              className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${paymentMethod === 'CASH'
+                ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
+                : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
+                }`}
             >
               <Banknote size={18} /> Tiền mặt
             </button>
             <button
               type="button"
               onClick={() => onPaymentMethodChange('VIETQR')}
-              className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
-                paymentMethod === 'VIETQR'
-                  ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
-                  : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
-              }`}
+              className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${paymentMethod === 'VIETQR'
+                ? 'border-gold-500 bg-gold-500 text-navy-950 shadow-sm'
+                : 'border-cream-300 bg-white text-navy-900 hover:bg-cream-100'
+                }`}
             >
-              <QrCode size={18} /> VietQR (CK)
+              <QrCode size={18} /> Chuyển khoản
             </button>
           </div>
 
@@ -273,11 +264,10 @@ export default function WalkInPaymentOptionsCard({
 
               {cashTenderedNum > 0 && (
                 <div
-                  className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between transition-all ${
-                    (isEditing ? cashTenderedNum - priceDiff : cashChange) >= 0
-                      ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                      : 'bg-red-50 border-red-300 text-red-900'
-                  }`}
+                  className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between transition-all ${(isEditing ? cashTenderedNum - priceDiff : cashChange) >= 0
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                    : 'bg-red-50 border-red-300 text-red-900'
+                    }`}
                 >
                   <span>
                     {(isEditing ? cashTenderedNum - priceDiff : cashChange) >= 0
@@ -305,7 +295,7 @@ export default function WalkInPaymentOptionsCard({
                 className="w-full flex items-center justify-center gap-1.5 text-xs text-navy-900 border-navy-900"
                 onClick={onShowQrModal}
               >
-                <QrCode size={16} /> Hiển thị mã VietQR ngân hàng
+                <QrCode size={16} /> Hiển thị mã QR ngân hàng
               </Button>
             </div>
           )}
