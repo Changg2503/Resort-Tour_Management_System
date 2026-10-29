@@ -893,3 +893,143 @@ ALTER TABLE giao_dich_so_khach
 - `DonMonServiceImplTest` và `DatBanServiceImplTest`: PASS — 28 test, 0 failure, 0 error.
 - ESLint, TypeScript và `npm run build`: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
 - Không chạy SQL, migration, seed hoặc integration test có ghi dữ liệu database thật.
+
+## M3-14 — Đặt bàn nhân viên, gọi món sớm và thời gian qua nửa đêm
+
+### A. Thay đổi mới
+
+- Nhân viên có thể tạo đặt bàn không cần số điện thoại; giá trị trống được chuẩn hóa thành `NULL`. Khách đặt bàn qua luồng công khai vẫn phải có số điện thoại hợp lệ.
+- Form quản lý bàn cho phép chọn ngày và giờ bắt đầu theo múi giờ `Asia/Ho_Chi_Minh`; mỗi lần mở để tạo mới sẽ lấy thời điểm hiện tại tại khu nghỉ dưỡng, không tự đặt về `00:00` và không ghi đè giá trị khi nhân viên đang nhập.
+- Cho phép chuyển lượt `CONFIRMED` sang `SEATED` sớm khi bàn đã sẵn sàng. Trước khi chuyển trạng thái, hệ thống khóa bàn được gán và chặn nếu đang có một lượt `SEATED` khác trên chính bàn đó; không tự tạo KOT.
+- KOT tại bàn chỉ cần lượt đặt bàn đang `SEATED` và chưa qua thời điểm kết thúc thực tế. Khung giờ có `slot_end <= slot_start` được hiểu là kết thúc vào ngày kế tiếp, nên gọi món sớm sau khi nhận bàn và ca qua nửa đêm đều hoạt động đúng.
+- Bảng quản lý đặt bàn hiển thị ngày kết thúc khi ca phục vụ qua nửa đêm; cảnh báo quá giờ dùng đúng thời điểm kết thúc thực tế.
+
+### B. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/dto/request/DatBanRequest.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/repository/DatBanRepository.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DonMonServiceImpl.java`.
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DatBanServiceImplTest.java`.
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DonMonServiceImplTest.java`.
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`.
+
+### C. Kiểm chứng
+
+- Kiểm thử đơn vị `DatBanServiceImplTest` và `DonMonServiceImplTest`: PASS — 33 test, 0 failure, 0 error. Có kiểm thử cố định ca 27/10/2026 23:57–01:57: 23:55, 00:30 và 01:56 còn phục vụ; 02:00 hết hạn; đồng thời kiểm tra ca cùng ngày.
+- Không chạy SQL, migration, seed hoặc integration test có ghi dữ liệu database thật.
+
+## M3-15 — Đồng bộ bàn khả dụng với lượt đang phục vụ
+
+### A. Thay đổi mới
+
+- Xác định nguyên nhân lệch quy tắc: danh sách bàn/best-fit trước đây chỉ loại trừ lượt `SEATED` nếu khung giờ lịch ban đầu chồng lấn, trong khi bước nhận khách chặn mọi lượt `SEATED` khác trên cùng bàn. Khi nhận khách sớm, bàn có thể bị hiển thị khả dụng nhưng bị từ chối ở bước nhận khách.
+- Chuẩn hóa tập bàn không khả dụng ở `DatBanRepository`: ngoài xung đột lịch `CONFIRMED`/`SEATED` theo thời gian, luôn thêm mọi bàn có lượt `SEATED` chưa được kết thúc hợp lệ. Danh sách bàn, tự gán và đổi bàn dùng chung helper hiện có nên nhận cùng kết quả.
+- Giao diện quản lý bàn làm mới danh sách theo ngày, giờ bắt đầu và số khách trong form. Nếu bàn đã chọn không còn trong kết quả mới, không thể tạo đặt bàn; nhân viên được thông báo tiếng Việt và phải chọn lại bàn. Bộ làm mới tự động không ghi đè danh sách đang được kiểm tra theo form.
+- Không tự động kết thúc hoặc thay đổi dữ liệu của lượt `SEATED`; lượt này tiếp tục chặn bàn cho tới khi nhân viên kết thúc đúng quy trình. Quy tắc qua nửa đêm và nhận khách sớm của M3-14 được giữ nguyên.
+
+### B. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/repository/DatBanRepository.java`.
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/BanAnServiceImplTest.java`.
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DatBanServiceImplTest.java`.
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`.
+
+### C. Kiểm chứng
+
+- `BanAnServiceImplTest`, `DatBanServiceImplTest` và `DonMonServiceImplTest`: PASS — 35 test, 0 failure, 0 error. Có kiểm thử danh sách bàn loại trừ bàn đã có lượt đang phục vụ; best-fit vẫn bỏ qua bàn đó và dùng bàn kế tiếp.
+- ESLint, TypeScript và `npm run build`: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
+- Không chạy SQL, migration, seed hoặc integration test có ghi dữ liệu database thật.
+
+## M3-16 — Hóa đơn F&B qua ngày và bộ lọc ngày
+
+### A. Thay đổi mới
+
+- Sửa nguyên nhân hóa đơn phiên bàn biến mất qua ngày: API `GET /api/dat-ban/staff` trước đây thay ngày trống bằng ngày hiện tại. Khi trang Thanh toán F&B gọi API không truyền ngày, chỉ các phiên của hôm nay được trả về.
+- API nhân viên hiện hỗ trợ `startDate` và `endDate` tùy chọn, đồng thời giữ tương thích `reservationDate` cũ. Không truyền ngày sẽ không tự giới hạn vào hôm nay; khoảng ngày sai trả lỗi tiếng Việt.
+- Trang Thanh toán F&B có bộ lọc ngày bắt đầu/kết thúc và nút xóa lọc. Phiên bàn lọc theo `reservationDate`, là trường ngày đang dùng để xác định một hóa đơn phiên bàn; Room Service lọc theo `orderedAt`, là thời điểm tạo đơn thực tế.
+- Hóa đơn phiên bàn tiếp tục nhóm toàn bộ KOT theo `datBanId`; không tách hóa đơn, không đổi tổng tiền hay trạng thái chỉ vì KOT/phiên kéo qua nửa đêm.
+
+### B. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/controller/DatBanController.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/repository/DatBanRepository.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/DatBanService.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`.
+- `05_Development/frontend/src/services/restaurantService.ts`.
+- `05_Development/frontend/src/page/admin/RestaurantBillingPage.tsx`.
+
+### C. Kiểm chứng
+
+- `DatBanServiceImplTest`, `DonMonServiceImplTest` và `HoaDonPhienBanServiceImplTest`: PASS — 47 test, 0 failure, 0 error.
+- ESLint, TypeScript và `npm run build`: PASS; Vite chỉ cảnh báo bundle chính lớn hơn 500 kB.
+- Không chạy SQL, migration, seed hoặc integration test có ghi dữ liệu database thật.
+
+## M3-17 — Một bộ lọc ngày Thanh toán F&B
+
+- Thay cặp ngày bắt đầu/kết thúc bằng một trường `Ngày` và nút `Xóa lọc` trên Thanh toán F&B.
+- Khi chọn ngày, phiên bàn dùng lại `reservationDate`; Room Service đối chiếu ngày `orderedAt`. Không chọn ngày vẫn tải dữ liệu nhiều ngày theo điều kiện trạng thái hiện có.
+- Không sửa backend, cơ chế thanh toán, KOT hoặc dữ liệu hóa đơn.
+
+## M3-18 — Giới hạn nhận khách sớm 30 phút
+
+- Backend chỉ cho phép `CONFIRMED` chuyển sang `SEATED` từ 30 phút trước giờ bắt đầu đến trước giờ kết thúc thực tế; dùng `LocalDateTime` và cộng ngày kết thúc khi ca qua nửa đêm.
+- Giao diện giữ nút và popup nhận khách như trước; backend vẫn là nơi xác minh cuối cùng và hiển thị lỗi khi thao tác ngoài khung. Sau khi nhận hợp lệ, luồng gọi KOT giữ nguyên.
+- Bổ sung kiểm thử thời điểm cố định cho ca 23:57–01:57 qua nửa đêm.
+
+## M3-19 — Phân trang và lọc khu vực tab Bàn ăn
+
+- Tab **Bàn ăn** trong trang Quản lý nhà hàng bổ sung tìm kiếm theo số bàn, lọc khu vực và phân trang phía frontend cố định 10 bàn mỗi trang.
+- Danh sách khu vực được tạo động từ `GET /api/ban-an/admin`, bao gồm cả bàn tạm tắt, đồng thời loại bỏ tên rỗng và trùng không phân biệt hoa thường. Không dùng API khu vực công khai vì API này chỉ trả khu vực của bàn đang hoạt động.
+- Tìm kiếm, khu vực và phân trang dùng cùng một tập dữ liệu; đổi từ khóa, khu vực hoặc số bàn/trang đều trở về trang đầu. Dữ liệu được sắp xếp ổn định theo khu vực rồi số bàn.
+- Sau thêm, sửa, bật/tắt hoặc xóa bàn, danh sách quản trị được tải lại; trang hiện tại tự co về trang hợp lệ nếu số kết quả giảm.
+- Không sửa backend, API, SQL, migration, seed, logic bàn khả dụng, best-fit, KOT, Room Service hoặc thanh toán.
+
+## M3-20 — Autocomplete Room Service và lý do hủy KOT
+
+- Form tạo Room Service chỉ hiển thị ô tìm số phòng khi mở. `GET /api/don-mon/room-service/stays` vẫn là nguồn dữ liệu duy nhất; giao diện chỉ mở danh sách gợi ý sau khi có từ khóa, lọc không phân biệt hoa thường, đóng khi chọn phòng hoặc nhấp ra ngoài và không hiển thị lại danh sách cố định trong form.
+- Hủy KOT từ trạng thái `PENDING` mở modal yêu cầu lý do. Backend trim và từ chối lý do rỗng; chỉ khi hợp lệ mới chuyển sang `CANCELLED`.
+- Không thay đổi database: lý do được nối vào `don_mon.note` theo mẫu `Lý do hủy: ...`, giữ nguyên ghi chú trước đó (bao gồm `Giao phòng ...`). Backend từ chối nếu note sau khi nối vượt giới hạn thực tế 300 ký tự; cập nhật note, trạng thái và lịch sử trạng thái cùng transaction.
+- Chi tiết KOT tách riêng phần lý do hủy khỏi ghi chú đơn để nhân viên đọc rõ; các KOT hủy cũ không có tiền tố vẫn hiển thị note như trước.
+- Không sửa SQL, migration, seed, xác minh phòng M3-12, folio, thanh toán hoặc các trạng thái KOT khác.
+
+## M3-FINAL-QA — Kiểm thử hồi quy an toàn trước nghiệm thu
+
+### A. Phạm vi và kết quả đã thực hiện
+
+- Chạy unit/contract test không kết nối MySQL thật: `BanAnServiceImplTest`, `DatBanServiceImplTest`, `DonMonServiceImplTest`, `HoaDonPhienBanServiceImplTest`, `DatBanControllerContractTest`, `RateLimitFilterDatBanTest`.
+- Kết quả: PASS 56/56, 0 failure, 0 error, 0 skipped. Phủ đặt bàn/best-fit/đổi bàn/nhận khách sớm, KOT DINE_IN và Room Service, hủy KOT, My Dining, hóa đơn phiên bàn, quyền endpoint nhân viên và rate limit public booking.
+- Cập nhật hai fixture nhận khách để dùng thời điểm hiện hành trong cửa sổ 30 phút; fixture cũ đặt lịch vào ngày mai nên kiểm thử sai điều kiện M3-18. Cập nhật contract test theo chữ ký mới của API staff có `startDate` và `endDate`.
+- ESLint theo các file frontend Module 3 đã thay đổi: PASS. Chưa ghi PASS cho full build vì lệnh build không trả kết quả kết thúc xác nhận được trong phiên QA này.
+
+### B. Lỗi/rủi ro phát hiện
+
+- `M3-QA-001` — High: `DatBanServiceImpl` dùng `LocalDateTime.now()` không chỉ định múi giờ tại `validateRequest`, `isNoShowWindowReached` và khi nhận khách; trong khi Module 3 yêu cầu `Asia/Ho_Chi_Minh` và `DonMonServiceImpl` đã dùng zone này. Nếu JVM chạy UTC hoặc zone khác, kiểm tra quá khứ/cửa sổ nhận khách/no-show có thể lệch đến 7 giờ. Phương án sửa tối thiểu: inject `Clock` cấu hình `Asia/Ho_Chi_Minh` rồi dùng nhất quán, đồng thời bổ sung test UTC/Asia cố định. Không sửa production code trong đợt QA.
+
+### C. Giới hạn còn lại
+
+- Không chạy `DatBanRepositoryIntegrationTest`: test này đọc `.env` và ghi dữ liệu vào datasource MySQL, chưa xác minh được là database test độc lập/an toàn.
+- Chưa có bằng chứng database thật cho pessimistic lock, rollback, hai request đặt/nhận/đổi bàn đồng thời, hoặc hai request thanh toán đồng thời.
+- SSE reconnect, timeout/network error, IDOR qua API runtime, responsive browser/mobile và các lỗi HTTP thực tế chưa được browser/integration test xác minh.
+- Không chạy SQL, migration, seed, hoặc test có nguy cơ ghi vào database thật; không sửa production code hay folio/checkout.
+
+## M3-DEMO-QA — Rà soát phục vụ demo đồ án
+
+### A. Kết quả rà soát
+
+- Phân loại lại `M3-QA-001`: không phải lỗi trong bối cảnh demo. `DatBanServiceImpl` gọi thời gian hiện tại tại mỗi thao tác, không cache hay hardcode, nên phản ánh đồng hồ và múi giờ thực tế của máy chạy backend sau khi người demo thay đổi giờ hệ thống. Không inject `Clock` cố định và không sửa production code.
+- Điều kiện thời gian của frontend dùng đồng hồ máy người dùng; khi frontend và backend chạy cùng máy demo, ngày/giờ mặc định và kiểm tra nghiệp vụ đồng nhất. Nếu chạy trên hai máy khác nhau, cần đồng bộ ngày giờ và múi giờ trước demo.
+- Xác nhận lại các luồng tự động có dữ liệu mock: đặt bàn/best-fit/đổi bàn/nhận khách sớm, KOT tại bàn và Room Service, hủy KOT, My Dining, hóa đơn phiên bàn, phân quyền endpoint nhân viên và rate limit đặt bàn công khai.
+
+### B. Kiểm chứng
+
+- `BanAnServiceImplTest`, `DatBanServiceImplTest`, `DonMonServiceImplTest`, `HoaDonPhienBanServiceImplTest`, `DatBanControllerContractTest`, `RateLimitFilterDatBanTest`: PASS — 56 test, 0 failure, 0 error, 0 skipped.
+- ESLint các file frontend Module 3 đã thay đổi: PASS.
+- TypeScript `tsc -b`: PASS.
+- Production build Vite: PASS; chỉ còn cảnh báo bundle chính sau minify lớn hơn 500 kB.
+- Không chạy SQL, migration, seed, test ghi dữ liệu MySQL thật, không đổi đồng hồ Windows và không sửa production code.
+
+### C. Chuẩn bị và giới hạn demo
+
+- Cần chuẩn bị dữ liệu: ít nhất một bàn hoạt động theo từng sức chứa/khu vực, món còn bán, tài khoản FNB staff, một booking `CHECKED_IN` có phòng thực tế để Room Service, và một phiên `SEATED` có KOT để demo Kitchen/Billing.
+- SSE reconnect, responsive browser, database concurrency/pessimistic lock và luồng thanh toán với cổng thực chưa được xác minh runtime; không chặn các demo giao diện/chức năng đơn luồng đã có dữ liệu chuẩn bị.

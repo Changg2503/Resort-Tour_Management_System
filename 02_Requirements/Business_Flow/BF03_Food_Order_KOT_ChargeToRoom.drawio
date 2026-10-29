@@ -1,166 +1,462 @@
-﻿<mxfile host="65bd71144e">
-    <diagram id="Flow03_POS_RoomService_Folio" name="Flow 03 - POS Room Service &amp; Folio">
-        <mxGraphModel dx="1420" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1100" math="0" shadow="0">
-            <root>
-                <mxCell id="0"/>
-                <mxCell id="1" parent="0"/>
-
-                <!-- Header Title Block -->
-                <mxCell id="title_block" value="MAIN BUSINESS FLOW 03: IN-STAY POINT OF SALE, ROOM SERVICE &amp; ATOMIC FOLIO CHARGING&#10;PhucNguyen Resort &amp; Tour Hub — Swimlane Process Diagram (BPMN 2.0 Standard)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontStyle=1;fontColor=#0F172A;" parent="1" vertex="1">
-                    <mxGeometry x="150" y="20" width="1400" height="40" as="geometry"/>
-                </mxCell>
-
-                <!-- POOL CONTAINER -->
-                <mxCell id="pool_flow3" value="POOL: IN-STAY DINING, KOT LIFECYCLE &amp; ROOM CHARGE INTEGRATION (UC11, UC12, UC13, UC14)" style="swimlane;html=1;childLayout=stackLayout;resizeParent=1;resizeParentMax=0;startSize=30;horizontal=1;horizontalStack=0;fillColor=#F8FAFC;strokeColor=#475569;strokeWidth=2;fontStyle=1;fontSize=13;fontColor=#1E293B;" parent="1" vertex="1">
-                    <mxGeometry x="40" y="80" width="1620" height="850" as="geometry"/>
-                </mxCell>
-
-                <!-- LANE 1: IN-HOUSE GUEST -->
-                <mxCell id="lane_guest_f3" value="👤 IN-HOUSE GUEST&#10;(Khách CHECKED_IN)" style="swimlane;html=1;horizontal=0;startSize=40;fillColor=#EFF6FF;strokeColor=#3B82F6;strokeWidth=1.5;fontStyle=1;fontSize=12;fontColor=#1E3A8A;" parent="pool_flow3" vertex="1">
-                    <mxGeometry y="30" width="1620" height="190" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="start_node_f3" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#22C55E;strokeColor=#15803D;strokeWidth=2;" parent="lane_guest_f3" vertex="1">
-                    <mxGeometry x="60" y="75" width="40" height="40" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="g3_browse_menu" value="1. Mở Mobile App / Quét QR tại phòng:&#10;Duyệt thực đơn Room Service 24/7&#10;[UC11, BR-BIZ-24]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#3B82F6;strokeWidth=1.5;fontSize=11;fontColor=#1E293B;" parent="lane_guest_f3" vertex="1">
-                    <mxGeometry x="140" y="60" width="190" height="70" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="g3_select_items" value="3. Chọn món ăn, thức uống,&#10;ghi chú khẩu vị &amp; chọn thanh toán:&#10;&quot;Ghi nợ phòng (Charge to Room)&quot;&#10;[UC14, BR-BIZ-27]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#3B82F6;strokeWidth=1.5;fontSize=11;fontColor=#1E293B;" parent="lane_guest_f3" vertex="1">
-                    <mxGeometry x="490" y="60" width="200" height="70" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="g3_receive_dish" value="8. Nhận đồ ăn tại phòng,&#10;ký xác nhận Bill điện tử&#10;trên Tablet phục vụ" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#14532D;" parent="lane_guest_f3" vertex="1">
-                    <mxGeometry x="1350" y="60" width="180" height="70" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="end_node_f3" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#EF4444;strokeColor=#B91C1C;strokeWidth=3;" parent="lane_guest_f3" vertex="1">
-                    <mxGeometry x="1560" y="80" width="30" height="30" as="geometry"/>
-                </mxCell>
-
-                <!-- LANE 2: SERVICE STAFF -->
-                <mxCell id="lane_staff_f3" value="🧑‍🍳 SERVICE STAFF&#10;(Phục vụ F&amp;B / POS)" style="swimlane;html=1;horizontal=0;startSize=40;fillColor=#F0FDF4;strokeColor=#22C55E;strokeWidth=1.5;fontStyle=1;fontSize=12;fontColor=#14532D;" parent="pool_flow3" vertex="1">
-                    <mxGeometry y="220" width="1620" height="190" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="st_monitor_order" value="Theo dõi đơn gọi món Room Service /&#10;hoặc nhập order trực tiếp tại quầy POS&#10;[UC11, UC12]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#22C55E;fontSize=11;" parent="lane_staff_f3" vertex="1">
-                    <mxGeometry x="500" y="60" width="190" height="70" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="st_deliver_dish" value="7. Nhận món hoàn thành từ Bếp:&#10;Kiểm tra khay &amp; mang lên tận phòng&#10;trong vòng tối đa 30 phút" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#22C55E;fontSize=11;" parent="lane_staff_f3" vertex="1">
-                    <mxGeometry x="1170" y="60" width="180" height="70" as="geometry"/>
-                </mxCell>
-
-                <!-- LANE 3: KITCHEN / BAR KDS -->
-                <mxCell id="lane_kitchen" value="🍳 KITCHEN &amp; BAR&#10;(KDS - Display System)" style="swimlane;html=1;horizontal=0;startSize=40;fillColor=#FFFBEB;strokeColor=#F59E0B;strokeWidth=1.5;fontStyle=1;fontSize=12;fontColor=#78350F;" parent="pool_flow3" vertex="1">
-                    <mxGeometry y="410" width="1620" height="200" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="k_receive_kot" value="5. Màn hình KDS nhận KOT tức thời:&#10;Trạng thái KOT: RECEIVED&#10;[UC13, BR-TECH-04 &lt; 3s]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#F59E0B;fontSize=11;" parent="lane_kitchen" vertex="1">
-                    <mxGeometry x="930" y="30" width="180" height="65" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="k_start_cooking" value="Đầu bếp bấm &quot;Bắt đầu nấu&quot;:&#10;KOT -&gt; PREPARING&#10;(Khóa hủy món từ phía khách)&#10;[BR-BIZ-25, BR-BIZ-28]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF08A;strokeColor=#CA8A04;fontSize=11;fontColor=#854D0E;" parent="lane_kitchen" vertex="1">
-                    <mxGeometry x="930" y="115" width="180" height="70" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="k_ready_dish" value="6. Nấu xong, bấm &quot;Sẵn sàng&quot;:&#10;KOT -&gt; READY&#10;Hệ thống rung chuông báo Staff" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontSize=11;fontColor=#14532D;" parent="lane_kitchen" vertex="1">
-                    <mxGeometry x="1170" y="115" width="170" height="70" as="geometry"/>
-                </mxCell>
-
-                <!-- LANE 4: PMS &amp; FOLIO ENGINE -->
-                <mxCell id="lane_pms_f3" value="⚙️ PHUCNGUYEN PMS&#10;(POS &amp; Folio Engine)" style="swimlane;html=1;horizontal=0;startSize=40;fillColor=#FAF5FF;strokeColor=#A855F7;strokeWidth=1.5;fontStyle=1;fontSize=12;fontColor=#581C87;" parent="pool_flow3" vertex="1">
-                    <mxGeometry y="610" width="1620" height="240" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="pms_verify_stay" value="2. Kiểm tra quyền Room Service:&#10;Booking status = CHECKED_IN?&#10;[BR-BIZ-23]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#A855F7;fontSize=11;" parent="lane_pms_f3" vertex="1">
-                    <mxGeometry x="150" y="40" width="180" height="65" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="pms_check_credit" value="4. Kiểm tra Hạn mức nợ phòng:&#10;Dư nợ hiện tại + Đơn mới&#10;&lt;= 5,000,000 VNĐ?&#10;[UC14, BR-BIZ-27]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=1.5;fontSize=11;fontStyle=1;fontColor=#78350F;" parent="lane_pms_f3" vertex="1">
-                    <mxGeometry x="490" y="40" width="190" height="75" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="decision_credit" value="Trong hạn mức&#10;Credit Limit?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF08A;strokeColor=#CA8A04;fontStyle=1;fontSize=10;" parent="lane_pms_f3" vertex="1">
-                    <mxGeometry x="740" y="40" width="110" height="75" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="pms_reject_charge" value="Từ chối ghi nợ:&#10;Yêu cầu khách thanh toán tiền mặt/thẻ&#10;ngay tại thời điểm giao hàng" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontSize=11;fontColor=#991B1B;" parent="lane_pms_f3" vertex="1">
-                    <mxGeometry x="715" y="145" width="160" height="70" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="pms_create_kot" value="Chấp thuận &amp; sinh KOT UUID:&#10;Bắn sự kiện qua WebSocket&#10;xuống KDS Nhà Bếp (&lt; 3s)&#10;[BR-DATA-05, BR-TECH-04]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontSize=11;" parent="lane_pms_f3" vertex="1">
-                    <mxGeometry x="930" y="40" width="170" height="75" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="pms_post_folio" value="9. Thực hiện Atomic Transaction:&#10;• Ghi nợ Folio (Debit Entry)&#10;• Tăng Total Charges của phòng&#10;• Cập nhật KOT -&gt; BILLED&#10;[BR-DATA-02, BR-DATA-06]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#78350F;" parent="lane_pms_f3" vertex="1">
-                    <mxGeometry x="1350" y="40" width="200" height="85" as="geometry"/>
-                </mxCell>
-
-                <!-- CONNECTORS -->
-                <mxCell id="c3_1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;" parent="1" source="start_node_f3" target="g3_browse_menu" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="c3_2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=1.5;" parent="1" source="g3_browse_menu" target="pms_verify_stay" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="c3_3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#A855F7;strokeWidth=1.5;" parent="1" source="pms_verify_stay" target="g3_select_items" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="c3_4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=1.5;" parent="1" source="g3_select_items" target="pms_check_credit" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="c3_5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=1.5;" parent="1" source="pms_check_credit" target="decision_credit" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="c3_6_no" value="Vượt hạn mức" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=1.5;fontColor=#B91C1C;fontSize=10;" parent="1" source="decision_credit" target="pms_reject_charge" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="c3_6_yes" value="Hợp lệ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16A34A;strokeWidth=2;fontColor=#15803D;fontSize=10;" parent="1" source="decision_credit" target="pms_create_kot" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="c3_7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16A34A;strokeWidth=1.5;" parent="1" source="pms_create_kot" target="k_receive_kot" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="c3_8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#F59E0B;strokeWidth=1.5;" parent="1" source="k_receive_kot" target="k_start_cooking" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="c3_9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#CA8A04;strokeWidth=1.5;" parent="1" source="k_start_cooking" target="k_ready_dish" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="c3_10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16A34A;strokeWidth=1.5;" parent="1" source="k_ready_dish" target="st_deliver_dish" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="c3_11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#22C55E;strokeWidth=1.5;" parent="1" source="st_deliver_dish" target="g3_receive_dish" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-
-                <mxCell id="c3_12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16A34A;strokeWidth=1.5;" parent="1" source="g3_receive_dish" target="pms_post_folio" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <Array as="points">
-                            <mxPoint x="1450" y="450"/>
-                        </Array>
-                    </mxGeometry>
-                </mxCell>
-
-                <mxCell id="c3_13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16A34A;strokeWidth=1.5;" parent="1" source="g3_receive_dish" target="end_node_f3" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-
-            </root>
-        </mxGraphModel>
-    </diagram>
+<mxfile host="app.diagrams.net" agent="Codex" pages="2">
+  <diagram id="BF03_KOT_ROOM_SERVICE" name="BF03-A - Room Service &amp; KOT">
+    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="2200" pageHeight="1050" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="rs_title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=18;fontStyle=1;fontColor=#0F172A;" value="BF03-A — ROOM SERVICE, KOT &amp; GHI NỢ PHÒNG" vertex="1">
+          <mxGeometry height="42" width="1600" x="300" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_rule" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#F59E0B;fontColor=#92400E;fontSize=12;fontStyle=1;" value="F&amp;B Staff bao gồm nhân viên phục vụ và nhân viên bếp · Mỗi activity chỉ biểu diễn một hành động" vertex="1">
+          <mxGeometry height="36" width="1140" x="530" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_lane_customer" parent="1" style="swimlane;html=1;horizontal=0;startSize=145;fillColor=#EFF6FF;swimlaneFillColor=#FFFFFF;strokeColor=#2563EB;fontStyle=1;fontSize=13;fontColor=#1E3A8A;" value="KHÁCH" vertex="1">
+          <mxGeometry height="175" width="2420" x="30" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_start" parent="rs_lane_customer" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#0F172A;strokeColor=#0F172A;fontColor=#FFFFFF;fontStyle=1;" value="Bắt đầu" vertex="1">
+          <mxGeometry height="55" width="55" x="160" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_source" parent="rs_lane_customer" style="rhombus;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontStyle=1;fontColor=#1E3A8A;" value="Nguồn đặt món?" vertex="1">
+          <mxGeometry height="75" width="125" x="240" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e1" edge="1" parent="rs_lane_customer" source="rs_start" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;" target="rs_source">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_browse_menu" parent="rs_lane_customer" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;fontSize=12;fontStyle=1;" value="Xem thực đơn" vertex="1">
+          <mxGeometry height="58" width="165" x="450" y="58.5" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e2" edge="1" parent="rs_lane_customer" source="rs_source" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;fontColor=#1D4ED8;" target="rs_browse_menu" value="Khách đặt trên web">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_submit_order" parent="rs_lane_customer" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;fontSize=12;fontStyle=1;" value="Gửi đơn Room Service" vertex="1">
+          <mxGeometry height="58" width="180" x="700" y="58.5" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e4" edge="1" parent="rs_lane_customer" source="rs_browse_menu" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;" target="rs_submit_order">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_lane_staff" parent="1" style="swimlane;html=1;horizontal=0;startSize=145;fillColor=#ECFDF5;swimlaneFillColor=#FFFFFF;strokeColor=#059669;fontStyle=1;fontSize=13;fontColor=#065F46;" value="F&amp;B STAFF" vertex="1">
+          <mxGeometry height="350" width="2420" x="30" y="295" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_receive_phone" parent="rs_lane_staff" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=12;fontStyle=1;" value="Tiếp nhận yêu cầu điện thoại" vertex="1">
+          <mxGeometry height="58" width="205" x="200" y="135" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_select_room" parent="rs_lane_staff" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=12;fontStyle=1;" value="Chọn phòng khách" vertex="1">
+          <mxGeometry height="58" width="170" x="490" y="135" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e5" edge="1" parent="rs_lane_staff" source="rs_receive_phone" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#059669;" target="rs_select_room">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_create_order" parent="rs_lane_staff" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=12;fontStyle=1;" value="Tạo đơn Room Service" vertex="1">
+          <mxGeometry height="58" width="185" x="745" y="135" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e6" edge="1" parent="rs_lane_staff" source="rs_select_room" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#059669;" target="rs_create_order">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_start_prep" parent="rs_lane_staff" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;fontColor=#92400E;fontSize=12;fontStyle=1;" value="Bắt đầu chế biến KOT" vertex="1">
+          <mxGeometry height="58" width="190" x="1930" y="35" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_cancel_kot" parent="rs_lane_staff" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#991B1B;fontSize=12;fontStyle=1;" value="Hủy KOT chờ chế biến" vertex="1">
+          <mxGeometry height="58" width="180" x="1700" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_mark_served" parent="rs_lane_staff" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;fontSize=12;fontStyle=1;" value="Đánh dấu KOT đã phục vụ" vertex="1">
+          <mxGeometry height="58" width="190" x="2180" y="35" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e17" edge="1" parent="rs_lane_staff" source="rs_start_prep" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#D97706;" target="rs_mark_served">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_deliver_order" parent="rs_lane_staff" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=12;fontStyle=1;" value="Giao đơn Room Service" vertex="1">
+          <mxGeometry height="58" width="185" x="2182.5" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e18" edge="1" parent="rs_lane_staff" source="rs_mark_served" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;" target="rs_deliver_order">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_charge_folio" parent="rs_lane_staff" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=12;fontStyle=1;" value="Ghi nợ hóa đơn phòng" vertex="1">
+          <mxGeometry height="58" width="190" x="2180" y="245" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e19" edge="1" parent="rs_lane_staff" source="rs_deliver_order" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#059669;" target="rs_charge_folio">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_lane_system" parent="1" style="swimlane;html=1;horizontal=0;startSize=145;fillColor=#F8FAFC;swimlaneFillColor=#FFFFFF;strokeColor=#64748B;fontStyle=1;fontSize=13;fontColor=#334155;" value="HỆ THỐNG" vertex="1">
+          <mxGeometry height="330" width="2420" x="30" y="645" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_show_error" parent="rs_lane_system" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#991B1B;fontSize=12;fontStyle=1;" value="Hiển thị lỗi lưu trú" vertex="1">
+          <mxGeometry height="55" width="175" x="1080" y="165" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_end_success" parent="rs_lane_system" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#047857;strokeColor=#047857;fontColor=#FFFFFF;fontStyle=1;" value="Hoàn tất" vertex="1">
+          <mxGeometry height="58" width="58" x="1400" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_mark_charged" parent="rs_lane_system" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;fontSize=12;fontStyle=1;" value="Đánh dấu đơn đã ghi nợ" vertex="1">
+          <mxGeometry height="58" width="185" x="1515" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_post_debit" parent="rs_lane_system" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;fontSize=12;fontStyle=1;" value="Ghi giao dịch F&amp;B" vertex="1">
+          <mxGeometry height="58" width="170" x="1745" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_folio_decision" parent="rs_lane_system" style="rhombus;whiteSpace=wrap;html=1;fillColor=#D1FAE5;strokeColor=#059669;fontStyle=1;fontColor=#065F46;" value="Folio hợp lệ?" vertex="1">
+          <mxGeometry height="84" width="130" x="1965" y="217" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_validate_folio" parent="rs_lane_system" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#065F46;fontSize=12;fontStyle=1;" value="Xác thực folio đang mở" vertex="1">
+          <mxGeometry height="58" width="205" x="2140" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e25" edge="1" parent="rs_lane_system" source="rs_mark_charged" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;strokeWidth=2;" target="rs_end_success">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_show_folio_error" parent="rs_lane_system" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#991B1B;fontSize=12;fontStyle=1;" value="Hiển thị lỗi ghi nợ" vertex="1">
+          <mxGeometry height="55" width="165" x="1947.5" y="105" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e24" edge="1" parent="rs_lane_system" source="rs_post_debit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;" target="rs_mark_charged">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e22" edge="1" parent="rs_lane_system" source="rs_folio_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#DC2626;fontColor=#991B1B;" target="rs_show_folio_error" value="Không">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e23" edge="1" parent="rs_lane_system" source="rs_folio_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;fontColor=#15803D;" target="rs_post_debit" value="Có">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e21" edge="1" parent="rs_lane_system" source="rs_validate_folio" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#059669;" target="rs_folio_decision">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_validate_stay" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#64748B;fontSize=12;fontStyle=1;" value="Xác thực lượt lưu trú" vertex="1">
+          <mxGeometry height="58" width="190" x="900" y="695" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_stay_decision" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#475569;fontStyle=1;" value="CHECKED_IN?" vertex="1">
+          <mxGeometry height="84" width="125" x="1135" y="682" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_create_kot" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;fontSize=12;fontStyle=1;" value="Tạo KOT chờ chế biến" vertex="1">
+          <mxGeometry height="58" width="195" x="1305" y="695" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_publish_kot" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0C4A6E;fontSize=12;fontStyle=1;" value="Phát sự kiện KOT" vertex="1">
+          <mxGeometry height="58" width="175" x="1545" y="695" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_view_queue" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;fontColor=#92400E;fontSize=12;fontStyle=1;" value="Xem hàng đợi KOT" vertex="1">
+          <mxGeometry height="58" width="190" x="1535" y="330" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_cancel_decision" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontStyle=1;" value="Hủy KOT?" vertex="1">
+          <mxGeometry height="86" width="110" x="1765" y="316" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_end_cancel" parent="1" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#991B1B;strokeColor=#991B1B;fontColor=#FFFFFF;fontStyle=1;" value="Kết thúc" vertex="1">
+          <mxGeometry height="55" width="55" x="1995" y="530" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e3" edge="1" parent="1" source="rs_source" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#059669;fontColor=#047857;" target="rs_receive_phone" value="Khách gọi điện">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e7" edge="1" parent="1" source="rs_submit_order" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;" target="rs_validate_stay">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="995" y="207.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rs_e8" edge="1" parent="1" source="rs_create_order" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;" target="rs_validate_stay">
+          <mxGeometry relative="1" x="0.0792" as="geometry">
+            <Array as="points">
+              <mxPoint x="867.5" y="591.5" />
+              <mxPoint x="970" y="591.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rs_e9" edge="1" parent="1" source="rs_validate_stay" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;" target="rs_stay_decision">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e10" edge="1" parent="1" source="rs_stay_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#DC2626;fontColor=#991B1B;" target="rs_show_error" value="Không">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e11" edge="1" parent="1" source="rs_stay_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;fontColor=#15803D;" target="rs_create_kot" value="Có">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e12" edge="1" parent="1" source="rs_create_kot" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#0284C7;" target="rs_publish_kot">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e13" edge="1" parent="1" source="rs_publish_kot" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#0284C7;" target="rs_view_queue">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e14" edge="1" parent="1" source="rs_view_queue" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#D97706;" target="rs_cancel_decision">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e15" edge="1" parent="1" source="rs_cancel_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#DC2626;fontColor=#991B1B;" target="rs_cancel_kot" value="Có">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e16" edge="1" parent="1" source="rs_cancel_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;fontColor=#15803D;" target="rs_start_prep" value="Không">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rs_e20" edge="1" parent="1" source="rs_charge_folio" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#059669;" target="rs_validate_folio">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2305" y="914" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rs_e26" edge="1" parent="1" source="rs_cancel_kot" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#991B1B;" target="rs_end_cancel">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="BF03_TABLE_RESERVATION" name="BF03-B - Table Reservation">
+    <mxGraphModel dx="2108" dy="1115" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="1350" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="tb_title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=18;fontStyle=1;fontColor=#0F172A;" value="BF03-B — ĐẶT BÀN, KOT TẠI BÀN &amp; THANH TOÁN PHIÊN" vertex="1">
+          <mxGeometry height="42" width="1700" x="350" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_rule" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#F59E0B;fontColor=#92400E;fontSize=12;fontStyle=1;" value="F&amp;B Staff thực hiện cả nghiệp vụ phục vụ và bếp · Mỗi activity chỉ biểu diễn một hành động" vertex="1">
+          <mxGeometry height="36" width="1160" x="620" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_lane_customer" parent="1" style="swimlane;html=1;horizontal=0;startSize=145;fillColor=#EFF6FF;swimlaneFillColor=#FFFFFF;strokeColor=#2563EB;fontStyle=1;fontSize=13;fontColor=#1E3A8A;" value="KHÁCH" vertex="1">
+          <mxGeometry height="165" width="2340" x="30" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e1" edge="1" parent="tb_lane_customer" source="tb_start" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;" target="tb_source">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_start" parent="tb_lane_customer" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#0F172A;strokeColor=#0F172A;fontColor=#FFFFFF;fontStyle=1;" value="Bắt đầu" vertex="1">
+          <mxGeometry height="55" width="55" x="170" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_source" parent="tb_lane_customer" style="rhombus;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontStyle=1;fontColor=#1E3A8A;" value="Nguồn đặt bàn?" vertex="1">
+          <mxGeometry height="95" width="125" x="270" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_submit_reservation" parent="tb_lane_customer" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;fontSize=12;fontStyle=1;" value="Gửi yêu cầu đặt bàn" vertex="1">
+          <mxGeometry height="58" width="185" x="560" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e2" edge="1" parent="tb_lane_customer" source="tb_source" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;fontColor=#1D4ED8;" target="tb_submit_reservation" value="Khách đặt trên web">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_lane_staff" parent="1" style="swimlane;html=1;horizontal=0;startSize=145;fillColor=#ECFDF5;swimlaneFillColor=#FFFFFF;strokeColor=#059669;fontStyle=1;fontSize=13;fontColor=#065F46;" value="F&amp;B STAFF" vertex="1">
+          <mxGeometry height="420" width="2340" x="30" y="285" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_lane_system" parent="1" style="swimlane;html=1;horizontal=0;startSize=145;fillColor=#F8FAFC;swimlaneFillColor=#FFFFFF;strokeColor=#64748B;fontStyle=1;fontSize=13;fontColor=#334155;" value="HỆ THỐNG" vertex="1">
+          <mxGeometry height="300" width="2340" x="30" y="705" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_send_email" parent="tb_lane_system" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#64748B;fontSize=12;fontStyle=1;" value="Gửi email xác nhận" vertex="1">
+          <mxGeometry height="58" width="180" x="1110" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_aggregate_invoice" parent="tb_lane_system" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontSize=12;fontStyle=1;" value="Tổng hợp hóa đơn phiên" vertex="1">
+          <mxGeometry height="58" width="195" x="1190" y="195" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_lane_payment" parent="1" style="swimlane;html=1;horizontal=0;startSize=145;fillColor=#FDF4FF;swimlaneFillColor=#FFFFFF;strokeColor=#A855F7;fontStyle=1;fontSize=13;fontColor=#6B21A8;" value="PAYMENT PROVIDER" vertex="1">
+          <mxGeometry height="245" width="2340" x="30" y="1005" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_create_reservation" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=12;fontStyle=1;" value="Tạo yêu cầu đặt bàn" vertex="1">
+          <mxGeometry height="58" width="185" x="460" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_assign_table" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0C4A6E;fontSize=12;fontStyle=1;" value="Gán bàn phù hợp" vertex="1">
+          <mxGeometry height="58" width="175" x="700" y="755" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_confirm_reservation" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;fontSize=12;fontStyle=1;" value="Xác nhận đặt bàn" vertex="1">
+          <mxGeometry height="58" width="175" x="920" y="755" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_arrival_decision" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#D1FAE5;strokeColor=#059669;fontStyle=1;fontColor=#065F46;" value="Tình huống trước khi ngồi?" vertex="1">
+          <mxGeometry height="88" width="150" x="1380" y="740" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_change_table" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=12;fontStyle=1;" value="Đổi bàn phục vụ" vertex="1">
+          <mxGeometry height="58" width="175" x="1150" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_cancel_reservation" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#991B1B;fontSize=12;fontStyle=1;" value="Hủy đặt bàn" vertex="1">
+          <mxGeometry height="58" width="160" x="1365" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_mark_no_show" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#334155;fontSize=12;fontStyle=1;" value="Đánh dấu khách không đến" vertex="1">
+          <mxGeometry height="58" width="195" x="1565" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_seat_guest" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;fontSize=12;fontStyle=1;" value="Xếp khách vào bàn" vertex="1">
+          <mxGeometry height="58" width="180" x="1800" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_change_seated" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=12;fontStyle=1;" value="Đổi bàn đang phục vụ" vertex="1">
+          <mxGeometry height="58" width="185" x="1650" y="590" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_place_order" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=12;fontStyle=1;" value="Tạo KOT tại bàn" vertex="1">
+          <mxGeometry height="58" width="170" x="2025" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_link_kot" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0C4A6E;fontSize=12;fontStyle=1;" value="Liên kết KOT với phiên" vertex="1">
+          <mxGeometry height="58" width="195" x="2010" y="755" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_view_queue" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;fontColor=#92400E;fontSize=12;fontStyle=1;" value="Xem hàng đợi KOT" vertex="1">
+          <mxGeometry height="58" width="185" x="2020" y="465" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_start_prep" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;fontColor=#92400E;fontSize=12;fontStyle=1;" value="Bắt đầu chế biến KOT" vertex="1">
+          <mxGeometry height="58" width="190" x="1785" y="465" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_mark_served" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;fontSize=12;fontStyle=1;" value="Đánh dấu KOT đã phục vụ" vertex="1">
+          <mxGeometry height="58" width="195" x="1545" y="465" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_cancel_kot_decision" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontStyle=1;" value="Hủy KOT?" vertex="1">
+          <mxGeometry height="84" width="110" x="1960" y="565" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_cancel_kot" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#991B1B;fontSize=12;fontStyle=1;" value="Hủy KOT chờ chế biến" vertex="1">
+          <mxGeometry height="58" width="185" x="2120" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_more_order" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontStyle=1;fontColor=#1E3A8A;" value="Gọi thêm món?" vertex="1">
+          <mxGeometry height="88" width="125" x="1375" y="450" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_complete_session" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;fontColor=#5B21B6;fontSize=12;fontStyle=1;" value="Hoàn tất phiên bàn" vertex="1">
+          <mxGeometry height="58" width="180" x="900" y="575" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_view_invoice" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=12;fontStyle=1;" value="Xem hóa đơn phiên" vertex="1">
+          <mxGeometry height="58" width="175" x="680" y="575" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_payment_decision" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#A855F7;fontStyle=1;fontColor=#6B21A8;" value="Phương thức thanh toán?" vertex="1">
+          <mxGeometry height="92" width="145" x="465" y="558" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_collect_cash" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FDF4FF;strokeColor=#A855F7;fontColor=#6B21A8;fontSize=12;fontStyle=1;" value="Thu tiền mặt" vertex="1">
+          <mxGeometry height="55" width="155" x="215" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_collect_card" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FDF4FF;strokeColor=#A855F7;fontColor=#6B21A8;fontSize=12;fontStyle=1;" value="Thu tiền thẻ" vertex="1">
+          <mxGeometry height="55" width="155" x="215" y="525" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_start_transfer" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FDF4FF;strokeColor=#A855F7;fontColor=#6B21A8;fontSize=12;fontStyle=1;" value="Khởi tạo chuyển khoản" vertex="1">
+          <mxGeometry height="55" width="185" x="200" y="610" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_confirm_transfer" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FDF4FF;strokeColor=#A855F7;fontColor=#6B21A8;fontSize=12;fontStyle=1;" value="Xác nhận chuyển khoản" vertex="1">
+          <mxGeometry height="58" width="190" x="200" y="1080" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_mark_paid" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;fontSize=12;fontStyle=1;" value="Đánh dấu hóa đơn đã thanh toán" vertex="1">
+          <mxGeometry height="58" width="220" x="470" y="875" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_end" parent="1" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#047857;strokeColor=#047857;fontColor=#FFFFFF;fontStyle=1;" value="Hoàn tất" vertex="1">
+          <mxGeometry height="58" width="58" x="760" y="875" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_end_cancel" parent="1" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#991B1B;strokeColor=#991B1B;fontColor=#FFFFFF;fontStyle=1;" value="Kết thúc" vertex="1">
+          <mxGeometry height="55" width="55" x="1370" y="475" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_end_no_show" parent="1" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#475569;strokeColor=#475569;fontColor=#FFFFFF;fontStyle=1;" value="Kết thúc" vertex="1">
+          <mxGeometry height="55" width="55" x="1610" y="575" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e3" edge="1" parent="1" source="tb_source" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#059669;fontColor=#047857;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="tb_create_reservation" value="Khách đến trực tiếp">
+          <mxGeometry relative="1" x="0.348" as="geometry">
+            <Array as="points">
+              <mxPoint x="362.5" y="260" />
+              <mxPoint x="510" y="260" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb_e4" edge="1" parent="1" source="tb_submit_reservation" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;" target="tb_assign_table">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="860" y="169" />
+              <mxPoint x="860" y="476.5" />
+              <mxPoint x="787.5" y="476.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb_e5" edge="1" parent="1" source="tb_create_reservation" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;" target="tb_assign_table">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="660" y="349" />
+              <mxPoint x="660" y="784" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb_e6" edge="1" parent="1" source="tb_assign_table" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#0284C7;" target="tb_confirm_reservation">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e7" edge="1" parent="1" source="tb_confirm_reservation" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;" target="tb_send_email">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e8" edge="1" parent="1" source="tb_send_email" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;" target="tb_arrival_decision">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e9" edge="1" parent="1" source="tb_arrival_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#059669;fontColor=#047857;" target="tb_change_table" value="Đổi bàn">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1340" y="784" />
+              <mxPoint x="1340" y="384" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb_e10" edge="1" parent="1" source="tb_arrival_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#DC2626;fontColor=#991B1B;" target="tb_cancel_reservation" value="Hủy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e11" edge="1" parent="1" source="tb_arrival_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#64748B;fontColor=#475569;" target="tb_mark_no_show" value="Quá 30 phút">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e12" edge="1" parent="1" source="tb_arrival_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;fontColor=#15803D;" target="tb_seat_guest" value="Khách đến">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e13" edge="1" parent="1" source="tb_change_table" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#059669;fontColor=#047857;" target="tb_arrival_decision" value="Quay lại CONFIRMED">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e14" edge="1" parent="1" source="tb_cancel_reservation" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#991B1B;" target="tb_end_cancel">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e15" edge="1" parent="1" source="tb_mark_no_show" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#475569;" target="tb_end_no_show">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e16" edge="1" parent="1" source="tb_seat_guest" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#059669;" target="tb_place_order">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e16a" edge="1" parent="1" source="tb_seat_guest" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;dashed=1;strokeColor=#059669;fontColor=#047857;" target="tb_change_seated" value="Tùy chọn">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e16b" edge="1" parent="1" source="tb_change_seated" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#059669;" target="tb_place_order">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e17" edge="1" parent="1" source="tb_place_order" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#0284C7;" target="tb_link_kot">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e18" edge="1" parent="1" source="tb_link_kot" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#D97706;" target="tb_view_queue">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e18a" edge="1" parent="1" source="tb_view_queue" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#D97706;" target="tb_cancel_kot_decision">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e18b" edge="1" parent="1" source="tb_cancel_kot_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;fontColor=#15803D;" target="tb_start_prep" value="Không">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e18c" edge="1" parent="1" source="tb_cancel_kot_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#DC2626;fontColor=#991B1B;" target="tb_cancel_kot" value="Có">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e18d" edge="1" parent="1" source="tb_cancel_kot" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#64748B;" target="tb_more_order">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e20" edge="1" parent="1" source="tb_start_prep" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;" target="tb_mark_served">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e21" edge="1" parent="1" source="tb_mark_served" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;" target="tb_more_order">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e22" edge="1" parent="1" source="tb_more_order" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2563EB;fontColor=#1D4ED8;" target="tb_place_order" value="Có">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1440" y="425" />
+              <mxPoint x="2110" y="425" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb_e23" edge="1" parent="1" source="tb_more_order" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#64748B;fontColor=#475569;" target="tb_aggregate_invoice" value="Không">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e24" edge="1" parent="1" source="tb_aggregate_invoice" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#7C3AED;" target="tb_complete_session">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e25" edge="1" parent="1" source="tb_complete_session" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#059669;" target="tb_view_invoice">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e26" edge="1" parent="1" source="tb_view_invoice" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#A855F7;" target="tb_payment_decision">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e27" edge="1" parent="1" source="tb_payment_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#A855F7;fontColor=#6B21A8;" target="tb_collect_cash" value="Tiền mặt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e28" edge="1" parent="1" source="tb_payment_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#A855F7;fontColor=#6B21A8;" target="tb_collect_card" value="Thẻ">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e29" edge="1" parent="1" source="tb_payment_decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#A855F7;fontColor=#6B21A8;" target="tb_start_transfer" value="Chuyển khoản">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e30" edge="1" parent="1" source="tb_start_transfer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#7C3AED;" target="tb_confirm_transfer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e31" edge="1" parent="1" source="tb_collect_cash" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;" target="tb_mark_paid">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e32" edge="1" parent="1" source="tb_collect_card" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;" target="tb_mark_paid">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e33" edge="1" parent="1" source="tb_confirm_transfer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;" target="tb_mark_paid">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb_e34" edge="1" parent="1" source="tb_mark_paid" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#16A34A;strokeWidth=2;" target="tb_end">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
 </mxfile>

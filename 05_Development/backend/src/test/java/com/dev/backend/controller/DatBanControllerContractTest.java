@@ -17,6 +17,8 @@ class DatBanControllerContractTest {
                 .getDeclaredMethod(
                         "getStaffReservations",
                         java.time.LocalDate.class,
+                        java.time.LocalDate.class,
+                        java.time.LocalDate.class,
                         com.dev.backend.constant.enums.TableReservationStatus.class,
                         String.class,
                         int.class,

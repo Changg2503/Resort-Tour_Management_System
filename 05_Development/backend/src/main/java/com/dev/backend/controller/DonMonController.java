@@ -116,7 +116,9 @@ public class DonMonController {
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         String nguoiDungId = currentUserId(userDetails);
         OrderStatus targetStatus = requestStatus(request);
-        BaseResponse<DonMonResponse> response = donMonService.updateStatus(id, targetStatus, nguoiDungId);
+        String cancellationReason = requestCancellationReason(request);
+        BaseResponse<DonMonResponse> response = donMonService.updateStatus(
+                id, targetStatus, cancellationReason, nguoiDungId);
         return ResponseEntity.status(responseCode(response)).body(response);
     }
 
@@ -148,6 +150,10 @@ public class DonMonController {
 
     private OrderStatus requestStatus(DonMonStatusRequest request) {
         return readField(request, "status", OrderStatus.class);
+    }
+
+    private String requestCancellationReason(DonMonStatusRequest request) {
+        return readField(request, "cancellationReason", String.class);
     }
 
     private int responseCode(BaseResponse<?> response) {

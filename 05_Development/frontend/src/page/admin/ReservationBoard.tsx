@@ -54,62 +54,97 @@ type AvailabilityWindow = {
   slotEnd: string;
 };
 
-function formatLocalDate(value: Date) {
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, '0');
-  const day = String(value.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
+const RESORT_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 
-function todayString() {
-  return formatLocalDate(new Date());
-}
+type ResortDateTime = {
+  date: string;
+  time: string;
+};
 
-function formatLocalTime(value: Date) {
-  return `${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`;
-}
-
-function nowToTwoHoursWindow(): AvailabilityWindow {
-  const start = new Date();
-  start.setSeconds(0, 0);
-  const end = new Date(start);
-  end.setHours(end.getHours() + 2);
+function getResortDateTime(): ResortDateTime {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: RESORT_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
   return {
-    reservationDate: formatLocalDate(start),
-    slotStart: formatLocalTime(start),
-    slotEnd: formatLocalTime(end),
+    date: `${part('year')}-${part('month')}-${part('day')}`,
+    time: `${part('hour')}:${part('minute')}`,
   };
 }
 
-function addTwoHours(time: string) {
-  const [hour, minute] = time.split(':').map(Number);
-  const date = new Date();
-  date.setHours(hour, minute, 0, 0);
-  date.setHours(date.getHours() + 2);
-  return formatLocalTime(date);
+function todayString() {
+  return getResortDateTime().date;
+}
+
+function nowToTwoHoursWindow(): AvailabilityWindow {
+  const current = getResortDateTime();
+  const [year, month, day] = current.date.split('-').map(Number);
+  const [hour, minute] = current.time.split(':').map(Number);
+  const start = new Date(Date.UTC(year, month - 1, day, hour, minute));
+  const end = new Date(start);
+  end.setUTCHours(end.getUTCHours() + 2);
+  return {
+    reservationDate: start.toISOString().slice(0, 10),
+    slotStart: start.toISOString().slice(11, 16),
+    slotEnd: end.toISOString().slice(11, 16),
+  };
+}
+
+function twoHourEndTime(reservationDate: string, slotStart: string) {
+  const [year, month, day] = reservationDate.split('-').map(Number);
+  const [hour, minute] = normalizeTime(slotStart).split(':').map(Number);
+  const end = new Date(Date.UTC(year, month - 1, day, hour, minute));
+  if (Number.isNaN(end.getTime())) return '';
+  end.setUTCHours(end.getUTCHours() + 2);
+  return end.toISOString().slice(11, 16);
 }
 
 function normalizeTime(value: string) {
   return value.slice(0, 5);
 }
 
+function reservationTime(reservationDate: string, time: string) {
+  const [year, month, day] = reservationDate.split('-').map(Number);
+  const [hour, minute] = normalizeTime(time).split(':').map(Number);
+  if (![year, month, day, hour, minute].every(Number.isFinite)) return null;
+  const value = new Date(Date.UTC(year, month - 1, day, hour, minute) - 7 * 60 * 60 * 1000);
+  return Number.isNaN(value.getTime()) ? null : value;
+}
+
+function reservationEndTime(reservationDate: string, slotStart: string, slotEnd: string) {
+  const start = reservationTime(reservationDate, slotStart);
+  const end = reservationTime(reservationDate, slotEnd);
+  if (!start || !end) return null;
+  if (end <= start) end.setTime(end.getTime() + 24 * 60 * 60 * 1000);
+  return end;
+}
+
+function formatTimeRange(reservationDate: string, slotStart: string, slotEnd: string) {
+  const end = reservationEndTime(reservationDate, slotStart, slotEnd);
+  const endDate = end
+    ? new Date(end.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    : reservationDate;
+  const nextDay = endDate !== reservationDate ? ` (${formatDate(endDate)})` : '';
+  return `${normalizeTime(slotStart)} - ${normalizeTime(slotEnd)}${nextDay}`;
+}
+
 function formatReservationTime(reservation: DatBanResponse) {
-  return `${formatDate(reservation.reservationDate)} - ${normalizeTime(reservation.slotStart)} đến ${normalizeTime(reservation.slotEnd)}`;
+  return `${formatDate(reservation.reservationDate)} - ${formatTimeRange(reservation.reservationDate, reservation.slotStart, reservation.slotEnd).replace(' - ', ' đến ')}`;
 }
 
 function isPastStart(reservationDate: string, slotStart: string) {
-  const start = new Date(`${reservationDate}T${slotStart}:00`);
-  start.setSeconds(59, 999);
-  return !Number.isNaN(start.getTime()) && start <= new Date();
-}
-
-function reservationTime(reservationDate: string, time: string) {
-  return new Date(`${reservationDate}T${normalizeTime(time)}:00`);
+  const current = getResortDateTime();
+  return `${reservationDate}T${normalizeTime(slotStart)}` < `${current.date}T${current.time}`;
 }
 
 function reservationStartTimestamp(reservation: DatBanResponse) {
-  const value = reservationTime(reservation.reservationDate, reservation.slotStart).getTime();
-  return Number.isNaN(value) ? Number.MAX_SAFE_INTEGER : value;
+  return reservationTime(reservation.reservationDate, reservation.slotStart)?.getTime() ?? Number.MAX_SAFE_INTEGER;
 }
 
 function reservationPriority(status: TableReservationStatus) {
@@ -137,13 +172,13 @@ function sortReservationsByPriority(reservations: DatBanResponse[], now: number)
 
 function isNoShowWindowReached(reservation: DatBanResponse, now: number) {
   const start = reservationTime(reservation.reservationDate, reservation.slotStart);
-  return !Number.isNaN(start.getTime()) && now >= start.getTime() + 30 * 60 * 1000;
+  return start !== null && now >= start.getTime() + 30 * 60 * 1000;
 }
 
 function getTimeWarning(reservation: DatBanResponse, now: number) {
-  const start = reservationTime(reservation.reservationDate, reservation.slotStart).getTime();
-  const end = reservationTime(reservation.reservationDate, reservation.slotEnd).getTime();
-  if (Number.isNaN(start) || Number.isNaN(end)) return null;
+  const start = reservationTime(reservation.reservationDate, reservation.slotStart)?.getTime();
+  const end = reservationEndTime(reservation.reservationDate, reservation.slotStart, reservation.slotEnd)?.getTime();
+  if (start === undefined || end === undefined) return null;
   if (reservation.status === 'CONFIRMED' && now >= start + 30 * 60 * 1000) {
     return { text: 'Khách chưa đến sau 30 phút.', tone: 'red' as const, action: 'NO_SHOW' as const };
   }
@@ -184,6 +219,8 @@ export default function ReservationBoard() {
   const [managerWindow, setManagerWindow] = useState<AvailabilityWindow>(nowToTwoHoursWindow);
   const [managerLoading, setManagerLoading] = useState(false);
   const [createTable, setCreateTable] = useState<BanAnResponse | null>(null);
+  const [selectedTableUnavailable, setSelectedTableUnavailable] = useState(false);
+  const [keepCreateForm, setKeepCreateForm] = useState(false);
   const [createForm, setCreateForm] = useState({
     reservationDate: todayString(),
     slotStart: normalizeTime(nowToTwoHoursWindow().slotStart),
@@ -273,19 +310,25 @@ export default function ReservationBoard() {
     }
   }, [debouncedSearch, reservationDate, status]);
 
-  const loadManagerTables = useCallback(async (silent = false) => {
-    const windowValue = nowToTwoHoursWindow();
+  const loadManagerTables = useCallback(async (
+    silent = false,
+    requestedWindow = nowToTwoHoursWindow(),
+    partySize = 1,
+  ) => {
+    const windowValue = requestedWindow;
     setManagerWindow(windowValue);
     if (!silent) setManagerLoading(true);
     setError('');
     try {
       const tables = await restaurantService.listAvailableTables({
         ...windowValue,
-        partySize: 1,
+        partySize,
       });
       setManagerTables(tables);
+      return tables;
     } catch (err) {
       setError(getErrorMessage(err));
+      return null;
     } finally {
       setManagerLoading(false);
     }
@@ -304,12 +347,12 @@ export default function ReservationBoard() {
   }, []);
 
   useEffect(() => {
-    if (!managerOpen) return undefined;
+    if (!managerOpen || createTable) return undefined;
     const timer = window.setInterval(() => {
       void loadManagerTables(true);
     }, 60_000);
     return () => window.clearInterval(timer);
-  }, [loadManagerTables, managerOpen]);
+  }, [createTable, loadManagerTables, managerOpen]);
 
   const changeDate = (value: string) => {
     setReservationDate(value);
@@ -468,22 +511,46 @@ export default function ReservationBoard() {
   };
 
   const openCreateReservation = (table: BanAnResponse) => {
-    const windowValue = nowToTwoHoursWindow();
+    const windowValue = keepCreateForm ? managerWindow : nowToTwoHoursWindow();
     setManagerWindow(windowValue);
     setCreateTable(table);
-    setCreateForm({
-      reservationDate: windowValue.reservationDate,
-      slotStart: normalizeTime(windowValue.slotStart),
-      partySize: String(Math.min(2, table.capacity)),
-      contactName: '',
-      contactPhone: '',
-      contactEmail: '',
-      note: '',
-    });
+    if (!keepCreateForm) {
+      setCreateForm({
+        reservationDate: windowValue.reservationDate,
+        slotStart: normalizeTime(windowValue.slotStart),
+        partySize: String(Math.min(2, table.capacity)),
+        contactName: '',
+        contactPhone: '',
+        contactEmail: '',
+        note: '',
+      });
+    }
+    setKeepCreateForm(false);
+    setSelectedTableUnavailable(false);
     setCreateError('');
     setCreateFieldErrors({});
     setCreateSuccess('');
     setError('');
+  };
+
+  const refreshTablesForCreateForm = (nextForm: typeof createForm) => {
+    const partySize = Number(nextForm.partySize);
+    if (!nextForm.reservationDate || !nextForm.slotStart || !Number.isFinite(partySize) || partySize <= 0) return;
+    const windowValue = {
+      reservationDate: nextForm.reservationDate,
+      slotStart: normalizeTime(nextForm.slotStart),
+      slotEnd: twoHourEndTime(nextForm.reservationDate, nextForm.slotStart),
+    };
+    void loadManagerTables(true, windowValue, partySize).then((tables) => {
+      if (tables && createTable) {
+        const isStillAvailable = tables.some((table) => table.id === createTable.id);
+        setSelectedTableUnavailable(!isStillAvailable);
+        if (!isStillAvailable) {
+          setKeepCreateForm(true);
+          setCreateError('Bàn đã chọn không còn khả dụng trong thời gian này. Vui lòng chọn lại bàn.');
+        }
+      }
+    });
   };
 
   const createReservationFromTable = async () => {
@@ -493,10 +560,11 @@ export default function ReservationBoard() {
     if (!createForm.contactName.trim()) {
       fieldErrors.contactName = 'Vui lòng nhập tên khách hàng.';
     }
+    if (!createForm.reservationDate) {
+      fieldErrors.reservationDate = 'Vui lòng chọn ngày đặt bàn.';
+    }
     const phone = createForm.contactPhone.trim();
-    if (!phone) {
-      fieldErrors.contactPhone = 'Vui lòng nhập số điện thoại.';
-    } else if (!STAFF_PHONE_PATTERN.test(phone)) {
+    if (phone && !STAFF_PHONE_PATTERN.test(phone)) {
       fieldErrors.contactPhone = 'Số điện thoại không hợp lệ. Vui lòng kiểm tra lại.';
     }
     const email = createForm.contactEmail.trim();
@@ -628,7 +696,7 @@ export default function ReservationBoard() {
                       <TableCell>
                         <div className="text-sm font-semibold text-navy-900">{formatDate(reservation.reservationDate)}</div>
                         <div className="text-xs font-semibold text-ink-500">
-                          {normalizeTime(reservation.slotStart)} - {normalizeTime(reservation.slotEnd)}
+                          {formatTimeRange(reservation.reservationDate, reservation.slotStart, reservation.slotEnd)}
                         </div>
                         {timeWarning && <Badge tone={timeWarning.tone}>{timeWarning.text}</Badge>}
                       </TableCell>
@@ -780,15 +848,18 @@ export default function ReservationBoard() {
         footer={
           <>
             <Button variant="outline" onClick={() => setCreateTable(null)}>
-              Hủy
+              {selectedTableUnavailable ? 'Chọn lại bàn' : 'Hủy'}
             </Button>
-            <Button disabled={Boolean(createSuccess)} loading={creating} onClick={createReservationFromTable}>
+            <Button disabled={Boolean(createSuccess) || selectedTableUnavailable} loading={creating} onClick={createReservationFromTable}>
               {createSuccess ? 'Đã tạo đặt bàn' : 'Tạo đặt bàn'}
             </Button>
           </>
         }
       >
         {createError && <Alert onClose={() => setCreateError('')}>{createError}</Alert>}
+        {selectedTableUnavailable && (
+          <Alert tone="warning">Bàn đã chọn không còn khả dụng. Hãy chọn lại bàn trước khi tạo đặt bàn.</Alert>
+        )}
         {createSuccess && <div className="mb-4"><Alert tone="success">{createSuccess}</Alert></div>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
@@ -818,8 +889,10 @@ export default function ReservationBoard() {
             value={createForm.partySize}
             error={createFieldErrors.partySize}
             onChange={(event) => {
-              setCreateForm((value) => ({ ...value, partySize: event.target.value }));
+              const nextForm = { ...createForm, partySize: event.target.value };
+              setCreateForm(nextForm);
               setCreateFieldErrors((value) => ({ ...value, partySize: '' }));
+              refreshTablesForCreateForm(nextForm);
             }}
           />
           <Input
@@ -834,18 +907,37 @@ export default function ReservationBoard() {
             }}
           />
           <Input
+            label="Ngày đặt bàn"
+            type="date"
+            min={todayString()}
+            value={createForm.reservationDate}
+            error={createFieldErrors.reservationDate}
+            onChange={(event) => {
+              const nextForm = { ...createForm, reservationDate: event.target.value };
+              setCreateForm(nextForm);
+              setCreateFieldErrors((value) => ({ ...value, reservationDate: '' }));
+              refreshTablesForCreateForm(nextForm);
+            }}
+          />
+          <Input
             label="Thời gian bắt đầu"
             type="time"
             value={createForm.slotStart}
             error={createFieldErrors.slotStart}
             onChange={(event) => {
-              setCreateForm((value) => ({ ...value, slotStart: event.target.value }));
+              const nextForm = { ...createForm, slotStart: event.target.value };
+              setCreateForm(nextForm);
               setCreateFieldErrors((value) => ({ ...value, slotStart: '' }));
+              refreshTablesForCreateForm(nextForm);
             }}
           />
         </div>
         <p className="mt-3 text-xs font-semibold text-ink-500">
-          Bàn được giữ trong 2 giờ kể từ thời gian bắt đầu, dự kiến đến {addTwoHours(createForm.slotStart)}.
+          Bàn được giữ trong 2 giờ kể từ thời gian bắt đầu, dự kiến phục vụ {formatTimeRange(
+            createForm.reservationDate,
+            createForm.slotStart,
+            twoHourEndTime(createForm.reservationDate, createForm.slotStart),
+          )}.
         </p>
         <Textarea
           className="mt-4"
@@ -927,7 +1019,7 @@ export default function ReservationBoard() {
             }}
           >
             <option value="">Chọn lý do hủy</option>
-            <option value="Hết bàn">Hết bàn</option>
+            <option value="Khách yêu cầu hủy">Khách yêu cầu hủy</option>
             <option value="OTHER">Lý do khác</option>
           </Select>
           {cancellationReasonOption === 'OTHER' && (

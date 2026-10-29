@@ -22,7 +22,11 @@ public interface DonMonService {
 
     BaseResponse<Page<MyDiningOrderResponse>> getMyDiningOrders(String nguoiDungId, int page, int size);
 
-    BaseResponse<DonMonResponse> updateStatus(String id, OrderStatus targetStatus, String nguoiDungId);
+    BaseResponse<DonMonResponse> updateStatus(
+            String id,
+            OrderStatus targetStatus,
+            String cancellationReason,
+            String nguoiDungId);
 
     BaseResponse<DonMonResponse> chargeToRoom(String id, String nguoiDungId);
 }

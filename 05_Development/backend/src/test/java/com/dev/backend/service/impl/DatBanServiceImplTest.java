@@ -24,6 +24,7 @@ import org.springframework.data.jpa.repository.Lock;
 
 import java.lang.reflect.Method;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +40,16 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class DatBanServiceImplTest {
+
+    @Test
+    void isSeatingAllowedAt_appliesThirtyMinuteWindowIncludingCrossMidnight() {
+        DatBan reservation = DatBan.builder().reservationDate(LocalDate.of(2026, 10, 27))
+                .slotStart(LocalTime.of(23, 57)).slotEnd(LocalTime.of(1, 57)).build();
+        assertThat(DatBanServiceImpl.isSeatingAllowedAt(reservation, LocalDateTime.of(2026, 10, 27, 23, 26))).isFalse();
+        assertThat(DatBanServiceImpl.isSeatingAllowedAt(reservation, LocalDateTime.of(2026, 10, 27, 23, 27))).isTrue();
+        assertThat(DatBanServiceImpl.isSeatingAllowedAt(reservation, LocalDateTime.of(2026, 10, 28, 0, 30))).isTrue();
+        assertThat(DatBanServiceImpl.isSeatingAllowedAt(reservation, LocalDateTime.of(2026, 10, 28, 1, 57))).isFalse();
+    }
 
     @Mock
     private DatBanRepository datBanRepository;
@@ -79,11 +90,11 @@ class DatBanServiceImplTest {
     }
 
     @Test
-    void createReservation_skipsOccupiedBestFitAndUsesNextCandidate() {
-        BanAn occupied = table("table-4", "T04", 4, true);
+    void createReservation_skipsBestFitTableThatIsAlreadySeatedAndUsesNextCandidate() {
+        BanAn seated = table("table-4", "T04", 4, true);
         BanAn available = table("table-6", "T06", 6, true);
         when(banAnRepository.findAllocationCandidatesForUpdate(3, "Sân vườn"))
-                .thenReturn(List.of(occupied, available));
+                .thenReturn(List.of(seated, available));
         when(datBanRepository.findOccupiedTableIds(any(), any(), any(), anyList()))
                 .thenReturn(List.of("table-4"));
         when(datBanRepository.saveAndFlush(any(DatBan.class)))
@@ -176,6 +187,26 @@ class DatBanServiceImplTest {
     }
 
     @Test
+    void createReservation_allowsStaffToOmitPhoneButKeepsItRequiredForCustomer() {
+        BanAn table = table("table-4", "T04", 4, true);
+        DatBanRequest request = validRequest(LocalTime.of(18, 0));
+        request.setContactPhone("   ");
+        when(banAnRepository.findAllocationCandidatesForUpdate(3, "Sân vườn"))
+                .thenReturn(List.of(table));
+        when(datBanRepository.findOccupiedTableIds(any(), any(), any(), anyList()))
+                .thenReturn(List.of());
+        when(datBanRepository.saveAndFlush(any(DatBan.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        BaseResponse<DatBanResponse> staffResult = service.createReservation(request, null, true);
+        BaseResponse<DatBanResponse> customerResult = service.createReservation(request, null, false);
+
+        assertThat(staffResult.getCode()).isEqualTo(201);
+        assertThat(staffResult.getData().getContactPhone()).isNull();
+        assertThat(customerResult.getCode()).isEqualTo(400);
+    }
+
+    @Test
     void updateReservationStatus_allowsStaffFlowToCancelConfirmedWithReason() {
         DatBan reservation = reservation(TableReservationStatus.CONFIRMED, table("old", "T01", 4, true));
         reservation.setNote("Khách cần ghế trẻ em");
@@ -199,6 +230,39 @@ class DatBanServiceImplTest {
                 "reservation-id", TableReservationStatus.CANCELLED, "  ");
 
         assertThat(result.getCode()).isEqualTo(400);
+        verify(datBanRepository, never()).save(any());
+    }
+
+    @Test
+    void updateReservationStatus_allowsEarlySeatingWhenTheAssignedTableIsFree() {
+        BanAn table = table("table-id", "T01", 4, true);
+        DatBan reservation = reservationReadyForImmediateSeating(table);
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+        when(banAnRepository.findByIdForUpdate("table-id")).thenReturn(Optional.of(table));
+        when(datBanRepository.existsByBanAn_IdAndStatusAndIdNot(
+                "table-id", TableReservationStatus.SEATED, "reservation-id")).thenReturn(false);
+        when(datBanRepository.save(reservation)).thenReturn(reservation);
+
+        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
+                "reservation-id", TableReservationStatus.SEATED, null);
+
+        assertThat(result.getCode()).isEqualTo(200);
+        assertThat(result.getData().getStatus()).isEqualTo(TableReservationStatus.SEATED);
+    }
+
+    @Test
+    void updateReservationStatus_rejectsSeatingWhenAnotherGuestIsUsingTheTable() {
+        BanAn table = table("table-id", "T01", 4, true);
+        DatBan reservation = reservationReadyForImmediateSeating(table);
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+        when(banAnRepository.findByIdForUpdate("table-id")).thenReturn(Optional.of(table));
+        when(datBanRepository.existsByBanAn_IdAndStatusAndIdNot(
+                "table-id", TableReservationStatus.SEATED, "reservation-id")).thenReturn(true);
+
+        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
+                "reservation-id", TableReservationStatus.SEATED, null);
+
+        assertThat(result.getCode()).isEqualTo(409);
         verify(datBanRepository, never()).save(any());
     }
 
@@ -315,6 +379,23 @@ class DatBanServiceImplTest {
                 .contactName("Khách thử nghiệm")
                 .contactPhone("0900000012")
                 .status(status)
+                .build();
+        reservation.setId("reservation-id");
+        return reservation;
+    }
+
+    private DatBan reservationReadyForImmediateSeating(BanAn table) {
+        LocalDateTime now = LocalDateTime.now();
+        DatBan reservation = DatBan.builder()
+                .banAn(table)
+                .preferredZone(table.getZone())
+                .reservationDate(now.toLocalDate())
+                .slotStart(now.toLocalTime().minusMinutes(1))
+                .slotEnd(now.toLocalTime().plusHours(2))
+                .partySize(2)
+                .contactName("Khách thử nghiệm")
+                .contactPhone("0900000012")
+                .status(TableReservationStatus.CONFIRMED)
                 .build();
         reservation.setId("reservation-id");
         return reservation;

@@ -1,5 +1,6 @@
 package com.dev.backend.service.impl;
 
+import com.dev.backend.constant.enums.OrderStatus;
 import com.dev.backend.constant.enums.OrderType;
 import com.dev.backend.constant.enums.TableReservationStatus;
 import com.dev.backend.dto.request.DonMonItemRequest;
@@ -230,6 +231,94 @@ class DonMonServiceImplTest {
 
         assertThat(result.getCode()).isEqualTo(400);
         verify(donMonRepository, never()).save(any());
+    }
+
+    @Test
+    void cancelPendingKot_requiresReasonAndPreservesRoomServiceNote() {
+        com.dev.backend.entity.DonMon order = com.dev.backend.entity.DonMon.builder()
+                .orderCode("KOT-TEST-001")
+                .orderType(OrderType.ROOM_SERVICE)
+                .status(OrderStatus.PENDING)
+                .note("Giao phòng DGV-K5 | Ít cay")
+                .totalAmount(BigDecimal.TEN)
+                .build();
+        order.setId("order-id");
+        when(donMonRepository.findById("order-id")).thenReturn(Optional.of(order));
+        when(donMonRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BaseResponse<DonMonResponse> result = service.updateStatus(
+                "order-id", OrderStatus.CANCELLED, "Khách đổi ý", "staff-id");
+
+        assertThat(result.getCode()).isEqualTo(200);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(order.getNote()).isEqualTo("Giao phòng DGV-K5 | Ít cay | Lý do hủy: Khách đổi ý");
+        verify(donMonRepository).save(order);
+    }
+
+    @Test
+    void cancelPendingKot_rejectsBlankReasonWithoutChangingStatusOrNote() {
+        com.dev.backend.entity.DonMon order = com.dev.backend.entity.DonMon.builder()
+                .status(OrderStatus.PENDING)
+                .note("Giao phòng DGV-K5")
+                .build();
+        when(donMonRepository.findById("order-id")).thenReturn(Optional.of(order));
+
+        BaseResponse<DonMonResponse> result = service.updateStatus(
+                "order-id", OrderStatus.CANCELLED, "   ", "staff-id");
+
+        assertThat(result.getCode()).isEqualTo(400);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+        assertThat(order.getNote()).isEqualTo("Giao phòng DGV-K5");
+        verify(donMonRepository, never()).save(any());
+    }
+
+    @Test
+    void cancelPendingKot_rejectsReasonWhenNoteWouldExceedColumnLimit() {
+        com.dev.backend.entity.DonMon order = com.dev.backend.entity.DonMon.builder()
+                .status(OrderStatus.PENDING)
+                .note("x".repeat(285))
+                .build();
+        when(donMonRepository.findById("order-id")).thenReturn(Optional.of(order));
+
+        BaseResponse<DonMonResponse> result = service.updateStatus(
+                "order-id", OrderStatus.CANCELLED, "Khách đổi ý", "staff-id");
+
+        assertThat(result.getCode()).isEqualTo(400);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+        assertThat(order.getNote()).hasSize(285);
+        verify(donMonRepository, never()).save(any());
+    }
+
+    @Test
+    void isReservationServingAt_handlesTheEntireCrossMidnightServiceWindow() {
+        DatBan reservation = DatBan.builder()
+                .reservationDate(LocalDate.of(2026, 10, 27))
+                .slotStart(LocalTime.of(23, 57))
+                .slotEnd(LocalTime.of(1, 57))
+                .build();
+
+        assertThat(DonMonServiceImpl.isReservationServingAt(
+                reservation, LocalDateTime.of(2026, 10, 27, 23, 55))).isTrue();
+        assertThat(DonMonServiceImpl.isReservationServingAt(
+                reservation, LocalDateTime.of(2026, 10, 28, 0, 30))).isTrue();
+        assertThat(DonMonServiceImpl.isReservationServingAt(
+                reservation, LocalDateTime.of(2026, 10, 28, 1, 56))).isTrue();
+        assertThat(DonMonServiceImpl.isReservationServingAt(
+                reservation, LocalDateTime.of(2026, 10, 28, 2, 0))).isFalse();
+    }
+
+    @Test
+    void isReservationServingAt_keepsTheSameDayServiceWindow() {
+        DatBan reservation = DatBan.builder()
+                .reservationDate(LocalDate.of(2026, 10, 27))
+                .slotStart(LocalTime.of(18, 0))
+                .slotEnd(LocalTime.of(20, 0))
+                .build();
+
+        assertThat(DonMonServiceImpl.isReservationServingAt(
+                reservation, LocalDateTime.of(2026, 10, 27, 19, 59))).isTrue();
+        assertThat(DonMonServiceImpl.isReservationServingAt(
+                reservation, LocalDateTime.of(2026, 10, 27, 20, 0))).isFalse();
     }
 
     @Test

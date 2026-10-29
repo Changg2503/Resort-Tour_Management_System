@@ -58,6 +58,8 @@ public class DatBanController {
     @Operation(summary = "Danh sách đặt bàn theo ngày và trạng thái dành cho nhân viên")
     public ResponseEntity<BaseResponse<Page<DatBanResponse>>> getStaffReservations(
             @RequestParam(required = false) LocalDate reservationDate,
+            @RequestParam(required = false) LocalDate startDate,
+            @RequestParam(required = false) LocalDate endDate,
             @RequestParam(required = false) TableReservationStatus status,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "0") int page,
@@ -65,7 +67,8 @@ public class DatBanController {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 50);
         return ResponseEntity.ok(datBanService.getStaffReservations(
-                reservationDate,
+                startDate != null ? startDate : reservationDate,
+                endDate != null ? endDate : reservationDate,
                 status,
                 keyword,
                 PageRequest.of(safePage, safeSize)));
