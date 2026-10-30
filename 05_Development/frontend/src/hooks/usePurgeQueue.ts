@@ -12,7 +12,7 @@ import type {
   PurgeReasonTarget,
 } from '@/types';
 
-export const PURGE_QUEUE_PAGE_SIZE = 20;
+export const PURGE_QUEUE_PAGE_SIZE = 10;
 
 /**
  * Toàn bộ logic màn "Tự động xóa theo đơn": bộ lọc, tải trang + thống kê, và các thao tác

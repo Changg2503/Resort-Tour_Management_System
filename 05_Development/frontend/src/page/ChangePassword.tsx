@@ -6,7 +6,7 @@ import { nguoiDungService } from '../services/nguoiDungService';
 import { getErrorMessage, getFieldErrors } from '../services/http';
 import AuthShell from '../components/layout/AuthShell';
 import Button from '@/components/common/Button';
-import { Input } from '@/components/common/Field';
+import PasswordInput from '@/components/common/PasswordInput';
 import { Alert } from '@/components/common/Feedback';
 import { validateStrongPassword } from '../validations/auth.validation';
 
@@ -66,18 +66,16 @@ export function ChangePasswordForm({ submitLabel = 'Đổi mật khẩu' }: { su
 
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
-      <Input
+      <PasswordInput
         label="Mật khẩu hiện tại"
-        type="password"
         autoComplete="current-password"
         value={form.currentPassword}
         onChange={onChange('currentPassword')}
         error={errors.currentPassword}
         required
       />
-      <Input
+      <PasswordInput
         label="Mật khẩu mới"
-        type="password"
         autoComplete="new-password"
         placeholder="8–64 ký tự, có chữ hoa, chữ thường và chữ số"
         value={form.newPassword}
@@ -85,9 +83,8 @@ export function ChangePasswordForm({ submitLabel = 'Đổi mật khẩu' }: { su
         error={errors.newPassword}
         required
       />
-      <Input
+      <PasswordInput
         label="Nhập lại mật khẩu mới"
-        type="password"
         autoComplete="new-password"
         value={form.confirmPassword}
         onChange={onChange('confirmPassword')}

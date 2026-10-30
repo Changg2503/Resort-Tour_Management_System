@@ -818,7 +818,7 @@ CREATE TABLE thanh_toan (
                             method           ENUM('CASH','CARD','VNPAY','STRIPE','BANK_TRANSFER') NOT NULL,
                             amount           DECIMAL(15,2) NOT NULL,
                             currency         CHAR(3)       NOT NULL DEFAULT 'VND',
-                            status           ENUM('INITIATED','SUCCEEDED','FAILED','REFUNDED') NOT NULL DEFAULT 'INITIATED',
+                            status           ENUM('INITIATED','SUCCEEDED','FAILED','REFUNDED','CANCELLED') NOT NULL DEFAULT 'INITIATED',
                             gateway_txn_id   VARCHAR(100)      NULL,
                             gateway_response JSON              NULL,
                             refund_of_id     CHAR(36)          NULL,

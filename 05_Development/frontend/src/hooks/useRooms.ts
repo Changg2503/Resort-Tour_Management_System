@@ -124,12 +124,16 @@ export function useRooms() {
         });
       }
 
-      const res = await hangPhongService.filter({
-        filters,
-        sorts: [{ fieldName: 'basePrice', direction: sort }],
-        page,
-        size: ROOMS_PAGE_SIZE,
-      });
+      // Tồn kho tính theo đúng khoảng ngày khách tìm — phòng trống hôm nay chưa chắc trống tuần sau
+      const res = await hangPhongService.filter(
+        {
+          filters,
+          sorts: [{ fieldName: 'basePrice', direction: sort }],
+          page,
+          size: ROOMS_PAGE_SIZE,
+        },
+        { checkIn: appliedCheckIn || today, checkOut: appliedCheckOut || tomorrow },
+      );
 
       let fetchedData = res.data ?? [];
 
@@ -159,7 +163,7 @@ export function useRooms() {
     } finally {
       setLoading(false);
     }
-  }, [appliedAdults, appliedRooms, page, sort]);
+  }, [appliedAdults, appliedRooms, appliedCheckIn, appliedCheckOut, today, tomorrow, page, sort]);
 
   useEffect(() => {
     void load();
@@ -185,8 +189,20 @@ export function useRooms() {
     setPage(0);
   };
 
+  // Số phòng hạng này còn chọn được cho slot đang chọn (trừ các slot khác đã chọn cùng hạng)
+  const getRemainingRooms = (room: HangPhongResponse) => {
+    const selectedInOtherSlots = selectedRooms.filter(
+      (selected, slotIndex) => slotIndex !== currentSelectingIndex && selected?.id === room.id,
+    ).length;
+    return Math.max(0, (room.soPhongTrong ?? 0) - selectedInOtherSlots);
+  };
+
   // Chọn phòng cho slot đang chọn
   const handleSelectRoom = (room: HangPhongResponse) => {
+    if (getRemainingRooms(room) <= 0) {
+      toast.error(`${room.name} đã hết phòng trống cho ngày đã chọn.`);
+      return;
+    }
     const updated = [...selectedRooms];
     updated[currentSelectingIndex] = room;
     setSelectedRooms(updated);
@@ -331,6 +347,7 @@ export function useRooms() {
     totalPrice,
     isAllRoomsSelected,
     applySearch,
+    getRemainingRooms,
     handleSelectRoom,
     handleAddRoomInSidebar,
     handleRemoveRoomInSidebar,

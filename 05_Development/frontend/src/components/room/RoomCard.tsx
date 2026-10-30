@@ -20,7 +20,12 @@ interface Props {
   variant?: 'grid' | 'horizontal';
   onSelect?: (room: HangPhongResponse) => void;
   isSelected?: boolean;
+  /** Số phòng còn chọn được cho khoảng ngày đang tìm; bỏ trống = không giới hạn hiển thị */
+  availableRooms?: number;
 }
+
+/** Ngưỡng hiện nhãn "Chỉ còn N phòng" để khách biết sắp hết */
+const LOW_STOCK_THRESHOLD = 3;
 
 export default function RoomCard({
   room,
@@ -28,7 +33,9 @@ export default function RoomCard({
   variant = 'grid',
   onSelect,
   isSelected = false,
+  availableRooms,
 }: Props) {
+  const isSoldOut = availableRooms !== undefined && availableRooms <= 0 && !isSelected;
   const image = room.images?.[0]?.imageUrl || FALLBACK_IMAGES[index % FALLBACK_IMAGES.length];
   const amenities = getAmenitySummary(parseAmenities(room.amenities), 3);
   const guests = (room.maxAdults ?? 2) + (room.maxChildren ?? 0);
@@ -52,7 +59,7 @@ export default function RoomCard({
             <h3 className="text-base font-bold text-ink-800 transition hover:text-gold-600 sm:text-lg">
               <Link to={`/rooms/${room.id}`}>{room.name}</Link>
             </h3>
-            <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-600">
+            <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-ink-600">
               <span className="flex items-center gap-1 font-medium text-ink-700">
                 <Users size={14} className="text-ink-500" /> {guests} Khách
               </span>
@@ -72,7 +79,7 @@ export default function RoomCard({
         </div>
 
         {/* Right price & button */}
-        <div className="flex shrink-0 flex-col items-end justify-between border-t border-cream-100 bg-cream-50/50 p-5 sm:w-56 sm:border-l sm:border-t-0">
+        <div className="flex shrink-0 flex-col items-end justify-between border-t border-cream-100 bg-cream-50/50 p-5 sm:w-52 sm:border-l sm:border-t-0">
           <div className="text-right">
             {(() => {
               const vatRate = room.vatRate != null ? Number(room.vatRate) : 8;
@@ -88,15 +95,23 @@ export default function RoomCard({
             })()}
           </div>
 
+          {isSoldOut && (
+            <p className="mt-2 text-right text-xs font-semibold text-red-600">Hết phòng cho ngày đã chọn</p>
+          )}
+          {!isSoldOut && availableRooms !== undefined && availableRooms > 0 && availableRooms <= LOW_STOCK_THRESHOLD && (
+            <p className="mt-2 text-right text-xs font-semibold text-amber-700">Chỉ còn {availableRooms} phòng</p>
+          )}
+
           <button
             type="button"
             onClick={() => onSelect?.(room)}
-            className={`mt-4 w-full rounded-full px-6 py-2.5 text-xs font-semibold shadow-xs transition active:scale-95 ${isSelected
+            disabled={isSoldOut}
+            className={`mt-4 w-full rounded-full px-6 py-2.5 text-xs font-semibold shadow-xs transition active:scale-95 disabled:cursor-not-allowed disabled:bg-ink-200 disabled:text-ink-500 disabled:active:scale-100 ${isSelected
               ? 'bg-emerald-600 text-white hover:bg-emerald-700'
               : 'bg-gold-500 text-white hover:bg-gold-600'
               }`}
           >
-            {isSelected ? 'Đã chọn' : 'Chọn'}
+            {isSelected ? 'Đã chọn' : isSoldOut ? 'Hết phòng' : 'Chọn'}
           </button>
         </div>
       </article>

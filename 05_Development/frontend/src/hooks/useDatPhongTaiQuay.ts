@@ -7,6 +7,7 @@ import { datPhongService } from '@/services/datPhongService';
 import { getErrorMessage } from '@/services/http';
 import { formatVnd, formatDate, getTodayLocalDateString, getTomorrowLocalDateString } from '@/lib/format';
 import { UPSELL_PACKAGES } from '@/constants/datPhong.constant';
+import { isPhongCoTheGan } from '@/lib/phong';
 import type {
   DatPhongCreateRequest,
   DatPhongResponse,
@@ -216,6 +217,19 @@ export function useDatPhongTaiQuay() {
     };
   }, [editBookingId]);
 
+  // Đổi ngày lưu trú -> tải lại tồn kho theo đúng khoảng [checkIn, checkOut) để giới hạn số phòng thêm vào giỏ
+  useEffect(() => {
+    if (!checkInDate || !checkOutDate || checkOutDate <= checkInDate) return;
+    let alive = true;
+    hangPhongService
+      .listActive(0, 50, undefined, { checkIn: checkInDate, checkOut: checkOutDate })
+      .then((res) => alive && setHangPhongs(res.data || []))
+      .catch((err) => alive && toast.error(getErrorMessage(err)));
+    return () => {
+      alive = false;
+    };
+  }, [checkInDate, checkOutDate]);
+
   // Tính số đêm lưu trú
   const calculateNights = () => {
     if (!checkInDate || !checkOutDate) return 1;
@@ -227,8 +241,29 @@ export function useDatPhongTaiQuay() {
 
   const nights = calculateNights();
 
+  // Đếm số lượng phòng theo Hạng phòng
+  const getCountByHangPhong = (hangPhongId: string) => {
+    return selectedRooms.filter((r) => r.hangPhongId === hangPhongId).length;
+  };
+
+  // Phòng của chính đơn đang sửa đã bị trừ tồn kho -> cộng lại, nếu không sẽ tự chặn chính mình
+  const getHeldByEditingBooking = (hangPhongId: string) => {
+    if (!editingBooking?.details?.length) return 0;
+    return editingBooking.details.filter((detail) => detail.hangPhongId === hangPhongId).length;
+  };
+
+  // Số phòng hạng này còn thêm được vào giỏ cho khoảng ngày đang chọn
+  const getRemainingByHangPhong = (hp: HangPhongResponse) => {
+    const available = (hp.soPhongTrong ?? 0) + getHeldByEditingBooking(hp.id);
+    return Math.max(0, available - getCountByHangPhong(hp.id));
+  };
+
   // Thao tác thêm phòng vào giỏ
   const handleAddRoomType = (hp: HangPhongResponse) => {
+    if (getRemainingByHangPhong(hp) <= 0) {
+      toast.error(`${hp.name} đã hết phòng trống cho khoảng ngày đã chọn.`);
+      return;
+    }
     const vatRate = hp.vatRate != null ? Number(hp.vatRate) : 8;
     const newItem: SelectedRoomItem = {
       cartItemId: generateUniqueId(`room-${hp.id}`),
@@ -264,11 +299,6 @@ export function useDatPhongTaiQuay() {
           : item
       )
     );
-  };
-
-  // Đếm số lượng phòng theo Hạng phòng
-  const getCountByHangPhong = (hangPhongId: string) => {
-    return selectedRooms.filter((r) => r.hangPhongId === hangPhongId).length;
   };
 
   // Tính tổng tiền phòng (Tất cả các phòng trong giỏ * số đêm)
@@ -346,6 +376,17 @@ export function useDatPhongTaiQuay() {
     }
     if (!contactName.trim() || !contactPhone.trim()) {
       toast.error('Vui lòng điền Họ tên và Số điện thoại khách hàng!');
+      return;
+    }
+
+    // Đổi ngày sau khi đã thêm phòng có thể làm giỏ vượt tồn kho của khoảng ngày mới
+    const overbookedHangPhong = hangPhongs.find(
+      (hp) => getCountByHangPhong(hp.id) > (hp.soPhongTrong ?? 0) + getHeldByEditingBooking(hp.id),
+    );
+    if (overbookedHangPhong) {
+      toast.error(
+        `${overbookedHangPhong.name} chỉ còn ${(overbookedHangPhong.soPhongTrong ?? 0) + getHeldByEditingBooking(overbookedHangPhong.id)} phòng trống cho khoảng ngày đã chọn. Vui lòng bớt phòng hoặc đổi ngày.`,
+      );
       return;
     }
 
@@ -466,7 +507,7 @@ export function useDatPhongTaiQuay() {
         const isCheckInTodayNow = checkInDate === getTodayString();
         const targetPhongId =
           selectedRooms[0]?.assignedRoomId ||
-          allRooms.find((r) => r.hangPhongId === selectedRooms[0]?.hangPhongId && r.occupancyStatus === 'VACANT')?.id;
+          allRooms.find((r) => r.hangPhongId === selectedRooms[0]?.hangPhongId && isPhongCoTheGan(r))?.id;
 
         if (isCheckInTodayNow && targetPhongId && confirmed.chiTietDatPhongId) {
           try {
@@ -570,6 +611,7 @@ export function useDatPhongTaiQuay() {
     handleUpdateRoomGuests,
     handleAssignRoom,
     getCountByHangPhong,
+    getRemainingByHangPhong,
     handleAddAccompanyingGuest,
     handleRemoveAccompanyingGuest,
     handleUpdateAccompanyingGuest,

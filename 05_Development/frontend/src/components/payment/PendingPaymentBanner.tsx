@@ -7,7 +7,13 @@ import thanhToanService from '@/services/thanhToanService';
 import type { ThanhToanResponse } from '@/types';
 import SepayPaymentPanel from './SepayPaymentPanel';
 import PaymentSuccessModal from './PaymentSuccessModal';
-import { clearPendingPayment, subscribeOpenPendingPayment, usePendingPayment } from './pendingPayment';
+import {
+  clearPendingPayment,
+  isBookingPaid,
+  isPaymentSettled,
+  subscribeOpenPendingPayment,
+  usePendingPayment,
+} from './pendingPayment';
 
 /**
  * Khách (kể cả không có tài khoản) lỡ đóng modal / tab khi chưa thanh toán: thanh nổi ở mọi trang public
@@ -21,21 +27,38 @@ export default function PendingPaymentBanner() {
   /** Đơn vừa thanh toán xong — hiện modal thành công (pending đã bị xóa nên phải giữ riêng) */
   const [paidBooking, setPaidBooking] = useState<{ bookingCode: string | null; loai: 'DAT_PHONG' | 'DAT_TOUR' } | null>(null);
 
-  // Lấy trạng thái thật từ backend: đã thanh toán / đã hết hạn thì xóa nhắc nhở
+  // Lấy trạng thái thật từ backend: đã thanh toán / đã hết hạn thì xóa nhắc nhở. Kiểm tra lại mỗi khi khách quay
+  // lại tab — lễ tân có thể đã thu tiền tại quầy trong lúc tab này bị ẩn (PAY-07).
   const paymentCode = pending?.paymentCode;
   useEffect(() => {
     if (!paymentCode) return;
     let alive = true;
-    thanhToanService
-      .layTrangThai(paymentCode)
-      .then((p) => {
-        if (!alive) return;
-        if (p.status === 'INITIATED') setPayment(p);
-        else clearPendingPayment();
-      })
-      .catch(() => alive && clearPendingPayment());
+    const revalidate = () => {
+      thanhToanService
+        .layTrangThai(paymentCode)
+        .then((latest) => {
+          if (!alive) return;
+          if (!isPaymentSettled(latest)) {
+            setPayment(latest);
+            return;
+          }
+          clearPendingPayment();
+          setOpen(false);
+          setPayment(null);
+          if (isBookingPaid(latest)) {
+            setPaidBooking({ bookingCode: latest.bookingCode, loai: latest.scope === 'TOUR_DIRECT' ? 'DAT_TOUR' : 'DAT_PHONG' });
+          }
+        })
+        .catch(() => alive && clearPendingPayment());
+    };
+    const onVisibilityChange = () => {
+      if (!document.hidden) revalidate();
+    };
+    revalidate();
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       alive = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [paymentCode]);
 

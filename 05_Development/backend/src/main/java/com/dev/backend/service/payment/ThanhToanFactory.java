@@ -132,12 +132,24 @@ public class ThanhToanFactory {
     public ThanhToanResponse toResponse(ThanhToan tt) {
         String bookingCode = tt.getDatPhong() != null ? tt.getDatPhong().getBookingCode()
                 : tt.getDatTour() != null ? tt.getDatTour().getBookingCode() : null;
+        String bookingStatus = tt.getDatPhong() != null && tt.getDatPhong().getStatus() != null
+                ? tt.getDatPhong().getStatus().name()
+                : tt.getDatTour() != null && tt.getDatTour().getStatus() != null
+                ? tt.getDatTour().getStatus().name() : null;
+
+        PaymentStatus displayStatus = tt.getStatus();
+        // Dual-check: Nếu đơn đặt phòng cha đã CONFIRMED mà session payment này vẫn là INITIATED -> coi như CANCELLED để dẹp popup
+        if (displayStatus == PaymentStatus.INITIATED && "CONFIRMED".equalsIgnoreCase(bookingStatus)) {
+            displayStatus = PaymentStatus.CANCELLED;
+        }
+
         return ThanhToanResponse.builder()
                 .paymentCode(tt.getPaymentCode())
                 .scope(tt.getPaymentScope())
-                .status(tt.getStatus())
+                .status(displayStatus)
                 .amount(tt.getAmount())
                 .bookingCode(bookingCode)
+                .bookingStatus(bookingStatus)
                 .bankCode(props.getBankCode())
                 .accountNumber(props.getAccountNumber())
                 .accountHolder(props.getAccountHolder())

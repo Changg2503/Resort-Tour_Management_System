@@ -29,6 +29,7 @@ import { datPhongService, phongService } from '@/services';
 import { formatDate, formatVnd, getTodayLocalDateString } from '@/lib/format';
 import { getErrorMessage } from '@/services/http';
 import PATH from '@/configs/path';
+import { isPhongCoTheGan } from '@/lib/phong';
 import type {
   DatPhongResponse,
   PhongResponse,
@@ -428,11 +429,10 @@ export default function CheckInBookingOnlinePage() {
                   // Lọc danh sách phòng trống thực tế thuộc đúng hạng phòng
                   const matchingRooms = rooms.filter((roomItem) => {
                     const matchCategory = !item.hangPhongId || roomItem.hangPhongId === item.hangPhongId;
-                    const isVacantOrCurrent = roomItem.occupancyStatus === 'VACANT' || roomItem.id === assignedId;
                     const pickedInOtherSlot = Object.entries(roomAssignments).some(
                       ([candidateId, pickedRoomId]) => candidateId !== item.id && pickedRoomId === roomItem.id
                     );
-                    return matchCategory && isVacantOrCurrent && !pickedInOtherSlot;
+                    return matchCategory && isPhongCoTheGan(roomItem, assignedId) && !pickedInOtherSlot;
                   });
 
                   return (

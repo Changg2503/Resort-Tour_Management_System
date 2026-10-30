@@ -36,7 +36,7 @@ export const ADMIN_SIDE_BAR: SidebarItem[] = [
       {
         to: PATH.ADMIN_ROOM_TYPES,
         label: "Hạng phòng",
-        roles: ["MANAGER", "ADMIN"],
+        roles: ["MANAGER", "ADMIN", "RECEPTIONIST"],
       },
       {
         to: PATH.ADMIN_ROOMS,

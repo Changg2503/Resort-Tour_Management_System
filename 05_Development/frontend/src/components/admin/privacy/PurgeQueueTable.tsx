@@ -15,6 +15,9 @@ interface PurgeQueueTableProps {
   onReason: (entry: HangChoXoaResponse, mode: PurgeReasonMode) => void;
   onRelease: (entry: HangChoXoaResponse) => void;
   onPurgeNow: (entry: HangChoXoaResponse) => void;
+  onViewDetail: (entry: HangChoXoaResponse) => void;
+  /** id dòng đang tải chi tiết đơn */
+  loadingDetailId: string | null;
 }
 
 /** Bảng hàng chờ xóa dữ liệu + phân trang; đếm ngược cập nhật mỗi phút. */
@@ -30,6 +33,8 @@ export default function PurgeQueueTable({
   onReason,
   onRelease,
   onPurgeNow,
+  onViewDetail,
+  loadingDetailId,
 }: PurgeQueueTableProps) {
   const now = useNow();
 
@@ -58,6 +63,8 @@ export default function PurgeQueueTable({
                 onReason={onReason}
                 onRelease={onRelease}
                 onPurgeNow={onPurgeNow}
+                onViewDetail={onViewDetail}
+                loadingDetail={loadingDetailId === entry.id}
               />
             ))}
           </tbody>

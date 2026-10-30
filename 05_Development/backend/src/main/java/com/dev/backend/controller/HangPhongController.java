@@ -12,9 +12,12 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
 
 /**
  * GET  /api/hang-phong/** đã permitAll trong SecurityConfig (khách xem catalog).
@@ -31,14 +34,19 @@ public class HangPhongController {
     @PostMapping("/filter")
     @Operation(summary = "Tìm kiếm, lọc, phân trang hạng phòng")
     public ResponseEntity<BaseResponse<BaseResponsePaging<HangPhongResponse>>> filter(
-            @RequestBody BaseFilterRequest request) {
-        return ResponseEntity.ok(hangPhongService.filterHangPhong(request));
+            @RequestBody BaseFilterRequest request,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut) {
+        return ResponseEntity.ok(hangPhongService.filterHangPhong(request, checkIn, checkOut));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Chi tiết hạng phòng")
-    public ResponseEntity<BaseResponse<HangPhongResponse>> getDetail(@PathVariable String id) {
-        return ResponseEntity.ok(hangPhongService.getDetail(id));
+    public ResponseEntity<BaseResponse<HangPhongResponse>> getDetail(
+            @PathVariable String id,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut) {
+        return ResponseEntity.ok(hangPhongService.getDetail(id, checkIn, checkOut));
     }
 
     @PostMapping

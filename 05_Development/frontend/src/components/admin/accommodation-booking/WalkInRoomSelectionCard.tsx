@@ -13,6 +13,8 @@ interface WalkInRoomSelectionCardProps {
   onCheckOutDateChange: (val: string) => void;
   onAddRoomType: (hp: HangPhongResponse) => void;
   getCountByHangPhong: (hangPhongId: string) => number;
+  /** Số phòng hạng này còn thêm được vào giỏ cho khoảng ngày đang chọn */
+  getRemainingByHangPhong: (hp: HangPhongResponse) => number;
   getTodayString: () => string;
 }
 
@@ -25,6 +27,7 @@ export default function WalkInRoomSelectionCard({
   onCheckOutDateChange,
   onAddRoomType,
   getCountByHangPhong,
+  getRemainingByHangPhong,
   getTodayString,
 }: WalkInRoomSelectionCardProps) {
   return (
@@ -70,9 +73,10 @@ export default function WalkInRoomSelectionCard({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[480px] overflow-y-auto scroll-thin pr-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-120 overflow-y-auto scroll-thin pr-1">
           {hangPhongs.map((hp) => {
             const countInCart = getCountByHangPhong(hp.id);
+            const remaining = getRemainingByHangPhong(hp);
             const imgUrl =
               hp.images?.[0]?.imageUrl ||
               'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=70';
@@ -102,6 +106,11 @@ export default function WalkInRoomSelectionCard({
                   <Users size={14} /> Tối đa {hp.maxAdults ?? 2} người lớn
                   {hp.areaSqm ? ` · ${Number(hp.areaSqm)}m²` : ''}
                 </p>
+                <p className={`mt-1 text-xs font-semibold ${remaining > 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                  {remaining > 0
+                    ? `Còn ${remaining} phòng trống cho ${nights} đêm đã chọn`
+                    : 'Hết phòng cho ngày đã chọn'}
+                </p>
 
                 <div className="mt-3 flex items-center justify-between border-t border-cream-200 pt-2">
                   <div>
@@ -115,6 +124,7 @@ export default function WalkInRoomSelectionCard({
                     type="button"
                     size="sm"
                     onClick={() => onAddRoomType(hp)}
+                    disabled={remaining <= 0}
                     className="bg-navy-900 hover:bg-navy-950 text-white text-xs flex items-center gap-1"
                   >
                     <Plus size={14} /> Thêm phòng

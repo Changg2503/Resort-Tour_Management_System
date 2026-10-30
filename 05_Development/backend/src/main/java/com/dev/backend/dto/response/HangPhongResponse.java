@@ -30,4 +30,5 @@ public class HangPhongResponse {
     LocalDateTime updatedAt;
     List<AnhHangPhongResponse> images;
     Long soPhong;                // số phòng vật lý thuộc hạng này
+    Long soPhongTrong;           // số phòng trống khả dụng (realtime theo dải ngày)
 }

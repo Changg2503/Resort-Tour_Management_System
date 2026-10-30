@@ -22,8 +22,14 @@ import type {
  *     /filter là POST nên khách chưa đăng nhập sẽ bị 401. Xem README-FE.md.
  * ======================================================================= */
 
+/** Khoảng lưu trú [checkIn, checkOut) (yyyy-MM-dd) để backend tính soPhongTrong; bỏ trống = đêm hôm nay. */
+export interface StayRange {
+  checkIn?: string;
+  checkOut?: string;
+}
+
 export const hangPhongService = {
-  filter(payload: BaseFilterRequest = {}) {
+  filter(payload: BaseFilterRequest = {}, stayRange?: StayRange) {
     const body: BaseFilterRequest = {
       filters: payload.filters ?? [],
       sorts: payload.sorts ?? [],
@@ -34,11 +40,12 @@ export const hangPhongService = {
       url: '/hang-phong/filter',
       method: 'POST',
       data: body,
+      params: stayRange,
     });
   },
 
-  getById(id: string) {
-    return request<HangPhongResponse>({ url: `/hang-phong/${id}`, method: 'GET' });
+  getById(id: string, stayRange?: StayRange) {
+    return request<HangPhongResponse>({ url: `/hang-phong/${id}`, method: 'GET', params: stayRange });
   },
 
   create(payload: HangPhongRequest) {
@@ -72,7 +79,7 @@ export const hangPhongService = {
   /* ------------------------- Tiện ích cho UI --------------------------- */
 
   /** Danh sách hạng phòng đang kinh doanh, dùng cho catalog trang khách. */
-  listActive(page = 0, size = 12, keyword?: string) {
+  listActive(page = 0, size = 12, keyword?: string, stayRange?: StayRange) {
     return hangPhongService.filter({
       page,
       size,
@@ -83,7 +90,7 @@ export const hangPhongService = {
           : []),
       ],
       sorts: [{ fieldName: 'basePrice', direction: 'ASC' }],
-    });
+    }, stayRange);
   },
 
   /** Hạng phòng chứa được ít nhất `guests` người lớn. */

@@ -74,6 +74,7 @@ public class DatPhongServiceImpl implements DatPhongService {
     private final AuditLogService auditLogService;
     private final FolioService folioService;
     private final ThanhToanFactory thanhToanFactory;
+    private final ThanhToanRepository thanhToanRepository;
     private final TonKhoPhongRepository tonKhoPhongRepository;
     private final BookingEmailService bookingEmailService;
 
@@ -182,11 +183,15 @@ public class DatPhongServiceImpl implements DatPhongService {
             grandTotal = grandTotal.add(giaDemCoThue.multiply(BigDecimal.valueOf(nights)));
         }
 
-        // Giữ phòng NGAY khi tạo đơn (chống đặt trùng): hết phòng ở bất kỳ đêm nào ->
-        // lỗi, transaction rollback.
+        // [BR-BIZ-12] Giữ phòng NGAY khi tạo đơn theo số lượng từng hạng (chống đặt trùng): hết
+        // phòng ở bất kỳ đêm nào -> lỗi CONFLICT, transaction rollback toàn bộ.
         // Đơn chờ thanh toán quá hạn / khách bỏ đơn -> huyDoQuaHanThanhToan trả lại
         // phòng.
-        giuPhong(hangPhong.getId(), request.getCheckInDate(), request.getCheckOutDate());
+        Map<String, Long> demandMap = hangPhongIdList.stream()
+                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+        for (Map.Entry<String, Long> entry : demandMap.entrySet()) {
+            giuPhong(entry.getKey(), request.getCheckInDate(), request.getCheckOutDate(), entry.getValue().intValue());
+        }
 
         DatPhong datPhong = DatPhong.builder()
                 .bookingCode(generateBookingCode())
@@ -258,6 +263,8 @@ public class DatPhongServiceImpl implements DatPhongService {
         }
         // PAY-02: đơn chỉ CONFIRMED khi có bản ghi thanh toán SUCCEEDED đủ 100%
         ThanhToan thanhToan = thanhToanFactory.ghiNhanThuTaiQuay(datPhong, method);
+        // [PAY-07] Huỷ mọi session QR SePay cũ đang INITIATED của đơn để tránh hiển thị popup thanh toán rác
+        thanhToanRepository.cancelPendingPaymentsOfBooking(datPhong.getId());
         datPhong.setDepositAmount(thanhToan.getAmount());
         datPhong.setStatus(BookingStatus.CONFIRMED);
         DatPhong updated = datPhongRepository.save(datPhong);
@@ -401,6 +408,7 @@ public class DatPhongServiceImpl implements DatPhongService {
                             "Phòng được chọn (" + phong.getRoomNumber() + ") không thuộc Hạng phòng đã đặt ("
                                     + chiTiet.getHangPhong().getName() + ")");
                 }
+                assertPhongCoTheGan(phong, chiTiet);
 
                 chiTiet.setPhong(phong);
                 chiTietDatPhongRepository.save(chiTiet);
@@ -435,6 +443,7 @@ public class DatPhongServiceImpl implements DatPhongService {
                         "Phòng được chọn (" + phong.getRoomNumber() + ") không thuộc Hạng phòng đã đặt ("
                                 + chiTiet.getHangPhong().getName() + ")");
             }
+            assertPhongCoTheGan(phong, chiTiet);
 
             chiTiet.setPhong(phong);
             chiTietDatPhongRepository.save(chiTiet);
@@ -531,6 +540,7 @@ public class DatPhongServiceImpl implements DatPhongService {
         if (!phongMoi.getHangPhong().getId().equals(chiTiet.getHangPhong().getId())) {
             throw new CommonException("Phòng mới phải cùng Hạng phòng với hạng phòng khách đã đặt");
         }
+        assertPhongCoTheGan(phongMoi, chiTiet);
 
         // Trả phòng cũ về VACANT
         Phong phongCu = chiTiet.getPhong();
@@ -603,13 +613,11 @@ public class DatPhongServiceImpl implements DatPhongService {
         DatPhong updated = datPhongRepository.save(datPhong);
 
         ChiTietDatPhong ct = updated.getDetails().isEmpty() ? null : updated.getDetails().get(0);
-        if (ct != null && ct.getHangPhong() != null) {
-            // Khách không đến: trả lại phòng từ hôm nay để bán lại (tiền đã trả không hoàn
-            // — PAY-01)
-            LocalDate from = datPhong.getCheckInDate().isAfter(LocalDate.now()) ? datPhong.getCheckInDate()
-                    : LocalDate.now();
-            traPhong(ct.getHangPhong().getId(), from, datPhong.getCheckOutDate());
-        }
+        // Khách không đến: trả lại phòng từ hôm nay để bán lại (tiền đã trả không hoàn
+        // — PAY-01)
+        LocalDate from = datPhong.getCheckInDate().isAfter(LocalDate.now()) ? datPhong.getCheckInDate()
+                : LocalDate.now();
+        traPhong(updated, from, datPhong.getCheckOutDate());
         return toDatPhongResponse(updated, ct);
     }
 
@@ -710,35 +718,60 @@ public class DatPhongServiceImpl implements DatPhongService {
             datPhong.setStatus(BookingStatus.CANCELLED);
             datPhong.setCancelledAt(LocalDateTime.now());
             datPhongRepository.save(datPhong);
-            ChiTietDatPhong ct = datPhong.getDetails().isEmpty() ? null : datPhong.getDetails().get(0);
-            if (ct != null && ct.getHangPhong() != null) {
-                // Trả lại phòng đã giữ lúc tạo đơn để khách khác đặt được
-                traPhong(ct.getHangPhong().getId(), datPhong.getCheckInDate(), datPhong.getCheckOutDate());
-            }
-            if (ct != null && ct.getPhong() != null) {
-                Phong phong = ct.getPhong();
-                phong.setOccupancyStatus(OccupancyStatus.VACANT);
-                phongRepository.save(phong);
+            // Trả lại toàn bộ phòng đã giữ lúc tạo đơn để khách khác đặt được
+            traPhong(datPhong, datPhong.getCheckInDate(), datPhong.getCheckOutDate());
+            for (ChiTietDatPhong ct : datPhong.getDetails()) {
+                if (ct.getPhong() != null) {
+                    Phong phong = ct.getPhong();
+                    phong.setOccupancyStatus(OccupancyStatus.VACANT);
+                    phongRepository.save(phong);
+                }
             }
         });
     }
 
     /**
-     * Giữ 1 phòng của hạng cho mọi đêm [checkIn, checkOut); thiếu bất kỳ đêm nào ->
+     * Giữ soLuong phòng của hạng cho mọi đêm [checkIn, checkOut); thiếu bất kỳ đêm nào ->
      * 409 (rollback cả transaction).
      */
-    private void giuPhong(String hangPhongId, LocalDate checkIn, LocalDate checkOut) {
+    private void giuPhong(String hangPhongId, LocalDate checkIn, LocalDate checkOut, int soLuong) {
         long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
         tonKhoPhongRepository.khoiTaoNeuThieu(hangPhongId, checkIn, checkOut);
-        int giuDuoc = tonKhoPhongRepository.giuCho(hangPhongId, checkIn, checkOut);
+        int giuDuoc = tonKhoPhongRepository.giuChoSoLuong(hangPhongId, checkIn, checkOut, soLuong);
         if (giuDuoc != nights) {
+            String name = hangPhongRepository.findById(hangPhongId).map(HangPhong::getName).orElse(hangPhongId);
             throw new CommonException(HttpStatus.CONFLICT,
-                    "Hạng phòng này đã hết phòng trống cho một hoặc nhiều đêm trong khoảng ngày đã chọn. Vui lòng chọn ngày hoặc hạng phòng khác.");
+                    "Hạng phòng \"" + name + "\" không đủ " + soLuong
+                            + " phòng trống cho một hoặc nhiều đêm trong khoảng ngày đã chọn. Vui lòng chọn ngày hoặc hạng phòng khác.");
         }
     }
 
-    private void traPhong(String hangPhongId, LocalDate checkIn, LocalDate checkOut) {
-        tonKhoPhongRepository.traCho(hangPhongId, checkIn, checkOut);
+    /**
+     * [BR-BIZ-21, BR-BIZ-22] Chỉ gán khách vào phòng đang hoạt động và còn trống. Phòng đã gán cho chính chi tiết
+     * này (check-in lại) thì bỏ qua kiểm tra trống.
+     */
+    private void assertPhongCoTheGan(Phong phong, ChiTietDatPhong chiTiet) {
+        if (phong.getServiceStatus() != ServiceStatus.IN_SERVICE) {
+            String lyDo = phong.getServiceStatus() == ServiceStatus.OUT_OF_ORDER ? "đang hỏng hóc" : "đã ngừng hoạt động";
+            throw new CommonException("Phòng " + phong.getRoomNumber() + " " + lyDo + ", không thể xếp khách vào phòng này");
+        }
+        boolean daGanChoChiTietNay = chiTiet.getPhong() != null && chiTiet.getPhong().getId().equals(phong.getId());
+        if (phong.getOccupancyStatus() == OccupancyStatus.OCCUPIED && !daGanChoChiTietNay) {
+            throw new CommonException("Phòng " + phong.getRoomNumber() + " đang có khách, vui lòng chọn phòng khác");
+        }
+    }
+
+    /** Số phòng đơn đang giữ theo từng hạng — mỗi ChiTietDatPhong là 1 phòng đã trừ tồn kho lúc tạo đơn. */
+    private Map<String, Long> demandTheoHangPhong(DatPhong datPhong) {
+        return datPhong.getDetails().stream()
+                .filter(chiTiet -> chiTiet.getHangPhong() != null)
+                .collect(Collectors.groupingBy(chiTiet -> chiTiet.getHangPhong().getId(), Collectors.counting()));
+    }
+
+    /** Trả lại toàn bộ phòng đơn đang giữ cho các đêm [from, to). */
+    private void traPhong(DatPhong datPhong, LocalDate from, LocalDate to) {
+        demandTheoHangPhong(datPhong).forEach((hangPhongId, soLuong) ->
+                tonKhoPhongRepository.traChoSoLuong(hangPhongId, from, to, soLuong.intValue()));
     }
 
     /**
@@ -746,17 +779,17 @@ public class DatPhongServiceImpl implements DatPhongService {
      * cùng transaction).
      */
     private void doiNgayGiuPhong(DatPhong datPhong, LocalDate newCheckIn, LocalDate newCheckOut) {
-        ChiTietDatPhong ct = datPhong.getDetails().isEmpty() ? null : datPhong.getDetails().get(0);
-        if (ct == null || ct.getHangPhong() == null)
+        Map<String, Long> demandMap = demandTheoHangPhong(datPhong);
+        if (demandMap.isEmpty())
             return;
         if (newCheckIn.equals(datPhong.getCheckInDate()) && newCheckOut.equals(datPhong.getCheckOutDate()))
             return;
         if (!newCheckOut.isAfter(newCheckIn)) {
             throw new CommonException("Ngày trả phòng (Check-out) phải sau ngày nhận phòng (Check-in)");
         }
-        String hangPhongId = ct.getHangPhong().getId();
-        traPhong(hangPhongId, datPhong.getCheckInDate(), datPhong.getCheckOutDate());
-        giuPhong(hangPhongId, newCheckIn, newCheckOut);
+        traPhong(datPhong, datPhong.getCheckInDate(), datPhong.getCheckOutDate());
+        demandMap.forEach((hangPhongId, soLuong) ->
+                giuPhong(hangPhongId, newCheckIn, newCheckOut, soLuong.intValue()));
     }
 
     /**

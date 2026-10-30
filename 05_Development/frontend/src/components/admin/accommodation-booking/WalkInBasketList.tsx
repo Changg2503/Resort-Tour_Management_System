@@ -1,5 +1,6 @@
 import { DoorOpen, Layers, Trash2 } from 'lucide-react';
 import { formatVnd } from '@/lib/format';
+import { isPhongCoTheGan } from '@/lib/phong';
 import type { SelectedRoomItem, PhongResponse } from '@/types';
 
 interface WalkInBasketListProps {
@@ -11,7 +12,6 @@ interface WalkInBasketListProps {
   onUpdateRoomGuests: (cartItemId: string, field: 'numAdults' | 'numChildren', val: number) => void;
   onAssignRoom: (cartItemId: string, roomId: string, roomNumber?: string) => void;
   onConnectingRoomChange: (val: boolean) => void;
-  isEditing?: boolean;
 }
 
 export default function WalkInBasketList({
@@ -23,7 +23,6 @@ export default function WalkInBasketList({
   onUpdateRoomGuests,
   onAssignRoom,
   onConnectingRoomChange,
-  isEditing,
 }: WalkInBasketListProps) {
   return (
     <div className="space-y-3">
@@ -34,7 +33,7 @@ export default function WalkInBasketList({
         <span className="text-[11px] font-medium text-ink-400">{nights} đêm ở</span>
       </div>
 
-      <div className="space-y-2.5 max-h-[260px] overflow-y-auto scroll-thin pr-1">
+      <div className="space-y-2.5 max-h-65 overflow-y-auto scroll-thin pr-1">
         {selectedRooms.length === 0 ? (
           <div className="rounded-xl border-2 border-dashed border-cream-300 p-5 text-center space-y-1 bg-cream-50/50">
             <p className="text-xs font-bold text-navy-900">Chưa chọn phòng nào</p>
@@ -62,36 +61,36 @@ export default function WalkInBasketList({
                     <span>Người lớn:</span>
                     <button
                       type="button"
-                      onClick={() => onUpdateRoomGuests(item.cartItemId, 'numAdults', item.numAdults + 1)}
-                      className="h-4 w-4 bg-white border rounded flex items-center justify-center font-bold text-ink-700 hover:bg-cream-100 transition-colors"
-                    >
-                      +
-                    </button>
-                    <span className="font-bold text-navy-900">{item.numAdults}</span>
-                    <button
-                      type="button"
                       onClick={() => onUpdateRoomGuests(item.cartItemId, 'numAdults', item.numAdults - 1)}
                       className="h-4 w-4 bg-white border rounded flex items-center justify-center font-bold text-ink-700 hover:bg-cream-100 transition-colors"
                     >
                       -
+                    </button>
+                    <span className="font-bold text-navy-900">{item.numAdults}</span>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateRoomGuests(item.cartItemId, 'numAdults', item.numAdults + 1)}
+                      className="h-4 w-4 bg-white border rounded flex items-center justify-center font-bold text-ink-700 hover:bg-cream-100 transition-colors"
+                    >
+                      +
                     </button>
                   </div>
                   <div className="flex items-center gap-1">
                     <span>Trẻ em:</span>
                     <button
                       type="button"
-                      onClick={() => onUpdateRoomGuests(item.cartItemId, 'numChildren', item.numChildren + 1)}
-                      className="h-4 w-4 bg-white border rounded flex items-center justify-center font-bold text-ink-700 hover:bg-cream-100 transition-colors"
-                    >
-                      +
-                    </button>
-                    <span className="font-bold text-navy-900">{item.numChildren}</span>
-                    <button
-                      type="button"
                       onClick={() => onUpdateRoomGuests(item.cartItemId, 'numChildren', item.numChildren - 1)}
                       className="h-4 w-4 bg-white border rounded flex items-center justify-center font-bold text-ink-700 hover:bg-cream-100 transition-colors"
                     >
                       -
+                    </button>
+                    <span className="font-bold text-navy-900">{item.numChildren}</span>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateRoomGuests(item.cartItemId, 'numChildren', item.numChildren + 1)}
+                      className="h-4 w-4 bg-white border rounded flex items-center justify-center font-bold text-ink-700 hover:bg-cream-100 transition-colors"
+                    >
+                      +
                     </button>
                   </div>
                 </div>
@@ -100,9 +99,8 @@ export default function WalkInBasketList({
                 <div className="mt-2 pt-2 border-t border-cream-200 space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-bold text-navy-900 flex items-center gap-1">
-                      <DoorOpen size={13} className="text-gold-600" /> Gán phòng thực tế :
+                      <DoorOpen size={13} className="text-gold-600" /> Gán phòng:
                     </span>
-
                     {/* {item.assignedRoomNumber ? (
                       <span className="font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded flex items-center gap-1 border border-emerald-300">
                         <Check size={11} /> P.{item.assignedRoomNumber}
@@ -117,17 +115,12 @@ export default function WalkInBasketList({
                         const targetRoom = allRooms.find((r) => r.id === selectedId);
                         onAssignRoom(item.cartItemId, selectedId, targetRoom?.roomNumber);
                       }}
-                      className="max-w-full min-w-[400px] text-[11px] bg-white border border-cream-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-gold-500 font-medium text-navy-900"
+                      className="max-w-full min-w-100 text-[11px] bg-white border border-cream-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-gold-500 font-medium text-navy-900"
                     >
                       <option value="">-- Tự động xếp phòng khi Check-in --</option>
                       {allRooms
                         .filter((r) => !item.hangPhongId || r.hangPhongId === item.hangPhongId)
-                        .filter(
-                          (r) =>
-                            r.occupancyStatus === 'VACANT' ||
-                            r.id === item.assignedRoomId ||
-                            Boolean(isEditing)
-                        )
+                        .filter((r) => isPhongCoTheGan(r, item.assignedRoomId))
                         .filter(
                           (r) =>
                             r.id === item.assignedRoomId ||

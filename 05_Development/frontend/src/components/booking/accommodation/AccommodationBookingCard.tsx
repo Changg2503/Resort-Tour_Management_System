@@ -1,4 +1,4 @@
-import { Calendar, Clock, FileText, QrCode, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Calendar, Clock, FileText, QrCode, ShieldCheck } from 'lucide-react';
 import Badge from '@/components/common/Badge';
 import Button from '@/components/common/Button';
 import type { DatPhongResponse } from '../../../types';
@@ -6,12 +6,9 @@ import { formatVnd } from '@/lib/format';
 
 export interface AccommodationBookingCardProps {
   booking: DatPhongResponse;
-  isRequestedErasure: boolean;
-  isRequestingErasure: boolean;
   onOpenDetail: (booking: DatPhongResponse) => void;
   /** Đơn chờ thanh toán: mở lại QR SePay (dự án không hỗ trợ hủy đơn) */
   onPay: (booking: DatPhongResponse) => void;
-  onRequestErasure: (id: string) => void;
 }
 
 const getBookingStatusBadge = (status: string) => {
@@ -35,11 +32,8 @@ const getBookingStatusBadge = (status: string) => {
 
 export const AccommodationBookingCard: React.FC<AccommodationBookingCardProps> = ({
   booking,
-  isRequestedErasure,
-  isRequestingErasure,
   onOpenDetail,
   onPay,
-  onRequestErasure,
 }) => {
   const isAnonymized =
     booking.contactPhone === '0000000000' ||
@@ -118,23 +112,6 @@ export const AccommodationBookingCard: React.FC<AccommodationBookingCardProps> =
               className="flex items-center gap-1 text-xs"
             >
               <QrCode size={13} /> Thanh toán
-            </Button>
-          )}
-
-          {booking.status === 'CHECKED_OUT' && !isAnonymized && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => onRequestErasure(booking.id)}
-              disabled={isRequestingErasure || isRequestedErasure}
-              className="text-amber-700 border-amber-300 hover:bg-amber-50 flex items-center gap-1 text-xs"
-            >
-              <ShieldAlert size={13} />
-              {isRequestingErasure
-                ? 'Đang gửi...'
-                : isRequestedErasure
-                  ? 'Đã gửi yêu cầu xóa'
-                  : 'Yêu cầu Xóa Dữ liệu (ND356)'}
             </Button>
           )}
         </div>

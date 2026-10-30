@@ -7,7 +7,6 @@ import { toast } from 'sonner';
 import { datPhongService, tourService } from '../services';
 import { getErrorMessage } from '../services/http';
 import { restaurantService } from '@/services/restaurantService';
-import { useNavigate } from 'react-router-dom';
 import type { DatPhongResponse, DatTourResponse } from '../types';
 import BookingDetailModal from '../components/booking/accommodation/BookingDetailModal';
 import PaymentModal from '../components/payment/PaymentModal';
@@ -37,7 +36,6 @@ export const MyBookings: React.FC = () => {
   // Modals & Request state
   const [detailBooking, setDetailBooking] = useState<DatPhongResponse | null>(null);
   const [payingBooking, setPayingBooking] = useState<DatPhongResponse | null>(null);
-  const navigate = useNavigate();
 
   const fetchMyBookings = async () => {
     try {
@@ -83,11 +81,6 @@ export const MyBookings: React.FC = () => {
     fetchMyTourBookings();
     fetchDiningServiceCount();
   }, []);
-
-  /** UC05: yêu cầu xóa dữ liệu chuyển sang trang Hồ sơ (PrivacySection — xác nhận mật khẩu, lịch sử yêu cầu). */
-  const handleRequestErasure = () => {
-    navigate('/profile#quyen-rieng-tu');
-  };
 
   // Pagination logic
   const totalPages = Math.ceil(roomBookings.length / pageSize) || 1;
@@ -178,11 +171,8 @@ export const MyBookings: React.FC = () => {
                   <AccommodationBookingCard
                     key={booking.id}
                     booking={booking}
-                    isRequestedErasure={false}
-                    isRequestingErasure={false}
                     onOpenDetail={(b) => setDetailBooking(b)}
                     onPay={(b) => setPayingBooking(b)}
-                    onRequestErasure={handleRequestErasure}
                   />
                 ))}
               </div>

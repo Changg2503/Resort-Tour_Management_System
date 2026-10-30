@@ -181,7 +181,7 @@ export default function WalkInGuestDeclarationForm({
         <label className="text-xs font-bold text-navy-900 flex items-center gap-1">
           <Crown size={14} className="text-gold-600" /> Ưu đãi / Giảm giá Lễ tân:
         </label>
-        <div className="w-28">
+        <div>
           <Select
             value={String(discountPercent)}
             onChange={(e) => onDiscountPercentChange(Number(e.target.value))}

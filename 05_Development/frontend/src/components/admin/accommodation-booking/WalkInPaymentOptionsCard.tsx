@@ -100,7 +100,7 @@ export default function WalkInPaymentOptionsCard({
         <div className="rounded-2xl border border-amber-300 bg-amber-50/60 p-4 space-y-3.5 text-xs text-navy-900 shadow-sm">
           <div className="flex items-center justify-between border-b border-amber-200 pb-2">
             <span className="font-bold text-navy-900 uppercase tracking-wider flex items-center gap-1.5">
-              <Sparkles size={16} className="text-amber-600" /> Bảng đối chiếu hóa đơn (Ban đầu ⚡ Cập nhật)
+              <Sparkles size={16} className="text-amber-600" /> Bảng đối chiếu hóa đơn (Ban đầu - Cập nhật)
             </span>
             <span className="font-mono bg-amber-200 text-amber-950 px-2 py-0.5 rounded font-bold">
               #{editingBooking.bookingCode}
@@ -286,7 +286,7 @@ export default function WalkInPaymentOptionsCard({
           {paymentMethod === 'VIETQR' && (
             <div className="p-3 bg-white rounded-xl border border-cream-200 text-xs space-y-2">
               <p className="text-ink-600">
-                Tạo mã VietQR động thu tiền {isEditing ? `phụ thu +${formatVnd(priceDiff)}` : `gộp ${formatVnd(estimatedTotal)}`}.
+                Tạo QR thu tiền {isEditing ? `phụ thu +${formatVnd(priceDiff)}` : `gộp ${formatVnd(estimatedTotal)}`}.
               </p>
               <Button
                 type="button"

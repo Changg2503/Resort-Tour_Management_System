@@ -66,6 +66,11 @@ export const adminTourService = {
     return res.data;
   },
 
+  async getChiTietBooking(id: string): Promise<DatTourResponse> {
+    const res = await http.get<DatTourResponse>(`/admin/tour-bookings/${id}`);
+    return res.data;
+  },
+
   async capNhatTrangThaiBooking(id: string, status: BookingStatus): Promise<DatTourResponse> {
     const res = await http.patch<DatTourResponse>(`/admin/tour-bookings/${id}/status`, null, { params: { status } });
     return res.data;
