@@ -6,6 +6,7 @@ import com.dev.backend.entity.ThanhToan;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -38,4 +39,12 @@ public interface ThanhToanRepository extends JpaRepository<ThanhToan, String> {
 
     /** PAY-03: yêu cầu thanh toán quá hạn giữ chỗ. */
     List<ThanhToan> findByStatusAndCreatedAtBefore(PaymentStatus status, LocalDateTime before);
+
+    /**
+     * @trace UC08 | PAY-02, PAY-07
+     * Khi đơn phòng đã được thanh toán tại quầy hoặc huỷ, huỷ bỏ các phiên thanh toán INITIATED cũ.
+     */
+    @Modifying
+    @Query("UPDATE ThanhToan t SET t.status = com.dev.backend.constant.enums.PaymentStatus.CANCELLED WHERE t.datPhong.id = :datPhongId AND t.status = com.dev.backend.constant.enums.PaymentStatus.INITIATED")
+    int cancelPendingPaymentsOfBooking(@Param("datPhongId") String datPhongId);
 }

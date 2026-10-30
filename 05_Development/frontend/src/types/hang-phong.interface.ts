@@ -46,4 +46,6 @@ export interface HangPhongResponse {
   updatedAt: string | null;
   images: AnhHangPhongResponse[] | null;
   soPhong: number | null;
+  /** Số phòng còn trống cho mọi đêm trong khoảng ngày truy vấn (mặc định: đêm hôm nay) */
+  soPhongTrong: number | null;
 }

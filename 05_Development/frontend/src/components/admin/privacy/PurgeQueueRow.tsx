@@ -1,4 +1,6 @@
+import { FileText } from 'lucide-react';
 import ActionButton from '@/components/common/ActionButton';
+import { hasBookingDetail } from '@/hooks/usePurgeBookingDetail';
 import Badge from '@/components/common/Badge';
 import { PURGE_STATUS_LABEL, PURGE_TRIGGER_LABEL, PURGE_URGENT_MS } from '@/constants/privacy.constant';
 import { formatDateTime, formatTimeLeft } from '@/lib/format';
@@ -12,13 +14,26 @@ interface PurgeQueueRowProps {
   onReason: (entry: HangChoXoaResponse, mode: PurgeReasonMode) => void;
   onRelease: (entry: HangChoXoaResponse) => void;
   onPurgeNow: (entry: HangChoXoaResponse) => void;
+  /** Bấm mã đơn -> mở modal chi tiết đơn */
+  onViewDetail: (entry: HangChoXoaResponse) => void;
+  loadingDetail: boolean;
 }
 
 /**
  * 1 dòng của bảng hàng chờ. Nút theo vai trò: lễ tân / quản lý = Yêu cầu xóa ngay, Tạm hoãn, Gỡ hoãn;
  * Admin = Tạm hoãn, Gỡ hoãn, Xóa ngay (backend kiểm tra lại quyền).
  */
-export default function PurgeQueueRow({ entry, now, isAdmin, busy, onReason, onRelease, onPurgeNow }: PurgeQueueRowProps) {
+export default function PurgeQueueRow({
+  entry,
+  now,
+  isAdmin,
+  busy,
+  onReason,
+  onRelease,
+  onPurgeNow,
+  onViewDetail,
+  loadingDetail,
+}: PurgeQueueRowProps) {
   const statusLabel = PURGE_STATUS_LABEL[entry.status];
   const timeLeft = formatTimeLeft(entry.dueAt, now);
   const urgent = new Date(entry.dueAt).getTime() - now < PURGE_URGENT_MS;
@@ -27,7 +42,18 @@ export default function PurgeQueueRow({ entry, now, isAdmin, busy, onReason, onR
   return (
     <tr className={`align-top transition hover:bg-cream-50 ${requested ? 'bg-red-50/40' : ''}`}>
       <td className="px-4 py-3">
-        <p className="font-mono text-xs font-black text-navy-900">{entry.bookingCode ?? '—'}</p>
+        {entry.bookingCode && hasBookingDetail(entry) ? (
+          <button
+            type="button"
+            onClick={() => onViewDetail(entry)}
+            disabled={loadingDetail}
+            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-xs font-black text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60"
+          >
+            <FileText size={12} className="text-emerald-600" /> #{entry.bookingCode}
+          </button>
+        ) : (
+          <p className="font-mono text-xs font-black text-navy-900">{entry.bookingCode ?? '—'}</p>
+        )}
         <p className="mt-0.5 text-xs text-ink-400">{entry.targetType === 'DAT_TOUR' ? 'Đặt tour' : 'Đặt phòng'}</p>
       </td>
       <td className="px-4 py-3 text-xs text-ink-600">{PURGE_TRIGGER_LABEL[entry.triggerStatus] ?? entry.triggerStatus}</td>

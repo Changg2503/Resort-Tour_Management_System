@@ -74,6 +74,7 @@ export default function DatPhongTaiQuayPage() {
     handleUpdateRoomGuests,
     handleAssignRoom,
     getCountByHangPhong,
+    getRemainingByHangPhong,
     handleAddAccompanyingGuest,
     handleRemoveAccompanyingGuest,
     handleUpdateAccompanyingGuest,
@@ -142,6 +143,7 @@ export default function DatPhongTaiQuayPage() {
             onCheckOutDateChange={setCheckOutDate}
             onAddRoomType={handleAddRoomType}
             getCountByHangPhong={getCountByHangPhong}
+            getRemainingByHangPhong={getRemainingByHangPhong}
             getTodayString={getTodayString}
           />
 
@@ -172,7 +174,6 @@ export default function DatPhongTaiQuayPage() {
                 onUpdateRoomGuests={handleUpdateRoomGuests}
                 onAssignRoom={handleAssignRoom}
                 onConnectingRoomChange={setConnectingRoomRequired}
-                isEditing={Boolean(editingBooking)}
               />
 
               {/* THÔNG TIN KHÁCH HÀNG & KHAI BÁO LƯU TRÚ */}
@@ -241,15 +242,15 @@ export default function DatPhongTaiQuayPage() {
                   {editingBooking
                     ? 'Lưu & Cập nhật đơn đặt phòng'
                     : isCheckInToday
-                    ? 'Xác nhận & Check-in ngay'
-                    : 'Xác nhận đặt trước phòng'}
+                      ? 'Xác nhận & Check-in ngay'
+                      : 'Xác nhận đặt trước phòng'}
                 </Button>
                 <p className="text-center text-[11px] text-ink-400">
                   {editingBooking
                     ? `Cập nhật thông tin đơn đặt phòng #${editingBooking.bookingCode}`
                     : isCheckInToday
-                    ? 'Đơn sẽ được thanh toán và làm thủ tục nhận phòng ngay tại quầy'
-                    : 'Đơn đặt trước sẽ được xác nhận (Khách làm thủ tục nhận phòng khi đến nơi)'}
+                      ? 'Đơn sẽ được thanh toán và làm thủ tục nhận phòng ngay tại quầy'
+                      : 'Đơn đặt trước sẽ được xác nhận (Khách làm thủ tục nhận phòng khi đến nơi)'}
                 </p>
               </div>
             </div>
@@ -292,7 +293,7 @@ export default function DatPhongTaiQuayPage() {
               </div>
               <div className="flex justify-between text-xs text-ink-400">
                 <span>Chi tiết các phòng:</span>
-                <span className="text-right font-medium max-w-[200px] truncate">
+                <span className="text-right font-medium max-w-50 truncate">
                   {selectedRooms.map((r) => r.hangPhongName).join(', ')}
                 </span>
               </div>
@@ -306,8 +307,8 @@ export default function DatPhongTaiQuayPage() {
                   {createdBooking.status === 'CONFIRMED'
                     ? 'ĐÃ XÁC NHẬN (ĐẶT TRƯỚC)'
                     : createdBooking.status === 'CHECKED_IN'
-                    ? 'ĐÃ NHẬN PHÒNG (CHECKED_IN)'
-                    : createdBooking.status}
+                      ? 'ĐÃ NHẬN PHÒNG (CHECKED_IN)'
+                      : createdBooking.status}
                 </span>
               </div>
             </div>
@@ -349,9 +350,9 @@ export default function DatPhongTaiQuayPage() {
       {/* MODAL VIETQR CHO 1 HÓA ĐƠN GỘP DUY NHẤT */}
       {showQrModal && (
         <Dialog open onOpenChange={() => setShowQrModal(false)}>
-          <DialogContent className="max-w-md p-6">
+          <DialogContent className="max-w-xl p-6">
             <div className="flex justify-between items-center pb-3 border-b border-cream-200">
-              <h3 className="font-bold text-navy-900">Mã VietQR Cho Hóa Đơn Master</h3>
+              <h3 className="font-bold text-navy-900">Mã QR</h3>
               <button onClick={() => setShowQrModal(false)} className="text-ink-400 hover:text-navy-900">
                 <X size={20} />
               </button>
@@ -361,6 +362,7 @@ export default function DatPhongTaiQuayPage() {
                 amount={editingBooking && priceDiff > 0 ? priceDiff : estimatedTotal}
                 transferContent={`HOA DON MASTER ${editingBooking ? editingBooking.bookingCode : (createdBooking?.bookingCode || 'POS')}`}
                 amountLabel="Số tiền thu gộp duy nhất tại quầy"
+                online={false}
               />
             </div>
             <Button className="w-full" onClick={() => setShowQrModal(false)}>

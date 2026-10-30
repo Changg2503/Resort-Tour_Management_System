@@ -4,7 +4,7 @@
  * Dùng localStorage (sống qua việc đóng tab) + hạn giữ chỗ; storage có thể bị chặn nên mọi truy cập đều try/catch.
  */
 import { useMemo, useSyncExternalStore } from 'react';
-import type { LoaiThanhToan } from '@/types';
+import type { LoaiThanhToan, ThanhToanResponse } from '@/types';
 
 const KEY = 'pendingPayment';
 const CHANGE_EVENT = 'pending-payment-change';
@@ -74,6 +74,19 @@ export function subscribePendingPayment(listener: () => void) {
     window.removeEventListener(CHANGE_EVENT, listener);
     window.removeEventListener('storage', onStorage);
   };
+}
+
+/**
+ * Payment không còn chờ chuyển khoản: hết INITIATED, hoặc đơn cha đã CONFIRMED (lễ tân thu tại quầy) —
+ * kiểm tra kép để không phụ thuộc hoàn toàn vào việc backend đã kịp hủy phiên QR.
+ */
+export function isPaymentSettled(payment: Pick<ThanhToanResponse, 'status' | 'bookingStatus'>) {
+  return payment.status !== 'INITIATED' || payment.bookingStatus === 'CONFIRMED';
+}
+
+/** Đơn đã được xác nhận đã trả tiền (qua QR hoặc thu tại quầy). */
+export function isBookingPaid(payment: Pick<ThanhToanResponse, 'status' | 'bookingStatus'>) {
+  return payment.status === 'SUCCEEDED' || payment.bookingStatus === 'CONFIRMED';
 }
 
 /** Yêu cầu PendingPaymentBanner mở lại QR của đơn đang chờ (dùng từ modal đặt phòng / tour). */

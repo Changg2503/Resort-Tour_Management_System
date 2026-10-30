@@ -50,6 +50,12 @@ public class PaymentConfirmer {
                     gatewayTxnId, amountReceived, paymentCode);
             return;
         }
+        if (tt.getStatus() == PaymentStatus.CANCELLED) {
+            // PAY-07: đơn đã thu tại quầy mà khách vẫn chuyển khoản QR cũ -> thu trùng, admin hoàn tiền thủ công
+            log.error("SePay {}: nhận {} cho mã {} ĐÃ HỦY (đơn đã thu tại quầy) — thu trùng, cần hoàn tiền thủ công",
+                    gatewayTxnId, amountReceived, paymentCode);
+            return;
+        }
         if (tt.getStatus() != PaymentStatus.INITIATED) {
             return;
         }

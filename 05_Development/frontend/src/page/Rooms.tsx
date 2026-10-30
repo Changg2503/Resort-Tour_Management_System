@@ -45,6 +45,7 @@ export default function Rooms() {
     totalPrice,
     isAllRoomsSelected,
     applySearch,
+    getRemainingRooms,
     handleSelectRoom,
     handleAddRoomInSidebar,
     handleRemoveRoomInSidebar,
@@ -137,6 +138,7 @@ export default function Rooms() {
                       variant="horizontal"
                       onSelect={() => handleSelectRoom(r)}
                       isSelected={isSelectedForCurrentIndex}
+                      availableRooms={getRemainingRooms(r)}
                     />
                   );
                 })}

@@ -127,7 +127,7 @@ export default function BookingTable({
                               size="sm"
                               variant="outline"
                               onClick={() => onNoShowBooking(b.id)}
-                              className="text-slate-600 border-slate-300 hover:bg-slate-50 flex items-center gap-1"
+                              className="text-slate-600 border-slate-300 flex items-center gap-1"
                             >
                               <UserX size={13} /> No Show
                             </Button>

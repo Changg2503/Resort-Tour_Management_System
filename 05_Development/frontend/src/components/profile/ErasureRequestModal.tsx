@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import Button from '@/components/common/Button';
 import Modal from '@/components/common/Modal';
-import { Input, Textarea } from '@/components/common/Field';
+import { Textarea } from '@/components/common/Field';
+import PasswordInput from '@/components/common/PasswordInput';
 import { Alert } from '@/components/common/Feedback';
 import { ERASURE_SLA_HOURS } from '@/constants/privacy.constant';
 import { getErrorMessage, getFieldErrors } from '@/services/http';
@@ -66,9 +67,8 @@ export default function ErasureRequestModal({ onClose, onSent }: { onClose: () =
           Hành động này không thể hoàn tác. Sau khi được duyệt, hồ sơ, giấy tờ định danh và thông tin liên hệ của bạn sẽ bị
           xóa/ẩn danh hóa và tài khoản không thể đăng nhập lại.
         </Alert>
-        <Input
+        <PasswordInput
           label="Mật khẩu hiện tại"
-          type="password"
           autoComplete="current-password"
           value={password}
           onChange={(event) => {

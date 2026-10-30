@@ -15,6 +15,7 @@ interface BankTransferDetailsProps {
   /** QR SePay do backend dựng (khớp tài khoản đã liên kết SePay). Không truyền -> VietQR theo BANK_TRANSFER_INFO. */
   qrUrl?: string;
   bank?: BankAccountInfo;
+  online?: boolean; // Kiểm tra thanh toán tại trực tiếp quầy hay online
 }
 
 export default function BankTransferDetails({
@@ -23,6 +24,7 @@ export default function BankTransferDetails({
   amountLabel = 'Số tiền cần chuyển khoản',
   qrUrl: providedQrUrl,
   bank,
+  online = true,
 }: BankTransferDetailsProps) {
   const roundedAmount = Math.round(amount);
   const amountText = roundedAmount.toLocaleString('vi-VN');
@@ -36,25 +38,27 @@ export default function BankTransferDetails({
         <p className="text-2xl font-black text-amber-700">{amountText} VNĐ</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className={`grid grid-cols-1 gap-4 ${online && "sm:grid-cols-2"}`}>
         <div className="space-y-2 rounded-xl border border-gray-200 p-4 text-center">
           <h3 className="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gray-600">
             <QrCode size={14} /> Quét mã QR
           </h3>
-          <img src={qrUrl}  alt="Mã VietQR chuyển khoản" className="mx-auto h-40 w-40 rounded-lg border border-gray-100 object-contain" />
+          <img src={qrUrl} alt="Mã VietQR chuyển khoản" className="mx-auto h-40 w-40 rounded-lg border border-gray-100 object-contain" />
           <p className="text-[11px] text-gray-400">Quét bằng ứng dụng ngân hàng hoặc Mobile Banking</p>
         </div>
 
-        <div className="space-y-2 rounded-xl border border-gray-200 p-4 text-left">
-          <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gray-600">
-            <Landmark size={14} /> Hoặc chuyển khoản thủ công
-          </h3>
-          <CopyRow label="Ngân hàng" value={account.bankName} />
-          <CopyRow label="Số tài khoản" value={account.accountNumber} />
-          <CopyRow label="Chủ tài khoản" value={account.accountHolder} />
-          <CopyRow label="Số tiền" value={amountText} />
-          <CopyRow label="Nội dung chuyển khoản" value={transferContent} />
-        </div>
+        {online && (
+          <div className="space-y-2 rounded-xl border border-gray-200 p-4 text-left">
+            <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gray-600">
+              <Landmark size={14} /> Hoặc chuyển khoản thủ công
+            </h3>
+            <CopyRow label="Ngân hàng" value={account.bankName} />
+            <CopyRow label="Số tài khoản" value={account.accountNumber} />
+            <CopyRow label="Chủ tài khoản" value={account.accountHolder} />
+            <CopyRow label="Số tiền" value={amountText} />
+            <CopyRow label="Nội dung chuyển khoản" value={transferContent} />
+          </div>
+        )}
       </div>
     </div>
   );

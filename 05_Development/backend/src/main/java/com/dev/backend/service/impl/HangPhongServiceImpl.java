@@ -6,6 +6,7 @@ import com.dev.backend.dto.request.HangPhongRequest;
 import com.dev.backend.dto.response.AnhHangPhongResponse;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.BaseResponsePaging;
+import com.dev.backend.dto.response.HangPhongAvailabilityProjection;
 import com.dev.backend.dto.response.HangPhongResponse;
 import com.dev.backend.entity.AnhHangPhong;
 import com.dev.backend.entity.HangPhong;
@@ -13,6 +14,7 @@ import com.dev.backend.mapper.HangPhongMapper;
 import com.dev.backend.repository.AnhHangPhongRepository;
 import com.dev.backend.repository.HangPhongRepository;
 import com.dev.backend.repository.PhongRepository;
+import com.dev.backend.repository.TonKhoPhongRepository;
 import com.dev.backend.service.HangPhongService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -21,7 +23,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class HangPhongServiceImpl extends BaseServiceImpl<HangPhong, String>
@@ -30,6 +35,7 @@ public class HangPhongServiceImpl extends BaseServiceImpl<HangPhong, String>
     private final HangPhongRepository hangPhongRepository;
     private final AnhHangPhongRepository anhHangPhongRepository;
     private final PhongRepository phongRepository;
+    private final TonKhoPhongRepository tonKhoPhongRepository;
     private final HangPhongMapper hangPhongMapper;
 
     @PersistenceContext
@@ -38,11 +44,13 @@ public class HangPhongServiceImpl extends BaseServiceImpl<HangPhong, String>
     public HangPhongServiceImpl(HangPhongRepository hangPhongRepository,
                                 AnhHangPhongRepository anhHangPhongRepository,
                                 PhongRepository phongRepository,
+                                TonKhoPhongRepository tonKhoPhongRepository,
                                 HangPhongMapper hangPhongMapper) {
         super(hangPhongRepository);
         this.hangPhongRepository = hangPhongRepository;
         this.anhHangPhongRepository = anhHangPhongRepository;
         this.phongRepository = phongRepository;
+        this.tonKhoPhongRepository = tonKhoPhongRepository;
         this.hangPhongMapper = hangPhongMapper;
     }
 
@@ -58,6 +66,30 @@ public class HangPhongServiceImpl extends BaseServiceImpl<HangPhong, String>
                 anhHangPhongRepository.findByHangPhong_IdOrderBySortOrderAsc(hangPhong.getId())));
         res.setSoPhong(phongRepository.countByHangPhong_Id(hangPhong.getId()));
         return res;
+    }
+
+    /**
+     * @trace UC06, UC07 | BR-BIZ-11, BR-BIZ-12
+     * Batch enrichment tính số phòng trống khả dụng theo dải ngày: đúng 1 query SQL cho toàn bộ danh sách, triệt tiêu N+1.
+     */
+    private void enrichAvailability(List<HangPhongResponse> list, LocalDate checkIn, LocalDate checkOut) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        LocalDate in = checkIn != null ? checkIn : LocalDate.now();
+        // Khoảng ngày rỗng / ngược -> tính cho 1 đêm checkIn, tránh query [in, out) không trả dòng nào
+        LocalDate out = checkOut != null && checkOut.isAfter(in) ? checkOut : in.plusDays(1);
+        List<String> ids = list.stream().map(HangPhongResponse::getId).toList();
+        List<HangPhongAvailabilityProjection> availList = tonKhoPhongRepository.findAvailabilityByRange(ids, in, out);
+        Map<String, Long> availMap = availList.stream()
+                .collect(Collectors.toMap(
+                        HangPhongAvailabilityProjection::getHangPhongId,
+                        p -> p.getSoPhongTrong() != null ? Math.max(0L, p.getSoPhongTrong()) : 0L,
+                        (existing, replacement) -> existing
+                ));
+        for (HangPhongResponse res : list) {
+            res.setSoPhongTrong(availMap.getOrDefault(res.getId(), res.getSoPhong() != null ? res.getSoPhong() : 0L));
+        }
     }
 
     @Override
@@ -84,7 +116,9 @@ public class HangPhongServiceImpl extends BaseServiceImpl<HangPhong, String>
 
         response.setCode(201);
         response.setMsg("Tạo hạng phòng thành công");
-        response.setData(buildResponse(hangPhong));
+        HangPhongResponse res = buildResponse(hangPhong);
+        enrichAvailability(List.of(res), null, null);
+        response.setData(res);
         return response;
     }
 
@@ -116,13 +150,15 @@ public class HangPhongServiceImpl extends BaseServiceImpl<HangPhong, String>
 
         response.setCode(200);
         response.setMsg("Cập nhật hạng phòng thành công");
-        response.setData(buildResponse(hangPhong));
+        HangPhongResponse res = buildResponse(hangPhong);
+        enrichAvailability(List.of(res), null, null);
+        response.setData(res);
         return response;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public BaseResponse<HangPhongResponse> getDetail(String id) {
+    public BaseResponse<HangPhongResponse> getDetail(String id, LocalDate checkIn, LocalDate checkOut) {
         BaseResponse<HangPhongResponse> response = new BaseResponse<>();
 
         HangPhong hangPhong = getOne(id).orElse(null);
@@ -134,19 +170,24 @@ public class HangPhongServiceImpl extends BaseServiceImpl<HangPhong, String>
 
         response.setCode(200);
         response.setMsg("Thành công");
-        response.setData(buildResponse(hangPhong));
+        HangPhongResponse res = buildResponse(hangPhong);
+        enrichAvailability(List.of(res), checkIn, checkOut);
+        response.setData(res);
         return response;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public BaseResponse<BaseResponsePaging<HangPhongResponse>> filterHangPhong(BaseFilterRequest request) {
+    public BaseResponse<BaseResponsePaging<HangPhongResponse>> filterHangPhong(BaseFilterRequest request,
+                                                                              LocalDate checkIn, LocalDate checkOut) {
         BaseResponse<BaseResponsePaging<HangPhongResponse>> response = new BaseResponse<>();
 
         Page<HangPhong> page = filter(request);            // hàm có sẵn của BaseServiceImpl
         List<HangPhongResponse> data = page.getContent().stream()
                 .map(this::buildResponse)
                 .toList();
+
+        enrichAvailability(data, checkIn, checkOut);
 
         BaseResponsePaging<HangPhongResponse> paging = BaseResponsePaging.<HangPhongResponse>builder()
                 .data(data)
@@ -178,7 +219,9 @@ public class HangPhongServiceImpl extends BaseServiceImpl<HangPhong, String>
 
         response.setCode(200);
         response.setMsg(active ? "Đã kích hoạt hạng phòng" : "Đã ngừng kinh doanh hạng phòng");
-        response.setData(buildResponse(hangPhong));
+        HangPhongResponse res = buildResponse(hangPhong);
+        enrichAvailability(List.of(res), null, null);
+        response.setData(res);
         return response;
     }
 

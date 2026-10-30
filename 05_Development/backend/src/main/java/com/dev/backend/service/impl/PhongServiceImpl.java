@@ -15,6 +15,7 @@ import com.dev.backend.mapper.PhongMapper;
 import com.dev.backend.repository.ChiTietDatPhongRepository;
 import com.dev.backend.repository.HangPhongRepository;
 import com.dev.backend.repository.PhongRepository;
+import com.dev.backend.repository.TonKhoPhongRepository;
 import com.dev.backend.service.PhongService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -22,6 +23,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -30,19 +32,22 @@ public class PhongServiceImpl extends BaseServiceImpl<Phong, String> implements 
     private final PhongRepository phongRepository;
     private final HangPhongRepository hangPhongRepository;
     private final ChiTietDatPhongRepository chiTietDatPhongRepository;
+    private final TonKhoPhongRepository tonKhoPhongRepository;
     private final PhongMapper phongMapper;
 
     @PersistenceContext
     private EntityManager entityManager;
 
     public PhongServiceImpl(PhongRepository phongRepository,
-                            HangPhongRepository hangPhongRepository,
-                            ChiTietDatPhongRepository chiTietDatPhongRepository,
-                            PhongMapper phongMapper) {
+            HangPhongRepository hangPhongRepository,
+            ChiTietDatPhongRepository chiTietDatPhongRepository,
+            TonKhoPhongRepository tonKhoPhongRepository,
+            PhongMapper phongMapper) {
         super(phongRepository);
         this.phongRepository = phongRepository;
         this.hangPhongRepository = hangPhongRepository;
         this.chiTietDatPhongRepository = chiTietDatPhongRepository;
+        this.tonKhoPhongRepository = tonKhoPhongRepository;
         this.phongMapper = phongMapper;
     }
 
@@ -81,7 +86,8 @@ public class PhongServiceImpl extends BaseServiceImpl<Phong, String> implements 
         phong.setHousekeepingStatus(HousekeepingStatus.CLEAN);
         phong.setServiceStatus(ServiceStatus.IN_SERVICE);
 
-        phongRepository.save(phong);
+        phongRepository.saveAndFlush(phong);
+        dongBoTonKho(hangPhong.getId());
 
         response.setCode(201);
         response.setMsg("Tạo phòng thành công");
@@ -129,8 +135,14 @@ public class PhongServiceImpl extends BaseServiceImpl<Phong, String> implements 
             phong.setBedType(request.getBedType());
         }
         phong.setNote(request.getNote());
+        String hangPhongCuId = phong.getHangPhong().getId();
         phong.setHangPhong(hangPhong);
-        phongRepository.save(phong);
+        phongRepository.saveAndFlush(phong);
+        // Đổi hạng: hạng cũ mất 1 phòng, hạng mới thêm 1 phòng
+        if (!hangPhongCuId.equals(hangPhong.getId())) {
+            dongBoTonKho(hangPhongCuId);
+            dongBoTonKho(hangPhong.getId());
+        }
 
         response.setCode(200);
         response.setMsg("Cập nhật phòng thành công");
@@ -196,17 +208,34 @@ public class PhongServiceImpl extends BaseServiceImpl<Phong, String> implements 
                 && request.getServiceStatus() != ServiceStatus.IN_SERVICE
                 && phong.getOccupancyStatus() == OccupancyStatus.OCCUPIED) {
             response.setCode(400);
-            response.setMsg("Phòng đang có khách, không thể chuyển sang " + request.getServiceStatus());
+            response.setMsg("Phòng đang có khách, không thể chuyển trạng thái");
             return response;
         }
 
-        if (request.getHousekeepingStatus() != null) phong.setHousekeepingStatus(request.getHousekeepingStatus());
-        if (request.getServiceStatus() != null)      phong.setServiceStatus(request.getServiceStatus());
-        if (request.getNote() != null)               phong.setNote(request.getNote());
-        phongRepository.save(phong);
+        boolean doiTrangThaiVanHanh = request.getServiceStatus() != null
+                && request.getServiceStatus() != phong.getServiceStatus();
+        if (request.getHousekeepingStatus() != null)
+            phong.setHousekeepingStatus(request.getHousekeepingStatus());
+        if (request.getServiceStatus() != null)
+            phong.setServiceStatus(request.getServiceStatus());
+        if (request.getNote() != null)
+            phong.setNote(request.getNote());
+        phongRepository.saveAndFlush(phong);
+
+        String message = "Cập nhật trạng thái phòng thành công";
+        if (doiTrangThaiVanHanh) {
+            // [BR-BIZ-21] Phòng hỏng / ngừng hoạt động không được bán -> giảm số phòng có thể bán của hạng
+            String hangPhongId = phong.getHangPhong().getId();
+            dongBoTonKho(hangPhongId);
+            long soDemVuot = tonKhoPhongRepository.countDemDaBanVuotSoPhong(hangPhongId, LocalDate.now());
+            if (soDemVuot > 0) {
+                message += ". Cảnh báo: hạng phòng đã bán vượt số phòng đang hoạt động ở " + soDemVuot
+                        + " đêm sắp tới — cần sắp xếp lại các đơn đã đặt";
+            }
+        }
 
         response.setCode(200);
-        response.setMsg("Cập nhật trạng thái phòng thành công");
+        response.setMsg(message);
         response.setData(phongMapper.toResponse(phong));
         return response;
     }
@@ -225,14 +254,22 @@ public class PhongServiceImpl extends BaseServiceImpl<Phong, String> implements 
 
         if (chiTietDatPhongRepository.existsByPhong_Id(id)) {
             response.setCode(400);
-            response.setMsg("Phòng đã có lịch sử lưu trú, không thể xóa. Hãy chuyển sang OUT_OF_SERVICE");
+            response.setMsg("Phòng đã có lịch sử lưu trú, không thể xóa. Hãy chuyển sang Ngưng Hoạt Động");
             return response;
         }
 
+        String hangPhongId = phong.getHangPhong().getId();
         phongRepository.delete(phong);
+        phongRepository.flush();
+        dongBoTonKho(hangPhongId);
 
         response.setCode(200);
         response.setMsg("Xóa phòng thành công");
         return response;
+    }
+
+    /** Tồn kho từ hôm nay trở đi theo kịp số phòng đang hoạt động (đêm đã qua giữ nguyên để báo cáo). */
+    private void dongBoTonKho(String hangPhongId) {
+        tonKhoPhongRepository.dongBoAllotment(hangPhongId, LocalDate.now());
     }
 }

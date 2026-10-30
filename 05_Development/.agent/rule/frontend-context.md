@@ -111,7 +111,7 @@ src/
 
 ### Admin domain
 
-- Booking lưu trú: `components/admin/accommodation-booking/{BookingFilterBar,BookingTable,CheckInDrawer,CheckOutInvoiceModal,RoomTransferModal}.tsx`.
+- Booking lưu trú: `components/admin/accommodation-booking/{BookingFilterBar,BookingTable}.tsx`; đặt phòng tại quầy: `WalkIn{RoomSelectionCard,BasketList,GuestDeclarationForm,PaymentOptionsCard,UpsellPackagesCard}.tsx`. Check-in làm ở trang `page/admin/CheckInBookingOnlinePage.tsx`.
 - Hạng phòng: `components/admin/room-type/{AmenityChecklist,HangPhongFormModal,HangPhongImageModal}.tsx`. Tiện nghi lưu DB dạng mảng mã (`["free_wifi",...]`); label + icon lucide map tại `constants/amenity.constant.ts`.
 - Phòng: `components/admin/room/{PhongFormModal,PhongStatusModal}.tsx`.
 - Tour: `components/admin/tour/{TourFormModal,TourDepartureModal}.tsx`.

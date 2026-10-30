@@ -18,11 +18,13 @@ public class ThanhToanResponse {
     /** Cũng là nội dung chuyển khoản bắt buộc. */
     private String paymentCode;
     private PaymentScope scope;
-    /** INITIATED = đang chờ tiền, SUCCEEDED = đã nhận đủ, FAILED = quá hạn giữ chỗ. */
+    /** INITIATED = đang chờ tiền, SUCCEEDED = đã nhận đủ, FAILED = quá hạn giữ chỗ, CANCELLED = huỷ/tiền đã nộp quầy. */
     private PaymentStatus status;
     private BigDecimal amount;
     /** Mã đơn phòng / tour để hiển thị và tra cứu. */
     private String bookingCode;
+    /** Trạng thái đơn đặt phòng/tour liên kết (CONFIRMED, PENDING, CANCELLED...) để client sync state. */
+    private String bookingStatus;
     private String bankCode;
     private String accountNumber;
     private String accountHolder;

@@ -8,7 +8,7 @@ import BankTransferDetails from '@/components/common/BankTransferDetails';
 import thanhToanService from '@/services/thanhToanService';
 import { getErrorMessage } from '@/services/http';
 import type { LoaiThanhToan, ThanhToanResponse } from '@/types';
-import { clearPendingPayment, savePendingPayment } from './pendingPayment';
+import { clearPendingPayment, isBookingPaid, isPaymentSettled, savePendingPayment } from './pendingPayment';
 
 const POLL_INTERVAL_MS = 3000;
 /**
@@ -73,11 +73,11 @@ export default function SepayPaymentPanel({ initialPayment, loai, doiTuongId, on
   }, [initialPayment, loai, doiTuongId]);
 
   const paymentCode = payment?.paymentCode;
-  const finished = payment?.status === 'SUCCEEDED' || payment?.status === 'FAILED';
+  const finished = !!payment && isPaymentSettled(payment);
 
   // Khách không có tài khoản không có "Đặt chỗ của tôi" — lưu mã để lỡ đóng modal / tab vẫn mở lại đúng QR này
   useEffect(() => {
-    if (rememberPending && payment?.status === 'INITIATED' && payment.bookingCode) {
+    if (rememberPending && payment && !isPaymentSettled(payment) && payment.bookingCode) {
       savePendingPayment({
         paymentCode: payment.paymentCode,
         bookingCode: payment.bookingCode,
@@ -98,7 +98,7 @@ export default function SepayPaymentPanel({ initialPayment, loai, doiTuongId, on
         const latest = tick % SEPAY_PULL_EVERY_N_POLLS === 0
           ? await thanhToanService.kiemTra(paymentCode)
           : await thanhToanService.layTrangThai(paymentCode);
-        if (latest.status !== 'INITIATED') setPayment(latest);
+        if (isPaymentSettled(latest)) setPayment(latest);
       } catch {
         // lỗi mạng tạm thời — lần poll sau thử lại
       }
@@ -108,11 +108,12 @@ export default function SepayPaymentPanel({ initialPayment, loai, doiTuongId, on
 
   // Báo cho component cha đúng một lần khi trạng thái kết thúc
   useEffect(() => {
-    if (!payment) return;
-    if (payment.status === 'SUCCEEDED') {
+    if (!payment || !isPaymentSettled(payment)) return;
+    // Đã nhận tiền qua QR hoặc lễ tân đã thu tại quầy (QR bị CANCELLED) -> đều là đơn đã thanh toán
+    if (isBookingPaid(payment)) {
       clearPendingPayment();
       onPaidRef.current(payment);
-    } else if (payment.status === 'FAILED') {
+    } else {
       clearPendingPayment();
       if (cancelledByUser && onCancelledRef.current) onCancelledRef.current();
       else onExpiredRef.current?.();
@@ -160,7 +161,7 @@ export default function SepayPaymentPanel({ initialPayment, loai, doiTuongId, on
     setChecking(true);
     try {
       const latest = await thanhToanService.kiemTra(paymentCode);
-      if (latest.status === 'INITIATED') {
+      if (!isPaymentSettled(latest)) {
         toast.info('Chưa nhận được tiền. Ngân hàng có thể chậm vài chục giây, vui lòng thử lại sau.');
       } else {
         setPayment(latest);
@@ -180,19 +181,19 @@ export default function SepayPaymentPanel({ initialPayment, loai, doiTuongId, on
       </p>
     );
   }
-  if (payment.status === 'FAILED') {
+  if (isBookingPaid(payment)) {
+    return (
+      <Alert tone="success">
+        <span className="flex items-center gap-2"><CheckCircle2 size={16} /> Đã nhận đủ thanh toán.</span>
+      </Alert>
+    );
+  }
+  if (isPaymentSettled(payment)) {
     return (
       <Alert tone="warning">
         {cancelledByUser
           ? 'Bạn đã bỏ đơn này — phòng / chỗ đã được trả lại.'
           : 'Đơn đã hết thời gian giữ chỗ và bị hủy tự động. Vui lòng đặt lại.'}
-      </Alert>
-    );
-  }
-  if (payment.status === 'SUCCEEDED') {
-    return (
-      <Alert tone="success">
-        <span className="flex items-center gap-2"><CheckCircle2 size={16} /> Đã nhận đủ thanh toán.</span>
       </Alert>
     );
   }

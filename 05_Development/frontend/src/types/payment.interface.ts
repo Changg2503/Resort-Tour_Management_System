@@ -5,8 +5,11 @@
 
 export type LoaiThanhToan = 'DAT_PHONG' | 'DAT_TOUR';
 
-/** INITIATED = chờ chuyển khoản, SUCCEEDED = đã nhận đủ, FAILED = quá hạn giữ chỗ */
-export type PaymentStatus = 'INITIATED' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
+/**
+ * INITIATED = chờ chuyển khoản, SUCCEEDED = đã nhận đủ, FAILED = quá hạn giữ chỗ,
+ * CANCELLED = QR bị hủy vì đơn đã thu tiền tại quầy (PAY-07)
+ */
+export type PaymentStatus = 'INITIATED' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED' | 'CANCELLED';
 
 export type PaymentMethod = 'CASH' | 'CARD' | 'VNPAY' | 'STRIPE' | 'BANK_TRANSFER';
 
@@ -17,6 +20,8 @@ export interface ThanhToanResponse {
   status: PaymentStatus;
   amount: number;
   bookingCode: string | null;
+  /** Trạng thái đơn phòng / tour liên kết (PENDING, CONFIRMED, CANCELLED...) — căn cứ thứ 2 để đóng popup QR */
+  bookingStatus?: string | null;
   bankCode: string;
   accountNumber: string;
   accountHolder: string;

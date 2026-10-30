@@ -5,6 +5,9 @@ import { EmptyState, Loading } from '@/components/common/Feedback';
 import { PURGE_REASON_COPY } from '@/constants/privacy.constant';
 import { useAuth } from '@/context/useAuth';
 import { PURGE_QUEUE_PAGE_SIZE, usePurgeQueue } from '@/hooks/usePurgeQueue';
+import { usePurgeBookingDetail } from '@/hooks/usePurgeBookingDetail';
+import BookingDetailModal from '@/components/booking/accommodation/BookingDetailModal';
+import TourBookingDetailModal from '@/components/admin/tour-booking/TourBookingDetailModal';
 import { formatDuration } from '@/lib/tourFormat';
 import PurgeQueueFilters from './PurgeQueueFilters';
 import PurgeQueueTable from './PurgeQueueTable';
@@ -18,6 +21,7 @@ export default function PurgeQueueTab() {
   const { hasRole } = useAuth();
   const isAdmin = hasRole('ADMIN');
   const queue = usePurgeQueue();
+  const bookingDetail = usePurgeBookingDetail();
   const { stats } = queue;
 
   return (
@@ -77,8 +81,16 @@ export default function PurgeQueueTab() {
           onReason={queue.openReason}
           onRelease={queue.release}
           onPurgeNow={queue.purgeNow}
+          onViewDetail={bookingDetail.openDetail}
+          loadingDetailId={bookingDetail.loadingId}
         />
       )}
+
+      {/* Dùng lại đúng modal chi tiết của /admin/dat-phong và /admin/tour-booking */}
+      {bookingDetail.roomBooking && (
+        <BookingDetailModal booking={bookingDetail.roomBooking} onClose={bookingDetail.closeRoomDetail} />
+      )}
+      <TourBookingDetailModal booking={bookingDetail.tourBooking} onClose={bookingDetail.closeTourDetail} />
 
       {queue.reasonTarget && (
         <ReasonModal

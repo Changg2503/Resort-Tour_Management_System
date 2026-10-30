@@ -151,8 +151,8 @@ Backend mặc định chạy tại `http://localhost:8080`. Sau khi backend kh�
 
 Tất cả tài khoản sau dùng mật khẩu `123456`:
 
-| Email                            | Vai trò                  |
-| -------------------------------- | ------------------------ |
+| Email                              | Vai trò                 |
+| ---------------------------------- | ------------------------ |
 | `admin@phucnguyenresort.vn`      | ADMIN                    |
 | `manager@phucnguyenresort.vn`    | MANAGER                  |
 | `reception@phucnguyenresort.vn`  | RECEPTIONIST             |

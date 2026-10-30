@@ -95,7 +95,7 @@ export default function TourBookingTable({
                   </TableCell>
 
                   {/* Tour & khởi hành */}
-                  <TableCell className="min-w-[210px] whitespace-normal">
+                  <TableCell className="min-w-52.5 whitespace-normal">
                     <p className="font-bold leading-snug text-navy-900">{booking.tourName}</p>
                     <p className="mt-0.5 text-xs text-ink-600">
                       {formatDate(booking.departureDate)} · {formatTime(booking.departureTime) || '--:--'}

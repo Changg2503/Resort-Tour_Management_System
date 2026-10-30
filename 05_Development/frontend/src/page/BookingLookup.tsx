@@ -8,7 +8,7 @@ import Badge from '@/components/common/Badge';
 import { Input } from '@/components/common/Field';
 import SepayPaymentPanel from '@/components/payment/SepayPaymentPanel';
 import PaymentSuccessModal from '@/components/payment/PaymentSuccessModal';
-import { readPendingPayment } from '@/components/payment/pendingPayment';
+import { isPaymentSettled, readPendingPayment } from '@/components/payment/pendingPayment';
 import thanhToanService from '@/services/thanhToanService';
 import { getErrorMessage } from '@/services/http';
 import { formatDate, formatVnd } from '@/lib/format';
@@ -108,7 +108,7 @@ export default function BookingLookup() {
               <Row label="Đã thanh toán"><span className="text-emerald-700">{formatVnd(result.daThanhToan)}</span></Row>
             </dl>
 
-            {payment && payment.status === 'INITIATED' && (
+            {payment && !isPaymentSettled(payment) && (
               <div className="border-t border-cream-100 pt-4">
                 <p className="mb-3 text-sm font-semibold text-navy-900">Đơn đang chờ thanh toán — quét QR để hoàn tất:</p>
                 <SepayPaymentPanel
