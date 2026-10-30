@@ -17,6 +17,8 @@ type Props = {
   tableLabel?: string;
   /** UC11: nhân viên tạo Room Service cho phòng thực tế đang lưu trú. */
   staffRoomService?: boolean;
+  /** Phiên tại bàn đã thanh toán, chỉ áp dụng cho DINE_IN. */
+  orderLocked?: boolean;
   onOrderCreated?: (order: DonMonResponse) => void;
 };
 
@@ -29,6 +31,7 @@ export default function MenuOrderPanel({
   datBanId,
   tableLabel,
   staffRoomService = false,
+  orderLocked = false,
   onOrderCreated,
 }: Props) {
   const { isAuthenticated } = useAuth();
@@ -135,6 +138,10 @@ export default function MenuOrderPanel({
   };
 
   const addToCart = (item: MonAnResponse) => {
+    if (orderLocked) {
+      setError('Phiên bàn đã thanh toán, không thể gọi thêm món.');
+      return;
+    }
     setSuccess(null);
     setCart((current) => {
       const existing = current.find((row) => row.item.id === item.id);
@@ -164,6 +171,11 @@ export default function MenuOrderPanel({
   const submitOrder = async () => {
     setError('');
     setSuccess(null);
+
+    if (orderLocked) {
+      setError('Phiên bàn đã thanh toán, không thể gọi thêm món.');
+      return;
+    }
 
     if (!isAuthenticated) {
       setError('Vui lòng đăng nhập để đặt món.');
@@ -210,6 +222,10 @@ export default function MenuOrderPanel({
 
   if (loading && items.length === 0) {
     return <Loading label="Đang tải thực đơn..." />;
+  }
+
+  if (orderLocked) {
+    return <Alert>Phiên bàn đã thanh toán, không thể gọi thêm món.</Alert>;
   }
 
   return (

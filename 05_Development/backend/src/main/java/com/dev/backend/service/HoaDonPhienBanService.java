@@ -3,6 +3,7 @@ package com.dev.backend.service;
 import com.dev.backend.constant.enums.PaymentMethod;
 import com.dev.backend.dto.response.BaseResponse;
 import com.dev.backend.dto.response.HoaDonPhienBanResponse;
+import com.dev.backend.entity.DatBan;
 import com.dev.backend.entity.ThanhToan;
 
 public interface HoaDonPhienBanService {
@@ -16,4 +17,10 @@ public interface HoaDonPhienBanService {
 
     /** PaymentConfirmer gọi khi SePay xác nhận chuyển khoản FNB_DIRECT — chạy trong cùng transaction. */
     void xacNhanDaThanhToan(ThanhToan thanhToan);
+
+    /** Xác minh hóa đơn phiên bàn đã tất toán trước khi kết thúc phục vụ. */
+    boolean isSessionSettled(DatBan datBan);
+
+    /** Cho phép kết thúc khi phiên đã tất toán hoặc thực tế không phát sinh khoản phải thu. */
+    boolean canCompleteSession(DatBan datBan);
 }

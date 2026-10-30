@@ -13,6 +13,7 @@ import com.dev.backend.repository.DatBanRepository;
 import com.dev.backend.repository.NguoiDungRepository;
 import com.dev.backend.service.BookingEmailService;
 import com.dev.backend.service.DatBanService;
+import com.dev.backend.service.HoaDonPhienBanService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -61,6 +62,7 @@ public class DatBanServiceImpl implements DatBanService {
     private final BanAnRepository banAnRepository;
     private final NguoiDungRepository nguoiDungRepository;
     private final BookingEmailService bookingEmailService;
+    private final HoaDonPhienBanService hoaDonPhienBanService;
 
     @Override
     @Transactional
@@ -216,6 +218,10 @@ public class DatBanServiceImpl implements DatBanService {
                     lockedTable.getId(), TableReservationStatus.SEATED, datBan.getId())) {
                 return BaseResponse.error(409, "Bàn đang được phục vụ cho một lượt khách khác.");
             }
+        }
+        if (targetStatus == TableReservationStatus.COMPLETED
+                && !hoaDonPhienBanService.canCompleteSession(datBan)) {
+            return BaseResponse.error(422, "Vui lòng hoàn tất thanh toán trước khi hoàn thành bàn.");
         }
 
         datBan.setStatus(targetStatus);

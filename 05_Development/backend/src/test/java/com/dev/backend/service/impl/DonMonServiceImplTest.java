@@ -22,6 +22,7 @@ import com.dev.backend.repository.MonAnRepository;
 import com.dev.backend.repository.NguoiDungRepository;
 import com.dev.backend.repository.SoKhachRepository;
 import com.dev.backend.service.KotRealtimeService;
+import com.dev.backend.service.HoaDonPhienBanService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,6 +64,7 @@ class DonMonServiceImplTest {
     @Mock private SoKhachRepository soKhachRepository;
     @Mock private GiaoDichSoKhachRepository giaoDichSoKhachRepository;
     @Mock private KotRealtimeService kotRealtimeService;
+    @Mock private HoaDonPhienBanService hoaDonPhienBanService;
     @Mock private EntityManager entityManager;
 
     @InjectMocks
@@ -127,6 +129,20 @@ class DonMonServiceImplTest {
                 request("reservation-id", "table-id"), "staff-id", true);
 
         assertThat(result.getCode()).isEqualTo(409);
+        verify(donMonRepository, never()).save(any());
+    }
+
+    @Test
+    void dineInPaidReservation_isRejectedBeforeCreatingKot() {
+        DatBan reservation = seatedReservation("reservation-id", "table-id");
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+        when(hoaDonPhienBanService.isSessionSettled(reservation)).thenReturn(true);
+
+        BaseResponse<DonMonResponse> result = service.placeOrder(
+                request("reservation-id", "table-id"), "staff-id", true);
+
+        assertThat(result.getCode()).isEqualTo(409);
+        assertThat(result.getMsg()).isEqualTo("Phiên bàn đã thanh toán, không thể gọi thêm món.");
         verify(donMonRepository, never()).save(any());
     }
 

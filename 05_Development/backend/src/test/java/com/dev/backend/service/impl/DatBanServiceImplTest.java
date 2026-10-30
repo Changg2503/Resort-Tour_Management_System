@@ -10,6 +10,7 @@ import com.dev.backend.repository.BanAnRepository;
 import com.dev.backend.repository.DatBanRepository;
 import com.dev.backend.repository.NguoiDungRepository;
 import com.dev.backend.service.BookingEmailService;
+import com.dev.backend.service.HoaDonPhienBanService;
 import jakarta.persistence.LockModeType;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -59,6 +60,8 @@ class DatBanServiceImplTest {
     private NguoiDungRepository nguoiDungRepository;
     @Mock
     private BookingEmailService bookingEmailService;
+    @Mock
+    private HoaDonPhienBanService hoaDonPhienBanService;
 
     @InjectMocks
     private DatBanServiceImpl service;
@@ -264,6 +267,36 @@ class DatBanServiceImplTest {
 
         assertThat(result.getCode()).isEqualTo(409);
         verify(datBanRepository, never()).save(any());
+    }
+
+    @Test
+    void updateReservationStatus_rejectsCompletionWhenSessionHasNotBeenSettled() {
+        DatBan reservation = reservation(TableReservationStatus.SEATED, table("table-id", "T01", 4, true));
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+        when(hoaDonPhienBanService.canCompleteSession(reservation)).thenReturn(false);
+
+        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
+                "reservation-id", TableReservationStatus.COMPLETED, null);
+
+        assertThat(result.getCode()).isEqualTo(422);
+        assertThat(result.getMsg()).contains("thanh toán");
+        assertThat(reservation.getStatus()).isEqualTo(TableReservationStatus.SEATED);
+        verify(datBanRepository, never()).save(any());
+    }
+
+    @Test
+    void updateReservationStatus_allowsCompletionWhenSessionHasBeenSettled() {
+        DatBan reservation = reservation(TableReservationStatus.SEATED, table("table-id", "T01", 4, true));
+        when(datBanRepository.findByIdForUpdate("reservation-id")).thenReturn(Optional.of(reservation));
+        when(hoaDonPhienBanService.canCompleteSession(reservation)).thenReturn(true);
+        when(datBanRepository.save(reservation)).thenReturn(reservation);
+
+        BaseResponse<DatBanResponse> result = service.updateReservationStatus(
+                "reservation-id", TableReservationStatus.COMPLETED, null);
+
+        assertThat(result.getCode()).isEqualTo(200);
+        assertThat(result.getData().getStatus()).isEqualTo(TableReservationStatus.COMPLETED);
+        verify(datBanRepository).save(reservation);
     }
 
     @Test

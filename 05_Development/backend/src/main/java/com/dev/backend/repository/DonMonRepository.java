@@ -47,6 +47,7 @@ public interface DonMonRepository extends JpaRepository<DonMon, String> {
             LEFT JOIN d.datPhong dp
             WHERE (:status IS NULL OR d.status = :status)
               AND (:orderType IS NULL OR d.orderType = :orderType)
+              AND (:orderedStart IS NULL OR (d.orderedAt >= :orderedStart AND d.orderedAt < :orderedEnd))
               AND (:keyword IS NULL
                    OR LOWER(d.id) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(d.orderCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
@@ -101,6 +102,7 @@ public interface DonMonRepository extends JpaRepository<DonMon, String> {
             LEFT JOIN d.datPhong dp
             WHERE (:status IS NULL OR d.status = :status)
               AND (:orderType IS NULL OR d.orderType = :orderType)
+              AND (:orderedStart IS NULL OR (d.orderedAt >= :orderedStart AND d.orderedAt < :orderedEnd))
               AND (:keyword IS NULL
                    OR LOWER(d.id) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(d.orderCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
@@ -125,6 +127,8 @@ public interface DonMonRepository extends JpaRepository<DonMon, String> {
             @Param("status") OrderStatus status,
             @Param("orderType") OrderType orderType,
             @Param("keyword") String keyword,
+            @Param("orderedStart") java.time.LocalDateTime orderedStart,
+            @Param("orderedEnd") java.time.LocalDateTime orderedEnd,
             Pageable pageable);
 
     @Query(value = """

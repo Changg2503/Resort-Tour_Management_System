@@ -1033,3 +1033,71 @@ ALTER TABLE giao_dich_so_khach
 
 - Cần chuẩn bị dữ liệu: ít nhất một bàn hoạt động theo từng sức chứa/khu vực, món còn bán, tài khoản FNB staff, một booking `CHECKED_IN` có phòng thực tế để Room Service, và một phiên `SEATED` có KOT để demo Kitchen/Billing.
 - SSE reconnect, responsive browser, database concurrency/pessimistic lock và luồng thanh toán với cổng thực chưa được xác minh runtime; không chặn các demo giao diện/chức năng đơn luồng đã có dữ liệu chuẩn bị.
+
+## M3-21 — Thanh toán trước khi kết thúc bàn, lọc khu vực và lọc ngày KOT
+
+### A. Thay đổi mới
+
+- Một lượt `SEATED` chỉ được chuyển sang `COMPLETED` khi hóa đơn phiên bàn có trạng thái `PAID` hoặc `CHARGED_TO_ROOM`. Backend xác minh trong cùng luồng khóa lượt đặt bàn; phiên không có KOT hoặc có số tiền bằng 0 vẫn là `UNPAID` và bị từ chối kết thúc.
+- Ghi nhận thu tiền mặt/thẻ, ghi nợ phòng và xác nhận chuyển khoản không còn tự động kết thúc bàn. Các thao tác này chỉ cập nhật trạng thái hóa đơn; nhân viên hoàn thành bàn bằng thao tác riêng sau khi tất toán.
+- Popup **Quản lý bàn** chỉ lọc theo khu vực trên tập bàn khả dụng do backend trả về cho ngày, giờ và số khách đang chọn. Đổi khu vực không tạo lại dữ liệu hay nới lỏng điều kiện khả dụng.
+- Bếp có một trường `Ngày` và nút `Xóa lọc`. API Kitchen nhận `orderedDate` và lọc `orderedAt` từ đầu ngày đến trước đầu ngày kế tiếp theo thời gian Việt Nam; lọc được thực hiện cùng truy vấn phân trang. Làm mới SSE giữ nguyên ngày, trạng thái, loại đơn và từ khóa đang lọc.
+
+### B. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/controller/DonMonController.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/repository/DonMonRepository.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/DonMonService.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/HoaDonPhienBanService.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DonMonServiceImpl.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/HoaDonPhienBanServiceImpl.java`.
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DatBanServiceImplTest.java`.
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/HoaDonPhienBanServiceImplTest.java`.
+- `05_Development/frontend/src/page/admin/KitchenDashboard.tsx`.
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`.
+- `05_Development/frontend/src/services/restaurantService.ts`.
+
+### C. Kiểm chứng
+
+- `DatBanServiceImplTest`, `DonMonServiceImplTest` và `HoaDonPhienBanServiceImplTest`: PASS — 54 test, 0 failure, 0 error.
+- Không chạy SQL, migration, seed hoặc integration test có ghi dữ liệu database thật.
+
+## M3-22 — Khóa gọi thêm món sau thanh toán và hoàn thành bàn 0 đồng
+
+### A. Thay đổi mới
+
+- `placeOrder` khóa phiên bàn `DINE_IN` bằng `datBanId` rồi dùng chung trạng thái hóa đơn phiên bàn. Khi trạng thái là `PAID` hoặc `CHARGED_TO_ROOM`, API từ chối trước khi tạo KOT với thông báo `Phiên bàn đã thanh toán, không thể gọi thêm món.` Room Service không dùng quy tắc này.
+- Điều kiện `SEATED → COMPLETED` dùng cùng snapshot hóa đơn: cho phép nếu đã tất toán hoặc tổng KOT hợp lệ bằng 0. Vì KOT hủy bị loại khỏi snapshot, phiên chưa có KOT, chỉ có KOT hủy hoặc KOT hợp lệ 0 đồng được hoàn thành trực tiếp mà không tạo hóa đơn/giao dịch thanh toán 0 đồng.
+- Trang Quản lý đặt bàn truy vấn trạng thái hóa đơn của các phiên đang phục vụ theo chu kỳ 30 giây, không tải lại toàn bộ trang. Nút **Gọi món** và modal gọi món bị khóa ngay khi nhận được `PAID` hoặc `CHARGED_TO_ROOM`; backend vẫn là lớp bảo vệ cuối cùng.
+- Thanh toán thành công vẫn không tự động chuyển phiên sang `COMPLETED`; nhân viên chủ động bấm **Hoàn thành** sau đó.
+
+### B. File đã sửa
+
+- `05_Development/backend/src/main/java/com/dev/backend/service/HoaDonPhienBanService.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/HoaDonPhienBanServiceImpl.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DatBanServiceImpl.java`.
+- `05_Development/backend/src/main/java/com/dev/backend/service/impl/DonMonServiceImpl.java`.
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DatBanServiceImplTest.java`.
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/DonMonServiceImplTest.java`.
+- `05_Development/backend/src/test/java/com/dev/backend/service/impl/HoaDonPhienBanServiceImplTest.java`.
+- `05_Development/frontend/src/page/admin/ReservationBoard.tsx`.
+- `05_Development/frontend/src/components/restaurant/MenuOrderPanel.tsx`.
+
+### C. Kiểm chứng
+
+- `DatBanServiceImplTest`, `DonMonServiceImplTest` và `HoaDonPhienBanServiceImplTest`: PASS — 58 test, 0 failure, 0 error.
+- ESLint, TypeScript và production build: PASS; Vite chỉ cảnh báo bundle sau minify lớn hơn 500 kB.
+- Không chạy SQL, migration, seed hoặc integration test có ghi dữ liệu database thật.
+
+## M3-23 — Xóa bộ lọc ngày trên Điều phối Bếp
+
+- Xóa trường `Ngày`, nút xóa lọc ngày, state `orderedDate` và mọi tham số ngày khi `KitchenDashboard` tải hoặc làm mới danh sách KOT.
+- Giữ nguyên API backend có tham số ngày tùy chọn để tương thích ngược; Kitchen Dashboard không truyền tham số này nên KOT các ngày trước vẫn theo bộ lọc trạng thái, loại đơn, tìm kiếm và phân trang hiện có.
+- Hàng điều khiển chỉ còn tìm kiếm, dropdown trạng thái, dropdown loại đơn và các nút tạo Room Service/làm mới, tránh khoảng trống và tràn ngang do bộ lọc ngày.
+- Không sửa Room Service, hủy KOT, SSE, API, SQL hoặc bộ lọc ngày trên Thanh toán F&B.
+
+### Kiểm chứng
+
+- ESLint, TypeScript và production build: PASS; Vite chỉ cảnh báo bundle sau minify lớn hơn 500 kB.
+- Không chạy backend test vì không sửa backend; không chạy SQL, migration, seed hoặc integration test ghi dữ liệu database thật.

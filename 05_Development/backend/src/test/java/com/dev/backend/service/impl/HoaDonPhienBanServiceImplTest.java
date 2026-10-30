@@ -122,6 +122,48 @@ class HoaDonPhienBanServiceImplTest {
     }
 
     @Test
+    void emptySessionIsNotConsideredSettled() {
+        DatBan session = session("session-1", TableReservationStatus.SEATED);
+        when(donMonRepository.findInvoiceOrdersByDatBanId("session-1")).thenReturn(List.of());
+
+        assertThat(service.isSessionSettled(session)).isFalse();
+        assertThat(service.canCompleteSession(session)).isTrue();
+    }
+
+    @Test
+    void sessionWithOnlyCancelledKotsCanBeCompletedWithoutPayment() {
+        DatBan session = session("session-1", TableReservationStatus.SEATED);
+        when(donMonRepository.findInvoiceOrdersByDatBanId("session-1"))
+                .thenReturn(List.of(order("kot-1", "KOT-001", OrderStatus.CANCELLED,
+                        item("item-1", "menu-1", "Món đã hủy", 1, "100000"))));
+
+        assertThat(service.canCompleteSession(session)).isTrue();
+    }
+
+    @Test
+    void sessionWithValidZeroAmountKotCanBeCompletedWithoutPayment() {
+        DatBan session = session("session-1", TableReservationStatus.SEATED);
+        when(donMonRepository.findInvoiceOrdersByDatBanId("session-1"))
+                .thenReturn(List.of(order("kot-1", "KOT-001", OrderStatus.SERVED,
+                        item("item-1", "menu-1", "Món 0 đồng", 1, "0"))));
+
+        assertThat(service.canCompleteSession(session)).isTrue();
+    }
+
+    @Test
+    void roomChargedSessionCanBeCompleted() {
+        DatBan session = session("session-1", TableReservationStatus.SEATED);
+        DonMon kot = defaultOrder();
+        when(donMonRepository.findInvoiceOrdersByDatBanId("session-1")).thenReturn(List.of(kot));
+        when(giaoDichSoKhachRepository.findSourceRefIds(SourceRefType.FOOD_ORDER, List.of("kot-1")))
+                .thenReturn(List.of("kot-1"));
+        when(thanhToanRepository.findByPaymentScopeAndDonMon_DatBan_IdOrderByCreatedAtDesc(
+                PaymentScope.FNB_DIRECT, "session-1")).thenReturn(List.of());
+
+        assertThat(service.canCompleteSession(session)).isTrue();
+    }
+
+    @Test
     void rejectsMissingOrTerminalSession() {
         when(datBanRepository.findById("missing")).thenReturn(Optional.empty());
         assertThat(service.getInvoice("missing").getCode()).isEqualTo(404);
@@ -151,7 +193,7 @@ class HoaDonPhienBanServiceImplTest {
     }
 
     @Test
-    void cashPaymentRecordsSucceededPaymentCompletesSessionAndAudits() {
+    void cashPaymentRecordsSucceededPaymentKeepsSessionSeatedAndAudits() {
         DatBan session = session("session-1", TableReservationStatus.SEATED);
         DonMon kot = defaultOrder();
         ThanhToan paid = payment("PNCASH001", PaymentMethod.CASH, PaymentStatus.SUCCEEDED, "535000");
@@ -165,8 +207,8 @@ class HoaDonPhienBanServiceImplTest {
 
         HoaDonPhienBanResponse invoice = service.thanhToan("session-1", PaymentMethod.CASH, "staff-1").getData();
 
-        assertThat(session.getStatus()).isEqualTo(TableReservationStatus.COMPLETED);
-        verify(datBanRepository).save(session);
+        assertThat(session.getStatus()).isEqualTo(TableReservationStatus.SEATED);
+        verify(datBanRepository, never()).save(session);
         verify(auditLogService).log(eq(AuditAction.PAYMENT_COUNTER_CONFIRMED), eq("DAT_BAN"), eq("session-1"),
                 contains("method=CASH"));
         assertThat(invoice.getPaymentStatus()).isEqualTo(SessionPaymentStatus.PAID);
@@ -291,7 +333,7 @@ class HoaDonPhienBanServiceImplTest {
     }
 
     @Test
-    void chargeToRoomPostsEachKotToFolioAndCompletesSession() {
+    void chargeToRoomPostsEachKotToFolioAndKeepsSessionSeated() {
         DatPhong stay = stay(BookingStatus.CHECKED_IN);
         DatBan session = session("session-1", TableReservationStatus.SEATED);
         session.setDatPhong(stay);
@@ -312,7 +354,8 @@ class HoaDonPhienBanServiceImplTest {
                 eq(new BigDecimal("50000")), anyString(), eq("FOOD_ORDER"), eq("kot-2"), any(), eq("staff-1"));
         assertThat(first.getChargeToRoom()).isTrue();
         assertThat(second.getDatPhong()).isSameAs(stay);
-        assertThat(session.getStatus()).isEqualTo(TableReservationStatus.COMPLETED);
+        assertThat(session.getStatus()).isEqualTo(TableReservationStatus.SEATED);
+        verify(datBanRepository, never()).save(session);
         verify(auditLogService).log(eq(AuditAction.FNB_SESSION_CHARGED_TO_ROOM), eq("DAT_BAN"), eq("session-1"),
                 contains("amount=250000"));
         assertThat(invoice.getPaymentStatus()).isEqualTo(SessionPaymentStatus.CHARGED_TO_ROOM);
@@ -335,18 +378,17 @@ class HoaDonPhienBanServiceImplTest {
     }
 
     @Test
-    void confirmedTransferCompletesSession() {
+    void confirmedTransferKeepsSessionSeated() {
         DatBan session = session("session-1", TableReservationStatus.SEATED);
         DonMon kot = defaultOrder();
         kot.setDatBan(session);
         ThanhToan transfer = payment("PNQR0001", PaymentMethod.BANK_TRANSFER, PaymentStatus.SUCCEEDED, "535000");
         transfer.setDonMon(kot);
-        when(datBanRepository.findByIdForUpdate("session-1")).thenReturn(Optional.of(session));
 
         service.xacNhanDaThanhToan(transfer);
 
-        assertThat(session.getStatus()).isEqualTo(TableReservationStatus.COMPLETED);
-        verify(datBanRepository).save(session);
+        assertThat(session.getStatus()).isEqualTo(TableReservationStatus.SEATED);
+        verify(datBanRepository, never()).save(session);
     }
 
     private DatBan session(String id, TableReservationStatus status) {

@@ -20,7 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatDate } from '../../lib/format';
 import { getErrorMessage } from '../../services/http';
 import { restaurantService } from '../../services/restaurantService';
-import type { BanAnResponse, DatBanResponse, TableReservationStatus } from '../../types';
+import type { BanAnResponse, DatBanResponse, HoaDonPhienBanResponse, TableReservationStatus } from '../../types';
 import { toast } from 'sonner';
 
 const PAGE_SIZE = 9;
@@ -191,6 +191,10 @@ function getTimeWarning(reservation: DatBanResponse, now: number) {
   return null;
 }
 
+function isSessionSettled(invoice: HoaDonPhienBanResponse | undefined) {
+  return invoice?.paymentStatus === 'PAID' || invoice?.paymentStatus === 'CHARGED_TO_ROOM';
+}
+
 /** @trace UC12 - Điều phối đặt bàn đã xác nhận cho nhân viên nhà hàng. */
 export default function ReservationBoard() {
   const [reservationDate, setReservationDate] = useState(todayString);
@@ -199,6 +203,7 @@ export default function ReservationBoard() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(0);
   const [allReservations, setAllReservations] = useState<DatBanResponse[]>([]);
+  const [sessionInvoices, setSessionInvoices] = useState<Record<string, HoaDonPhienBanResponse>>({});
   const [currentTime, setCurrentTime] = useState(() => Date.now());
   const reservationRequestIdRef = useRef(0);
 
@@ -216,6 +221,7 @@ export default function ReservationBoard() {
 
   const [managerOpen, setManagerOpen] = useState(false);
   const [managerTables, setManagerTables] = useState<BanAnResponse[]>([]);
+  const [managerZone, setManagerZone] = useState('');
   const [managerWindow, setManagerWindow] = useState<AvailabilityWindow>(nowToTwoHoursWindow);
   const [managerLoading, setManagerLoading] = useState(false);
   const [createTable, setCreateTable] = useState<BanAnResponse | null>(null);
@@ -252,6 +258,13 @@ export default function ReservationBoard() {
     () => sortReservationsByPriority(allReservations, currentTime),
     [allReservations, currentTime],
   );
+  const managerZones = useMemo(() => [...new Map(managerTables
+    .map((table) => table.zone?.trim())
+    .filter((zone): zone is string => Boolean(zone))
+    .map((zone) => [zone.toLocaleLowerCase('vi-VN'), zone])).values()]
+    .sort((left, right) => left.localeCompare(right, 'vi-VN', { sensitivity: 'base' })), [managerTables]);
+  const filteredManagerTables = useMemo(() => managerTables.filter((table) => !managerZone
+    || table.zone?.trim().toLocaleLowerCase('vi-VN') === managerZone.toLocaleLowerCase('vi-VN')), [managerTables, managerZone]);
   const reservations = useMemo(
     () => sortedReservations.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE),
     [page, sortedReservations],
@@ -345,6 +358,32 @@ export default function ReservationBoard() {
     const timer = window.setInterval(() => setCurrentTime(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    const seatedReservations = allReservations.filter((reservation) => reservation.status === 'SEATED');
+    if (seatedReservations.length === 0) {
+      return undefined;
+    }
+
+    let active = true;
+    const loadSessionInvoices = async () => {
+      const entries = await Promise.allSettled(seatedReservations.map(async (reservation) => {
+        const invoice = await restaurantService.getSessionInvoice(reservation.id);
+        return [reservation.id, invoice] as const;
+      }));
+      if (!active) return;
+      setSessionInvoices(Object.fromEntries(entries
+        .filter((entry): entry is PromiseFulfilledResult<readonly [string, HoaDonPhienBanResponse]> => entry.status === 'fulfilled')
+        .map((entry) => entry.value)));
+    };
+
+    void loadSessionInvoices();
+    const interval = window.setInterval(() => void loadSessionInvoices(), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [allReservations]);
 
   useEffect(() => {
     if (!managerOpen || createTable) return undefined;
@@ -506,6 +545,7 @@ export default function ReservationBoard() {
   };
 
   const openTableManager = () => {
+    setManagerZone('');
     setManagerOpen(true);
     void loadManagerTables();
   };
@@ -687,6 +727,7 @@ export default function ReservationBoard() {
               ) : (
                 reservations.map((reservation) => {
                   const timeWarning = getTimeWarning(reservation, currentTime);
+                  const sessionSettled = isSessionSettled(sessionInvoices[reservation.id]);
                   return (
                     <TableRow key={reservation.id} className={timeWarning?.tone === 'red' ? 'bg-red-50/50' : timeWarning ? 'bg-amber-50/70' : undefined}>
                       <TableCell>
@@ -753,7 +794,14 @@ export default function ReservationBoard() {
                           )}
                           {reservation.status === 'SEATED' && (
                             <>
-                              <Button type="button" size="sm" title="Gọi món tại bàn" aria-label="Gọi món tại bàn" onClick={() => setOrderReservation(reservation)}>
+                              <Button
+                                type="button"
+                                size="sm"
+                                title={sessionSettled ? 'Phiên bàn đã thanh toán, không thể gọi thêm món.' : 'Gọi món tại bàn'}
+                                aria-label="Gọi món tại bàn"
+                                disabled={sessionSettled}
+                                onClick={() => setOrderReservation(reservation)}
+                              >
                                 <UtensilsCrossed className="h-4 w-4" />
                                 Gọi món
                               </Button>
@@ -808,30 +856,36 @@ export default function ReservationBoard() {
         {managerLoading ? (
           <Loading label="Đang kiểm tra bàn khả dụng..." />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {managerTables.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-cream-300 bg-cream-50 p-6 text-center text-sm font-semibold text-ink-400 sm:col-span-2">
-                Không có bàn khả dụng trong khung giờ này.
-              </p>
-            ) : (
-              managerTables.map((table) => (
-                <button
-                  key={table.id}
-                  type="button"
-                  onClick={() => openCreateReservation(table)}
-                  className="rounded-xl border border-cream-300 bg-cream-50 p-4 text-left transition hover:border-gold-400"
-                >
-                  <p className="font-black text-navy-900">Bàn {table.tableNumber}</p>
-                  <p className="mt-1 text-xs font-semibold text-ink-500">
-                    {table.zone || 'Chưa có khu vực'} · {table.capacity} khách
-                  </p>
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <Badge tone="green">Khả dụng</Badge>
-                    <span className="text-xs font-bold text-gold-700">Đặt tại khu vực này</span>
-                  </div>
-                </button>
-              ))
-            )}
+          <div className="space-y-3">
+            <Select aria-label="Lọc khu vực bàn khả dụng" value={managerZone} onChange={(event) => setManagerZone(event.target.value)}>
+              <option value="">Tất cả khu vực</option>
+              {managerZones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+            </Select>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {filteredManagerTables.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-cream-300 bg-cream-50 p-6 text-center text-sm font-semibold text-ink-400 sm:col-span-2">
+                  Không có bàn khả dụng phù hợp với khu vực đã chọn.
+                </p>
+              ) : (
+                filteredManagerTables.map((table) => (
+                  <button
+                    key={table.id}
+                    type="button"
+                    onClick={() => openCreateReservation(table)}
+                    className="rounded-xl border border-cream-300 bg-cream-50 p-4 text-left transition hover:border-gold-400"
+                  >
+                    <p className="font-black text-navy-900">Bàn {table.tableNumber}</p>
+                    <p className="mt-1 text-xs font-semibold text-ink-500">
+                      {table.zone || 'Chưa có khu vực'} · {table.capacity} khách
+                    </p>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <Badge tone="green">Khả dụng</Badge>
+                      <span className="text-xs font-bold text-gold-700">Đặt tại khu vực này</span>
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
           </div>
         )}
       </Modal>
@@ -1100,6 +1154,7 @@ export default function ReservationBoard() {
             banAnId={orderReservation.banAnId ?? undefined}
             datBanId={orderReservation.id}
             tableLabel={`Bàn ${orderReservation.tableNumber}`}
+            orderLocked={isSessionSettled(sessionInvoices[orderReservation.id])}
           />
         )}
       </Modal>

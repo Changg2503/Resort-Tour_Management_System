@@ -1,9 +1,11 @@
 package com.dev.backend.controller;
 
 import java.lang.reflect.Field;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.GrantedAuthority;
@@ -63,9 +65,10 @@ public class DonMonController {
             @RequestParam(required = false) OrderStatus status,
             @RequestParam(required = false) OrderType orderType,
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate orderedDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "9") int size) {
-        return ResponseEntity.ok(donMonService.getKitchenOrders(status, orderType, keyword, page, size));
+        return ResponseEntity.ok(donMonService.getKitchenOrders(status, orderType, keyword, orderedDate, page, size));
     }
 
     @GetMapping("/billing")

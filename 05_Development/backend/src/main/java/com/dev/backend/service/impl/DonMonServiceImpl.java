@@ -35,6 +35,7 @@ import com.dev.backend.repository.NguoiDungRepository;
 import com.dev.backend.repository.SoKhachRepository;
 import com.dev.backend.service.DonMonService;
 import com.dev.backend.service.KotRealtimeService;
+import com.dev.backend.service.HoaDonPhienBanService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
@@ -92,6 +93,7 @@ public class DonMonServiceImpl implements DonMonService {
     private final SoKhachRepository soKhachRepository;
     private final GiaoDichSoKhachRepository giaoDichSoKhachRepository;
     private final KotRealtimeService kotRealtimeService;
+    private final HoaDonPhienBanService hoaDonPhienBanService;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -148,6 +150,9 @@ public class DonMonServiceImpl implements DonMonService {
             }
             if (datBan.getStatus() != TableReservationStatus.SEATED) {
                 return BaseResponse.error(409, "Phiên đặt bàn chưa sẵn sàng phục vụ.");
+            }
+            if (hoaDonPhienBanService.isSessionSettled(datBan)) {
+                return BaseResponse.error(409, "Phiên bàn đã thanh toán, không thể gọi thêm món.");
             }
             if (datBan.getBanAn() == null || !request.getBanAnId().equals(datBan.getBanAn().getId())) {
                 return BaseResponse.error(409, "Bàn ăn không thuộc phiên đặt bàn đang phục vụ.");
@@ -234,12 +239,16 @@ public class DonMonServiceImpl implements DonMonService {
             OrderStatus status,
             OrderType orderType,
             String keyword,
+            LocalDate orderedDate,
             int page,
             int size) {
         int safePage = Math.max(page, 0);
         int safeSize = safePageSize(size);
         Pageable pageable = PageRequest.of(safePage, safeSize);
-        Page<DonMon> pageResult = donMonRepository.findKitchenOrdersPage(status, orderType, trimToNull(keyword), pageable);
+        LocalDateTime orderedStart = orderedDate == null ? null : orderedDate.atStartOfDay();
+        LocalDateTime orderedEnd = orderedDate == null ? null : orderedDate.plusDays(1).atStartOfDay();
+        Page<DonMon> pageResult = donMonRepository.findKitchenOrdersPage(
+                status, orderType, trimToNull(keyword), orderedStart, orderedEnd, pageable);
         List<String> ids = pageResult.getContent().stream().map(DonMon::getId).toList();
 
         List<DonMonResponse> responses;

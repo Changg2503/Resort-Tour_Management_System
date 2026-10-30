@@ -35,6 +35,7 @@ type KitchenOrderParams = {
   status?: OrderStatus;
   orderType?: Extract<OrderType, 'DINE_IN' | 'ROOM_SERVICE'>;
   keyword?: string;
+  orderedDate?: string;
   page?: number;
   size?: number;
 };
@@ -272,6 +273,7 @@ export const restaurantService = {
         ...(params.status ? { status: params.status } : {}),
         ...(params.orderType ? { orderType: params.orderType } : {}),
         ...(keyword ? { keyword } : {}),
+        ...(params.orderedDate ? { orderedDate: params.orderedDate } : {}),
         page: params.page ?? 0,
         size: params.size ?? 9,
       },
