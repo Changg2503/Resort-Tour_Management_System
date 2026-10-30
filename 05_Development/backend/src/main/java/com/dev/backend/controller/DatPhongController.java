@@ -2,6 +2,8 @@ package com.dev.backend.controller;
 
 import com.dev.backend.constant.enums.PaymentMethod;
 import com.dev.backend.dto.request.CheckInRequest;
+import com.dev.backend.dto.request.KiemTraCccdRequest;
+import com.dev.backend.dto.response.KiemTraCccdResponse;
 import com.dev.backend.dto.request.DatPhongCreateRequest;
 import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.DatPhongResponse;
@@ -73,6 +75,15 @@ public class DatPhongController {
             @PathVariable String id,
             @Valid @RequestBody CheckInRequest request) {
         return ResponseEntity.ok(datPhongService.checkInLuuTru(id, request));
+    }
+
+    /** Đối chiếu CCCD/Hộ chiếu người đặt trước khi check-in; khác số đã lưu -> FE hỏi lễ tân xác nhận đổi. */
+    @PostMapping("/admin/{id}/kiem-tra-cccd")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'MANAGER', 'ADMIN')")
+    public ResponseEntity<KiemTraCccdResponse> kiemTraCccd(
+            @PathVariable String id,
+            @Valid @RequestBody KiemTraCccdRequest request) {
+        return ResponseEntity.ok(datPhongService.kiemTraCccdCheckIn(id, request));
     }
 
     /**

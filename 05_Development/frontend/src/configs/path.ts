@@ -31,6 +31,7 @@ const PATH = {
   ADMIN_WALK_IN_BOOKING: "/admin/dat-phong-tai-quay",
   ADMIN_CHECK_IN_ONLINE: "/admin/checkin-booking-online",
   ADMIN_FOLIO: "/admin/folio",
+  ADMIN_RESIDENCE_DECLARATION: "/admin/khai-bao-luu-tru",
   ADMIN_KITCHEN: "/admin/kitchen",
   ADMIN_TABLE_RESERVATIONS: "/admin/table-reservations",
   ADMIN_RESTAURANT_BILLING: "/admin/restaurant-billing",

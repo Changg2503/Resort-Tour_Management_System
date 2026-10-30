@@ -34,10 +34,15 @@ export interface GuestDeclarationDto {
   fullName: string;
   dateOfBirth: string;
   gender: "MALE" | "FEMALE" | "OTHER";
-  idType?: "CCCD" | "PASSPORT";
+  idType?: "CCCD" | "PASSPORT" | "OTHER";
   idNumber: string;
   nationality?: string;
+  /** Bắt buộc với khách Việt Nam (Luật Cư trú Đ.30) */
   permanentAddress?: string;
+  /** Lý do lưu trú; bỏ trống = "Du lịch, nghỉ dưỡng" */
+  stayPurpose?: string;
+  /** Phòng khách ở — bắt buộc khi đơn có nhiều phòng */
+  phongId?: string;
   isPrimaryGuest?: boolean;
 }
 
@@ -52,7 +57,20 @@ export interface CheckInRequest {
   danhSachPhongGan?: ChiTietPhongGanDto[];
   /** CCCD/Hộ chiếu của người đặt phòng — chỉ cần gửi khi đơn online chưa có sẵn số này */
   contactIdNumber?: string;
+  /** Loại giấy tờ của người đặt — backend kiểm tra định dạng contactIdNumber */
+  contactIdType?: "CCCD" | "PASSPORT" | "OTHER";
+  /** Lễ tân đã xác nhận đổi sang số mới khi số nhập lúc check-in khác số đã lưu khi đặt phòng */
+  xacNhanDoiCccd?: boolean;
   danhSachKhach: GuestDeclarationDto[];
+}
+
+/** POST /dat-phong/admin/{id}/kiem-tra-cccd — chỉ trả số đã che */
+export interface KiemTraCccdResponse {
+  daCoSoGiayTo: boolean;
+  khop: boolean;
+  soDaLuuMasked?: string | null;
+  soMoiMasked?: string | null;
+  thongBao?: string | null;
 }
 
 export interface ChiTietDatPhongResponse {
@@ -108,7 +126,8 @@ export interface AccompanyingGuestItem {
   fullName: string;
   idNumber: string;
   dateOfBirth: string;
-  gender: "MALE" | "FEMALE" | "OTHER";
+  /** '' = chưa chọn (không điền giá trị giả) */
+  gender: "MALE" | "FEMALE" | "OTHER" | "";
   nationality: string;
 }
 

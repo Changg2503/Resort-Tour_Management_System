@@ -1,6 +1,9 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import axios from 'axios';
 import {
+  AlertTriangle,
   ArrowLeft,
   Banknote,
   CalendarDays,
@@ -29,16 +32,48 @@ import { datPhongService, phongService } from '@/services';
 import { formatDate, formatVnd, getTodayLocalDateString } from '@/lib/format';
 import { getErrorMessage } from '@/services/http';
 import PATH from '@/configs/path';
+import {
+  DEFAULT_STAY_PURPOSE,
+  ID_TYPE_LABEL,
+  isVietnamNationality,
+  lastFourOfMasked,
+  maskIdNumber,
+  normalizeIdNumber,
+  validateGuest,
+  type GuestFormValues,
+} from '@/lib/residence';
 import type {
   DatPhongResponse,
   PhongResponse,
   CheckInRequest,
   GuestDeclarationDto,
+  GuestIdType,
   ChiTietPhongGanDto,
   ChiTietDatPhongResponse,
 } from '@/types';
 
-const ID_NUMBER_REGEX = /^[0-9A-Za-z]{8,20}$/;
+/** Một khách trên form khai báo; chiTietId = phòng (chi tiết đặt phòng) khách ở. */
+type GuestForm = GuestFormValues & { isPrimaryGuest: boolean; chiTietId: string };
+
+/** Dữ liệu điền sẵn khi chuyển từ màn đặt phòng tại quầy (walk-in) sang check-in. */
+export interface CheckInPrefillState {
+  prefillGuests?: Array<Partial<GuestFormValues>>;
+}
+
+function emptyGuest(isPrimaryGuest: boolean, chiTietId: string, base?: Partial<GuestFormValues>): GuestForm {
+  const nationality = base?.nationality?.trim() || 'Việt Nam';
+  return {
+    fullName: base?.fullName ?? '',
+    dateOfBirth: base?.dateOfBirth ?? '',
+    gender: base?.gender ?? '',
+    idType: base?.idType ?? (isVietnamNationality(nationality) ? 'CCCD' : 'PASSPORT'),
+    idNumber: base?.idNumber ?? '',
+    nationality,
+    permanentAddress: base?.permanentAddress ?? '',
+    isPrimaryGuest,
+    chiTietId,
+  };
+}
 
 /**
  * Trang Check-in Booking Online cho Lễ tân.
@@ -49,6 +84,8 @@ const ID_NUMBER_REGEX = /^[0-9A-Za-z]{8,20}$/;
  */
 export default function CheckInBookingOnlinePage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const prefillGuests = (location.state as CheckInPrefillState | null)?.prefillGuests;
   const [searchParams] = useSearchParams();
   const bookingId = searchParams.get('bookingId');
 
@@ -61,13 +98,21 @@ export default function CheckInBookingOnlinePage() {
   const [roomAssignments, setRoomAssignments] = useState<Record<string, string>>({});
 
   // Danh sách khách khai báo lưu trú thực tế
-  const [guests, setGuests] = useState<GuestDeclarationDto[]>([]);
+  const [guests, setGuests] = useState<GuestForm[]>([]);
 
   // Quyết toán tại quầy
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'VIETQR'>('CASH');
   const [cashTendered, setCashTendered] = useState<string>('');
   const [showQrModal, setShowQrModal] = useState(false);
   const [consentAccepted, setConsentAccepted] = useState(true);
+
+  // Số CCCD người đặt nhập lúc check-in khác số đã lưu khi đặt phòng -> chờ lễ tân xác nhận đổi
+  const [cccdMismatch, setCccdMismatch] = useState<{
+    thongBao: string;
+    soDaLuu?: string | null;
+    soMoi?: string | null;
+    request: CheckInRequest;
+  } | null>(null);
 
   // 1. Tải thông tin đơn đặt phòng và danh sách phòng vật lý
   useEffect(() => {
@@ -102,19 +147,15 @@ export default function CheckInBookingOnlinePage() {
         }
         setRoomAssignments(initialAssignments);
 
-        // Khởi tạo danh sách khách lưu trú với thông tin người đặt online
-        setGuests([
-          {
-            fullName: bookingData.contactName || '',
-            dateOfBirth: '1998-05-15',
-            gender: 'MALE',
-            idType: 'CCCD',
-            idNumber: '',
-            nationality: 'Việt Nam',
-            permanentAddress: '',
-            isPrimaryGuest: true,
-          },
-        ]);
+        // Khởi tạo danh sách khách lưu trú: người đặt + (nếu có) dữ liệu điền sẵn từ màn walk-in.
+        // Không điền giá trị giả cho ngày sinh / giới tính — lễ tân nhập theo giấy tờ thật.
+        const detailIds = (bookingData.details ?? []).map((d) => d.id).filter(Boolean);
+        const singleDetailId =
+          detailIds.length === 1 ? detailIds[0] : detailIds.length === 0 ? bookingData.chiTietDatPhongId ?? '' : '';
+        const seeds = prefillGuests && prefillGuests.length > 0
+          ? prefillGuests
+          : [{ fullName: bookingData.contactName || '' }];
+        setGuests(seeds.map((seed, index) => emptyGuest(index === 0, singleDetailId, seed)));
       })
       .catch((error: unknown) => {
         if (!isMounted) return;
@@ -128,7 +169,7 @@ export default function CheckInBookingOnlinePage() {
     return () => {
       isMounted = false;
     };
-  }, [bookingId, navigate]);
+  }, [bookingId, navigate, prefillGuests]);
 
   // Danh sách các phòng trong đơn đặt phòng
   const detailsToAssign: ChiTietDatPhongResponse[] = useMemo(() => {
@@ -154,7 +195,7 @@ export default function CheckInBookingOnlinePage() {
       new Date(booking.checkOutDate).getTime() - new Date(booking.checkInDate).getTime()
     );
     return Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
-  }, [booking?.checkInDate, booking?.checkOutDate]);
+  }, [booking]);
 
   // Tính toán số tiền quyết toán
   const remainingAmount = useMemo(() => {
@@ -167,19 +208,8 @@ export default function CheckInBookingOnlinePage() {
 
   // Thao tác với danh sách khách lưu trú
   const handleAddGuest = () => {
-    setGuests((previousState) => [
-      ...previousState,
-      {
-        fullName: '',
-        dateOfBirth: '2000-01-01',
-        gender: 'FEMALE',
-        idType: 'CCCD',
-        idNumber: '',
-        nationality: 'Việt Nam',
-        permanentAddress: '',
-        isPrimaryGuest: false,
-      },
-    ]);
+    const defaultDetailId = detailsToAssign.length === 1 ? detailsToAssign[0].id : '';
+    setGuests((previousState) => [...previousState, emptyGuest(false, defaultDetailId)]);
   };
 
   const handleRemoveGuest = (index: number) => {
@@ -190,10 +220,13 @@ export default function CheckInBookingOnlinePage() {
     setGuests((previousState) => previousState.filter((_, guestIndex) => guestIndex !== index));
   };
 
-  const handleUpdateGuest = (index: number, field: keyof GuestDeclarationDto, value: unknown) => {
+  const handleUpdateGuest = <K extends keyof GuestForm>(index: number, field: K, value: GuestForm[K]) => {
     setGuests((previousState) => {
       const nextList = [...previousState];
-      nextList[index] = { ...nextList[index], [field]: value };
+      const next = { ...nextList[index], [field]: value };
+      // BR-LEGAL-14: khách nước ngoài chỉ khai báo bằng hộ chiếu
+      if (field === 'nationality' && !isVietnamNationality(String(value))) next.idType = 'PASSPORT';
+      nextList[index] = next;
       return nextList;
     });
   };
@@ -237,24 +270,36 @@ export default function CheckInBookingOnlinePage() {
       return;
     }
 
-    // 3. Kiểm tra thông tin CCCD của từng khách
+    // 3. Kiểm tra đủ thông tin khai báo lưu trú của từng khách (Luật Cư trú Đ.30, BR-LEGAL-11/14)
+    const seenIds = new Set<string>();
     for (let index = 0; index < guests.length; index++) {
       const guestItem = guests[index];
-      if (!guestItem.fullName || !guestItem.fullName.trim()) {
-        toast.error(`Vui lòng nhập Họ và tên cho Khách ${index + 1} (${guestItem.isPrimaryGuest ? 'Người đặt chính' : 'Người ở cùng'})!`);
+      const label = `Khách ${index + 1}${guestItem.fullName.trim() ? ` (${guestItem.fullName.trim()})` : ''}`;
+      const error = validateGuest(guestItem, label);
+      if (error) {
+        toast.error(error);
         return;
       }
-      if (!guestItem.idNumber || !guestItem.idNumber.trim()) {
-        toast.error(`Vui lòng nhập Số CCCD/Passport cho Khách ${index + 1} (${guestItem.fullName})!`);
+      const idKey = `${guestItem.idType}:${normalizeIdNumber(guestItem.idNumber)}`;
+      if (seenIds.has(idKey)) {
+        toast.error(`Số giấy tờ của ${label} bị trùng với khách khác`);
+        return;
+      }
+      seenIds.add(idKey);
+      if (detailsToAssign.length > 1 && !guestItem.chiTietId) {
+        toast.error(`Vui lòng chọn phòng cho ${label}`);
+        return;
+      }
+    }
+    if (detailsToAssign.length > 1) {
+      const emptyRoom = detailsToAssign.findIndex((d) => !guests.some((g) => g.chiTietId === d.id));
+      if (emptyRoom >= 0) {
+        toast.error(`Phòng ${emptyRoom + 1} chưa có khách nào được khai báo`);
         return;
       }
     }
 
-    const primaryIdNumber = (guests[0]?.idNumber || '').trim();
-    if (!ID_NUMBER_REGEX.test(primaryIdNumber)) {
-      toast.error('Số CCCD/Passport của Trưởng đoàn (Khách 1) phải từ 8 đến 20 ký tự số/chữ!');
-      return;
-    }
+    const primaryIdNumber = normalizeIdNumber(guests[0]?.idNumber || '');
 
     // 4. Kiểm tra tiền mặt nếu còn nợ tại quầy
     if (remainingAmount > 0 && paymentMethod === 'CASH' && cashTenderedNum < remainingAmount) {
@@ -280,14 +325,69 @@ export default function CheckInBookingOnlinePage() {
         phongId: firstPhongId,
         danhSachPhongGan,
         contactIdNumber: primaryIdNumber,
-        danhSachKhach: guests,
+        contactIdType: guests[0]?.idType,
+        danhSachKhach: guests.map((g): GuestDeclarationDto => ({
+          fullName: g.fullName.trim(),
+          dateOfBirth: g.dateOfBirth,
+          gender: g.gender as GuestDeclarationDto['gender'],
+          idType: g.idType,
+          idNumber: normalizeIdNumber(g.idNumber),
+          nationality: g.nationality.trim() || 'Việt Nam',
+          permanentAddress: g.permanentAddress.trim() || undefined,
+          stayPurpose: DEFAULT_STAY_PURPOSE,
+          phongId: (g.chiTietId ? roomAssignments[g.chiTietId] : undefined) || firstPhongId,
+          isPrimaryGuest: g.isPrimaryGuest,
+        })),
       };
 
+      // 5. Đối chiếu CCCD/Hộ chiếu người đặt với số đã lưu khi đặt phòng (tại quầy / khách tự khai)
+      const ketQua = await datPhongService.kiemTraCccd(booking.id, {
+        idNumber: primaryIdNumber,
+        idType: guests[0]?.idType,
+      });
+      if (!ketQua.khop) {
+        const thongBao = ketQua.thongBao || 'Số CCCD/Hộ chiếu không khớp với số đã lưu khi đặt phòng';
+        toast.error(thongBao);
+        setCccdMismatch({ thongBao, soDaLuu: ketQua.soDaLuuMasked, soMoi: ketQua.soMoiMasked, request });
+        return;
+      }
+
+      await submitCheckIn(request);
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  /** Gửi check-in. Backend vẫn tự đối chiếu CCCD: số khác mà chưa xác nhận -> 409 -> hỏi lại lễ tân. */
+  const submitCheckIn = async (request: CheckInRequest) => {
+    if (!booking) return;
+    try {
       await datPhongService.checkInLuuTru(booking.id, request);
       toast.success(
-        `Check-in thành công cho khách ${booking.contactName}! Đã bàn giao ${danhSachPhongGan.length} phòng.`
+        `Check-in thành công cho khách ${booking.contactName}! Đã bàn giao ${request.danhSachPhongGan?.length ?? 1} phòng.`
       );
       navigate(PATH.ADMIN_RESERVATIONS);
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 409 && !request.xacNhanDoiCccd) {
+        const thongBao = getErrorMessage(error);
+        toast.error(thongBao);
+        setCccdMismatch({ thongBao, soDaLuu: booking.idNumberMasked, soMoi: maskIdNumber(request.contactIdNumber), request });
+        return;
+      }
+      throw error;
+    }
+  };
+
+  const handleConfirmDoiCccd = async () => {
+    if (!cccdMismatch) return;
+    const request = { ...cccdMismatch.request, xacNhanDoiCccd: true };
+    setCccdMismatch(null);
+    try {
+      setSubmitting(true);
+      await submitCheckIn(request);
+      toast.info('Đã cập nhật số CCCD/Hộ chiếu mới cho đơn đặt phòng');
     } catch (error: unknown) {
       toast.error(getErrorMessage(error));
     } finally {
@@ -545,48 +645,106 @@ export default function CheckInBookingOnlinePage() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <Input
+                      label="Họ và tên"
+                      value={guestItem.fullName}
+                      onChange={(event) => handleUpdateGuest(guestIndex, 'fullName', event.target.value)}
+                      placeholder="Đúng như trên giấy tờ"
+                      required
+                    />
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       <Input
-                        label="Họ và tên **"
-                        value={guestItem.fullName}
-                        onChange={(event) => handleUpdateGuest(guestIndex, 'fullName', event.target.value)}
-                        placeholder="Nhập đầy đủ họ tên"
+                        label="Quốc tịch"
+                        value={guestItem.nationality}
+                        onChange={(event) => handleUpdateGuest(guestIndex, 'nationality', event.target.value)}
                         required
                       />
-
+                      <Select
+                        label="Loại giấy tờ"
+                        value={guestItem.idType}
+                        onChange={(event) => handleUpdateGuest(guestIndex, 'idType', event.target.value as GuestIdType)}
+                        disabled={!isVietnamNationality(guestItem.nationality)}
+                      >
+                        {(Object.keys(ID_TYPE_LABEL) as GuestIdType[]).map((t) => (
+                          <option key={t} value={t}>{ID_TYPE_LABEL[t]}</option>
+                        ))}
+                      </Select>
                       <Input
-                        label="Số CCCD / Passport **"
-                        value={guestItem.idNumber || ''}
+                        label="Số giấy tờ"
+                        value={guestItem.idNumber}
                         onChange={(event) => handleUpdateGuest(guestIndex, 'idNumber', event.target.value)}
-                        placeholder="Dùng khai báo công an"
+                        placeholder={guestItem.idType === 'CCCD' ? '12 chữ số' : 'Số hộ chiếu / giấy tờ'}
+                        autoComplete="off"
                         required
                       />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2">
+                    {guestIndex === 0 && booking.idNumberMasked && (() => {
+                      const savedLast4 = lastFourOfMasked(booking.idNumberMasked);
+                      const typed = normalizeIdNumber(guestItem.idNumber);
+                      const lechSo = Boolean(savedLast4 && typed.length >= 4 && typed.slice(-4) !== savedLast4);
+                      return (
+                        <p
+                          className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] ${
+                            lechSo ? 'border border-red-200 bg-red-50 font-semibold text-red-700' : 'bg-cream-50 text-ink-500'
+                          }`}
+                        >
+                          {lechSo && <AlertTriangle size={13} />}
+                          Số giấy tờ đã lưu khi đặt phòng: <span className="font-mono">{booking.idNumberMasked}</span>
+                          {lechSo && ' — số vừa nhập KHÔNG khớp, vui lòng kiểm tra lại giấy tờ'}
+                        </p>
+                      );
+                    })()}
+
+                    <div className="grid grid-cols-2 gap-2">
                       <Input
                         label="Ngày sinh"
                         type="date"
-                        value={guestItem.dateOfBirth || '2000-01-01'}
+                        value={guestItem.dateOfBirth}
+                        max={getTodayLocalDateString()}
                         onChange={(event) => handleUpdateGuest(guestIndex, 'dateOfBirth', event.target.value)}
+                        required
                       />
-
                       <Select
                         label="Giới tính"
-                        value={guestItem.gender || 'MALE'}
-                        onChange={(event) => handleUpdateGuest(guestIndex, 'gender', event.target.value)}
+                        value={guestItem.gender}
+                        onChange={(event) => handleUpdateGuest(guestIndex, 'gender', event.target.value as GuestForm['gender'])}
+                        required
                       >
+                        <option value="">-- Chọn --</option>
                         <option value="MALE">Nam</option>
                         <option value="FEMALE">Nữ</option>
                         <option value="OTHER">Khác</option>
                       </Select>
-
-                      <Input
-                        label="Quốc tịch"
-                        value={guestItem.nationality || 'Việt Nam'}
-                        onChange={(event) => handleUpdateGuest(guestIndex, 'nationality', event.target.value)}
-                      />
                     </div>
+
+                    <Input
+                      label={isVietnamNationality(guestItem.nationality) ? 'Địa chỉ thường trú' : 'Địa chỉ thường trú (nếu có)'}
+                      value={guestItem.permanentAddress}
+                      onChange={(event) => handleUpdateGuest(guestIndex, 'permanentAddress', event.target.value)}
+                      placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố"
+                      required={isVietnamNationality(guestItem.nationality)}
+                    />
+
+                    {detailsToAssign.length > 1 && (
+                      <Select
+                        label="Ở phòng"
+                        value={guestItem.chiTietId}
+                        onChange={(event) => handleUpdateGuest(guestIndex, 'chiTietId', event.target.value)}
+                        required
+                      >
+                        <option value="">-- Chọn phòng --</option>
+                        {detailsToAssign.map((d, i) => {
+                          const room = rooms.find((r) => r.id === roomAssignments[d.id]);
+                          return (
+                            <option key={d.id} value={d.id}>
+                              {room ? `Phòng ${room.roomNumber}` : `Phòng ${i + 1} (chưa gán)`} · {d.hangPhongName || 'Hạng phòng'}
+                            </option>
+                          );
+                        })}
+                      </Select>
+                    )}
                   </div>
                 ))}
               </div>
@@ -759,6 +917,45 @@ export default function CheckInBookingOnlinePage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* XÁC NHẬN ĐỔI SỐ CCCD KHI KHÔNG KHỚP VỚI SỐ LÚC ĐẶT PHÒNG */}
+      {cccdMismatch && (
+        <Dialog open onOpenChange={(open) => !open && setCccdMismatch(null)}>
+          <DialogContent className="max-w-md space-y-4 p-6">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
+                <AlertTriangle size={20} />
+              </span>
+              <div>
+                <h3 className="text-lg font-black text-navy-900">Số CCCD/Hộ chiếu không khớp</h3>
+                <p className="mt-1 text-sm text-ink-600">{cccdMismatch.thongBao}</p>
+              </div>
+            </div>
+            <div className="space-y-1.5 rounded-xl border border-cream-200 bg-cream-50 p-3 text-sm">
+              <div className="flex justify-between">
+                <span className="text-ink-500">Số lưu khi đặt phòng:</span>
+                <span className="font-mono font-bold text-navy-900">{cccdMismatch.soDaLuu || '****'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-500">Số vừa nhập khi check-in:</span>
+                <span className="font-mono font-bold text-red-600">{cccdMismatch.soMoi || '****'}</span>
+              </div>
+            </div>
+            <p className="text-xs text-ink-500">
+              Chỉ xác nhận khi đã đối chiếu giấy tờ gốc của khách. Số mới sẽ thay thế số cũ trên đơn đặt phòng và được ghi
+              nhật ký.
+            </p>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" className="flex-1 text-xs" onClick={() => setCccdMismatch(null)}>
+                Kiểm tra lại
+              </Button>
+              <Button type="button" className="flex-1 text-xs" loading={submitting} onClick={handleConfirmDoiCccd}>
+                Xác nhận đổi sang số mới
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

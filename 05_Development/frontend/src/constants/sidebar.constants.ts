@@ -29,6 +29,11 @@ export const ADMIN_SIDE_BAR: SidebarItem[] = [
         roles: ["RECEPTIONIST", "MANAGER", "ADMIN"],
       },
       {
+        to: PATH.ADMIN_RESIDENCE_DECLARATION,
+        label: "Khai báo lưu trú",
+        roles: ["RECEPTIONIST", "MANAGER", "ADMIN"],
+      },
+      {
         to: PATH.ADMIN_FOLIO,
         label: "Quản lý Sổ Folio",
         roles: ["RECEPTIONIST", "MANAGER", "ADMIN"],

@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, Crown, Edit3, FileCheck, Receipt, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Crown, Edit3, FileCheck, Receipt, ShieldCheck, UserCheck, X } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { Loading } from '@/components/common/Feedback';
 import BankTransferDetails from '@/components/common/BankTransferDetails';
@@ -20,6 +20,7 @@ import PATH from '@/configs/path';
 export default function DatPhongTaiQuayPage() {
   const {
     navigate,
+    goToCheckIn,
     editingBooking,
     hangPhongs,
     allRooms,
@@ -38,6 +39,9 @@ export default function DatPhongTaiQuayPage() {
     setContactEmail,
     idNumber,
     setIdNumber,
+    idType,
+    setIdType,
+    savedIdMasked,
     accompanyingGuests,
     specialRequest,
     setSpecialRequest,
@@ -177,6 +181,9 @@ export default function DatPhongTaiQuayPage() {
                 contactPhone={contactPhone}
                 contactEmail={contactEmail}
                 idNumber={idNumber}
+                idType={idType}
+                savedIdMasked={savedIdMasked}
+                onIdTypeChange={setIdType}
                 specialRequest={specialRequest}
                 discountPercent={discountPercent}
                 accompanyingGuests={accompanyingGuests}
@@ -259,7 +266,11 @@ export default function DatPhongTaiQuayPage() {
                 <CheckCircle2 size={32} />
               </div>
               <h2 className="text-2xl font-black text-navy-900">
-                {createdBooking.status === 'CHECKED_IN' ? 'Check-in Nhận Phòng Thành Công!' : 'Tạo Đơn Đặt Trước Thành Công!'}
+                {createdBooking.status === 'CHECKED_IN'
+                  ? 'Check-in Nhận Phòng Thành Công!'
+                  : checkInDate === getTodayString()
+                  ? 'Tạo Đơn Thành Công — Chờ Nhận Phòng'
+                  : 'Tạo Đơn Đặt Trước Thành Công!'}
               </h2>
               <p className="text-sm text-ink-500">
                 Mã Hóa Đơn Master: <strong className="font-mono text-gold-700">#{createdBooking.bookingCode}</strong>
@@ -300,6 +311,21 @@ export default function DatPhongTaiQuayPage() {
                 </span>
               </div>
             </div>
+
+            {createdBooking.status === 'CONFIRMED' && checkInDate === getTodayString() && (
+              <div className="space-y-2 rounded-xl border border-gold-300 bg-gold-50 p-3 text-xs text-navy-900">
+                <p>
+                  Khách nhận phòng hôm nay: cần <strong>khai báo lưu trú</strong> (ngày sinh, giới tính, giấy tờ, địa chỉ
+                  thường trú của từng khách — Luật Cư trú Điều 30) trước khi bàn giao phòng.
+                </p>
+                <Button
+                  className="flex w-full items-center justify-center gap-1.5 text-xs"
+                  onClick={() => goToCheckIn(createdBooking.id)}
+                >
+                  <UserCheck size={16} /> Khai báo lưu trú &amp; nhận phòng
+                </Button>
+              </div>
+            )}
 
             <div className="flex gap-3 pt-2">
               <Button

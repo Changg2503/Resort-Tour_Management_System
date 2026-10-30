@@ -5,6 +5,7 @@ import com.dev.backend.constant.enums.IdType;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -40,6 +41,10 @@ public class KhaiBaoLuuTru extends BaseEntity {
     @Column(name = "permanent_address", length = 255)
     private String permanentAddress;
 
+    /** Lý do lưu trú — nội dung bắt buộc của thông báo lưu trú (Luật Cư trú Đ.30). */
+    @Column(name = "stay_purpose", length = 150)
+    private String stayPurpose;
+
     @Column(name = "is_primary_guest", nullable = false)
     @Builder.Default
     private Boolean isPrimaryGuest = false;
@@ -50,4 +55,13 @@ public class KhaiBaoLuuTru extends BaseEntity {
 
     @Column(name = "exported_at")
     private LocalDateTime exportedAt;
+
+    /** Nhân viên đánh dấu đã khai báo với công an / xuất danh sách. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "exported_by")
+    private NguoiDung exportedBy;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
 }

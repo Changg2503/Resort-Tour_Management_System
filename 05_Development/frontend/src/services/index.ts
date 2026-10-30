@@ -13,3 +13,4 @@ export { staffService } from './staffService';
 export { hoSoService } from './hoSoService';
 export { yeuCauDuLieuService } from './yeuCauDuLieuService';
 export { hangChoXoaService } from './hangChoXoaService';
+export { khaiBaoLuuTruService } from './khaiBaoLuuTruService';

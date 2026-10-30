@@ -2,12 +2,16 @@ import { Crown, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import Button from '@/components/common/Button';
 import { Input, Select, Textarea } from '@/components/common/Field';
 import type { AccompanyingGuestItem } from '@/types';
+import { validateIdNumber } from '@/lib/residence';
 
 interface WalkInGuestDeclarationFormProps {
   contactName: string;
   contactPhone: string;
   contactEmail: string;
   idNumber: string;
+  idType: 'CCCD' | 'PASSPORT';
+  /** Sửa đơn: số đang lưu (đã che); để trống ô nhập = giữ nguyên */
+  savedIdMasked?: string;
   specialRequest: string;
   discountPercent: number;
   accompanyingGuests: AccompanyingGuestItem[];
@@ -15,6 +19,7 @@ interface WalkInGuestDeclarationFormProps {
   onContactPhoneChange: (val: string) => void;
   onContactEmailChange: (val: string) => void;
   onIdNumberChange: (val: string) => void;
+  onIdTypeChange: (val: 'CCCD' | 'PASSPORT') => void;
   onSpecialRequestChange: (val: string) => void;
   onDiscountPercentChange: (val: number) => void;
   onAddAccompanyingGuest: () => void;
@@ -27,6 +32,8 @@ export default function WalkInGuestDeclarationForm({
   contactPhone,
   contactEmail,
   idNumber,
+  idType,
+  savedIdMasked,
   specialRequest,
   discountPercent,
   accompanyingGuests,
@@ -34,12 +41,14 @@ export default function WalkInGuestDeclarationForm({
   onContactPhoneChange,
   onContactEmailChange,
   onIdNumberChange,
+  onIdTypeChange,
   onSpecialRequestChange,
   onDiscountPercentChange,
   onAddAccompanyingGuest,
   onRemoveAccompanyingGuest,
   onUpdateAccompanyingGuest,
 }: WalkInGuestDeclarationFormProps) {
+  const idError = idNumber.trim() ? validateIdNumber(idType, idNumber) : null;
   return (
     <div className="space-y-4 border-t border-cream-200 pt-3">
       <div className="flex items-center justify-between">
@@ -72,12 +81,25 @@ export default function WalkInGuestDeclarationForm({
         />
       </div>
 
-      <Input
-        label="Số CCCD / Passport"
-        placeholder="Dùng xác minh khi Check-in"
-        value={idNumber}
-        onChange={(e) => onIdNumberChange(e.target.value)}
-      />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Select
+          label="Loại giấy tờ"
+          value={idType}
+          onChange={(e) => onIdTypeChange(e.target.value as 'CCCD' | 'PASSPORT')}
+        >
+          <option value="CCCD">CCCD (12 số)</option>
+          <option value="PASSPORT">Hộ chiếu</option>
+        </Select>
+        <Input
+          label="Số CCCD / Hộ chiếu"
+          placeholder={savedIdMasked ? `Đang lưu ${savedIdMasked} — để trống nếu không đổi` : 'Dùng xác minh khi Check-in'}
+          value={idNumber}
+          onChange={(e) => onIdNumberChange(e.target.value)}
+          error={idError ?? undefined}
+          inputMode={idType === 'CCCD' ? 'numeric' : 'text'}
+          autoComplete="off"
+        />
+      </div>
 
       {/* KHAI BÁO DANH SÁCH KHÁCH ĐI CÙNG (NĐ 356 & LUẬT CƯ TRÚ) */}
       <div className="space-y-3 pt-2 border-t border-cream-200">
@@ -151,6 +173,7 @@ export default function WalkInGuestDeclarationForm({
                       value={guest.gender}
                       onChange={(e) => onUpdateAccompanyingGuest(guest.id, 'gender', e.target.value)}
                     >
+                      <option value="">-- Chọn --</option>
                       <option value="MALE">Nam</option>
                       <option value="FEMALE">Nữ</option>
                       <option value="OTHER">Khác</option>

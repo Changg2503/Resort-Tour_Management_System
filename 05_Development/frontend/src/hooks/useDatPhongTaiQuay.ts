@@ -16,6 +16,7 @@ import type {
   AccompanyingGuestItem,
 } from '@/types';
 import PATH from '@/configs/path';
+import { isVietnamNationality, maskIdNumber, normalizeIdNumber, validateIdNumber } from '@/lib/residence';
 
 const generateUniqueId = (prefix = '') => {
   const randomStr =
@@ -26,6 +27,12 @@ const generateUniqueId = (prefix = '') => {
 };
 
 export const getTodayString = () => getTodayLocalDateString();
+
+/** Khách đi cùng không có ô loại giấy tờ: người nước ngoài -> hộ chiếu; người Việt nhập toàn số -> CCCD. */
+function guessIdType(nationality: string, idNumber: string): 'CCCD' | 'PASSPORT' {
+  if (!isVietnamNationality(nationality)) return 'PASSPORT';
+  return /^\d+$/.test(normalizeIdNumber(idNumber)) ? 'CCCD' : 'PASSPORT';
+}
 
 /**
  * Custom hook quản lý toàn bộ nghiệp vụ và state của màn hình Đặt phòng tại quầy (POS Desk)
@@ -52,6 +59,9 @@ export function useDatPhongTaiQuay() {
   const [contactPhone, setContactPhone] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [idNumber, setIdNumber] = useState('');
+  const [idType, setIdType] = useState<'CCCD' | 'PASSPORT'>('CCCD');
+  /** Sửa đơn: số giấy tờ đang lưu (đã che) — ô nhập để trống nghĩa là giữ nguyên số này */
+  const [savedIdMasked, setSavedIdMasked] = useState('');
 
   // Danh sách khách đi cùng (Accompanying Guests - NĐ 356)
   const [accompanyingGuests, setAccompanyingGuests] = useState<AccompanyingGuestItem[]>([]);
@@ -90,7 +100,9 @@ export function useDatPhongTaiQuay() {
           setContactName(bookingDetail.contactName || '');
           setContactPhone(bookingDetail.contactPhone || '');
           setContactEmail(bookingDetail.contactEmail || '');
-          setIdNumber(bookingDetail.idNumberMasked || '');
+          // Không đưa số đã che (****1234) vào ô nhập — gửi lại sẽ ghi đè số thật bằng chuỗi che
+          setIdNumber('');
+          setSavedIdMasked(bookingDetail.idNumberMasked || '');
           setCheckInDate(bookingDetail.checkInDate);
           setCheckOutDate(bookingDetail.checkOutDate);
           if (bookingDetail.specialRequest) {
@@ -312,8 +324,8 @@ export function useDatPhongTaiQuay() {
         id: generateUniqueId('guest'),
         fullName: '',
         idNumber: '',
-        dateOfBirth: '2000-01-01',
-        gender: 'MALE',
+        dateOfBirth: '',
+        gender: '',
         nationality: 'Việt Nam',
       },
     ]);
@@ -360,6 +372,15 @@ export function useDatPhongTaiQuay() {
       return;
     }
 
+    // Kiểm tra định dạng CCCD/Hộ chiếu người đặt (không bắt buộc nhập, nhưng nhập thì phải đúng)
+    if (idNumber.trim()) {
+      const loi = validateIdNumber(idType, idNumber, 'của khách đặt phòng');
+      if (loi) {
+        toast.error(loi);
+        return;
+      }
+    }
+
     // Kiểm tra thông tin từng khách đi cùng
     for (let i = 0; i < accompanyingGuests.length; i++) {
       const g = accompanyingGuests[i];
@@ -369,6 +390,11 @@ export function useDatPhongTaiQuay() {
       }
       if (!g.idNumber.trim()) {
         toast.error(`Vui lòng nhập Số CCCD/Passport cho Khách đi cùng #${i + 1} (${g.fullName})!`);
+        return;
+      }
+      const loi = validateIdNumber(guessIdType(g.nationality, g.idNumber), g.idNumber, `của khách đi cùng #${i + 1} (${g.fullName})`);
+      if (loi) {
+        toast.error(loi);
         return;
       }
     }
@@ -401,7 +427,7 @@ export function useDatPhongTaiQuay() {
 
     // Khai báo danh sách khách đi cùng NĐ 356
     const accompanyingGuestsText = accompanyingGuests.length > 0
-      ? `[Khai báo NĐ 356 - Khách đi cùng (${accompanyingGuests.length} người): ${accompanyingGuests.map((g, i) => `#${i + 1} ${g.fullName || 'Khách'} (CCCD: ${g.idNumber || 'Chưa có'})`).join('; ')}]`
+      ? `[Khai báo NĐ 356 - Khách đi cùng (${accompanyingGuests.length} người): ${accompanyingGuests.map((g, i) => `#${i + 1} ${g.fullName || 'Khách'} (Giấy tờ: ${maskIdNumber(g.idNumber) || 'Chưa có'})`).join('; ')}]`
       : '';
 
     const fullSpecialRequest = [
@@ -427,7 +453,8 @@ export function useDatPhongTaiQuay() {
       contactName: contactName.trim(),
       contactEmail: contactEmail.trim() || undefined,
       contactPhone: contactPhone.trim(),
-      idNumber: idNumber.trim() || undefined,
+      idNumber: normalizeIdNumber(idNumber) || undefined,
+      idType: idNumber.trim() ? idType : undefined,
       checkInDate,
       checkOutDate,
       numAdults: totalAdults,
@@ -456,54 +483,23 @@ export function useDatPhongTaiQuay() {
     try {
       const created = await datPhongService.taoDatPhongTaiQuay(payload);
       let finalBooking = created;
+      let paymentConfirmed = false;
       try {
         const confirmed = await datPhongService.xacNhanThanhToanTaiQuay(created.id, 'CASH');
         finalBooking = confirmed;
+        paymentConfirmed = true;
 
-        // [BR-BIZ-10] Chỉ tự động Check-in khi khách nhận phòng NGAY HÔM NAY (checkInDate === today).
-        // Nếu đặt phòng cho ngày tương lai (checkInDate > today), đơn giữ ở trạng thái CONFIRMED (đã xác nhận)
-        // và phòng giữ ở trạng thái VACANT để khách làm thủ tục Check-in khi đến nơi vào đúng ngày nhận phòng.
-        const isCheckInTodayNow = checkInDate === getTodayString();
-        const targetPhongId =
-          selectedRooms[0]?.assignedRoomId ||
-          allRooms.find((r) => r.hangPhongId === selectedRooms[0]?.hangPhongId && r.occupancyStatus === 'VACANT')?.id;
-
-        if (isCheckInTodayNow && targetPhongId && confirmed.chiTietDatPhongId) {
-          try {
-            const checkedIn = await datPhongService.checkInLuuTru(confirmed.id, {
-              chiTietDatPhongId: confirmed.chiTietDatPhongId,
-              phongId: targetPhongId,
-              contactIdNumber: idNumber.trim() || '001094008899',
-              danhSachKhach: [
-                {
-                  fullName: contactName.trim(),
-                  dateOfBirth: '1998-05-15',
-                  gender: 'MALE',
-                  idNumber: idNumber.trim() || '001094008899',
-                  nationality: 'Việt Nam',
-                  isPrimaryGuest: true,
-                },
-                ...accompanyingGuests.map((g) => ({
-                  fullName: g.fullName,
-                  dateOfBirth: g.dateOfBirth,
-                  gender: g.gender,
-                  idNumber: g.idNumber,
-                  nationality: g.nationality,
-                  isPrimaryGuest: false,
-                })),
-              ],
-            });
-            finalBooking = checkedIn;
-          } catch {
-            // Trường hợp backend chưa cho phép check-in trực tiếp thì giữ trạng thái confirmed
-          }
-        }
-      } catch {
+        // Không tự check-in ở đây nữa: check-in bắt buộc khai báo lưu trú đủ & đúng giấy tờ thật
+        // (Luật Cư trú Đ.30) -> lễ tân chuyển sang trang Check-in (nút trong hộp thoại thành công).
+      } catch (err) {
+        toast.warning(`Đơn #${created.bookingCode} đã tạo nhưng chưa xác nhận được thanh toán: ${getErrorMessage(err)}`);
         finalBooking = created;
       }
       setCreatedBooking(finalBooking);
       if (checkInDate === getTodayString()) {
-        toast.success('Đặt phòng & Check-in tại quầy thành công! Khách đã nhận phòng.');
+        if (paymentConfirmed) {
+          toast.success('Đã tạo đơn tại quầy. Tiếp tục khai báo lưu trú để nhận phòng.');
+        }
       } else {
         toast.success(
           `Đặt trước phòng tại quầy thành công! Đơn ở trạng thái Đã xác nhận (Ngày nhận phòng: ${formatDate(checkInDate)}).`
@@ -516,8 +512,27 @@ export function useDatPhongTaiQuay() {
     }
   };
 
+  /** Chuyển sang trang Check-in, điền sẵn người đặt + khách đi cùng (ngày sinh/giới tính lễ tân nhập theo giấy tờ). */
+  const goToCheckIn = (bookingIdToCheckIn: string) => {
+    navigate(`${PATH.ADMIN_CHECK_IN_ONLINE}?bookingId=${bookingIdToCheckIn}`, {
+      state: {
+        prefillGuests: [
+          { fullName: contactName.trim(), idNumber: normalizeIdNumber(idNumber), idType },
+          ...accompanyingGuests.map((g) => ({
+            fullName: g.fullName,
+            idNumber: g.idNumber,
+            dateOfBirth: g.dateOfBirth || '',
+            gender: g.gender || '',
+            nationality: g.nationality || 'Việt Nam',
+          })),
+        ],
+      },
+    });
+  };
+
   return {
     navigate,
+    goToCheckIn,
     editBookingId,
     editingBooking,
     hangPhongs,
@@ -536,6 +551,9 @@ export function useDatPhongTaiQuay() {
     setContactEmail,
     idNumber,
     setIdNumber,
+    idType,
+    setIdType,
+    savedIdMasked,
     accompanyingGuests,
     specialRequest,
     setSpecialRequest,
