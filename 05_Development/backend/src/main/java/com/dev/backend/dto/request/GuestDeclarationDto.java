@@ -29,7 +29,14 @@ public class GuestDeclarationDto {
     @NotBlank(message = "Quốc tịch không được để trống")
     private String nationality = "Việt Nam";
 
+    /** Bắt buộc với khách Việt Nam (BR-LEGAL-11) — service kiểm tra. */
     private String permanentAddress;
+
+    /** Lý do lưu trú; để trống = "Du lịch, nghỉ dưỡng". */
+    private String stayPurpose;
+
+    /** Phòng khách ở — bắt buộc khi đơn có nhiều phòng; đơn 1 phòng có thể bỏ trống. */
+    private String phongId;
 
     private Boolean isPrimaryGuest = false;
 }

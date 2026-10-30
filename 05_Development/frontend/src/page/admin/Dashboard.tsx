@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, BedDouble, Compass, LogIn, LogOut, RefreshCw, Users, UtensilsCrossed, Wallet } from 'lucide-react';
+import { AlertTriangle, BedDouble, Compass, LogIn, LogOut, RefreshCw, ShieldCheck, Users, UtensilsCrossed, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { tongQuanService } from '../../services/tongQuanService';
+import { khaiBaoLuuTruService } from '../../services/khaiBaoLuuTruService';
 import { getErrorMessage } from '../../services/http';
 import { Loading } from '@/components/common/Feedback';
 import Badge from '@/components/common/Badge';
@@ -12,11 +13,12 @@ import Button from '@/components/common/Button';
 import PATH from '@/configs/path';
 import { DEPARTURE_STATUS_LABEL } from '@/lib/departureStatus';
 import { formatTime } from '@/lib/tourFormat';
-import { classNames, formatDate, formatNumber, formatVnd } from '../../lib/format';
+import { classNames, formatDate, formatDateTime, formatNumber, formatVnd } from '../../lib/format';
 import { useAuth } from '../../context/useAuth';
 import type {
   DoanhThuNgay,
   DoanhThuTongQuan,
+  KhaiBaoLuuTruTongHopResponse,
   LeTanTongQuan,
   LuotLuuTru,
   NhaHangTongQuan,
@@ -84,6 +86,7 @@ export default function Dashboard() {
       )}
 
       {(data?.phong || data?.leTan) && <KpiPhongVaLeTan phong={data.phong} leTan={data.leTan} />}
+      {data?.leTan && <KhaiBaoLuuTruBanner refreshKey={data.capNhatLuc} />}
       {data?.doanhThu && <DoanhThuSection doanhThu={data.doanhThu} />}
       {data?.leTan && <LeTanSection leTan={data.leTan} />}
 
@@ -163,6 +166,54 @@ function KpiPhongVaLeTan({ phong, leTan }: { phong?: PhongTongQuan; leTan?: LeTa
         />
       )}
     </div>
+  );
+}
+
+/** Nhắc việc khai báo lưu trú (Luật Cư trú Đ.30) — chỉ hiện cho vai trò có khối lễ tân. */
+function KhaiBaoLuuTruBanner({ refreshKey }: { refreshKey?: string }) {
+  const [tongHop, setTongHop] = useState<KhaiBaoLuuTruTongHopResponse | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    khaiBaoLuuTruService
+      .layTongHop()
+      .then((res) => {
+        if (active) setTongHop(res);
+      })
+      .catch(() => {
+        /* không chặn trang Tổng quan nếu API khai báo lỗi */
+      });
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
+
+  if (!tongHop) return null;
+  const tone = tongHop.quaHanTatCa > 0 ? 'red' : tongHop.chuaKhaiBao > 0 ? 'amber' : 'green';
+  const toneClass =
+    tone === 'red'
+      ? 'bg-red-50 ring-red-200 text-red-800'
+      : tone === 'amber'
+        ? 'bg-amber-50 ring-amber-200 text-amber-800'
+        : 'bg-emerald-50 ring-emerald-200 text-emerald-800';
+
+  return (
+    <Link
+      to={PATH.ADMIN_RESIDENCE_DECLARATION}
+      className={classNames('flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm ring-1 transition hover:shadow-soft', toneClass)}
+    >
+      <span className="flex items-center gap-2 font-bold">
+        <ShieldCheck size={18} /> Khai báo lưu trú hôm nay
+      </span>
+      <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold">
+        <span>{formatNumber(tongHop.tongKhach)} khách đến</span>
+        <span>{formatNumber(tongHop.daKhaiBao)} đã gửi</span>
+        <span>{formatNumber(tongHop.chuaKhaiBao)} chưa gửi</span>
+        <span>{formatNumber(tongHop.quaHanTatCa)} quá hạn (mọi ngày)</span>
+        {tongHop.hanGanNhat && <span>Hạn gần nhất {formatDateTime(tongHop.hanGanNhat)}</span>}
+      </span>
+      <span className="text-xs font-bold underline-offset-2 hover:underline">Mở trang khai báo →</span>
+    </Link>
   );
 }
 

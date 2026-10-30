@@ -4,11 +4,12 @@ import com.dev.backend.constant.enums.*;
 import com.dev.backend.dto.request.CheckInRequest;
 import com.dev.backend.dto.request.ChiTietPhongGanDto;
 import com.dev.backend.dto.request.DatPhongCreateRequest;
-import com.dev.backend.dto.request.GuestDeclarationDto;
+import com.dev.backend.dto.request.KiemTraCccdRequest;
 import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.ChiTietDatPhongResponse;
 import com.dev.backend.dto.response.DatPhongResponse;
 import com.dev.backend.dto.response.FolioResponse;
+import com.dev.backend.dto.response.KiemTraCccdResponse;
 import com.dev.backend.entity.*;
 import com.dev.backend.exception.customize.CommonException;
 import com.dev.backend.repository.*;
@@ -20,7 +21,9 @@ import com.dev.backend.service.ConsentService;
 import com.dev.backend.service.DatPhongService;
 import com.dev.backend.service.FolioService;
 import com.dev.backend.service.HoSoKhachService;
+import com.dev.backend.service.KhaiBaoLuuTruService;
 import com.dev.backend.service.payment.ThanhToanFactory;
+import com.dev.backend.util.GiayToUtils;
 import com.dev.backend.util.QueryUtils;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -66,7 +69,7 @@ public class DatPhongServiceImpl implements DatPhongService {
     private final PhongRepository phongRepository;
     private final ChiTietDatPhongRepository chiTietDatPhongRepository;
     private final NguoiDungRepository nguoiDungRepository;
-    private final KhaiBaoLuuTruRepository khaiBaoLuuTruRepository;
+    private final KhaiBaoLuuTruService khaiBaoLuuTruService;
     // UC02: mã hóa CCCD (BR-LEGAL-01), consent IP thật (BR-LEGAL-02), audit
     // (BR-LEGAL-05)
     private final CryptoService cryptoService;
@@ -128,8 +131,9 @@ public class DatPhongServiceImpl implements DatPhongService {
         String idNumber = request.getIdNumber() != null && !request.getIdNumber().isBlank()
                 ? CryptoService.normalizeIdNumber(request.getIdNumber())
                 : null;
-        if (idNumber != null && !idNumber.matches("^[0-9A-Z]{8,20}$")) {
-            throw new CommonException("Số CCCD/CMND/Hộ chiếu phải từ 8 đến 20 ký tự số/chữ");
+        if (idNumber != null) {
+            String loiGiayTo = GiayToUtils.loiDinhDang(request.getIdType(), idNumber, null);
+            if (loiGiayTo != null) throw new CommonException(loiGiayTo);
         }
         HangPhong hangPhong = hangPhongRepository.findById(request.getHangPhongId())
                 .orElseThrow(() -> new CommonException("Hạng phòng không tồn tại: " + request.getHangPhongId()));
@@ -365,6 +369,33 @@ public class DatPhongServiceImpl implements DatPhongService {
         if (datPhong.getStatus() == BookingStatus.CANCELLED || datPhong.getStatus() == BookingStatus.NO_SHOW || datPhong.getStatus() == BookingStatus.CHECKED_OUT) {
             throw new CommonException("Không thể làm thủ tục Check-in cho đơn đặt phòng ở trạng thái " + datPhong.getStatus());
         }
+        if (datPhong.getStatus() == BookingStatus.CHECKED_IN) {
+            throw new CommonException("Đơn đã check-in. Bổ sung khách lưu trú tại trang Khai báo lưu trú");
+        }
+
+        // Đối chiếu CCCD/Hộ chiếu người đặt (kiểm tra TRƯỚC khi gán phòng):
+        // - Đơn chưa có số (đặt online) -> bắt buộc nhập, lưu mới.
+        // - Đơn đã có số (đặt tại quầy / khách tự khai) mà số nhập lúc check-in KHÁC -> 409, trừ khi lễ tân
+        //   đã xác nhận đổi (xacNhanDoiCccd = true) sau khi kiểm tra giấy tờ thật.
+        String contactIdNumber = request.getContactIdNumber() != null && !request.getContactIdNumber().isBlank()
+                ? CryptoService.normalizeIdNumber(request.getContactIdNumber().trim())
+                : null;
+        if (contactIdNumber != null) {
+            String loi = GiayToUtils.loiDinhDang(request.getContactIdType(), contactIdNumber, "của người đặt phòng");
+            if (loi != null) throw new CommonException(loi);
+        }
+        if (!hasIdNumber(datPhong)) {
+            if (contactIdNumber == null) {
+                throw new CommonException(
+                        "Đơn đặt phòng chưa có số CCCD/Hộ chiếu của người đặt, vui lòng nhập trước khi check-in");
+            }
+            luuSoGiayTo(datPhong, contactIdNumber, "source=check-in");
+        } else if (contactIdNumber != null && !khopSoGiayTo(datPhong, contactIdNumber)) {
+            if (!Boolean.TRUE.equals(request.getXacNhanDoiCccd())) {
+                throw new CommonException(HttpStatus.CONFLICT, thongBaoKhongKhop(datPhong, contactIdNumber));
+            }
+            luuSoGiayTo(datPhong, contactIdNumber, "source=check-in, reason=khong-khop-le-tan-xac-nhan");
+        }
 
         List<ChiTietDatPhong> existingDetails = datPhong.getDetails();
         List<ChiTietDatPhong> processedDetails = new ArrayList<>();
@@ -448,51 +479,18 @@ public class DatPhongServiceImpl implements DatPhongService {
 
         ChiTietDatPhong primaryChiTiet = processedDetails.isEmpty() ? null : processedDetails.get(0);
 
-        // CCCD người đặt phòng bắt buộc phải có trước khi check-in: nếu đơn online chưa
-        // có, lễ tân phải xác minh giấy tờ thật và bổ sung qua contactIdNumber ở đây.
-        if (!hasIdNumber(datPhong)) {
-            String contactIdNumber = request.getContactIdNumber() != null
-                    ? CryptoService.normalizeIdNumber(request.getContactIdNumber().trim())
-                    : null;
-            if (contactIdNumber == null || contactIdNumber.isBlank()) {
-                throw new CommonException(
-                        "Đơn đặt phòng chưa có số CCCD/Hộ chiếu của người đặt, vui lòng nhập trước khi check-in");
-            }
-            if (!contactIdNumber.matches("^[0-9A-Z]{8,20}$")) {
-                throw new CommonException("Số CCCD/CMND/Hộ chiếu phải từ 8 đến 20 ký tự số/chữ");
-            }
-            // BR-LEGAL-01: mã hóa + hash, không ghi plaintext
-            datPhong.setIdNumberEncrypted(cryptoService.encryptString(contactIdNumber));
-            datPhong.setIdNumberHash(cryptoService.idNumberHash(contactIdNumber));
-            datPhong.setIdNumberRaw(null);
-            auditLogService.log(AuditAction.IDENTITY_UPDATE, "DAT_PHONG", datPhong.getId(),
-                    "fields=[idNumber], source=check-in, legalBasis=LUAT_CU_TRU");
-        }
+        // Khai báo lưu trú theo Luật Cư trú Đ.30 — bắt buộc đủ thông tin, mỗi khách gắn đúng phòng (BR-LEGAL-11..14)
+        khaiBaoLuuTruService.luuKhaiBaoKhiCheckIn(datPhong, processedDetails, request.getDanhSachKhach());
 
-        // Lưu khai báo lưu trú theo Luật Cư trú
-        if (request.getDanhSachKhach() != null && !request.getDanhSachKhach().isEmpty() && primaryChiTiet != null) {
-            for (GuestDeclarationDto g : request.getDanhSachKhach()) {
-                if (g.getIdNumber() == null || g.getIdNumber().isBlank()) {
-                    throw new CommonException("Số CCCD/Hộ chiếu của khách lưu trú không được để trống");
-                }
-                // BR-LEGAL-01: AES-256-GCM thật (trước đây chỉ là getBytes UTF-8)
-                byte[] idEncrypted = cryptoService.encryptString(CryptoService.normalizeIdNumber(g.getIdNumber()));
-                KhaiBaoLuuTru kb = KhaiBaoLuuTru.builder()
-                        .chiTietDatPhong(primaryChiTiet)
-                        .fullName(g.getFullName())
-                        .dateOfBirth(g.getDateOfBirth())
-                        .gender(g.getGender() != null ? g.getGender() : Gender.OTHER)
-                        .idType(g.getIdType() != null ? g.getIdType() : IdType.CCCD)
-                        .idNumberEncrypted(idEncrypted)
-                        .nationality(g.getNationality() != null ? g.getNationality() : "Việt Nam")
-                        .permanentAddress(g.getPermanentAddress())
-                        .isPrimaryGuest(Boolean.TRUE.equals(g.getIsPrimaryGuest()))
-                        .build();
-                khaiBaoLuuTruRepository.save(kb);
+        // Ghi nhận thời điểm & người làm thủ tục nhận phòng (mốc tính hạn thông báo lưu trú)
+        LocalDateTime thoiDiemNhanPhong = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        NguoiDung leTan = SecurityUtils.currentUserId().flatMap(nguoiDungRepository::findById).orElse(null);
+        for (ChiTietDatPhong ct : processedDetails) {
+            if (ct.getActualCheckIn() == null) {
+                ct.setActualCheckIn(thoiDiemNhanPhong);
+                ct.setCheckedInBy(leTan);
+                chiTietDatPhongRepository.save(ct);
             }
-            // BR-LEGAL-05: chỉ ghi số lượng, không ghi thông tin khách
-            auditLogService.log(AuditAction.IDENTITY_UPDATE, "DAT_PHONG", datPhong.getId(),
-                    "khaiBaoLuuTru=" + request.getDanhSachKhach().size() + ", legalBasis=LUAT_CU_TRU");
         }
 
         // Đổi trạng thái đơn sang CHECKED_IN
@@ -659,14 +657,9 @@ public class DatPhongServiceImpl implements DatPhongService {
         datPhong.setContactPhone(request.getContactPhone());
         if (request.getIdNumber() != null && !request.getIdNumber().isBlank()) {
             String norm = CryptoService.normalizeIdNumber(request.getIdNumber().trim());
-            if (!norm.matches("^[0-9A-Z]{8,20}$")) {
-                throw new CommonException("Số CCCD/CMND/Hộ chiếu phải từ 8 đến 20 ký tự số/chữ");
-            }
-            datPhong.setIdNumberEncrypted(cryptoService.encryptString(norm));
-            datPhong.setIdNumberHash(cryptoService.idNumberHash(norm));
-            datPhong.setIdNumberRaw(null);
-            auditLogService.log(AuditAction.IDENTITY_UPDATE, "DAT_PHONG", datPhong.getId(),
-                    "fields=[idNumber], source=admin-update, legalBasis=LUAT_CU_TRU");
+            String loiGiayTo = GiayToUtils.loiDinhDang(request.getIdType(), norm, null);
+            if (loiGiayTo != null) throw new CommonException(loiGiayTo);
+            luuSoGiayTo(datPhong, norm, "source=admin-update");
         }
         // Đổi ngày lưu trú: trả phòng khoảng cũ, giữ phòng khoảng mới (hết phòng ->
         // 409, rollback)
@@ -917,6 +910,69 @@ public class DatPhongServiceImpl implements DatPhongService {
         if (!Boolean.TRUE.equals(request.getConsentAccepted())) {
             throw new CommonException(HttpStatus.UNPROCESSABLE_ENTITY, HoSoKhachService.CONSENT_REQUIRED_MESSAGE);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public KiemTraCccdResponse kiemTraCccdCheckIn(String datPhongId, KiemTraCccdRequest request) {
+        DatPhong datPhong = datPhongRepository.findById(datPhongId)
+                .orElseThrow(() -> new CommonException("Không tìm thấy đơn đặt phòng: " + datPhongId));
+        String so = CryptoService.normalizeIdNumber(request.getIdNumber().trim());
+        String loi = GiayToUtils.loiDinhDang(request.getIdType(), so, null);
+        if (loi != null) throw new CommonException(loi);
+        boolean daCo = hasIdNumber(datPhong);
+        boolean khop = !daCo || khopSoGiayTo(datPhong, so);
+        String soDaLuu = daCo ? soDaLuuDaChe(datPhong) : null;
+        return KiemTraCccdResponse.builder()
+                .daCoSoGiayTo(daCo)
+                .khop(khop)
+                .soDaLuuMasked(soDaLuu)
+                .soMoiMasked(CryptoService.mask(so))
+                .thongBao(khop ? null : thongBaoKhongKhop(datPhong, so))
+                .build();
+    }
+
+    /** BR-LEGAL-01: lưu số giấy tờ của đơn — mã hóa + hash, không giữ plaintext; ghi audit (không ghi số). */
+    private void luuSoGiayTo(DatPhong datPhong, String normalized, String auditDetail) {
+        datPhong.setIdNumberEncrypted(cryptoService.encryptString(normalized));
+        datPhong.setIdNumberHash(cryptoService.idNumberHash(normalized));
+        datPhong.setIdNumberRaw(null);
+        auditLogService.log(AuditAction.IDENTITY_UPDATE, "DAT_PHONG", datPhong.getId(),
+                "fields=[idNumber], " + auditDetail + ", legalBasis=LUAT_CU_TRU");
+    }
+
+    /** So khớp số giấy tờ (đã chuẩn hóa) với số lưu trên đơn: ưu tiên so HMAC, dữ liệu cũ thì giải mã so trực tiếp. */
+    private boolean khopSoGiayTo(DatPhong dp, String normalized) {
+        if (dp.getIdNumberHash() != null && !dp.getIdNumberHash().isBlank()) {
+            return dp.getIdNumberHash().equals(cryptoService.idNumberHash(normalized));
+        }
+        String plain = giaiMaSoGiayTo(dp);
+        return plain != null && normalized.equals(CryptoService.normalizeIdNumber(plain));
+    }
+
+    private String giaiMaSoGiayTo(DatPhong dp) {
+        if (dp.getIdNumberEncrypted() != null) {
+            try {
+                return cryptoService.decryptToString(dp.getIdNumberEncrypted());
+            } catch (IllegalStateException e) {
+                log.error("Không giải mã được số giấy tờ của đơn {}", dp.getId());
+                return null;
+            }
+        }
+        return dp.getIdNumberRaw() != null && !dp.getIdNumberRaw().isBlank() ? dp.getIdNumberRaw() : null;
+    }
+
+    /** BR-LEGAL-06: chỉ Lễ tân/Admin thấy bản che ****1234 của số đã lưu; vai trò khác chỉ thấy ****. */
+    private String soDaLuuDaChe(DatPhong dp) {
+        if (!SecurityUtils.hasAnyRole("RECEPTIONIST", "ADMIN")) return "****";
+        return CryptoService.mask(giaiMaSoGiayTo(dp));
+    }
+
+    /** Thông báo chỉ chứa số đã che (BR-LEGAL-06). */
+    private String thongBaoKhongKhop(DatPhong dp, String normalized) {
+        String cu = soDaLuuDaChe(dp);
+        return "Số CCCD/Hộ chiếu vừa nhập (" + CryptoService.mask(normalized) + ") KHÔNG khớp với số đã lưu khi đặt phòng ("
+                + (cu != null ? cu : "****") + "). Vui lòng kiểm tra lại giấy tờ của khách";
     }
 
     /** Đơn đã có số giấy tờ (dạng mã hóa mới hoặc dữ liệu cũ chưa migrate). */

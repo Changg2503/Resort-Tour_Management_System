@@ -4,6 +4,7 @@ import type {
   DatPhongCreateRequest,
   DatPhongResponse,
   BaseResponsePaging,
+  KiemTraCccdResponse,
 } from "../types";
 
 export const datPhongService = {
@@ -46,6 +47,15 @@ export const datPhongService = {
     const res = await http.post<DatPhongResponse>(`/dat-phong/admin/${id}/xac-nhan`, null, {
       params: { method },
     });
+    return res.data;
+  },
+
+  /** Đối chiếu CCCD/Hộ chiếu người đặt với số đã lưu khi đặt phòng (số gửi trong body, không lên URL). */
+  async kiemTraCccd(
+    id: string,
+    data: { idNumber: string; idType?: "CCCD" | "PASSPORT" | "OTHER" },
+  ): Promise<KiemTraCccdResponse> {
+    const res = await http.post<KiemTraCccdResponse>(`/dat-phong/admin/${id}/kiem-tra-cccd`, data);
     return res.data;
   },
 

@@ -17,3 +17,4 @@ export * from "./payment.interface";
 export * from "./sidebar.interface";
 export * from "./tong-quan.interface";
 export * from "./privacy.interface";
+export * from "./khai-bao-luu-tru.interface";

@@ -35,7 +35,8 @@ public class DatPhongCreateRequest {
     @ToString.Exclude   // review s3: không lộ số giấy tờ khi log request (BR-LEGAL-01)
     private String idNumber;
 
-    private IdType idType = IdType.CCCD;
+    /** Loại giấy tờ của idNumber; null = không rõ (đơn online cũ) -> chỉ kiểm tra thô 8–20 ký tự. */
+    private IdType idType;
 
     @NotNull(message = "Ngày check-in không được để trống")
     private LocalDate checkInDate;

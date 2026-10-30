@@ -64,5 +64,14 @@ public enum AuditAction {
     TOUR_ATTENDANCE_CLOSED,
     TOUR_COMPLETED,
     /** Hệ thống tự đóng danh sách điểm danh khi quá giờ khởi hành + 30 phút (BR17-12). */
-    TOUR_ATTENDANCE_AUTO_CLOSED
+    TOUR_ATTENDANCE_AUTO_CLOSED,
+
+    // Khai báo lưu trú (Luật Cư trú Điều 30, BR-LEGAL-11..14)
+    RESIDENCE_DECLARATION_CREATE,
+    RESIDENCE_DECLARATION_UPDATE,
+    RESIDENCE_DECLARATION_DELETE,
+    /** Xuất file danh sách khai báo (chứa số giấy tờ đầy đủ). */
+    RESIDENCE_DECLARATION_EXPORT,
+    /** Lễ tân xác nhận đã gửi thông báo lưu trú cho công an cấp xã. */
+    RESIDENCE_DECLARATION_SUBMITTED
 }

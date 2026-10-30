@@ -27,6 +27,7 @@ import TaiKhoanPage from './page/admin/TaiKhoanPage';
 import DatPhongPage from './page/admin/DatPhongPage';
 import DatPhongTaiQuayPage from './page/admin/DatPhongTaiQuayPage';
 import CheckInBookingOnlinePage from './page/admin/CheckInBookingOnlinePage';
+import KhaiBaoLuuTruPage from './page/admin/KhaiBaoLuuTruPage';
 import FolioPage from './page/admin/FolioPage';
 import YeuCauDuLieuPage from './page/admin/YeuCauDuLieuPage';import KitchenDashboard from './page/admin/KitchenDashboard';
 import ReservationBoard from './page/admin/ReservationBoard';
@@ -111,6 +112,10 @@ export default function App() {
             <Route path={adminChildPath(PATH.ADMIN_WALK_IN_BOOKING)} element={<DatPhongTaiQuayPage />} />
             <Route path={adminChildPath(PATH.ADMIN_CHECK_IN_ONLINE)} element={<CheckInBookingOnlinePage />} />
             <Route path={adminChildPath(PATH.ADMIN_FOLIO)} element={<FolioPage />} />
+            {/* Khai báo lưu trú (Luật Cư trú Đ.30) — khớp @PreAuthorize KhaiBaoLuuTruController */}
+            <Route element={<RequireAuth roles={['RECEPTIONIST', 'MANAGER', 'ADMIN']} />}>
+              <Route path={adminChildPath(PATH.ADMIN_RESIDENCE_DECLARATION)} element={<KhaiBaoLuuTruPage />} />
+            </Route>
             {/* Xóa dữ liệu cá nhân: tab hàng chờ cho lễ tân trở lên, tab yêu cầu UC05 chỉ MANAGER/ADMIN (ẩn trong trang) */}
             <Route element={<RequireAuth roles={['RECEPTIONIST', 'MANAGER', 'ADMIN']} />}>
               <Route path={adminChildPath(PATH.ADMIN_DATA_REQUESTS)} element={<YeuCauDuLieuPage />} />

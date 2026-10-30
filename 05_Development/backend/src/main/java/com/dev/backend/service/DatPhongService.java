@@ -3,6 +3,8 @@ package com.dev.backend.service;
 import com.dev.backend.constant.enums.PaymentMethod;
 import com.dev.backend.dto.request.CheckInRequest;
 import com.dev.backend.dto.request.DatPhongCreateRequest;
+import com.dev.backend.dto.request.KiemTraCccdRequest;
+import com.dev.backend.dto.response.KiemTraCccdResponse;
 import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.DatPhongResponse;
 
@@ -29,6 +31,9 @@ public interface DatPhongService {
     DatPhongResponse xacNhanThanhToanTaiQuay(String datPhongId, PaymentMethod method);
 
     DatPhongResponse checkInLuuTru(String datPhongId, CheckInRequest request);
+
+    /** Đối chiếu số CCCD/Hộ chiếu nhập lúc check-in với số đã lưu khi đặt phòng (không thay đổi dữ liệu). */
+    KiemTraCccdResponse kiemTraCccdCheckIn(String datPhongId, KiemTraCccdRequest request);
 
     DatPhongResponse doiPhongLuuTru(String datPhongId, String phongMoiId);
 

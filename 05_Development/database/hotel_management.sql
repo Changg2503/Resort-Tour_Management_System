@@ -377,15 +377,21 @@ CREATE TABLE khai_bao_luu_tru (
                                   id_number_encrypted    VARBINARY(512) NOT NULL,
                                   nationality            VARCHAR(80)  NOT NULL,
                                   permanent_address      VARCHAR(255)     NULL,
+                                  stay_purpose           VARCHAR(150)     NULL,   -- lý do lưu trú (Luật Cư trú Đ.30)
                                   is_primary_guest       TINYINT(1)   NOT NULL DEFAULT 0,
                                   declared_at            DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
                                   exported_at            DATETIME         NULL,   -- thời điểm đưa vào báo cáo
+                                  exported_by            CHAR(36)         NULL,   -- nhân viên đánh dấu đã khai báo
+                                  updated_at             DATETIME         NULL,
                                   CONSTRAINT pk_khai_bao_luu_tru PRIMARY KEY (id),
                                   CONSTRAINT fk_kblt_ctdp FOREIGN KEY (chi_tiet_dat_phong_id)
-                                      REFERENCES chi_tiet_dat_phong (id) ON DELETE CASCADE
+                                      REFERENCES chi_tiet_dat_phong (id) ON DELETE CASCADE,
+                                  CONSTRAINT fk_kblt_exported_by FOREIGN KEY (exported_by)
+                                      REFERENCES nguoi_dung (id) ON DELETE SET NULL
 ) ENGINE = InnoDB;
 
 CREATE INDEX ix_kblt_declared ON khai_bao_luu_tru (declared_at);
+CREATE INDEX ix_kblt_exported ON khai_bao_luu_tru (exported_at, declared_at);
 
 
 -- =====================================================================
