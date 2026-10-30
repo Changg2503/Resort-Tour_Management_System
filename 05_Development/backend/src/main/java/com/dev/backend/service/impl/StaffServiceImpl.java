@@ -55,6 +55,10 @@ public class StaffServiceImpl implements StaffService {
 
     /** Vai trò nhân viên theo thứ tự quyền tăng dần (GUEST không phải staff). */
     public static final List<String> STAFF_ROLES = List.of("RECEPTIONIST", "FNB_STAFF", "TOUR_GUIDE", "MANAGER", "ADMIN");
+    /** Vai trò khách hàng — chỉ dùng để lọc / hiển thị, không bao giờ được gán qua màn quản lý tài khoản. */
+    public static final String GUEST_ROLE = "GUEST";
+    /** Bộ lọc "Tất cả nhân viên" ở danh sách tài khoản. */
+    static final String ALL_STAFF_FILTER = "STAFF";
     /** BR03-3: MANAGER không tạo/gán/sửa các vai trò này. */
     static final Set<String> PRIVILEGED_ROLES = Set.of("MANAGER", "ADMIN");
     /** BR-BIZ-06: luôn duy trì tối thiểu số ADMIN ACTIVE này. */
@@ -96,28 +100,35 @@ public class StaffServiceImpl implements StaffService {
 
     @Override
     @Transactional(readOnly = true)
+    /**
+     * Danh sách MỌI tài khoản (nhân viên + khách hàng).
+     * role: rỗng = tất cả · STAFF = mọi vai trò nhân viên · GUEST = khách hàng · hoặc 1 mã vai trò nhân viên.
+     * Tài khoản đã ẩn danh hóa (UC05, có deletedAt) chỉ hiện khi lọc status = ANONYMIZED.
+     */
     public BaseResponsePaging<StaffResponse> list(String keyword, String role, String status, int page, int size) {
         String roleFilter = isBlank(role) ? null : role.trim().toUpperCase(Locale.ROOT);
-        if (roleFilter != null && !STAFF_ROLES.contains(roleFilter)) {
+        if (roleFilter != null && !STAFF_ROLES.contains(roleFilter)
+                && !GUEST_ROLE.equals(roleFilter) && !ALL_STAFF_FILTER.equals(roleFilter)) {
             throw new CommonException(HttpStatus.BAD_REQUEST, "Vai trò không hợp lệ");
         }
         UserStatus statusFilter = isBlank(status) ? null : parseStatus(status);
-        String kw = isBlank(keyword) ? null : "%" + QueryUtils.escapeLike(keyword.trim().toLowerCase(Locale.ROOT)) + "%";
+        String keywordPattern = isBlank(keyword) ? null
+                : "%" + QueryUtils.escapeLike(keyword.trim().toLowerCase(Locale.ROOT)) + "%";
 
-        Specification<NguoiDung> spec = (root, query, cb) -> {
-            Join<NguoiDung, VaiTro> r = root.join("roles");
+        Specification<NguoiDung> spec = (root, query, builder) -> {
+            Join<NguoiDung, VaiTro> roleJoin = root.join("roles");
             query.distinct(true);
-            List<Predicate> ps = new ArrayList<>();
-            ps.add(r.get("code").in(STAFF_ROLES));
-            ps.add(cb.isNull(root.get("deletedAt")));
-            if (roleFilter != null) ps.add(cb.equal(r.get("code"), roleFilter));
-            if (statusFilter != null) ps.add(cb.equal(root.get("status"), statusFilter));
-            if (kw != null) {
-                ps.add(cb.or(
-                        cb.like(cb.lower(root.get("email")), kw, '\\'),
-                        cb.like(cb.lower(root.get("fullName")), kw, '\\')));
+            List<Predicate> predicates = new ArrayList<>();
+            if (statusFilter != UserStatus.ANONYMIZED) predicates.add(builder.isNull(root.get("deletedAt")));
+            if (ALL_STAFF_FILTER.equals(roleFilter)) predicates.add(roleJoin.get("code").in(STAFF_ROLES));
+            else if (roleFilter != null) predicates.add(builder.equal(roleJoin.get("code"), roleFilter));
+            if (statusFilter != null) predicates.add(builder.equal(root.get("status"), statusFilter));
+            if (keywordPattern != null) {
+                predicates.add(builder.or(
+                        builder.like(builder.lower(root.get("email")), keywordPattern, '\\'),
+                        builder.like(builder.lower(root.get("fullName")), keywordPattern, '\\')));
             }
-            return cb.and(ps.toArray(new Predicate[0]));
+            return builder.and(predicates.toArray(new Predicate[0]));
         };
 
         int safePage = Math.max(page, 0);
@@ -249,7 +260,8 @@ public class StaffServiceImpl implements StaffService {
     @Override
     @Transactional
     public StaffResponse changeStatus(String id, StaffStatusChangeRequest request) {
-        NguoiDung user = loadStaff(id);
+        // Khóa / mở được cả tài khoản khách (vd tài khoản spam); các thao tác khác vẫn chỉ dành cho nhân viên
+        NguoiDung user = loadAccount(id);
         UserStatus target = request.getStatus();
         if (target != UserStatus.ACTIVE && target != UserStatus.DISABLED) {
             throw new CommonException(HttpStatus.BAD_REQUEST, "Trạng thái chỉ được là ACTIVE hoặc DISABLED");
@@ -339,13 +351,27 @@ public class StaffServiceImpl implements StaffService {
 
     /** Staff chưa bị xóa mềm và có vai trò khác GUEST; ngược lại 404. */
     private NguoiDung loadStaff(String id) {
-        NguoiDung user = nguoiDungRepository.findById(id)
-                .filter(u -> u.getDeletedAt() == null)
-                .orElseThrow(() -> new CommonException(HttpStatus.NOT_FOUND, "Không tìm thấy nhân viên"));
+        NguoiDung user = loadAccount(id);
         if (primaryRole(user) == null) {                              // GUEST / không có vai trò staff
             throw new CommonException(HttpStatus.NOT_FOUND, "Không tìm thấy nhân viên");
         }
         return user;
+    }
+
+    /** Tài khoản bất kỳ (nhân viên hoặc khách) chưa bị xóa mềm; ngược lại 404. */
+    private NguoiDung loadAccount(String id) {
+        return nguoiDungRepository.findById(id)
+                .filter(account -> account.getDeletedAt() == null)
+                .orElseThrow(() -> new CommonException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản"));
+    }
+
+    /** Vai trò hiển thị: vai trò nhân viên cao nhất, nếu không có thì GUEST (khách hàng). */
+    private static String displayRole(NguoiDung user) {
+        String staffRole = primaryRole(user);
+        if (staffRole != null) return staffRole;
+        boolean isGuest = user.getRoles() != null
+                && user.getRoles().stream().anyMatch(role -> GUEST_ROLE.equals(role.getCode()));
+        return isGuest ? GUEST_ROLE : null;
     }
 
     /** Vai trò cao nhất của user (dữ liệu cũ có thể còn nhiều vai trò); null nếu không có vai trò staff. */
@@ -443,7 +469,7 @@ public class StaffServiceImpl implements StaffService {
                 .fullName(u.getFullName())
                 .phone(u.getPhone())
                 .status(u.getStatus())
-                .role(primaryRole(u))
+                .role(displayRole(u))
                 .lastLoginAt(u.getLastLoginAt())
                 .lockedUntil(u.getLockedUntil())
                 .mustChangePassword(Boolean.TRUE.equals(u.getMustChangePassword()))

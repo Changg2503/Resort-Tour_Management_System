@@ -20,6 +20,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -76,6 +77,8 @@ public class HangPhongServiceImpl extends BaseServiceImpl<HangPhong, String>
         hangPhong.setIsActive(true);
         if (hangPhong.getMaxAdults() == null) hangPhong.setMaxAdults(2);
         if (hangPhong.getMaxChildren() == null) hangPhong.setMaxChildren(1);
+        // [BR-BIZ-40] Mặc định thuế VAT 8% nếu không truyền
+        if (hangPhong.getVatRate() == null) hangPhong.setVatRate(new BigDecimal("8.00"));
 
         hangPhongRepository.save(hangPhong);
 
@@ -107,6 +110,8 @@ public class HangPhongServiceImpl extends BaseServiceImpl<HangPhong, String>
         // Ghi đè các trường từ request lên entity đang có, giữ nguyên id / isActive / createdAt
         hangPhongMapper.updateEntity(request, hangPhong);
         hangPhong.setCode(code);
+        // [BR-BIZ-40] Mặc định thuế VAT 8% nếu không truyền
+        if (hangPhong.getVatRate() == null) hangPhong.setVatRate(new BigDecimal("8.00"));
         hangPhongRepository.save(hangPhong);
 
         response.setCode(200);

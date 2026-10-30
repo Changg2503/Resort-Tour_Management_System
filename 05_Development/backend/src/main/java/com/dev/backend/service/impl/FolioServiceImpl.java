@@ -27,6 +27,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -42,8 +43,8 @@ public class FolioServiceImpl implements FolioService {
     public FolioResponse autoCreateFolioForCheckedInBooking(DatPhong datPhong) {
         if (datPhong == null) return null;
 
-        // Kiểm tra xem đã có Folio cho đơn này chưa
-        SoKhach existing = soKhachRepository.findByDatPhong_IdAndStatus(datPhong.getId(), OpenClosedStatus.OPEN)
+        // Kiểm tra xem đã có Folio cho đơn này chưa (kể cả OPEN hay CLOSED)
+        SoKhach existing = soKhachRepository.findByDatPhong_Id(datPhong.getId())
                 .orElse(null);
         if (existing != null) {
             return toFolioResponse(existing);
@@ -80,7 +81,7 @@ public class FolioServiceImpl implements FolioService {
                     TransactionType.ROOM.name(),
                     Direction.DEBIT.name(),
                     roomAmount,
-                    "Tiền phòng & Phí dịch vụ lưu trú (" + datPhong.getBookingCode() + ")",
+                    "Tiền phòng & Dịch vụ lưu trú",
                     SourceRefType.ROOM_NIGHT.name(),
                     datPhong.getId(),
                     LocalDate.now(),
@@ -96,7 +97,7 @@ public class FolioServiceImpl implements FolioService {
                     TransactionType.PAYMENT.name(),
                     Direction.CREDIT.name(),
                     deposit,
-                    "Thanh toán cọc / Thanh toán trước khi Check-in",
+                    "Tiền cọc trước Check-in",
                     SourceRefType.PAYMENT.name(),
                     datPhong.getId(),
                     LocalDate.now(),
@@ -144,6 +145,10 @@ public class FolioServiceImpl implements FolioService {
                     }
                     return null;
                 });
+
+        if (sk == null) {
+            sk = soKhachRepository.findByDatPhong_Id(bookingId).orElse(null);
+        }
 
         if (sk == null) {
             throw new CommonException("Khách hàng này chưa check-in phòng nên chưa có Folio lưu trú!");
@@ -227,7 +232,38 @@ public class FolioServiceImpl implements FolioService {
 
     private FolioResponse toFolioResponse(SoKhach sk) {
         DatPhong dp = sk.getDatPhong();
-        ChiTietDatPhong ct = dp != null && !dp.getDetails().isEmpty() ? dp.getDetails().get(0) : null;
+        String roomNumber = null;
+        String hangPhongName = null;
+        String hangPhongCode = null;
+
+        if (dp != null && dp.getDetails() != null && !dp.getDetails().isEmpty()) {
+            roomNumber = dp.getDetails().stream()
+                    .filter(d -> d.getPhong() != null && d.getPhong().getRoomNumber() != null)
+                    .map(d -> d.getPhong().getRoomNumber())
+                    .distinct()
+                    .collect(Collectors.joining(", "));
+            if (roomNumber.isBlank()) {
+                roomNumber = null;
+            }
+
+            hangPhongName = dp.getDetails().stream()
+                    .filter(d -> d.getHangPhong() != null && d.getHangPhong().getName() != null)
+                    .map(d -> d.getHangPhong().getName())
+                    .distinct()
+                    .collect(Collectors.joining(", "));
+            if (hangPhongName.isBlank()) {
+                hangPhongName = null;
+            }
+
+            hangPhongCode = dp.getDetails().stream()
+                    .filter(d -> d.getHangPhong() != null && d.getHangPhong().getCode() != null)
+                    .map(d -> d.getHangPhong().getCode())
+                    .distinct()
+                    .collect(Collectors.joining(", "));
+            if (hangPhongCode.isBlank()) {
+                hangPhongCode = null;
+            }
+        }
 
         List<FolioTransactionResponse> txDtos = new ArrayList<>();
         BigDecimal totalDebit = BigDecimal.ZERO;
@@ -268,8 +304,9 @@ public class FolioServiceImpl implements FolioService {
                 .contactName(dp != null ? dp.getContactName() : null)
                 .contactPhone(dp != null ? dp.getContactPhone() : null)
                 .contactEmail(dp != null ? dp.getContactEmail() : null)
-                .roomNumber(ct != null && ct.getPhong() != null ? ct.getPhong().getRoomNumber() : null)
-                .hangPhongName(ct != null && ct.getHangPhong() != null ? ct.getHangPhong().getName() : null)
+                .roomNumber(roomNumber)
+                .hangPhongName(hangPhongName)
+                .hangPhongCode(hangPhongCode)
                 .status(sk.getStatus())
                 .openedAt(sk.getOpenedAt())
                 .closedAt(sk.getClosedAt())

@@ -33,6 +33,13 @@ export interface BaseResponsePaging<T> {
   total: number;
 }
 
+/** Kết quả 1 trang trong hook usePagedQuery — key = truy vấn đã sinh ra kết quả này. */
+export interface PagedQueryResult<T> {
+  key: string;
+  rows: T[];
+  total: number;
+}
+
 /** Cấu trúc JSON mặc định của Spring Data Page. */
 export interface PageResponse<T> {
   content: T[];

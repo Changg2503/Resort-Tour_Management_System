@@ -206,6 +206,8 @@ export interface HoaDonPhienBanResponse {
   slotEnd: string;
   tableNumber: string | null;
   zone: string | null;
+  contactName?: string | null;
+  contactPhone?: string | null;
   createdAt: string | null;
   updatedAt: string | null;
   kots: HoaDonPhienBanKotResponse[];

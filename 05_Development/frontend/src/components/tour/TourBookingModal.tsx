@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Hotel, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import Modal from '@/components/common/Modal';
 import Button from '@/components/common/Button';
@@ -14,12 +14,12 @@ import PATH from '@/configs/path';
 import { PAYMENT_HOLD_MINUTES } from '@/constants/datPhong.constant';
 import { useAuth } from '../../context/useAuth';
 import { tourService } from '../../services/tourService';
-import { datPhongService } from '../../services/datPhongService';
+import { folioService } from '../../services/folioService';
 import { getErrorMessage, getFieldErrors } from '../../services/http';
 import { formatDate, formatVnd } from '../../lib/format';
-import type { DatPhongResponse, DatTourResponse, PhongLuuTruResponse, TourResponse } from '../../types';
+import type { DatTourResponse, PhongLuuTruResponse, TourResponse } from '../../types';
+import type { FolioItem } from '@/types/folio.interface';
 import { formatTime } from '@/lib/tourFormat';
-import { Check } from 'lucide-react';
 
 type Step = 'schedule' | 'contact' | 'participants' | 'payment' | 'review' | 'success';
 type PaymentMethod = 'ONLINE' | 'ROOM';
@@ -68,11 +68,16 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
   const [payment, setPayment] = useState<PaymentMethod>('ONLINE');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [room, setRoom] = useState<PhongLuuTruResponse | null>(null);
-  /** Chế độ tại quầy: các lượt lưu trú đang CHECKED_IN để ghi chi phí tour vào phòng. */
-  const [dsLuuTru, setDsLuuTru] = useState<DatPhongResponse[]>([]);
+  /** Chế độ tại quầy: các sổ Folio đang OPEN để ghi chi phí tour vào phòng. */
+  const [dsFolio, setDsFolio] = useState<FolioItem[]>([]);
   const [luuTruId, setLuuTruId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [booking, setBooking] = useState<DatTourResponse | null>(null);
+
+  /** Bộ lọc và tìm kiếm phòng / Sổ Folio khi ghi vào hóa đơn phòng (chế độ tại quầy) */
+  const [roomSearchQuery, setRoomSearchQuery] = useState('');
+  const [onlyMatchingRooms, setOnlyMatchingRooms] = useState(false);
+  const [confirmMismatch, setConfirmMismatch] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -92,15 +97,23 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
     setErrors({});
     setBooking(null);
     setRoom(null);
-    setDsLuuTru([]);
+    setDsFolio([]);
     setLuuTruId('');
+    setRoomSearchQuery('');
+    setOnlyMatchingRooms(false);
+    setConfirmMismatch(false);
 
     if (!isAuthenticated) return;
     let alive = true;
     if (counter) {
-      datPhongService.layTatCaDatPhongAdmin({ status: 'CHECKED_IN', page: 0, size: 100 })
-        .then((res) => alive && setDsLuuTru(res.data ?? []))
-        .catch(() => alive && setDsLuuTru([]));
+      folioService.layTatCaFolioAdmin()
+        .then((items) => {
+          if (alive) {
+            const activeFolios = items.filter((f) => f.status === 'OPEN');
+            setDsFolio(activeFolios);
+          }
+        })
+        .catch(() => alive && setDsFolio([]));
     } else {
       tourService.getPhongDangLuuTru()
         .then((value) => alive && setRoom(value))
@@ -129,6 +142,119 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
     return nextList;
   });
   const homNay = new Date().toISOString().slice(0, 10);
+
+  /** Đối soát thông tin khách đặt tour và Sổ Folio phòng lưu trú */
+  const normalizeText = (text?: string | null) =>
+    (text ?? '')
+      .toLowerCase()
+      .trim()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+
+  const cleanPhoneNumber = (phone?: string | null) => (phone ?? '').replace(/\D/g, '');
+
+  const checkRoomMatch = useCallback(
+    (item: FolioItem) => {
+      const bookerPhone = cleanPhoneNumber(contactPhone);
+      const roomPhone = cleanPhoneNumber(item.contactPhone);
+      const isPhoneMatch =
+        bookerPhone.length >= 7 &&
+        roomPhone.length >= 7 &&
+        (bookerPhone === roomPhone || bookerPhone.endsWith(roomPhone) || roomPhone.endsWith(bookerPhone));
+
+      const bookerName = normalizeText(contactName);
+      const roomName = normalizeText(item.contactName);
+      const isNameMatch =
+        bookerName.length > 0 &&
+        (bookerName === roomName || roomName.includes(bookerName) || bookerName.includes(roomName));
+
+      return {
+        isPhoneMatch,
+        isNameMatch,
+        isFullMatch: isPhoneMatch && isNameMatch,
+        isAnyMatch: isPhoneMatch || isNameMatch,
+      };
+    },
+    [contactPhone, contactName]
+  );
+
+  const selectedFolio = useMemo(
+    () => dsFolio.find((item) => item.datPhongId === luuTruId),
+    [dsFolio, luuTruId]
+  );
+
+  const selectedRoomMatch = useMemo(
+    () => (selectedFolio ? checkRoomMatch(selectedFolio) : null),
+    [selectedFolio, checkRoomMatch]
+  );
+
+  const isMismatch = selectedRoomMatch ? !selectedRoomMatch.isAnyMatch : false;
+
+  const matchingFoliosCount = useMemo(
+    () => dsFolio.filter((item) => checkRoomMatch(item).isAnyMatch).length,
+    [dsFolio, checkRoomMatch]
+  );
+
+  // Tự động gán phòng nếu có đúng 1 phòng/Folio khớp chính xác SĐT hoặc cả SĐT & Tên
+  useEffect(() => {
+    if (counter && payment === 'ROOM' && !luuTruId && dsFolio.length > 0) {
+      const fullMatches = dsFolio.filter((item) => checkRoomMatch(item).isFullMatch);
+      if (fullMatches.length === 1) {
+        setLuuTruId(fullMatches[0].datPhongId);
+        return;
+      }
+      const phoneMatches = dsFolio.filter((item) => checkRoomMatch(item).isPhoneMatch);
+      if (phoneMatches.length === 1) {
+        setLuuTruId(phoneMatches[0].datPhongId);
+      }
+    }
+  }, [counter, payment, luuTruId, dsFolio, checkRoomMatch]);
+
+  const filteredDsFolio = useMemo(() => {
+    const query = normalizeText(roomSearchQuery);
+    return dsFolio
+      .map((item) => ({
+        folio: item,
+        match: checkRoomMatch(item),
+      }))
+      .filter(({ folio: item, match }) => {
+        if (onlyMatchingRooms && !match.isAnyMatch) return false;
+        if (!query) return true;
+
+        const roomNum = normalizeText(item.roomNumber);
+        const name = normalizeText(item.contactName);
+        const phone = cleanPhoneNumber(item.contactPhone);
+        const code = normalizeText(item.bookingCode);
+        const hangPhong = normalizeText(item.hangPhongName);
+        const folioNum = normalizeText(item.folioNumber);
+
+        return (
+          roomNum.includes(query) ||
+          name.includes(query) ||
+          phone.includes(query) ||
+          code.includes(query) ||
+          hangPhong.includes(query) ||
+          folioNum.includes(query)
+        );
+      })
+      .sort((itemA, itemB) => {
+        if (itemA.match.isFullMatch && !itemB.match.isFullMatch) return -1;
+        if (!itemA.match.isFullMatch && itemB.match.isFullMatch) return 1;
+        if (itemA.match.isAnyMatch && !itemB.match.isAnyMatch) return -1;
+        if (!itemA.match.isAnyMatch && itemB.match.isAnyMatch) return 1;
+        return (itemA.folio.roomNumber ?? '').localeCompare(itemB.folio.roomNumber ?? '', undefined, { numeric: true });
+      });
+  }, [dsFolio, roomSearchQuery, onlyMatchingRooms, checkRoomMatch]);
+
+  const handleSelectRoom = (newId: string) => {
+    setLuuTruId(newId);
+    setConfirmMismatch(false);
+    setErrors((previousState) => {
+      const nextErrors = { ...previousState };
+      delete nextErrors.datPhongId;
+      return nextErrors;
+    });
+  };
 
   /** Chỉ nhận chữ số và bỏ số 0 ở đầu ngay khi gõ. */
   const nhapSoKhach = (value: string) => setSoKhachText(value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 3));
@@ -179,9 +305,16 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
   // Tạo booking PENDING (giữ chỗ) — online thì nhận luôn QR SePay trong response
   const submit = async () => {
     if (!departure) return;
-    if (counter && payment === 'ROOM' && !luuTruId) {
-      setErrors({ datPhongId: 'Vui lòng chọn phòng đang lưu trú để ghi chi phí tour' });
-      return;
+    if (counter && payment === 'ROOM') {
+      if (!luuTruId) {
+        setErrors({ datPhongId: 'Vui lòng chọn Sổ Folio phòng đang lưu trú để ghi chi phí tour' });
+        return;
+      }
+      if (isMismatch && !confirmMismatch) {
+        setErrors({ datPhongId: 'Vui lòng tích xác nhận đã đối chiếu thông tin chủ phòng trước khi ghi nợ' });
+        toast.error('Thông tin người đặt không trùng khớp với chủ phòng. Vui lòng đối chiếu và xác nhận.');
+        return;
+      }
     }
     setSubmitting(true);
     try {
@@ -207,7 +340,7 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
       } else {
         // Charge to Room: chi phí ghi vào folio, thanh toán khi trả phòng
         setStep('success');
-        toast.success('Đã gửi yêu cầu đặt tour!');
+        toast.success(result.chargeToRoom ? 'Đã ghi nhận chi phí tour vào sổ Folio phòng!' : 'Đã gửi yêu cầu đặt tour!');
         onBooked?.(result);
       }
     } catch (error) {
@@ -245,8 +378,12 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
             {stepIndex === 0 ? 'Hủy' : 'Quay lại'}
           </Button>
           {step === 'review'
-            ? <Button onClick={submit} loading={submitting}>
-              {payment === 'ROOM' ? 'Xác nhận ghi vào phòng' : 'Thanh toán'}
+            ? <Button
+                onClick={submit}
+                loading={submitting}
+                disabled={submitting || (counter && payment === 'ROOM' && (!luuTruId || (isMismatch && !confirmMismatch)))}
+              >
+              {payment === 'ROOM' ? 'Xác nhận ghi vào Sổ Folio' : 'Thanh toán'}
             </Button>
             : <Button onClick={next}>Tiếp tục</Button>}
         </>
@@ -462,19 +599,159 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
                 desc="Thanh toán 100% ngay — booking được xác nhận và phát vé tự động" />
               {counter ? (
                 <>
-                  <PaymentOption checked={payment === 'ROOM'} disabled={dsLuuTru.length === 0} onSelect={() => setPayment('ROOM')} title="Ghi vào hóa đơn phòng"
-                    desc={dsLuuTru.length ? 'Khách đang lưu trú — thanh toán cùng hóa đơn phòng khi trả phòng' : 'Hiện không có phòng nào đang lưu trú'} />
+                  <PaymentOption checked={payment === 'ROOM'} disabled={dsFolio.length === 0} onSelect={() => setPayment('ROOM')} title="Ghi vào Sổ Folio phòng"
+                    desc={dsFolio.length ? 'Khách đang lưu trú — thanh toán cùng Sổ Folio khi trả phòng' : 'Hiện không có Sổ Folio nào đang mở'} />
                   {payment === 'ROOM' && (
-                    <div>
-                      <Label required>Phòng đang lưu trú</Label>
-                      <select value={luuTruId} onChange={(e) => { setLuuTruId(e.target.value); setErrors({}); }}
-                        className="w-full rounded-xl border border-cream-300 bg-white px-3 py-2.5 text-sm focus:border-gold-500 focus:outline-none">
-                        <option value="">— Chọn phòng —</option>
-                        {dsLuuTru.map((dp) => (
-                          <option key={dp.id} value={dp.id}>Phòng {dp.roomNumber ?? '?'} — {dp.contactName} ({dp.bookingCode})</option>
-                        ))}
-                      </select>
-                      <ErrorText>{errors.datPhongId}</ErrorText>
+                    <div className="space-y-3 rounded-2xl border border-cream-300 bg-cream-50/50 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label required>Sổ Folio / Khách đang lưu trú</Label>
+                        {matchingFoliosCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setOnlyMatchingRooms((previousState) => !previousState)}
+                            className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                              onlyMatchingRooms
+                                ? 'bg-emerald-600 text-white shadow-sm'
+                                : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 ring-1 ring-emerald-300'
+                            }`}
+                          >
+                            <Sparkles size={12} />
+                            {onlyMatchingRooms ? 'Hiện tất cả' : `Gợi ý: ${matchingFoliosCount} sổ khớp khách`}
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Bộ lọc tìm kiếm nhanh nhiều trường */}
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" size={16} />
+                        <input
+                          type="text"
+                          value={roomSearchQuery}
+                          onChange={(event) => setRoomSearchQuery(event.target.value)}
+                          placeholder="Tìm theo số phòng, tên khách, SĐT, mã booking hoặc mã Folio..."
+                          className="w-full rounded-xl border border-cream-300 bg-white py-2 pl-9 pr-8 text-sm text-navy-900 placeholder:text-ink-400 focus:border-gold-500 focus:outline-none"
+                        />
+                        {roomSearchQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setRoomSearchQuery('')}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-400 hover:text-navy-900"
+                            aria-label="Xóa tìm kiếm"
+                          >
+                            <X size={15} />
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Danh sách Sổ Folio đã lọc */}
+                      <div>
+                        <select
+                          value={luuTruId}
+                          onChange={(event) => handleSelectRoom(event.target.value)}
+                          className="w-full rounded-xl border border-cream-300 bg-white px-3 py-2.5 text-sm font-semibold text-navy-900 focus:border-gold-500 focus:outline-none"
+                        >
+                          <option value="">— Chọn Sổ Folio ({filteredDsFolio.length} sổ khả dụng) —</option>
+                          {filteredDsFolio.map(({ folio: dp }) => (
+                            <option key={dp.id} value={dp.datPhongId}>
+                              Phòng {dp.roomNumber || 'Chưa gán'} · {dp.contactName} — Sổ Folio #{dp.folioNumber}
+                            </option>
+                          ))}
+                        </select>
+                        <ErrorText>{errors.datPhongId}</ErrorText>
+                      </div>
+
+                      {/* Thẻ đối soát chi tiết khi đã chọn Folio */}
+                      {selectedFolio && (
+                        <div className="space-y-2.5 pt-1">
+                          <div className="rounded-xl border border-cream-300 bg-white p-3.5 text-xs text-navy-900 shadow-xs space-y-2">
+                            <div className="flex items-center justify-between border-b border-cream-200 pb-2">
+                              <span className="flex items-center gap-1.5 font-bold text-navy-900">
+                                <Hotel size={14} className="text-gold-600" />
+                                Phòng {selectedFolio.roomNumber || 'Chưa gán'} {selectedFolio.hangPhongName ? `· ${selectedFolio.hangPhongName}` : ''}
+                              </span>
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                                Sổ Folio đang mở
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                              <div>
+                                <p className="text-ink-400">Chủ phòng lưu trú:</p>
+                                <p className="font-bold text-navy-900">{selectedFolio.contactName}</p>
+                              </div>
+                              <div>
+                                <p className="text-ink-400">Số điện thoại chủ phòng:</p>
+                                <p className="font-bold text-navy-900">{selectedFolio.contactPhone || '—'}</p>
+                              </div>
+                              <div>
+                                <p className="text-ink-400">Mã đơn đặt phòng:</p>
+                                <p className="font-mono font-semibold text-gold-700">#{selectedFolio.bookingCode}</p>
+                              </div>
+                              <div>
+                                <p className="text-ink-400">Mã sổ Folio:</p>
+                                <p className="font-mono font-semibold text-navy-900">#{selectedFolio.folioNumber}</p>
+                              </div>
+                              <div>
+                                <p className="text-ink-400">Dư nợ Folio hiện tại:</p>
+                                <p className="font-bold text-amber-700">{formatVnd(selectedFolio.balance)}</p>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Đánh giá khớp / lệch thông tin */}
+                          {selectedRoomMatch?.isAnyMatch ? (
+                            <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
+                              <ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-600" />
+                              <div className="leading-relaxed">
+                                <p className="font-bold">Thông tin trùng khớp an toàn</p>
+                                <p className="text-emerald-800">
+                                  Khách đặt tour trùng khớp{' '}
+                                  {selectedRoomMatch.isFullMatch
+                                    ? 'cả Họ tên và Số điện thoại'
+                                    : selectedRoomMatch.isPhoneMatch
+                                      ? 'Số điện thoại'
+                                      : 'Họ tên'}{' '}
+                                  với khách đại diện phòng {selectedFolio.roomNumber || 'Chưa gán'}.
+                                </p>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="space-y-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs">
+                              <div className="flex items-start gap-2">
+                                <AlertTriangle className="mt-0.5 shrink-0 text-amber-600" size={18} />
+                                <div className="space-y-1">
+                                  <p className="font-bold text-amber-950">Cảnh báo: Thông tin không trùng khớp</p>
+                                  <p className="leading-relaxed text-amber-900">
+                                    • Người đặt tour: <b>{contactName}</b> ({contactPhone || 'Không có SĐT'})<br />
+                                    • Chủ sổ Folio (Phòng <b>{selectedFolio.roomNumber || '?'}</b>): <b>{selectedFolio.contactName}</b> ({selectedFolio.contactPhone || 'Không có SĐT'})
+                                  </p>
+                                  <p className="text-[11px] text-amber-800 italic">
+                                    Khách đặt tour có thể là người lưu trú cùng phòng hoặc được chủ phòng ủy quyền.
+                                  </p>
+                                </div>
+                              </div>
+                              <label className="flex cursor-pointer items-start gap-2.5 border-t border-amber-200/90 pt-2.5">
+                                <input
+                                  type="checkbox"
+                                  className="mt-0.5 h-4 w-4 rounded accent-gold-500 cursor-pointer"
+                                  checked={confirmMismatch}
+                                  onChange={(event) => {
+                                    setConfirmMismatch(event.target.checked);
+                                    setErrors((previousState) => {
+                                      const nextErrors = { ...previousState };
+                                      delete nextErrors.datPhongId;
+                                      return nextErrors;
+                                    });
+                                  }}
+                                />
+                                <span className="font-semibold leading-relaxed text-amber-950">
+                                  Tôi (Lễ tân) xác nhận đã kiểm tra đối chiếu thẻ phòng/CCCD và khách này được chủ phòng đồng ý ghi nợ chi phí tour vào Sổ Folio.
+                                </span>
+                              </label>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </>
@@ -516,9 +793,11 @@ export default function TourBookingModal({ open, tour, initialDepartureId, onClo
             <p className="text-xs font-bold uppercase tracking-wider text-amber-700">Mã booking</p>
             <p className="mt-2 font-mono text-xl font-black text-navy-900">{booking.bookingCode}</p>
             <p className="mt-3 text-sm leading-relaxed text-amber-900">
-              {paid
-                ? 'Đã nhận đủ thanh toán. Booking đã được xác nhận và phát vé QR — vui lòng lưu lại mã booking.'
-                : 'Chi phí tour sẽ ghi vào hóa đơn phòng. Vé QR được phát hành sau khi lễ tân xác nhận.'}
+              {booking.chargeToRoom
+                ? 'Chi phí tour đã được ghi nợ vào sổ Folio của phòng thành công. Khách sẽ thanh toán khi làm thủ tục trả phòng (Check-out).'
+                : paid
+                  ? 'Đã nhận đủ thanh toán. Booking đã được xác nhận và phát vé QR — vui lòng lưu lại mã booking.'
+                  : 'Chi phí tour sẽ ghi vào hóa đơn phòng. Vé QR được phát hành sau khi lễ tân xác nhận.'}
             </p>
           </div>
           {counter ? (

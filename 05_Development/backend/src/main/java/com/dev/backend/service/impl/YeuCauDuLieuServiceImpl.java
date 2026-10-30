@@ -7,12 +7,14 @@ import com.dev.backend.constant.enums.DataRequestType;
 import com.dev.backend.constant.enums.UserStatus;
 import com.dev.backend.dto.request.YeuCauDuLieuCreateRequest;
 import com.dev.backend.dto.request.YeuCauDuLieuRejectRequest;
+import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.YeuCauDuLieuResponse;
 import com.dev.backend.entity.NguoiDung;
 import com.dev.backend.entity.VaiTro;
 import com.dev.backend.entity.YeuCauDuLieu;
 import com.dev.backend.exception.customize.CommonException;
 import com.dev.backend.repository.DatPhongRepository;
+import com.dev.backend.repository.DatTourRepository;
 import com.dev.backend.repository.NguoiDungRepository;
 import com.dev.backend.repository.YeuCauDuLieuRepository;
 import com.dev.backend.security.SecurityUtils;
@@ -25,6 +27,9 @@ import jakarta.persistence.criteria.Join;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -52,8 +57,12 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
     static final String TARGET_TYPE = "YEU_CAU_DU_LIEU";
     /** actor_role khi job định kỳ ghi audit. */
     static final String SYSTEM_ROLE = "SYSTEM";
-    /** BR-BIZ-10 / EF05-A */
+    /** BR-BIZ-10 / EF05-A: đơn phòng đã thanh toán, chưa kết thúc */
     static final Set<BookingStatus> ACTIVE_BOOKING = Set.of(BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN);
+    /** Đơn tour đã thanh toán, chưa diễn ra */
+    static final Set<BookingStatus> ACTIVE_TOUR = Set.of(BookingStatus.CONFIRMED);
+    /** Đơn đang giữ phòng / chỗ tour chờ chuyển khoản — phải thanh toán hoặc bỏ đơn trước (tránh lệch tồn kho) */
+    static final Set<BookingStatus> UNPAID_BOOKING = Set.of(BookingStatus.PENDING);
     static final Set<DataRequestStatus> OPEN_REQUEST = Set.of(DataRequestStatus.RECEIVED, DataRequestStatus.PROCESSING);
     static final String OPEN_FOLIO_SQL = "SELECT COALESCE(SUM(v.balance),0) FROM v_so_du_folio v "
             + "JOIN dat_phong dp ON dp.id = v.dat_phong_id WHERE dp.nguoi_dung_id = ? AND v.status = 'OPEN'";
@@ -61,6 +70,7 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
     private final YeuCauDuLieuRepository yeuCauDuLieuRepository;
     private final NguoiDungRepository nguoiDungRepository;
     private final DatPhongRepository datPhongRepository;
+    private final DatTourRepository datTourRepository;
     private final DataAnonymizationService dataAnonymizationService;
     private final AuditLogService auditLogService;
     private final EmailService emailService;
@@ -72,6 +82,7 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
     public YeuCauDuLieuServiceImpl(YeuCauDuLieuRepository yeuCauDuLieuRepository,
                                    NguoiDungRepository nguoiDungRepository,
                                    DatPhongRepository datPhongRepository,
+                                   DatTourRepository datTourRepository,
                                    DataAnonymizationService dataAnonymizationService,
                                    AuditLogService auditLogService,
                                    EmailService emailService,
@@ -82,6 +93,7 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
         this.yeuCauDuLieuRepository = yeuCauDuLieuRepository;
         this.nguoiDungRepository = nguoiDungRepository;
         this.datPhongRepository = datPhongRepository;
+        this.datTourRepository = datTourRepository;
         this.dataAnonymizationService = dataAnonymizationService;
         this.auditLogService = auditLogService;
         this.emailService = emailService;
@@ -115,10 +127,7 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
                 userId, DataRequestType.ERASURE, OPEN_REQUEST)) {
             throw new CommonException(HttpStatus.CONFLICT, "Bạn đã có yêu cầu xóa dữ liệu đang được xử lý");
         }
-        // EF05-A / BR-BIZ-10
-        if (datPhongRepository.existsByNguoiDung_IdAndStatusIn(userId, ACTIVE_BOOKING)) {
-            throw new CommonException(HttpStatus.CONFLICT, "Vui lòng hoàn tất các đặt chỗ trước khi xóa dữ liệu");
-        }
+        assertNoActiveBooking(userId);   // EF05-A / BR-BIZ-10
 
         String reason = request.getReason() == null || request.getReason().isBlank() ? null : request.getReason().trim();
         YeuCauDuLieu saved = yeuCauDuLieuRepository.save(YeuCauDuLieu.builder()
@@ -150,12 +159,19 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<YeuCauDuLieuResponse> layTatCaYeuCauAdmin(DataRequestStatus status) {
+    public BaseResponsePaging<YeuCauDuLieuResponse> layTatCaYeuCauAdmin(DataRequestStatus status, int page, int size) {
         LocalDateTime now = LocalDateTime.now();
-        List<YeuCauDuLieu> list = status == null
-                ? yeuCauDuLieuRepository.findAllByOrderByRequestedAtDesc()
-                : yeuCauDuLieuRepository.findByStatusOrderByRequestedAtDesc(status);
-        return list.stream().map(yc -> toResponse(yc, now)).toList();
+        PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.DESC, "requestedAt"));
+        Page<YeuCauDuLieu> result = status == null
+                ? yeuCauDuLieuRepository.findAll(pageRequest)
+                : yeuCauDuLieuRepository.findByStatus(status, pageRequest);
+        return BaseResponsePaging.<YeuCauDuLieuResponse>builder()
+                .data(result.getContent().stream().map(request -> toResponse(request, now)).toList())
+                .page(result.getNumber())
+                .size(result.getSize())
+                .total(result.getTotalElements())
+                .build();
     }
 
     @Override
@@ -250,10 +266,7 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
             throw new CommonException(HttpStatus.CONFLICT, "Chỉ hỗ trợ duyệt yêu cầu xóa dữ liệu");
         }
         String userId = yc.getNguoiDung().getId();
-        // BR-BIZ-10: kiểm tra lại lúc duyệt
-        if (datPhongRepository.existsByNguoiDung_IdAndStatusIn(userId, ACTIVE_BOOKING)) {
-            throw new CommonException(HttpStatus.CONFLICT, "Vui lòng hoàn tất các đặt chỗ trước khi xóa dữ liệu");
-        }
+        assertNoActiveBooking(userId);   // BR-BIZ-10: kiểm tra lại lúc duyệt
         if (openFolioBalance(userId).signum() != 0) {
             throw new CommonException(HttpStatus.CONFLICT, "Khách còn hóa đơn chưa thanh toán");
         }
@@ -266,6 +279,28 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
         auditLogService.log(AuditAction.DATA_ERASURE_APPROVED, TARGET_TYPE, yc.getId(), "dueAt=" + yc.getDueAt());
     }
 
+    /** Còn đơn đang hoạt động thì 409 — cùng 1 quy tắc cho gửi yêu cầu và duyệt. */
+    private void assertNoActiveBooking(String userId) {
+        String reason = activeBookingReason(userId);
+        if (reason != null) throw new CommonException(HttpStatus.CONFLICT, reason);
+    }
+
+    /**
+     * @return lý do chưa xóa được tài khoản, hoặc null. Xét cả đơn phòng lẫn đơn tour: đơn đã thanh toán chưa kết thúc,
+     * và đơn chờ thanh toán (đang giữ phòng / chỗ — ẩn danh lúc này sẽ không trả lại tồn kho).
+     */
+    private String activeBookingReason(String userId) {
+        if (datPhongRepository.existsByNguoiDung_IdAndStatusIn(userId, UNPAID_BOOKING)
+                || datTourRepository.existsByNguoiDung_IdAndStatusIn(userId, UNPAID_BOOKING)) {
+            return "Vui lòng thanh toán hoặc bỏ các đơn đang chờ thanh toán trước khi xóa tài khoản";
+        }
+        if (datPhongRepository.existsByNguoiDung_IdAndStatusIn(userId, ACTIVE_BOOKING)
+                || datTourRepository.existsByNguoiDung_IdAndStatusIn(userId, ACTIVE_TOUR)) {
+            return "Vui lòng hoàn tất các đặt chỗ (phòng, tour) trước khi xóa tài khoản";
+        }
+        return null;
+    }
+
     private enum ExecOutcome { COMPLETED, SKIPPED, ACTIVE_BOOKING }
 
     /** Thực thi ẩn danh hóa ở transaction riêng. @return true nếu COMPLETED. */
@@ -276,9 +311,7 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
                 if (yc == null || yc.getStatus() != DataRequestStatus.PROCESSING) return ExecOutcome.SKIPPED;
                 String userId = yc.getNguoiDung().getId();
                 // W2-m1 / BR-BIZ-10: kiểm tra lại lúc thực thi (khách có thể đặt thêm sau khi được duyệt)
-                if (datPhongRepository.existsByNguoiDung_IdAndStatusIn(userId, ACTIVE_BOOKING)) {
-                    return ExecOutcome.ACTIVE_BOOKING;
-                }
+                if (activeBookingReason(userId) != null) return ExecOutcome.ACTIVE_BOOKING;
                 String detail = dataAnonymizationService.anonymize(userId);
                 yc.setStatus(DataRequestStatus.COMPLETED);
                 yc.setProcessedAt(LocalDateTime.now());
@@ -288,7 +321,7 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
             });
             if (outcome == ExecOutcome.ACTIVE_BOOKING) {
                 // Giữ PROCESSING, job thử lại khi khách hoàn tất booking
-                log.warn("UC05: yêu cầu {} chưa thực thi vì khách còn booking CONFIRMED/CHECKED_IN", id);
+                log.warn("UC05: yêu cầu {} chưa thực thi vì khách còn đơn phòng / tour đang hoạt động", id);
                 audit(AuditAction.DATA_ERASURE_EXECUTION_FAILED, id, "active_booking");
             }
             return outcome == ExecOutcome.COMPLETED;
@@ -378,6 +411,7 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
                 .rejectReason(yc.getRejectReason())
                 .processedAt(yc.getProcessedAt())
                 .processedByEmail(yc.getProcessedBy() != null ? yc.getProcessedBy().getEmail() : null)
+                .processedByName(yc.getProcessedBy() != null ? yc.getProcessedBy().getFullName() : null)
                 .overdue(overdue)
                 .build();
     }

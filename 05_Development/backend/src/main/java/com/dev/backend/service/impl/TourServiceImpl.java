@@ -16,6 +16,7 @@ import com.dev.backend.dto.request.KhachThamGiaTourRequest;
 import com.dev.backend.dto.request.TourSearchRequest;
 import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.DatTourResponse;
+import com.dev.backend.dto.response.FolioResponse;
 import com.dev.backend.dto.response.PhongLuuTruResponse;
 import com.dev.backend.dto.response.TourResponse;
 import com.dev.backend.entity.*;
@@ -24,6 +25,7 @@ import com.dev.backend.repository.*;
 import com.dev.backend.security.SecurityUtils;
 import com.dev.backend.service.AuditLogService;
 import com.dev.backend.service.BookingEmailService;
+import com.dev.backend.service.FolioService;
 import com.dev.backend.service.TourService;
 import com.dev.backend.util.JsonPayloadBuilder;
 import com.dev.backend.service.payment.ThanhToanFactory;
@@ -87,6 +89,7 @@ public class TourServiceImpl implements TourService {
     private final TourMapper tourMapper;
     private final AuditLogService auditLogService;
     private final BookingEmailService bookingEmailService;
+    private final FolioService folioService;
 
     // ─────────────────────────────────────────────────────────────────────
     // UC15: Duyệt Tour & Xem Thời tiết/Bản đồ
@@ -242,9 +245,14 @@ public class TourServiceImpl implements TourService {
         }
         datTourRepository.saveAndFlush(datTour);
 
-        log.info("Tạo yêu cầu đặt tour: bookingCode={}, lichId={}, user={}, khach={}, taiQuay={}, status=PENDING",
+        if (chargeToRoom) {
+            // PAY-11: Ghi nợ chi phí tour vào sổ Folio phòng ngay lập tức và xác nhận booking
+            confirmBooking(datTour);
+        }
+
+        log.info("Tạo yêu cầu đặt tour: bookingCode={}, lichId={}, user={}, khach={}, taiQuay={}, status={}",
                 datTour.getBookingCode(), lich.getId(), username,
-                nguoiDung != null ? nguoiDung.getEmail() : "vang-lai", staff);
+                nguoiDung != null ? nguoiDung.getEmail() : "vang-lai", staff, datTour.getStatus());
         DatTourResponse response = toDatTourResponse(datTour);
         if (!chargeToRoom) {
             // PAY-01: thanh toán 100% qua SePay — QR trả ngay trong response (khách không cần tài khoản)
@@ -378,13 +386,25 @@ public class TourServiceImpl implements TourService {
                 .multiply(BigDecimal.valueOf(datTour.getNumParticipants()));
         if (Boolean.TRUE.equals(datTour.getChargeToRoom())) {
             DatPhong datPhong = datTour.getDatPhong();
-            SoKhach soKhach = soKhachRepository.findByDatPhong_IdAndStatus(datPhong.getId(), OpenClosedStatus.OPEN)
-                    .orElseThrow(() -> error(HttpStatus.BAD_REQUEST,
-                            "Không tìm thấy hóa đơn lưu trú đang mở để ghi chi phí tour"));
-            giaoDichSoKhachRepository.insertFolioTransaction(
-                    soKhach.getId(), TransactionType.TOUR.name(), Direction.DEBIT.name(), totalAmount,
-                    truncate("Tour " + datTour.getLichKhoiHanh().getTour().getName() + " - " + datTour.getBookingCode(), 255),
-                    SourceRefType.TOUR_BOOKING.name(), datTour.getId(), LocalDate.now(VN_ZONE), null);
+            if (datPhong == null) {
+                throw error(HttpStatus.BAD_REQUEST, "Booking tour không gắn với lượt lưu trú phòng nào để ghi nợ");
+            }
+            // Chống ghi nợ trùng lặp
+            if (!giaoDichSoKhachRepository.existsBySourceRefTypeAndSourceRefId(SourceRefType.TOUR_BOOKING, datTour.getId())) {
+                SoKhach soKhach = soKhachRepository.findByDatPhong_IdAndStatus(datPhong.getId(), OpenClosedStatus.OPEN)
+                        .orElseGet(() -> {
+                            FolioResponse fr = folioService.autoCreateFolioForCheckedInBooking(datPhong);
+                            return fr != null ? soKhachRepository.findById(fr.getId()).orElse(null) : null;
+                        });
+                if (soKhach == null) {
+                    throw error(HttpStatus.BAD_REQUEST,
+                            "Không tìm thấy hoặc không thể mở sổ Folio lưu trú để ghi chi phí tour");
+                }
+                giaoDichSoKhachRepository.insertFolioTransaction(
+                        soKhach.getId(), TransactionType.TOUR.name(), Direction.DEBIT.name(), totalAmount,
+                        truncate("Tour " + datTour.getLichKhoiHanh().getTour().getName(), 255),
+                        SourceRefType.TOUR_BOOKING.name(), datTour.getId(), LocalDate.now(VN_ZONE), null);
+            }
         }
         datTour.setStatus(BookingStatus.CONFIRMED);
         datTourRepository.saveAndFlush(datTour);

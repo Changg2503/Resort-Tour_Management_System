@@ -78,3 +78,11 @@ export function validateRegisterForm(
   }
   return errors;
 }
+
+/** BR-BIZ-01 / BR01-1: 8–64 ký tự, có chữ hoa, chữ thường, chữ số (khớp @StrongPassword). */
+export function validateStrongPassword(value: string): string | null {
+  if (value.length < 8 || value.length > 64) return 'Mật khẩu phải từ 8–64 ký tự';
+  if (!/[A-Z]/.test(value) || !/[a-z]/.test(value) || !/\d/.test(value))
+    return 'Mật khẩu phải có chữ hoa, chữ thường và chữ số';
+  return null;
+}

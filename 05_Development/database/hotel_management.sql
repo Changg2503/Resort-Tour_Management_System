@@ -203,6 +203,7 @@ CREATE TABLE hang_phong (
                             name           VARCHAR(120)  NOT NULL,
                             description    TEXT              NULL,
                             base_price     DECIMAL(15,2) NOT NULL,
+                            vat_rate       DECIMAL(5,2)  NOT NULL DEFAULT 8.00,  -- [BR-BIZ-40] % Thuế VAT
                             max_adults     TINYINT       NOT NULL DEFAULT 2,
                             max_children   TINYINT       NOT NULL DEFAULT 1,
                             bed_type       VARCHAR(60)       NULL,
@@ -214,7 +215,8 @@ CREATE TABLE hang_phong (
                                 ON UPDATE CURRENT_TIMESTAMP,
                             CONSTRAINT pk_hang_phong PRIMARY KEY (id),
                             CONSTRAINT uq_hang_phong_code UNIQUE (code),
-                            CONSTRAINT ck_hang_phong_price CHECK (base_price >= 0)
+                            CONSTRAINT ck_hang_phong_price CHECK (base_price >= 0),
+                            CONSTRAINT ck_hang_phong_vat CHECK (vat_rate >= 0 AND vat_rate <= 100)
 ) ENGINE = InnoDB;
 
 CREATE TABLE anh_hang_phong (
@@ -863,6 +865,47 @@ CREATE INDEX ix_nktb_status ON nhat_ky_thong_bao (status, created_at);
 
 
 -- =====================================================================
+-- QUYỀN RIÊNG TƯ — hàng chờ tự động xóa dữ liệu cá nhân theo đơn
+-- (04_Implement/08_Data_Erasure_Request_Design.md). Đơn ở trạng thái kết thúc
+-- (CHECKED_OUT / COMPLETED / NO_SHOW / CANCELLED) được job đưa vào hàng chờ;
+-- tới due_at thì xóa liên hệ, CCCD, ghi chú của ĐƠN đó (không đụng tài khoản).
+-- Mỗi đơn tối đa 1 dòng (uq_hcxdl_target). Không FK tới đơn vì target đa hình.
+-- =====================================================================
+
+CREATE TABLE hang_cho_xoa_du_lieu (
+                                      id             CHAR(36)     NOT NULL DEFAULT (UUID()),
+                                      target_type    ENUM('DAT_PHONG','DAT_TOUR','DAT_BAN') NOT NULL,
+                                      target_id      CHAR(36)     NOT NULL,
+                                      trigger_status VARCHAR(20)  NOT NULL,   -- trạng thái đơn lúc vào hàng chờ
+                                      enqueued_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                      due_at         DATETIME     NOT NULL,   -- enqueued_at + app.privacy.purge-after-hours
+                                      status         ENUM('SCHEDULED','ON_HOLD','PURGED') NOT NULL DEFAULT 'SCHEDULED',
+                                      hold_reason    VARCHAR(255)     NULL,
+                                      held_by        CHAR(36)         NULL,
+                                      held_at        DATETIME         NULL,
+                                      purged_at      DATETIME         NULL,
+                                      purged_by      CHAR(36)         NULL,   -- NULL = job tự động
+                                      -- Khách yêu cầu xóa ngay: lễ tân xác minh rồi đánh dấu, ADMIN bấm xóa. Vẫn đếm ngược bình thường.
+                                      purge_requested_at DATETIME     NULL,
+                                      purge_requested_by CHAR(36)     NULL,
+                                      purge_request_note VARCHAR(255) NULL,   -- cách đã xác minh khách
+                                      attempts       TINYINT      NOT NULL DEFAULT 0,
+                                      last_error     VARCHAR(255)     NULL,
+                                      CONSTRAINT pk_hang_cho_xoa_du_lieu PRIMARY KEY (id),
+                                      CONSTRAINT uq_hcxdl_target UNIQUE (target_type, target_id),
+                                      CONSTRAINT fk_hcxdl_held_by FOREIGN KEY (held_by)
+                                          REFERENCES nguoi_dung (id) ON DELETE SET NULL,
+                                      CONSTRAINT fk_hcxdl_purged_by FOREIGN KEY (purged_by)
+                                          REFERENCES nguoi_dung (id) ON DELETE SET NULL,
+                                      CONSTRAINT fk_hcxdl_requested_by FOREIGN KEY (purge_requested_by)
+                                          REFERENCES nguoi_dung (id) ON DELETE SET NULL,
+                                      CONSTRAINT ck_hcxdl_hold CHECK (status <> 'ON_HOLD' OR hold_reason IS NOT NULL)
+) ENGINE = InnoDB;
+
+CREATE INDEX ix_hcxdl_due ON hang_cho_xoa_du_lieu (status, due_at);
+
+
+-- =====================================================================
 -- TRIGGER — bảo vệ tính bất biến của sổ folio
 -- =====================================================================
 
@@ -1294,6 +1337,30 @@ UNION ALL SELECT '10000000-0000-0000-0000-000000000008', id FROM vai_tro WHERE c
 -- BR-BIZ-05: mỗi tài khoản đúng 1 vai trò (UNIQUE uq_ndvt_one_role) — operations@ chỉ giữ RECEPTIONIST
 UNION ALL SELECT '10000000-0000-0000-0000-000000000009', id FROM vai_tro WHERE code = 'ADMIN';
 
+-- ---------------------------------------------------------------------
+-- Khách hàng để TEST "Xóa tài khoản" (UC05) — 04_Implement/09_Data_Erasure_Test_Plan.md
+--   ...11 xoa.ok        : có yêu cầu RECEIVED, mọi đơn đã kết thúc -> Admin duyệt -> ẩn danh thành công
+--   ...12 xoa.chan.phong: còn đơn phòng CONFIRMED sắp tới          -> gửi yêu cầu bị chặn (409)
+--   ...13 xoa.chan.tour : còn đơn tour CONFIRMED sắp khởi hành     -> gửi yêu cầu bị chặn (409)
+--   ...14 xoa.tuchoi    : đã có 1 yêu cầu REJECTED                  -> được gửi lại yêu cầu mới
+--   ...15 (đã ẩn danh)  : kết quả sau khi xóa, xem ở bộ lọc "Đã ẩn danh"
+-- Mật khẩu 123456 (@demo_password). Email ẩn danh = SHA-256(email gốc) + '@anonymized.local' như DataAnonymizationService.
+-- ---------------------------------------------------------------------
+INSERT INTO nguoi_dung (id, email, password_hash, full_name, phone, status, email_verified_at, anonymized_at, deleted_at, created_at) VALUES
+('10000000-0000-0000-0000-000000000011', 'xoa.ok@demo.phucnguyen.vn',         @demo_password, 'Trương Thanh Bình', '0912000011', 'ACTIVE', NOW() - INTERVAL 40 DAY, NULL, NULL, NOW() - INTERVAL 40 DAY),
+('10000000-0000-0000-0000-000000000012', 'xoa.chan.phong@demo.phucnguyen.vn', @demo_password, 'Lý Hải Yến',        '0912000012', 'ACTIVE', NOW() - INTERVAL 30 DAY, NULL, NULL, NOW() - INTERVAL 30 DAY),
+('10000000-0000-0000-0000-000000000013', 'xoa.chan.tour@demo.phucnguyen.vn',  @demo_password, 'Mai Quốc Việt',     '0912000013', 'ACTIVE', NOW() - INTERVAL 25 DAY, NULL, NULL, NOW() - INTERVAL 25 DAY),
+('10000000-0000-0000-0000-000000000014', 'xoa.tuchoi@demo.phucnguyen.vn',     @demo_password, 'Đinh Thu Trang',    '0912000014', 'ACTIVE', NOW() - INTERVAL 20 DAY, NULL, NULL, NOW() - INTERVAL 20 DAY),
+('10000000-0000-0000-0000-000000000015', CONCAT(SHA2('da.xoa@demo.phucnguyen.vn', 256), '@anonymized.local'),
+                                                                              @demo_password, 'Anonymous_10000000', NULL,        'ANONYMIZED', NOW() - INTERVAL 60 DAY, NOW() - INTERVAL 10 DAY, NOW() - INTERVAL 10 DAY, NOW() - INTERVAL 60 DAY);
+
+INSERT INTO nguoi_dung_vai_tro (nguoi_dung_id, vai_tro_id)
+SELECT '10000000-0000-0000-0000-000000000011', id FROM vai_tro WHERE code = 'GUEST'
+UNION ALL SELECT '10000000-0000-0000-0000-000000000012', id FROM vai_tro WHERE code = 'GUEST'
+UNION ALL SELECT '10000000-0000-0000-0000-000000000013', id FROM vai_tro WHERE code = 'GUEST'
+UNION ALL SELECT '10000000-0000-0000-0000-000000000014', id FROM vai_tro WHERE code = 'GUEST'
+UNION ALL SELECT '10000000-0000-0000-0000-000000000015', id FROM vai_tro WHERE code = 'GUEST';
+
 -- Tiện nghi lưu theo mã (code) — label/icon map ở FE: frontend/src/constants/amenity.constant.ts
 -- Chỉ dùng mã có trong AMENITY_GROUPS; mã lạ sẽ hiện nguyên văn với icon mặc định.
 -- @amen_base: tiện nghi chung mọi hạng (nhóm Trong phòng / Phòng tắm / Dịch vụ).
@@ -1303,26 +1370,26 @@ SET @amen_base = JSON_ARRAY(
     'private_bathroom', 'shower', 'hair_dryer', 'vanity_mirror', 'towels', 'free_toiletries', 'razor', 'bath_slippers',
     'daily_housekeeping', 'reception_24h', 'laundry', 'dry_cleaning', 'luggage_storage', 'wake_up_call');
 
-INSERT INTO hang_phong (id, code, name, description, base_price, max_adults, max_children, bed_type, area_sqm, amenities) VALUES
+INSERT INTO hang_phong (id, code, name, description, base_price, vat_rate, max_adults, max_children, bed_type, area_sqm, amenities) VALUES
 ('20000000-0000-0000-0000-000000000001', 'DGV', 'Deluxe Garden View',
  'Deluxe Garden View là lựa chọn nhẹ nhàng cho những ai muốn thức dậy giữa màu xanh của khu vườn nhiệt đới. Căn phòng rộng 38 m², thiết kế theo phong cách Đông Dương hiện đại với sàn gỗ ấm, trần cao và tông màu kem dịu mắt; cửa kính lớn mở ra ban công riêng nhìn thẳng xuống vườn hoa sứ và hàng dừa của resort.\n\nKhách có thể chọn 1 giường King 1m8 hoặc 2 giường Twin 1m2, phù hợp cho cặp đôi, bạn bè hoặc khách công tác. Góc làm việc có bàn gỗ, đèn đọc sách và ổ cắm đa năng; rèm cản sáng cùng cửa sổ cách âm giúp giấc ngủ trọn vẹn. Phòng tắm riêng ốp đá có bồn tắm và vòi sen tách biệt, trang bị áo choàng, dép và bộ amenities thảo mộc.\n\nPhòng có thể bố trí thông nhau với phòng bên cạnh cho gia đình đi cùng. Hạng phòng phù hợp tối đa 2 người lớn và 1 trẻ em.',
- 5000000, 2, 1, '1 King hoặc 2 Twin', 38,
+ 5000000, 8.00, 2, 1, '1 King hoặc 2 Twin', 38,
  JSON_MERGE_PRESERVE(@amen_base, JSON_ARRAY('work_desk', 'balcony', 'bathtub', 'garden_view', 'connecting_room'))),
 ('20000000-0000-0000-0000-000000000002', 'DOV', 'Deluxe Ocean View',
  'Deluxe Ocean View mang biển Đà Nẵng vào tận phòng nghỉ: mỗi sáng, ánh bình minh trên mặt biển Mỹ Khê là thứ đầu tiên khách nhìn thấy qua khung cửa kính kịch trần. Phòng rộng 42 m² nằm ở các tầng cao, nội thất tông xanh – trắng gợi cảm giác thoáng đãng, ban công riêng đặt sẵn đôi ghế thư giãn để ngắm biển hoặc thưởng thức cà phê buổi chiều.\n\nPhòng có 1 giường King 1m8 hoặc 2 giường Twin 1m2, bàn làm việc, Smart TV màn hình phẳng và máy pha cà phê viên nén miễn phí. Phòng tắm có bồn tắm đặt cạnh cửa sổ, vòi sen tách biệt và bộ đồ dùng cao cấp.\n\nĐây là hạng phòng được các cặp đôi và khách lần đầu đến Đà Nẵng yêu thích nhất. Phù hợp tối đa 2 người lớn và 1 trẻ em.',
- 6500000, 2, 1, '1 King hoặc 2 Twin', 42,
+ 6500000, 8.00, 2, 1, '1 King hoặc 2 Twin', 42,
  JSON_MERGE_PRESERVE(@amen_base, JSON_ARRAY('work_desk', 'balcony', 'bathtub', 'ocean_view', 'coffee_machine'))),
 ('20000000-0000-0000-0000-000000000003', 'SGV', 'Suite Garden View',
  'Suite Garden View rộng 86 m², chia thành hai không gian riêng biệt: phòng khách và phòng ngủ ngăn bằng cửa trượt gỗ. Phòng khách có sofa lớn, bàn tiếp khách và bàn làm việc rộng, thuận tiện cho khách công tác cần họp trực tuyến hoặc gia đình muốn có góc sinh hoạt chung. Phòng ngủ đặt 1 giường King cỡ lớn, nhìn ra ban công dài hướng về khu vườn nhiệt đới và hồ bơi chính.\n\nPhòng tắm rộng có bồn tắm ngâm, vòi sen mưa, bàn trang điểm đôi và gương trang điểm có đèn. Suite trang bị máy pha cà phê, minibar và bộ tiện ích trẻ em (theo yêu cầu). Khách lưu trú được sử dụng miễn phí phòng gym và phòng xông hơi của resort.\n\nHạng phòng lý tưởng cho kỳ trăng mật hoặc kỳ nghỉ dài ngày, phù hợp tối đa 2 người lớn và 1 trẻ em.',
- 8000000, 2, 1, '1 King', 86,
+ 8000000, 8.00, 2, 1, '1 King', 86,
  JSON_MERGE_PRESERVE(@amen_base, JSON_ARRAY('work_desk', 'balcony', 'bathtub', 'garden_view', 'living_room', 'coffee_machine', 'kids_kit', 'gym', 'sauna'))),
 ('20000000-0000-0000-0000-000000000005', 'VGV', 'Pool Villa Garden View',
  'Pool Villa Garden View là biệt thự 2 tầng rộng 340 m² nằm biệt lập giữa vườn cây xanh, có cổng và lối đi riêng. Tầng trệt gồm phòng khách lớn, phòng ăn 8 chỗ, bếp riêng đầy đủ dụng cụ và sân hiên mở ra hồ bơi riêng dài 10 m, bao quanh là ghế tắm nắng và chòi nghỉ.\n\nTầng trên có 3 phòng ngủ: 1 phòng Master với phòng tắm có bồn ngâm và 2 phòng giường King, phòng nào cũng có phòng tắm riêng và ban công nhìn xuống hồ bơi. Villa có bộ tiện ích trẻ em, máy pha cà phê và minibar. Khách được đưa đón sân bay miễn phí, sử dụng phòng gym và phòng xông hơi của resort.\n\nVilla phù hợp cho đại gia đình hoặc nhóm bạn tối đa 6 người lớn và 3 trẻ em muốn có không gian riêng tư tuyệt đối.',
- 18000000, 6, 3, '1 Master + 2 King', 340,
+ 18000000, 8.00, 6, 3, '1 Master + 2 King', 340,
  JSON_MERGE_PRESERVE(@amen_base, JSON_ARRAY('balcony', 'bathtub', 'garden_view', 'private_pool', 'living_room', 'kitchenette', 'coffee_machine', 'kids_kit', 'gym', 'sauna', 'airport_shuttle'))),
 ('20000000-0000-0000-0000-000000000010', 'VBF', 'Pool Villa Beachfront',
  'Pool Villa Beachfront là hạng nghỉ dưỡng cao nhất của Phúc Nguyên Resort: biệt thự 2 tầng rộng 340 m² nằm sát bãi biển, chỉ vài bước chân từ sân vườn là chạm cát. Hồ bơi tràn bờ riêng hướng thẳng ra biển, nơi khách có thể ngâm mình ngắm bình minh hoặc tổ chức tiệc nướng BBQ buổi tối trên sân cỏ.\n\nTầng trệt có phòng khách với cửa kính trượt toàn phần, phòng ăn độc lập và bếp riêng. Tầng trên gồm 1 phòng Master hướng biển có bồn tắm ngâm cạnh cửa sổ, cùng 2 phòng ngủ giường King, mỗi phòng đều có phòng tắm và ban công riêng. Villa có bộ tiện ích trẻ em, máy pha cà phê, minibar; khách được đưa đón sân bay, sử dụng phòng gym và phòng xông hơi.\n\nPhù hợp cho gia đình hoặc nhóm tối đa 6 người lớn và 3 trẻ em muốn kỳ nghỉ sát biển trọn vẹn và riêng tư.',
- 24000000, 6, 3, '1 Master + 2 King', 340,
+ 24000000, 8.00, 6, 3, '1 Master + 2 King', 340,
  JSON_MERGE_PRESERVE(@amen_base, JSON_ARRAY('balcony', 'bathtub', 'beachfront', 'ocean_view', 'private_pool', 'living_room', 'kitchenette', 'coffee_machine', 'kids_kit', 'gym', 'sauna', 'airport_shuttle')));
 
 INSERT INTO anh_hang_phong (hang_phong_id, image_url, caption, sort_order) VALUES
@@ -1453,7 +1520,8 @@ INSERT INTO dat_phong (id, booking_code, nguoi_dung_id, contact_name, contact_em
 ('30000000-0000-0000-0000-000000000003','BK-DEMO-003','10000000-0000-0000-0000-000000000006','Nguyễn Gia Hân','guest.giahan@demo.phucnguyen.vn','0912000001','079203001234',CURDATE()-INTERVAL 1 DAY,CURDATE()+INTERVAL 2 DAY,2,0,'CHECKED_IN',15000000,15000000,'Kỷ niệm ngày cưới',NULL,NULL,NULL,NOW()-INTERVAL 7 DAY),
 ('30000000-0000-0000-0000-000000000004','BK-DEMO-004',NULL,'Trần Bảo Ngọc',NULL,'0935004004',NULL,CURDATE(),CURDATE()+INTERVAL 1 DAY,1,0,'CHECKED_IN',6500000,6500000,'Khách walk-in, thanh toán tiền mặt tại quầy',NULL,NULL,'10000000-0000-0000-0000-000000000003',NOW()-INTERVAL 4 HOUR),
 ('30000000-0000-0000-0000-000000000005','BK-DEMO-005','10000000-0000-0000-0000-000000000007','David Wilson','guest.david@demo.phucnguyen.vn','0912000002','P12345678',CURDATE()-INTERVAL 8 DAY,CURDATE()-INTERVAL 5 DAY,2,0,'CHECKED_OUT',19500000,19500000,NULL,NULL,NULL,NULL,NOW()-INTERVAL 20 DAY),
-('30000000-0000-0000-0000-000000000006','BK-DEMO-006',NULL,'Phan Đức Long',NULL,'0905666006',NULL,CURDATE()+INTERVAL 15 DAY,CURDATE()+INTERVAL 17 DAY,4,2,'CANCELLED',0,16000000,'Gia đình 6 người — hệ thống tự hủy do quá 15 phút chưa thanh toán',NOW()-INTERVAL 8 DAY+INTERVAL 15 MINUTE,NULL,NULL,NOW()-INTERVAL 8 DAY),
+-- BK-DEMO-006: hệ thống tự hủy vì quá hạn thanh toán, 8 ngày trước -> đã qua 7 ngày nên dữ liệu cá nhân ĐÃ bị xóa (hang_cho_xoa_du_lieu PURGED)
+('30000000-0000-0000-0000-000000000006','BK-DEMO-006',NULL,'Khách đã ẩn danh',NULL,NULL,NULL,CURDATE()+INTERVAL 15 DAY,CURDATE()+INTERVAL 17 DAY,4,2,'CANCELLED',0,16000000,NULL,NOW()-INTERVAL 8 DAY+INTERVAL 8 MINUTE,NULL,NULL,NOW()-INTERVAL 8 DAY),
 ('30000000-0000-0000-0000-000000000007','BK-DEMO-007',NULL,'Hoàng Minh Anh','minhanh@example.test','0905777007',NULL,CURDATE()-INTERVAL 2 DAY,CURDATE()+INTERVAL 1 DAY,2,0,'NO_SHOW',15000000,15000000,NULL,NULL,NULL,NULL,NOW()-INTERVAL 12 DAY);
 
 INSERT INTO chi_tiet_dat_phong (id, dat_phong_id, hang_phong_id, phong_id, rate_per_night, actual_check_in, actual_check_out, checked_in_by, checked_out_by) VALUES
@@ -1464,6 +1532,17 @@ INSERT INTO chi_tiet_dat_phong (id, dat_phong_id, hang_phong_id, phong_id, rate_
 ('31000000-0000-0000-0000-000000000005','30000000-0000-0000-0000-000000000005','20000000-0000-0000-0000-000000000002','21000000-0000-0000-0000-000000000004',6500000,NOW()-INTERVAL 8 DAY,NOW()-INTERVAL 5 DAY,'10000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003'),
 ('31000000-0000-0000-0000-000000000006','30000000-0000-0000-0000-000000000006','20000000-0000-0000-0000-000000000003',NULL,8000000,NULL,NULL,NULL,NULL),
 ('31000000-0000-0000-0000-000000000007','30000000-0000-0000-0000-000000000007','20000000-0000-0000-0000-000000000001',NULL,5000000,NULL,NULL,NULL,NULL);
+
+-- Đơn phòng của khách test UC05 (chèn TRƯỚC khi tính lại ton_kho_phong bên dưới)
+--   BK-DEMO-011: xoa.ok — đã trả phòng 12 ngày trước, folio đóng; có CCCD (cột cũ id_number_raw) + ghi chú dị ứng để kiểm ẩn danh
+--   BK-DEMO-012: xoa.chan.phong — CONFIRMED, nhận phòng sau 20 ngày -> chặn xóa tài khoản
+INSERT INTO dat_phong (id, booking_code, nguoi_dung_id, contact_name, contact_email, contact_phone, id_number_raw, check_in_date, check_out_date, num_adults, num_children, status, deposit_amount, estimated_total, special_request, cancelled_at, refund_amount, created_by, created_at) VALUES
+('30000000-0000-0000-0000-000000000011','BK-DEMO-011','10000000-0000-0000-0000-000000000011','Trương Thanh Bình','xoa.ok@demo.phucnguyen.vn','0912000011','079200011011',CURDATE()-INTERVAL 15 DAY,CURDATE()-INTERVAL 12 DAY,2,0,'CHECKED_OUT',15000000,15000000,'Dị ứng hải sản, cần phòng tầng thấp',NULL,NULL,NULL,NOW()-INTERVAL 30 DAY),
+('30000000-0000-0000-0000-000000000012','BK-DEMO-012','10000000-0000-0000-0000-000000000012','Lý Hải Yến','xoa.chan.phong@demo.phucnguyen.vn','0912000012',NULL,CURDATE()+INTERVAL 20 DAY,CURDATE()+INTERVAL 22 DAY,2,0,'CONFIRMED',10000000,10000000,NULL,NULL,NULL,NULL,NOW()-INTERVAL 3 DAY);
+
+INSERT INTO chi_tiet_dat_phong (id, dat_phong_id, hang_phong_id, phong_id, rate_per_night, actual_check_in, actual_check_out, checked_in_by, checked_out_by) VALUES
+('31000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000001','21000000-0000-0000-0000-000000000002',5000000,NOW()-INTERVAL 15 DAY,NOW()-INTERVAL 12 DAY,'10000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003'),
+('31000000-0000-0000-0000-000000000012','30000000-0000-0000-0000-000000000012','20000000-0000-0000-0000-000000000001',NULL,5000000,NULL,NULL,NULL,NULL);
 
 UPDATE ton_kho_phong tk
 SET sold = (
@@ -1763,6 +1842,64 @@ INSERT INTO thanh_toan (id, payment_code, payment_scope, dat_phong_id, dat_tour_
 ('61000000-0000-0000-0000-000000000006','PNDEMO0006','ROOM_PREPAID','30000000-0000-0000-0000-000000000007',NULL,'BANK_TRANSFER',15000000,'SUCCEEDED','SEPAY-DEMO-006',NOW()-INTERVAL 12 DAY),
 ('61000000-0000-0000-0000-000000000007','PNDEMO0007','ROOM_PREPAID','30000000-0000-0000-0000-000000000006',NULL,'BANK_TRANSFER',16000000,'FAILED',NULL,NULL);
 
+-- ---------------------------------------------------------------------
+-- Dữ liệu kèm theo của khách test UC05 (xem khối tài khoản ...11 – ...15 ở trên)
+-- ---------------------------------------------------------------------
+-- xoa.ok: hồ sơ định danh (không seed số CCCD mã hóa / ảnh vì cần khóa AES của ứng dụng) + 2 đồng ý đang hiệu lực
+INSERT INTO ho_so_khach (id, nguoi_dung_id, id_type, date_of_birth, gender, nationality, permanent_address) VALUES
+('64000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000011','CCCD','1990-05-12','MALE','Việt Nam','12 Lê Duẩn, Hải Châu, Đà Nẵng');
+
+INSERT INTO dong_y_du_lieu (nguoi_dung_id, consent_type, policy_version, granted, granted_at, revoked_at) VALUES
+('10000000-0000-0000-0000-000000000011','IDENTITY_DOCUMENT','2026.10',1,NOW()-INTERVAL 30 DAY,NULL),
+('10000000-0000-0000-0000-000000000011','MARKETING','2026.10',1,NOW()-INTERVAL 30 DAY,NULL);
+
+-- xoa.ok: folio đã quyết toán, thanh toán SePay còn JSON ngân hàng, đặt bàn + gọi món có ghi chú sức khỏe
+INSERT INTO so_khach (id, folio_number, dat_phong_id, status, opened_at, closed_at) VALUES
+('60000000-0000-0000-0000-000000000011','FOLIO-DEMO-011','30000000-0000-0000-0000-000000000011','CLOSED',NOW()-INTERVAL 15 DAY,NOW()-INTERVAL 12 DAY);
+
+INSERT INTO dat_ban (id, nguoi_dung_id, dat_phong_id, ban_an_id, reservation_date, slot_start, slot_end, party_size, contact_name, contact_phone, preferred_zone, status, note) VALUES
+('42000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000011','30000000-0000-0000-0000-000000000011','41000000-0000-0000-0000-000000000002',CURDATE()-INTERVAL 14 DAY,'18:00','20:00',2,'Trương Thanh Bình','0912000011','Sảnh Chính','COMPLETED','Khách dị ứng đậu phộng');
+
+INSERT INTO don_mon (id, order_code, order_type, dat_phong_id, ban_an_id, nguoi_dung_id, status, charge_to_room, total_amount, note, ordered_at, served_at, handled_by) VALUES
+('43000000-0000-0000-0000-000000000011','KOT-DEMO-011','ROOM_SERVICE','30000000-0000-0000-0000-000000000011',NULL,'10000000-0000-0000-0000-000000000011','SERVED',0,180000,'Không hành, dị ứng tôm',NOW()-INTERVAL 13 DAY,NOW()-INTERVAL 13 DAY,'10000000-0000-0000-0000-000000000004');
+
+-- xoa.chan.tour: tour CONFIRMED sắp khởi hành (2 người tham gia) -> giữ 2 ghế trên lịch khởi hành
+INSERT INTO dat_tour (id, booking_code, lich_khoi_hanh_id, nguoi_dung_id, dat_phong_id, contact_name, contact_email, contact_phone, num_participants, unit_price, charge_to_room, status, special_requests)
+SELECT '52000000-0000-0000-0000-000000000013','TOUR-DEMO-013','51000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000013',NULL,
+       'Mai Quốc Việt','xoa.chan.tour@demo.phucnguyen.vn','0912000013',2,t.price_per_person,0,'CONFIRMED','Một khách bị say xe, xin ngồi ghế đầu'
+FROM tour t WHERE t.id = '50000000-0000-0000-0000-000000000005';
+
+INSERT INTO khach_tham_gia_tour (dat_tour_id, sort_order, full_name, phone, date_of_birth, is_booker) VALUES
+('52000000-0000-0000-0000-000000000013',1,'Mai Quốc Việt','0912000013','1988-03-02',1),
+('52000000-0000-0000-0000-000000000013',2,'Phan Ngọc Hà','0912000023','1991-11-20',0);
+
+UPDATE lich_khoi_hanh_tour SET booked_seats = booked_seats + 2 WHERE id = '51000000-0000-0000-0000-000000000005';
+
+INSERT INTO thanh_toan (id, payment_code, payment_scope, dat_phong_id, dat_tour_id, method, amount, status, gateway_txn_id, gateway_response, paid_at) VALUES
+('61000000-0000-0000-0000-000000000011','PNDEMO0011','ROOM_PREPAID','30000000-0000-0000-0000-000000000011',NULL,'BANK_TRANSFER',15000000,'SUCCEEDED','SEPAY-DEMO-011',
+ JSON_OBJECT('content','PNDEMO0011 TRUONG THANH BINH chuyen tien','accountNumber','0071000123456'),NOW()-INTERVAL 30 DAY),
+('61000000-0000-0000-0000-000000000012','PNDEMO0012','ROOM_PREPAID','30000000-0000-0000-0000-000000000012',NULL,'BANK_TRANSFER',10000000,'SUCCEEDED','SEPAY-DEMO-012',NULL,NOW()-INTERVAL 3 DAY);
+
+INSERT INTO thanh_toan (id, payment_code, payment_scope, dat_phong_id, dat_tour_id, method, amount, status, gateway_txn_id, paid_at)
+SELECT '61000000-0000-0000-0000-000000000013','PNDEMO0013','TOUR_DIRECT',NULL,'52000000-0000-0000-0000-000000000013','BANK_TRANSFER',
+       2 * t.price_per_person,'SUCCEEDED','SEPAY-DEMO-013',NOW()-INTERVAL 2 DAY
+FROM tour t WHERE t.id = '50000000-0000-0000-0000-000000000005';
+
+-- Yêu cầu xóa tài khoản (UC05)
+INSERT INTO yeu_cau_du_lieu (id, nguoi_dung_id, request_type, status, reason, requested_at, approved_at, due_at, reject_reason, processed_at, processed_by) VALUES
+('65000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000011','ERASURE','RECEIVED','Không còn nhu cầu sử dụng dịch vụ',NOW()-INTERVAL 1 DAY,NULL,NULL,NULL,NULL,NULL),
+('65000000-0000-0000-0000-000000000014','10000000-0000-0000-0000-000000000014','ERASURE','REJECTED','Muốn xóa tài khoản',NOW()-INTERVAL 5 DAY,NULL,NULL,'Khách đang có khiếu nại chưa giải quyết xong, cần giữ thông tin liên hệ',NOW()-INTERVAL 4 DAY,'10000000-0000-0000-0000-000000000001'),
+('65000000-0000-0000-0000-000000000015','10000000-0000-0000-0000-000000000015','ERASURE','COMPLETED',NULL,NOW()-INTERVAL 11 DAY,NOW()-INTERVAL 10 DAY,NOW()-INTERVAL 7 DAY,NULL,NOW()-INTERVAL 10 DAY,'10000000-0000-0000-0000-000000000001');
+
+-- Hàng chờ xóa dữ liệu cá nhân (demo 3 trạng thái). Các đơn kết thúc khác job tự đưa vào ở lần chạy đầu.
+INSERT INTO hang_cho_xoa_du_lieu (id, target_type, target_id, trigger_status, enqueued_at, due_at, status, hold_reason, held_by, held_at, purged_at) VALUES
+-- BK-DEMO-005: check-out 5 ngày trước, folio đã đóng -> còn 2 ngày nữa thì xóa
+('63000000-0000-0000-0000-000000000001','DAT_PHONG','30000000-0000-0000-0000-000000000005','CHECKED_OUT',NOW()-INTERVAL 5 DAY,NOW()+INTERVAL 2 DAY,'SCHEDULED',NULL,NULL,NULL,NULL),
+-- BK-DEMO-006: đã xóa đúng hạn 7 ngày sau khi hủy
+('63000000-0000-0000-0000-000000000002','DAT_PHONG','30000000-0000-0000-0000-000000000006','CANCELLED',NOW()-INTERVAL 8 DAY,NOW()-INTERVAL 1 DAY,'PURGED',NULL,NULL,NULL,NOW()-INTERVAL 1 DAY),
+-- BK-DEMO-007: lễ tân tạm hoãn vì khách khiếu nại việc bị đánh dấu không đến
+('63000000-0000-0000-0000-000000000003','DAT_PHONG','30000000-0000-0000-0000-000000000007','NO_SHOW',NOW()-INTERVAL 2 DAY,NOW()+INTERVAL 5 DAY,'ON_HOLD','Khách khiếu nại việc bị đánh dấu không đến — chờ đối soát với ngân hàng','10000000-0000-0000-0000-000000000003',NOW()-INTERVAL 1 DAY,NULL);
+
 INSERT INTO ngay_lam_viec (business_date, status, rooms_available, rooms_sold, occupancy_rate, room_revenue, fnb_revenue, tour_revenue, closed_at, closed_by) VALUES
 (CURDATE()-INTERVAL 2 DAY,'CLOSED',13,8,61.54,52800000,2850000,1780000,NOW()-INTERVAL 2 DAY,'10000000-0000-0000-0000-000000000002'),
 (CURDATE()-INTERVAL 1 DAY,'CLOSED',13,7,53.85,46200000,1980000,1300000,NOW()-INTERVAL 1 DAY,'10000000-0000-0000-0000-000000000002'),
@@ -1797,7 +1934,20 @@ SELECT
                                       AND deposit_amount <> estimated_total) AS invalid_unpaid_confirmed,
     (SELECT COUNT(*) FROM ton_kho_phong WHERE sold < 0 OR sold > allotment) AS invalid_room_inventory,
     (SELECT COUNT(*) FROM lich_khoi_hanh_tour WHERE booked_seats < 0 OR booked_seats > capacity) AS invalid_tour_inventory,
-    (SELECT COUNT(*) FROM dat_ban WHERE slot_end <= slot_start OR party_size <= 0) AS invalid_table_reservations;
+    (SELECT COUNT(*) FROM dat_ban WHERE slot_end <= slot_start OR party_size <= 0) AS invalid_table_reservations,
+    -- Đơn đã đánh dấu PURGED thì không còn liên hệ / CCCD / ghi chú
+    (SELECT COUNT(*) FROM hang_cho_xoa_du_lieu q JOIN dat_phong d ON q.target_type = 'DAT_PHONG' AND d.id = q.target_id
+      WHERE q.status = 'PURGED' AND (d.contact_email IS NOT NULL OR d.contact_phone IS NOT NULL
+                                     OR d.id_number_raw IS NOT NULL OR d.special_request IS NOT NULL)) AS invalid_purged_bookings,
+    -- UC05: tài khoản đã ẩn danh không còn SĐT / email thật và phải có deleted_at
+    (SELECT COUNT(*) FROM nguoi_dung WHERE status = 'ANONYMIZED'
+                                       AND (phone IS NOT NULL OR email NOT LIKE '%@anonymized.local' OR deleted_at IS NULL)) AS invalid_anonymized_accounts;
+
+-- Khách test "Xóa tài khoản" (UC05): phải ra 5 dòng
+SELECT u.email, u.status, (SELECT y.status FROM yeu_cau_du_lieu y WHERE y.nguoi_dung_id = u.id ORDER BY y.requested_at DESC LIMIT 1) AS yeu_cau_moi_nhat
+FROM nguoi_dung u
+WHERE u.id BETWEEN '10000000-0000-0000-0000-000000000011' AND '10000000-0000-0000-0000-000000000015'
+ORDER BY u.id;
 
 SELECT status, COUNT(*) AS total
 FROM dat_phong

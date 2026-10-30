@@ -195,6 +195,15 @@ export default function HangPhongPage() {
                     </Td>
                     <Td>
                       <span className="font-bold text-gold-700">{formatVnd(row.basePrice)}</span>
+                      {(() => {
+                        const vat = row.vatRate != null ? Number(row.vatRate) : 8;
+                        const priceWithVat = Math.round(Number(row.basePrice) * (1 + vat / 100));
+                        return (
+                          <p className="mt-0.5 text-[11px] text-ink-500 font-medium whitespace-nowrap">
+                            Gồm {vat}% VAT: <span className="font-semibold text-navy-900">{formatVnd(priceWithVat)}</span>
+                          </p>
+                        );
+                      })()}
                     </Td>
                     <Td>
                       {row.maxAdults ?? 2} NL · {row.maxChildren ?? 0} TE

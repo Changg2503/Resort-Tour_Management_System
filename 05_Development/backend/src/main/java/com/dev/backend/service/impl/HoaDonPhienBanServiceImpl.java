@@ -67,6 +67,7 @@ public class HoaDonPhienBanServiceImpl implements HoaDonPhienBanService {
     private final ThanhToanFactory thanhToanFactory;
     private final FolioService folioService;
     private final AuditLogService auditLogService;
+    private final com.dev.backend.repository.DatPhongRepository datPhongRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -123,13 +124,34 @@ public class HoaDonPhienBanServiceImpl implements HoaDonPhienBanService {
     @Override
     @Transactional
     public BaseResponse<HoaDonPhienBanResponse> ghiNoPhong(String datBanId, String nguoiDungId) {
+        return ghiNoPhong(datBanId, null, nguoiDungId);
+    }
+
+    @Override
+    @Transactional
+    public BaseResponse<HoaDonPhienBanResponse> ghiNoPhong(String datBanId, String datPhongId, String nguoiDungId) {
         DatBan datBan = khoaPhienCoTheThanhToan(datBanId);
         PhienBan phien = taiPhienBan(datBan);
         assertConNo(phien);
-        DatPhong datPhong = timPhongDangLuuTru(phien);
+
+        DatPhong datPhong = null;
+        if (datPhongId != null && !datPhongId.isBlank()) {
+            datPhong = datPhongRepository.findById(datPhongId)
+                    .orElseThrow(() -> new CommonException(HttpStatus.NOT_FOUND, "Không tìm thấy thông tin đặt phòng để ghi nợ"));
+            if (datPhong.getStatus() != BookingStatus.CHECKED_IN) {
+                throw new CommonException(HttpStatus.BAD_REQUEST, "Chỉ có thể gộp vào phòng của khách đang lưu trú (CHECKED_IN)");
+            }
+            if (datBan.getDatPhong() == null) {
+                datBan.setDatPhong(datPhong);
+                datBanRepository.save(datBan);
+            }
+        } else {
+            datPhong = timPhongDangLuuTru(phien);
+        }
+
         if (datPhong == null) {
             throw new CommonException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    "Phiên bàn không gắn với khách đang lưu trú (đã check-in) nên không thể ghi nợ phòng");
+                    "Phiên bàn chưa được liên kết với phòng lưu trú. Vui lòng chọn phòng để gộp vào Folio!");
         }
 
         huyCacYeuCauDangCho(phien);
@@ -147,7 +169,7 @@ public class HoaDonPhienBanServiceImpl implements HoaDonPhienBanService {
                     TransactionType.FNB.name(),
                     Direction.DEBIT.name(),
                     amount,
-                    "Dịch vụ ăn uống tại bàn - " + order.getOrderCode(),
+                    "Dịch vụ ăn uống tại bàn (Dine-in)",
                     SourceRefType.FOOD_ORDER.name(),
                     order.getId(),
                     LocalDate.now(),
@@ -300,6 +322,8 @@ public class HoaDonPhienBanServiceImpl implements HoaDonPhienBanService {
                 .slotEnd(datBan.getSlotEnd())
                 .tableNumber(datBan.getBanAn() == null ? null : datBan.getBanAn().getTableNumber())
                 .zone(datBan.getBanAn() == null ? null : datBan.getBanAn().getZone())
+                .contactName(datBan.getContactName())
+                .contactPhone(datBan.getContactPhone())
                 .id(null)
                 .invoiceNumber(null)
                 .status(settled ? InvoiceStatus.PAID

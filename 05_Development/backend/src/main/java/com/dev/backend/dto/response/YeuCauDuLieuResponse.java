@@ -31,6 +31,8 @@ public class YeuCauDuLieuResponse {
     private String rejectReason;
     private LocalDateTime processedAt;
     private String processedByEmail;
+    /** Họ tên Admin đã duyệt / từ chối. */
+    private String processedByName;
     /** EF05-B: đang RECEIVED quá 72h. */
     private boolean overdue;
 }
