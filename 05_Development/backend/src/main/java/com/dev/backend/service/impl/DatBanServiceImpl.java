@@ -13,6 +13,7 @@ import com.dev.backend.repository.DatBanRepository;
 import com.dev.backend.repository.NguoiDungRepository;
 import com.dev.backend.service.BookingEmailService;
 import com.dev.backend.service.DatBanService;
+import com.dev.backend.service.HoaDonPhienBanService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -60,6 +61,7 @@ public class DatBanServiceImpl implements DatBanService {
     private final BanAnRepository banAnRepository;
     private final NguoiDungRepository nguoiDungRepository;
     private final BookingEmailService bookingEmailService;
+    private final HoaDonPhienBanService hoaDonPhienBanService;
 
     @Override
     @Transactional
@@ -134,13 +136,17 @@ public class DatBanServiceImpl implements DatBanService {
     @Override
     @Transactional(readOnly = true)
     public BaseResponse<Page<DatBanResponse>> getStaffReservations(
-            LocalDate reservationDate,
+            LocalDate startDate,
+            LocalDate endDate,
             TableReservationStatus status,
             String keyword,
             Pageable pageable) {
-        LocalDate targetDate = reservationDate != null ? reservationDate : LocalDate.now();
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            return BaseResponse.error(400, "Ngày bắt đầu không được sau ngày kết thúc.");
+        }
         Page<DatBanResponse> reservations = datBanRepository.findStaffReservationsPage(
-                targetDate,
+                startDate,
+                endDate,
                 status,
                 trimToNull(keyword),
                 pageable)
@@ -201,9 +207,26 @@ public class DatBanServiceImpl implements DatBanService {
             return BaseResponse.error(422, "Chỉ được đánh dấu khách không đến sau "
                     + NO_SHOW_GRACE_MINUTES + " phút kể từ giờ bắt đầu đặt bàn.");
         }
-        if (targetStatus == TableReservationStatus.SEATED && !isSeatingWindowAllowed(datBan)) {
-            return BaseResponse.error(422,
-                    "Chỉ có thể nhận khách trong khoảng 30 phút trước hoặc sau giờ đặt bàn.");
+        if (targetStatus == TableReservationStatus.SEATED) {
+            if (!isSeatingAllowedAt(datBan, LocalDateTime.now())) {
+                return BaseResponse.error(422, "Chỉ có thể nhận khách sớm tối đa 30 phút trước giờ đặt bàn.");
+            }
+            BanAn reservationTable = datBan.getBanAn();
+            if (reservationTable == null || reservationTable.getId() == null) {
+                return BaseResponse.error(422, "Đặt bàn chưa được gán bàn phục vụ hợp lệ.");
+            }
+            BanAn lockedTable = banAnRepository.findByIdForUpdate(reservationTable.getId()).orElse(null);
+            if (lockedTable == null || !Boolean.TRUE.equals(lockedTable.getIsActive())) {
+                return BaseResponse.error(409, "Bàn phục vụ không còn hoạt động.");
+            }
+            if (datBanRepository.existsByBanAn_IdAndStatusAndIdNot(
+                    lockedTable.getId(), TableReservationStatus.SEATED, datBan.getId())) {
+                return BaseResponse.error(409, "Bàn đang được phục vụ cho một lượt khách khác.");
+            }
+        }
+        if (targetStatus == TableReservationStatus.COMPLETED
+                && !hoaDonPhienBanService.canCompleteSession(datBan)) {
+            return BaseResponse.error(422, "Vui lòng hoàn tất thanh toán trước khi hoàn thành bàn.");
         }
 
         datBan.setStatus(targetStatus);
@@ -280,10 +303,10 @@ public class DatBanServiceImpl implements DatBanService {
             return BaseResponse.error(400, "Tên liên hệ không được để trống");
         }
         String phone = trimToNull(request.getContactPhone());
-        if (phone == null) {
+        if (!staffRequest && phone == null) {
             return BaseResponse.error(400, "Số điện thoại không được để trống");
         }
-        if (!phone.matches("^[0-9+()\\s.-]{8,20}$")) {
+        if (phone != null && !phone.matches("^[0-9+()\\s.-]{8,20}$")) {
             return BaseResponse.error(400, "Số điện thoại không hợp lệ");
         }
         String email = trimToNull(request.getContactEmail());
@@ -303,11 +326,16 @@ public class DatBanServiceImpl implements DatBanService {
         return !LocalDateTime.now().isBefore(threshold);
     }
 
-    private boolean isSeatingWindowAllowed(DatBan datBan) {
+    static boolean isSeatingAllowedAt(DatBan datBan, LocalDateTime currentTime) {
+        if (datBan.getReservationDate() == null || datBan.getSlotStart() == null
+                || datBan.getSlotEnd() == null || currentTime == null) {
+            return false;
+        }
         LocalDateTime start = LocalDateTime.of(datBan.getReservationDate(), datBan.getSlotStart());
-        LocalDateTime now = LocalDateTime.now();
-        return !now.isBefore(start.minusMinutes(NO_SHOW_GRACE_MINUTES))
-                && !now.isAfter(start.plusMinutes(NO_SHOW_GRACE_MINUTES));
+        LocalDateTime end = LocalDateTime.of(datBan.getReservationDate(), datBan.getSlotEnd());
+        if (!datBan.getSlotEnd().isAfter(datBan.getSlotStart()))
+            end = end.plusDays(1);
+        return !currentTime.isBefore(start.minusMinutes(NO_SHOW_GRACE_MINUTES)) && currentTime.isBefore(end);
     }
 
     private NguoiDung resolveNguoiDung(String nguoiDungId) {

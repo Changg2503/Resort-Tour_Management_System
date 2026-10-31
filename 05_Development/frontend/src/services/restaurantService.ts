@@ -35,6 +35,7 @@ type KitchenOrderParams = {
   status?: OrderStatus;
   orderType?: Extract<OrderType, 'DINE_IN' | 'ROOM_SERVICE'>;
   keyword?: string;
+  orderedDate?: string;
   page?: number;
   size?: number;
 };
@@ -200,6 +201,8 @@ export const restaurantService = {
   /** @trace UC12 - Danh sách đặt bàn dành cho nhân viên. */
   getStaffReservations(params: {
     reservationDate?: string;
+    startDate?: string;
+    endDate?: string;
     status?: TableReservationStatus;
     keyword?: string;
     page?: number;
@@ -211,6 +214,8 @@ export const restaurantService = {
       method: 'GET',
       params: {
         ...(params.reservationDate ? { reservationDate: params.reservationDate } : {}),
+        ...(params.startDate ? { startDate: params.startDate } : {}),
+        ...(params.endDate ? { endDate: params.endDate } : {}),
         ...(params.status ? { status: params.status } : {}),
         ...(keyword ? { keyword } : {}),
         page: params.page ?? 0,
@@ -269,6 +274,7 @@ export const restaurantService = {
         ...(params.status ? { status: params.status } : {}),
         ...(params.orderType ? { orderType: params.orderType } : {}),
         ...(keyword ? { keyword } : {}),
+        ...(params.orderedDate ? { orderedDate: params.orderedDate } : {}),
         page: params.page ?? 0,
         size: params.size ?? 9,
       },
@@ -295,11 +301,11 @@ export const restaurantService = {
     });
   },
 
-  updateOrderStatus(id: string, status: OrderStatus) {
+  updateOrderStatus(id: string, status: OrderStatus, cancellationReason?: string) {
     return request<DonMonResponse>({
       url: `/don-mon/${id}/status`,
       method: 'PATCH',
-      data: { status },
+      data: { status, ...(cancellationReason ? { cancellationReason } : {}) },
     });
   },
 

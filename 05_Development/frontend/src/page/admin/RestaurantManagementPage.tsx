@@ -24,6 +24,7 @@ import type {
 } from '@/types';
 
 const MENU_PAGE_SIZE = 9;
+const TABLE_PAGE_SIZE = 10;
 
 type ActiveTab = 'tables' | 'menu';
 type FieldErrors<T extends string> = Partial<Record<T, string>>;
@@ -624,50 +625,137 @@ function TablesPanel({
   onToggle: (row: BanAnResponse) => void;
   onDelete: (row: BanAnResponse) => void;
 }) {
+  const [search, setSearch] = useState('');
+  const [selectedZone, setSelectedZone] = useState('');
+  const [page, setPage] = useState(0);
+
+  const zones = useMemo(() => {
+    const uniqueZones = new Map<string, string>();
+    rows.forEach((row) => {
+      const zone = row.zone?.trim();
+      if (zone) uniqueZones.set(zone.toLocaleLowerCase('vi-VN'), zone);
+    });
+    return [...uniqueZones.values()].sort((left, right) => left.localeCompare(right, 'vi-VN', { sensitivity: 'base' }));
+  }, [rows]);
+
+  const filteredRows = useMemo(() => {
+    const keyword = search.trim().toLocaleLowerCase('vi-VN');
+    const normalizedZone = selectedZone.toLocaleLowerCase('vi-VN');
+    return rows
+      .filter((row) => {
+        const rowZone = row.zone?.trim() ?? '';
+        const matchesZone = !normalizedZone || rowZone.toLocaleLowerCase('vi-VN') === normalizedZone;
+        const matchesKeyword = !keyword
+          || row.tableNumber.toLocaleLowerCase('vi-VN').includes(keyword);
+        return matchesZone && matchesKeyword;
+      })
+      .sort((left, right) => {
+        const zoneComparison = (left.zone?.trim() ?? '').localeCompare(
+          right.zone?.trim() ?? '',
+          'vi-VN',
+          { sensitivity: 'base' },
+        );
+        return zoneComparison || left.tableNumber.localeCompare(right.tableNumber, 'vi-VN', { numeric: true, sensitivity: 'base' });
+      });
+  }, [rows, search, selectedZone]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / TABLE_PAGE_SIZE));
+  const visibleRows = filteredRows.slice(page * TABLE_PAGE_SIZE, (page + 1) * TABLE_PAGE_SIZE);
+
+  useEffect(() => {
+    setPage((currentPage) => Math.min(currentPage, totalPages - 1));
+  }, [totalPages]);
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    setPage(0);
+  };
+
+  const handleZoneChange = (value: string) => {
+    setSelectedZone(value);
+    setPage(0);
+  };
+
   if (loading) return <Loading />;
   if (rows.length === 0) {
     return <EmptyState title="Chưa có bàn ăn" description="Thêm bàn để quản trị viên có thể quản lý sức chứa và khu vực." />;
   }
 
   return (
-    <Panel>
-      <Table className="min-w-3xl text-left">
-        <TableHeader className="text-[11px] uppercase tracking-wider text-ink-400">
-          <tr>
-            <Th>Số bàn</Th>
-            <Th>Sức chứa</Th>
-            <Th>Khu vực</Th>
-            <Th>Trạng thái</Th>
-            <Th className="text-right">Thao tác</Th>
-          </tr>
-        </TableHeader>
-        <TableBody className="divide-y divide-cream-200">
-          {rows.map((row) => (
-            <tr key={row.id} className="transition hover:bg-cream-50">
-              <Td>
-                <button className="font-black text-navy-900 underline-offset-2 hover:text-gold-700 hover:underline" onClick={() => onEdit(row)}>
-                  {row.tableNumber}
-                </button>
-              </Td>
-              <Td>{row.capacity} khách</Td>
-              <Td>{row.zone || '-'}</Td>
-              <Td>{row.isActive ? <Badge tone="green">Đang dùng</Badge> : <Badge tone="slate">Tạm tắt</Badge>}</Td>
-              <Td className="text-right">
-                <ActionGroup>
-                  <TableBtn onClick={() => onEdit(row)}>Sửa</TableBtn>
-                  <TableBtn tone={row.isActive ? 'danger' : 'success'} onClick={() => onToggle(row)}>
-                    {row.isActive ? 'Tắt' : 'Bật'}
-                  </TableBtn>
-                  <TableBtn tone="danger" onClick={() => onDelete(row)}>
-                    Xóa
-                  </TableBtn>
-                </ActionGroup>
-              </Td>
-            </tr>
-          ))}
-        </TableBody>
-      </Table>
-    </Panel>
+    <div className="space-y-4">
+      <div className="rounded-2xl bg-white p-4 shadow-soft ring-1 ring-cream-200">
+        <div className="flex flex-wrap gap-3">
+          <Input
+            aria-label="Tìm kiếm số bàn"
+            placeholder="Tìm kiếm số bàn..."
+            value={search}
+            icon={<Search size={16} aria-hidden="true" />}
+            onChange={(event) => handleSearchChange(event.target.value)}
+            className="min-w-64"
+          />
+          <Select
+            aria-label="Lọc khu vực"
+            value={selectedZone}
+            onChange={(event) => handleZoneChange(event.target.value)}
+            className="min-w-56"
+          >
+            <option value="">Tất cả khu vực</option>
+            {zones.map((zone) => (
+              <option key={zone} value={zone}>
+                {zone}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+
+      {filteredRows.length === 0 ? (
+        <EmptyState title="Không tìm thấy bàn phù hợp" description="Thử đổi từ khóa tìm kiếm hoặc chọn khu vực khác." />
+      ) : (
+        <Panel>
+          <Table className="min-w-3xl text-left">
+            <TableHeader className="text-[11px] uppercase tracking-wider text-ink-400">
+              <tr>
+                <Th>Số bàn</Th>
+                <Th>Sức chứa</Th>
+                <Th>Khu vực</Th>
+                <Th>Trạng thái</Th>
+                <Th className="text-right">Thao tác</Th>
+              </tr>
+            </TableHeader>
+            <TableBody className="divide-y divide-cream-200">
+              {visibleRows.map((row) => (
+                <tr key={row.id} className="transition hover:bg-cream-50">
+                  <Td>
+                    <button className="font-black text-navy-900 underline-offset-2 hover:text-gold-700 hover:underline" onClick={() => onEdit(row)}>
+                      {row.tableNumber}
+                    </button>
+                  </Td>
+                  <Td>{row.capacity} khách</Td>
+                  <Td>{row.zone || '-'}</Td>
+                  <Td>{row.isActive ? <Badge tone="green">Đang dùng</Badge> : <Badge tone="slate">Tạm tắt</Badge>}</Td>
+                  <Td className="text-right">
+                    <ActionGroup>
+                      <TableBtn onClick={() => onEdit(row)}>Sửa</TableBtn>
+                      <TableBtn tone={row.isActive ? 'danger' : 'success'} onClick={() => onToggle(row)}>
+                        {row.isActive ? 'Tắt' : 'Bật'}
+                      </TableBtn>
+                      <TableBtn tone="danger" onClick={() => onDelete(row)}>
+                        Xóa
+                      </TableBtn>
+                    </ActionGroup>
+                  </Td>
+                </tr>
+              ))}
+            </TableBody>
+          </Table>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-4">
+            <p className="text-sm font-semibold text-ink-500">Trang {page + 1} / {totalPages}</p>
+            <Pagination page={page} size={TABLE_PAGE_SIZE} total={filteredRows.length} onChange={setPage} />
+          </div>
+        </Panel>
+      )}
+    </div>
   );
 }
 

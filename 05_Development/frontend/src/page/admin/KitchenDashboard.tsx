@@ -3,9 +3,8 @@ import { Eye, RefreshCw, Search, UtensilsCrossed } from 'lucide-react';
 import MenuOrderPanel from '@/components/restaurant/MenuOrderPanel';
 import Badge from '@/components/common/Badge';
 import Button from '@/components/common/Button';
-import { useConfirm } from '@/components/common/ConfirmModal';
 import { Alert, Loading } from '@/components/common/Feedback';
-import { Input, Select } from '@/components/common/Field';
+import { Input, Select, Textarea } from '@/components/common/Field';
 import Modal from '@/components/common/Modal';
 import Pagination from '@/components/common/Pagination';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -14,6 +13,7 @@ import { getErrorMessage } from '../../services/http';
 import { restaurantService } from '../../services/restaurantService';
 import type { DonMonResponse, OrderStatus, OrderType } from '../../types';
 import { STATUS_LABEL } from '../../constants/bep.constant';
+import { toast } from 'sonner';
 
 const PAGE_SIZE = 9;
 
@@ -101,6 +101,19 @@ function terminalText(status: OrderStatus) {
   return '';
 }
 
+const CANCELLATION_NOTE_PREFIX = 'Lý do hủy: ';
+
+function splitOrderNote(note: string | null | undefined) {
+  const normalizedNote = note?.trim() ?? '';
+  const cancellationIndex = normalizedNote.lastIndexOf(CANCELLATION_NOTE_PREFIX);
+  if (cancellationIndex < 0) return { orderNote: normalizedNote, cancellationReason: '' };
+  const orderNote = normalizedNote.slice(0, cancellationIndex).replace(/\s*\|\s*$/, '').trim();
+  return {
+    orderNote,
+    cancellationReason: normalizedNote.slice(cancellationIndex + CANCELLATION_NOTE_PREFIX.length).trim(),
+  };
+}
+
 /** @trace UC11 - Điều phối KOT theo trạng thái đơn. */
 export default function KitchenDashboard() {
   const [orders, setOrders] = useState<DonMonResponse[]>([]);
@@ -116,9 +129,12 @@ export default function KitchenDashboard() {
   const [error, setError] = useState('');
   const [detailOrder, setDetailOrder] = useState<DonMonResponse | null>(null);
   const [roomServiceOpen, setRoomServiceOpen] = useState(false);
+  const [cancellationOrder, setCancellationOrder] = useState<DonMonResponse | null>(null);
+  const [cancellationReason, setCancellationReason] = useState('');
+  const [cancellationError, setCancellationError] = useState('');
+  const [cancellationLoading, setCancellationLoading] = useState(false);
   const queryRef = useRef<KitchenQueryState>({ status: '', orderType: '', keyword: '', page: 0 });
   const requestSeq = useRef(0);
-  const { confirm, confirmModal } = useConfirm();
 
   const loadOrders = useCallback(async (overrides: Partial<KitchenQueryState> = {}, silent = false) => {
     const query = { ...queryRef.current, ...overrides };
@@ -226,17 +242,6 @@ export default function KitchenDashboard() {
   };
 
   const updateStatus = async (order: DonMonResponse, nextStatus: OrderStatus) => {
-    if (nextStatus === 'CANCELLED') {
-      const accepted = await confirm({
-        title: 'Hủy KOT?',
-        description: `KOT ${kotCode(order)} sẽ chuyển sang trạng thái đã hủy.`,
-        confirmLabel: 'Hủy KOT',
-        cancelLabel: 'Giữ lại',
-        tone: 'danger',
-      });
-      if (!accepted) return;
-    }
-
     setUpdatingId(order.id);
     setError('');
     try {
@@ -249,10 +254,36 @@ export default function KitchenDashboard() {
     }
   };
 
+  const openCancellation = (order: DonMonResponse) => {
+    setCancellationOrder(order);
+    setCancellationReason('');
+    setCancellationError('');
+  };
+
+  const submitCancellation = async () => {
+    if (!cancellationOrder) return;
+    const normalizedReason = cancellationReason.trim();
+    if (!normalizedReason) {
+      setCancellationError('Vui lòng nhập lý do hủy đơn món.');
+      return;
+    }
+
+    setCancellationLoading(true);
+    setCancellationError('');
+    try {
+      await restaurantService.updateOrderStatus(cancellationOrder.id, 'CANCELLED', normalizedReason);
+      setCancellationOrder(null);
+      await loadOrders({}, true);
+      toast.success('Đã hủy đơn món thành công.');
+    } catch (err) {
+      setCancellationError(getErrorMessage(err));
+    } finally {
+      setCancellationLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
-      {confirmModal}
-
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ nhà hàng</p>
         <h1 className="text-2xl font-black text-navy-900">Điều phối Bếp (KOT)</h1>
@@ -414,7 +445,7 @@ export default function KitchenDashboard() {
                               size="sm"
                               variant="danger"
                               loading={updatingId === order.id}
-                              onClick={() => updateStatus(order, 'CANCELLED')}
+                              onClick={() => openCancellation(order)}
                             >
                               Hủy
                             </Button>
@@ -442,6 +473,37 @@ export default function KitchenDashboard() {
 
       <OrderDetailModal order={detailOrder} onClose={() => setDetailOrder(null)} />
       <Modal
+        open={Boolean(cancellationOrder)}
+        title="Xác nhận hủy KOT"
+        subtitle={cancellationOrder ? `KOT ${kotCode(cancellationOrder)}` : undefined}
+        onClose={() => setCancellationOrder(null)}
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setCancellationOrder(null)}>
+              Quay lại
+            </Button>
+            <Button variant="danger" loading={cancellationLoading} onClick={submitCancellation}>
+              Xác nhận hủy
+            </Button>
+          </>
+        }
+      >
+        {cancellationError && <Alert onClose={() => setCancellationError('')}>{cancellationError}</Alert>}
+        <Textarea
+          label="Lý do hủy"
+          required
+          maxLength={300}
+          value={cancellationReason}
+          error={cancellationError}
+          placeholder="Nhập lý do hủy đơn món"
+          onChange={(event) => {
+            setCancellationReason(event.target.value);
+            setCancellationError('');
+          }}
+        />
+      </Modal>
+      <Modal
         open={roomServiceOpen}
         title="Tạo dịch vụ tại phòng"
         subtitle="Chọn phòng đang lưu trú, món ăn và ghi chú. Đơn sẽ được đưa vào luồng KOT hiện có."
@@ -462,6 +524,7 @@ export default function KitchenDashboard() {
 
 function OrderDetailModal({ order, onClose }: { order: DonMonResponse | null; onClose: () => void }) {
   if (!order) return null;
+  const { orderNote, cancellationReason } = splitOrderNote(order.note);
 
   return (
     <Modal
@@ -482,10 +545,16 @@ function OrderDetailModal({ order, onClose }: { order: DonMonResponse | null; on
           <DetailBlock label="Tổng tiền" value={formatVnd(order.totalAmount)} />
         </div>
 
-        {order.note && (
+        {orderNote && (
           <div className="rounded-sm bg-cream-50 p-3">
             <p className="text-xs font-bold uppercase tracking-wider text-ink-400">Ghi chú đơn</p>
-            <p className="mt-1 text-sm text-ink-700">{order.note}</p>
+            <p className="mt-1 text-sm text-ink-700">{orderNote}</p>
+          </div>
+        )}
+        {cancellationReason && (
+          <div className="rounded-sm border border-red-200 bg-red-50 p-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-red-600">Lý do hủy</p>
+            <p className="mt-1 text-sm text-red-800">{cancellationReason}</p>
           </div>
         )}
 

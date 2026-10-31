@@ -10,11 +10,13 @@ import com.dev.backend.dto.response.RoomServiceStayResponse;
 import org.springframework.data.domain.Page;
 
 import java.util.List;
+import java.time.LocalDate;
 
 public interface DonMonService {
     BaseResponse<DonMonResponse> placeOrder(DonMonRequest request, String nguoiDungId, boolean staffOrder);
 
-    BaseResponse<Page<DonMonResponse>> getKitchenOrders(OrderStatus status, OrderType orderType, String keyword, int page, int size);
+    BaseResponse<Page<DonMonResponse>> getKitchenOrders(
+            OrderStatus status, OrderType orderType, String keyword, LocalDate orderedDate, int page, int size);
 
     BaseResponse<Page<DonMonResponse>> getBillingOrders(OrderType orderType, Boolean folioCharged, String keyword, int page, int size);
 
@@ -22,7 +24,11 @@ public interface DonMonService {
 
     BaseResponse<Page<MyDiningOrderResponse>> getMyDiningOrders(String nguoiDungId, int page, int size);
 
-    BaseResponse<DonMonResponse> updateStatus(String id, OrderStatus targetStatus, String nguoiDungId);
+    BaseResponse<DonMonResponse> updateStatus(
+            String id,
+            OrderStatus targetStatus,
+            String cancellationReason,
+            String nguoiDungId);
 
     BaseResponse<DonMonResponse> chargeToRoom(String id, String nguoiDungId);
 }

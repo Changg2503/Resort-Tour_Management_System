@@ -115,7 +115,6 @@ public class HoaDonPhienBanServiceImpl implements HoaDonPhienBanService {
         // Thu tại quầy thắng QR đang chờ: hủy QR để khách chuyển khoản muộn không bị ghi nhận 2 lần
         huyCacYeuCauDangCho(phien);
         ThanhToan paid = thanhToanFactory.ghiNhanThuPhienBan(phien.kotNeo(), method, phien.outstanding());
-        hoanTatPhien(datBan);
         auditLogService.log(AuditAction.PAYMENT_COUNTER_CONFIRMED, "DAT_BAN", datBan.getId(),
                 "scope=FNB_DIRECT, method=" + method + ", paymentCode=" + paid.getPaymentCode()
                         + ", amount=" + paid.getAmount());
@@ -181,7 +180,6 @@ public class HoaDonPhienBanServiceImpl implements HoaDonPhienBanService {
             charged = charged.add(amount);
         }
         donMonRepository.saveAll(chargedOrders);
-        hoanTatPhien(datBan);
         auditLogService.log(AuditAction.FNB_SESSION_CHARGED_TO_ROOM, "DAT_BAN", datBan.getId(),
                 "datPhong=" + datPhong.getBookingCode() + ", folio=" + folio.getFolioNumber() + ", amount=" + charged);
         return BaseResponse.success(toResponse(taiPhienBan(datBan)));
@@ -195,7 +193,7 @@ public class HoaDonPhienBanServiceImpl implements HoaDonPhienBanService {
             log.warn("Thanh toán {} FNB_DIRECT không gắn phiên bàn — bỏ qua cập nhật phiên", thanhToan.getPaymentCode());
             return;
         }
-        datBanRepository.findByIdForUpdate(kotNeo.getDatBan().getId()).ifPresent(this::hoanTatPhien);
+        // Thanh toán chuyển khoản chỉ cập nhật hóa đơn; nhân viên chủ động kết thúc bàn sau đó.
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -256,11 +254,28 @@ public class HoaDonPhienBanServiceImpl implements HoaDonPhienBanService {
         return !expired && pending.getAmount().compareTo(thanhToanFactory.soTienCanThu(outstanding)) == 0;
     }
 
-    private void hoanTatPhien(DatBan datBan) {
-        if (datBan.getStatus() == TableReservationStatus.SEATED) {
-            datBan.setStatus(TableReservationStatus.COMPLETED);
-            datBanRepository.save(datBan);
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isSessionSettled(DatBan datBan) {
+        if (datBan == null || datBan.getId() == null) {
+            return false;
         }
+        SessionPaymentStatus paymentStatus = taiPhienBan(datBan).paymentStatus();
+        return paymentStatus == SessionPaymentStatus.PAID
+                || paymentStatus == SessionPaymentStatus.CHARGED_TO_ROOM;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean canCompleteSession(DatBan datBan) {
+        if (datBan == null || datBan.getId() == null) {
+            return false;
+        }
+        PhienBan phien = taiPhienBan(datBan);
+        SessionPaymentStatus paymentStatus = phien.paymentStatus();
+        return phien.total().signum() == 0
+                || paymentStatus == SessionPaymentStatus.PAID
+                || paymentStatus == SessionPaymentStatus.CHARGED_TO_ROOM;
     }
 
     /** Khách đang lưu trú: ưu tiên phòng gắn với đặt bàn, sau đó tới phòng gắn với KOT. */

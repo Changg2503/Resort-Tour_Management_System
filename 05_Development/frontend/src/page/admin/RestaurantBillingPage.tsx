@@ -107,6 +107,7 @@ export default function RestaurantBillingPage() {
   const [keyword, setKeyword] = useState('');
   const [orderType, setOrderType] = useState<OrderTypeFilter>('');
   const [status, setStatus] = useState<StatusFilter>('');
+  const [selectedDate, setSelectedDate] = useState('');
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -120,8 +121,8 @@ export default function RestaurantBillingPage() {
     setError('');
     try {
       const [seated, completed, roomPage] = await Promise.all([
-        restaurantService.getStaffReservations({ status: 'SEATED', page: 0, size: 50 }),
-        restaurantService.getStaffReservations({ status: 'COMPLETED', page: 0, size: 50 }),
+        restaurantService.getStaffReservations({ status: 'SEATED', reservationDate: selectedDate || undefined, page: 0, size: 50 }),
+        restaurantService.getStaffReservations({ status: 'COMPLETED', reservationDate: selectedDate || undefined, page: 0, size: 50 }),
         restaurantService.getBillingOrdersPage({ orderType: 'ROOM_SERVICE', page: 0, size: 50 }),
       ]);
       const sessionMap = new Map<string, DatBanResponse>();
@@ -140,7 +141,7 @@ export default function RestaurantBillingPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [selectedDate]);
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void loadData(), 0);
@@ -158,6 +159,11 @@ export default function RestaurantBillingPage() {
 
   const rows = useMemo<BillingRow[]>(() => {
     const query = keyword.trim();
+    const matchesSelectedDate = (value: string | null | undefined) => {
+      if (!value) return false;
+      const date = value.slice(0, 10);
+      return !selectedDate || date === selectedDate;
+    };
     const sessionRows: SessionRow[] = reservations
       .filter((reservation) => !query || sessionMatches(reservation, query))
       .filter((reservation) => !status || status === reservation.status)
@@ -165,6 +171,7 @@ export default function RestaurantBillingPage() {
       .map((reservation) => ({ kind: 'SESSION', reservation, invoice: invoices[reservation.id] }))
       .filter((row): row is SessionRow => Boolean(row.invoice));
     const roomRows: RoomRow[] = roomOrders
+      .filter((order) => matchesSelectedDate(order.orderedAt))
       .filter((order) => !query || roomMatches(order, query))
       .filter(() => orderType !== 'DINE_IN')
       .filter((order) => !status || (status === 'PENDING_ROOM' && !order.folioCharged) || (status === 'CHARGED_ROOM' && order.folioCharged))
@@ -174,7 +181,7 @@ export default function RestaurantBillingPage() {
       const rightTime = right.kind === 'SESSION' ? `${right.reservation.reservationDate}T${right.reservation.slotStart}` : right.order.orderedAt || '';
       return rightTime.localeCompare(leftTime);
     });
-  }, [invoices, keyword, orderType, reservations, roomOrders, status]);
+  }, [invoices, keyword, orderType, reservations, roomOrders, selectedDate, status]);
 
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages - 1);
@@ -224,6 +231,8 @@ export default function RestaurantBillingPage() {
         <Select aria-label="Trạng thái" value={status} onChange={(event) => { setStatus(event.target.value as StatusFilter); setPage(0); }} className="xl:w-52">
           {STATUS_OPTIONS.map((option) => <option key={option.value || 'ALL'} value={option.value}>{option.label}</option>)}
         </Select>
+        <Input aria-label="Ngày" type="date" value={selectedDate} onChange={(event) => { setSelectedDate(event.target.value); setPage(0); }} className="xl:w-40" />
+        {selectedDate && <Button variant="outline" onClick={() => { setSelectedDate(''); setPage(0); }}>Xóa lọc</Button>}
         <Button variant="dark" loading={refreshing} onClick={() => void loadData(true)}><RefreshCw size={16} /> Làm mới</Button>
       </div>
 
