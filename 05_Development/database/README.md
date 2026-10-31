@@ -72,7 +72,7 @@ Thư mục `backups/` đã được `.gitignore` loại trừ để tránh commi
 
 ### PowerShell
 
-PowerShell không hỗ trợ toán tử `<` giống Bash. Dùng lệnh `source` của MySQL:
+PowerShell không hỗ trợ toán tử `<` giố	ng Bash. Dùng lệnh `source` của MySQL:
 
 ```powershell
 mysql -u root -p --default-character-set=utf8mb4 --execute="source hotel_management.sql"
@@ -151,8 +151,8 @@ Backend mặc định chạy tại `http://localhost:8080`. Sau khi backend kh�
 
 Tất cả tài khoản sau dùng mật khẩu `123456`:
 
-| Email                            | Vai trò                  |
-| -------------------------------- | ------------------------ |
+| Email                              | Vai trò                 |
+| ---------------------------------- | ------------------------ |
 | `admin@phucnguyenresort.vn`      | ADMIN                    |
 | `manager@phucnguyenresort.vn`    | MANAGER                  |
 | `reception@phucnguyenresort.vn`  | RECEPTIONIST             |

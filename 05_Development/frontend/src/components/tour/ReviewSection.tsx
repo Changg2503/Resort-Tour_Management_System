@@ -1,13 +1,15 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useState } from 'react';
 import { MessageSquareQuote } from 'lucide-react';
+import { toast } from 'sonner';
 import Button from '@/components/common/Button';
 import { Spinner } from '@/components/common/Feedback';
+import { useConfirm } from '@/components/common/ConfirmModal';
 import { StarDisplay } from './StarRating';
 import ReviewModal from './ReviewModal';
 import { useAuth } from '../../context/useAuth';
 import { danhGiaService } from '../../services/danhGiaService';
 import { tourService } from '../../services/tourService';
+import { getErrorMessage } from '../../services/http';
 import { formatDate } from '../../lib/format';
 import type { DanhGiaResponse, DatTourResponse } from '../../types';
 
@@ -15,8 +17,10 @@ const PAGE_SIZE = 5;
 
 /**
  * Đánh giá của khách trên trang chi tiết tour (UC15):
- * điểm trung bình + danh sách review đã duyệt, và nút "Viết đánh giá"
- * nếu khách có booking tour này đã COMPLETED mà chưa đánh giá (UC18, BR-BIZ-35/36).
+ * điểm trung bình + danh sách review đã duyệt, và nút "Viết đánh giá" / "Sửa" / "Xóa"
+ * nếu khách có booking tour này đã COMPLETED (UC18, BR-BIZ-35/36/37/38).
+ *
+ * @trace UC15, UC18 | BR-BIZ-35, BR-BIZ-36, BR-BIZ-37, BR-BIZ-38
  */
 export default function ReviewSection({
   tourId,
@@ -32,8 +36,9 @@ export default function ReviewSection({
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [reviewable, setReviewable] = useState<DatTourResponse | null>(null);
+  const [myBooking, setMyBooking] = useState<DatTourResponse | null>(null);
   const [writing, setWriting] = useState<DatTourResponse | null>(null);
+  const { confirm, confirmModal } = useConfirm();
 
   const loadReviews = useCallback(
     async (nextPage: number) => {
@@ -55,16 +60,37 @@ export default function ReviewSection({
 
   const loadReviewable = useCallback(async () => {
     if (!isAuthenticated) {
-      setReviewable(null);
+      setMyBooking(null);
       return;
     }
     try {
       const mine = await tourService.getBookingCuaToi();
-      setReviewable(mine.find((b) => b.tourId === tourId && b.status === 'COMPLETED' && !b.reviewed) ?? null);
+      setMyBooking(mine.find((b) => b.tourId === tourId && b.status === 'COMPLETED') ?? null);
     } catch {
-      setReviewable(null);
+      setMyBooking(null);
     }
   }, [isAuthenticated, tourId]);
+
+  const handleDeleteReview = async (b: DatTourResponse) => {
+    if (!b.myReviewId) return;
+    const ok = await confirm({
+      title: 'Xóa đánh giá tour',
+      description: 'Bạn có chắc chắn muốn xóa đánh giá của mình? Bạn có thể gửi lại đánh giá mới sau này nếu muốn.',
+      confirmLabel: 'Xóa đánh giá',
+      cancelLabel: 'Giữ lại',
+      tone: 'danger',
+    });
+    if (!ok) return;
+
+    try {
+      await danhGiaService.xoaDanhGia(b.myReviewId);
+      toast.success('Đã xóa đánh giá thành công.');
+      await loadReviewable();
+      await loadReviews(0);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
 
   useEffect(() => {
     void loadReviews(0);
@@ -78,7 +104,15 @@ export default function ReviewSection({
 
   return (
     <div>
-      <ReviewModal booking={writing} onClose={() => setWriting(null)} onSubmitted={() => void loadReviewable()} />
+      {confirmModal}
+      <ReviewModal
+        booking={writing}
+        onClose={() => setWriting(null)}
+        onSubmitted={() => {
+          void loadReviewable();
+          void loadReviews(0);
+        }}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-cream-50 p-5 ring-1 ring-cream-200">
         <div className="flex items-center gap-4">
@@ -90,8 +124,26 @@ export default function ReviewSection({
             </p>
           </div>
         </div>
-        {reviewable && (
-          <Button onClick={() => setWriting(reviewable)}>Viết đánh giá</Button>
+        {myBooking && !myBooking.reviewed && (
+          <Button onClick={() => setWriting(myBooking)}>Viết đánh giá</Button>
+        )}
+        {myBooking && myBooking.reviewed && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs text-ink-400">
+              Đánh giá của bạn: <StarDisplay value={myBooking.myRating ?? 0} size={12} />
+            </span>
+            <Button size="sm" variant="outline" onClick={() => setWriting(myBooking)}>
+              Sửa
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+              onClick={() => void handleDeleteReview(myBooking)}
+            >
+              Xóa
+            </Button>
+          </div>
         )}
       </div>
 

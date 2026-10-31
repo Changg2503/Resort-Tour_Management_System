@@ -274,16 +274,21 @@ public class TourServiceImpl implements TourService {
         if (bookings.isEmpty()) return List.of();
 
         // UC18: đánh dấu booking đã được khách đánh giá (BR-BIZ-36 — 1 review/booking)
-        Map<String, Integer> ratings = new HashMap<>();
+        Map<String, DanhGia> reviews = new HashMap<>();
         danhGiaRepository.findByTargetTypeAndNguoiDung_IdAndTargetIdIn(
                         ReviewTargetType.TOUR, nguoiDung.getId(), bookings.stream().map(DatTour::getId).toList())
-                .forEach(dg -> ratings.put(dg.getTargetId(), dg.getRating()));
+                .forEach(dg -> reviews.put(dg.getTargetId(), dg));
 
         return bookings.stream()
                 .map(dt -> {
                     DatTourResponse r = toDatTourResponse(dt);
-                    r.setReviewed(ratings.containsKey(dt.getId()));
-                    r.setMyRating(ratings.get(dt.getId()));
+                    DanhGia dg = reviews.get(dt.getId());
+                    r.setReviewed(dg != null);
+                    if (dg != null) {
+                        r.setMyReviewId(dg.getId());
+                        r.setMyRating(dg.getRating());
+                        r.setMyComment(dg.getComment());
+                    }
                     return r;
                 })
                 .toList();

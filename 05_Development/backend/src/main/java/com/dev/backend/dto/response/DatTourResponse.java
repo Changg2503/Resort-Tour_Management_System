@@ -74,7 +74,9 @@ public class DatTourResponse {
 
     // UC18: khách đã gửi đánh giá cho booking này chưa
     private Boolean reviewed;
+    private String myReviewId;
     private Integer myRating;
+    private String myComment;
 
     private LocalDateTime createdAt;
     private LocalDateTime cancelledAt;
