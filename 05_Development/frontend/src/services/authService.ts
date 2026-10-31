@@ -18,6 +18,7 @@ import type {
   RegisterResponse,
   ResendVerificationResponse,
   VerifyEmailResponse,
+  ForgotPasswordResponse,
 } from '../types';
 
 /* =========================================================================
@@ -25,6 +26,7 @@ import type {
  *   POST /api/auth/register            -> 201 BaseResponse<RegisterResponse> (không cấp JWT)
  *   POST /api/auth/verify-email        -> BaseResponse<VerifyEmailResponse>  (400 sai, 410 hết hạn)
  *   POST /api/auth/resend-verification -> BaseResponse<ResendVerificationResponse> (luôn 200)
+ *   POST /api/auth/forgot-password     -> BaseResponse<ForgotPasswordResponse> (luôn 200, gửi mật khẩu tạm qua email)
  *   POST /api/auth/login               -> BaseResponse<LoginResponse> + cookie HttpOnly refresh_token
  *   POST /api/auth/refresh             -> BaseResponse<LoginResponse> + cookie mới (rotation)
  *   POST /api/auth/logout              -> BaseResponse<Void> (thu hồi refresh + xóa cookie)
@@ -73,6 +75,15 @@ export const authService = {
   async resendVerification(email: string): Promise<ResendVerificationResponse> {
     return request<ResendVerificationResponse>({
       url: '/auth/resend-verification',
+      method: 'POST',
+      data: { email: email.trim() },
+    });
+  },
+
+  /** Quên mật khẩu: hệ thống gửi mật khẩu tạm ngẫu nhiên tới email (backend luôn trả cùng một thông báo). */
+  async forgotPassword(email: string): Promise<ForgotPasswordResponse> {
+    return request<ForgotPasswordResponse>({
+      url: '/auth/forgot-password',
       method: 'POST',
       data: { email: email.trim() },
     });

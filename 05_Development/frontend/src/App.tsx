@@ -16,6 +16,7 @@ import NotFound from './page/NotFound';
 import Login from './page/auth/Login';
 import Register from './page/auth/Register';
 import VerifyEmail from './page/auth/VerifyEmail';
+import ForgotPassword from './page/auth/ForgotPassword';
 import RestaurantLandingPage from './page/RestaurantLandingPage';
 import RestaurantMenuPage from './page/RestaurantMenuPage';
 import RestaurantReservationPage from './page/RestaurantReservationPage';
@@ -54,6 +55,7 @@ export default function App() {
         <Route path={PATH.LOGIN} element={<Login />} />
         <Route path={PATH.REGISTER} element={<Register />} />
         <Route path={PATH.VERIFY_EMAIL} element={<VerifyEmail />} />
+        <Route path={PATH.FORGOT_PASSWORD} element={<ForgotPassword />} />
         {/* UC03: đổi mật khẩu (bắt buộc khi đang dùng mật khẩu tạm) */}
         <Route element={<RequireAuth />}>
           <Route path={PATH.CHANGE_PASSWORD} element={<ChangePassword />} />

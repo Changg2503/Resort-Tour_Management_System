@@ -15,6 +15,10 @@ public enum AuditAction {
     LOGOUT,
     TOKEN_REFRESH_REUSE_DETECTED,
     PASSWORD_CHANGED,
+    /** Quên mật khẩu: đã gửi mật khẩu tạm qua email (hoặc báo nhân viên liên hệ quản trị viên). */
+    PASSWORD_RESET_REQUESTED,
+    /** Quên mật khẩu: lần đầu đăng nhập bằng mật khẩu tạm -> mật khẩu tạm thay mật khẩu cũ. */
+    PASSWORD_RESET_COMPLETED,
 
     // UC02 — hồ sơ & giấy tờ định danh
     PROFILE_UPDATE,

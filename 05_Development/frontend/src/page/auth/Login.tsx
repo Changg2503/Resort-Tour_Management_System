@@ -12,6 +12,8 @@ import { Eye, EyeOff } from 'lucide-react';
 import PATH from '@/configs/path';
 
 const STAFF = ['RECEPTIONIST', 'FNB_STAFF', 'MANAGER', 'ADMIN'];
+/** Trang không được dùng làm đích quay lại sau khi đăng nhập. */
+const AUTH_PAGES = [PATH.LOGIN, PATH.REGISTER, PATH.CHANGE_PASSWORD, PATH.FORGOT_PASSWORD, PATH.VERIFY_EMAIL];
 // Dùng khi demo chức năng đăng nhập
 const DEMO_ACCOUNTS = [
   {
@@ -52,6 +54,8 @@ interface LoginNotice {
   message: string;
   /** true -> hiện nút "Gửi lại email xác thực" (BR-BIZ-04) */
   canResend?: boolean;
+  /** true -> gợi ý "Quên mật khẩu?" — nhận mật khẩu tạm qua email (khóa tạm do nhập sai nhiều lần) */
+  canReset?: boolean;
 }
 
 export default function Login() {
@@ -62,7 +66,11 @@ export default function Login() {
   const expired = params.get('expired') === '1';
   const verified = params.get('verified') === '1';
 
-  const [values, setValues] = useState<LoginRequest>({ email: '', password: '' });
+  // Email điền sẵn khi quay lại từ trang Quên mật khẩu
+  const [values, setValues] = useState<LoginRequest>({
+    email: (location.state as { email?: string } | null)?.email ?? '',
+    password: '',
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -104,9 +112,12 @@ export default function Login() {
         navigate('/change-password', { replace: true });
         return;
       }
+      // Không quay lại các trang xác thực (vd /change-password): sau khi đổi mật khẩu, RequireAuth đẩy về /login
+      // kèm from='/change-password' -> nếu dùng lại 'from' sẽ bị đưa về trang đổi mật khẩu mãi (vòng lặp).
       const from = (location.state as { from?: string } | null)?.from;
+      const safeFrom = from && !AUTH_PAGES.some((p) => from.startsWith(p)) ? from : undefined;
       const isStaff = STAFF.some((r) => user.roles.includes(r));
-      navigate(from ?? (isStaff ? '/admin' : '/'), { replace: true });
+      navigate(safeFrom ?? (isStaff ? '/admin' : '/'), { replace: true });
     } catch (err) {
       const apiErr = toApiError(err);
       const fieldErrors = getFieldErrors(apiErr);
@@ -114,7 +125,8 @@ export default function Login() {
         setErrors(fieldErrors);
       } else if (apiErr.code === 423) {
         // BR-BIZ-02: khóa tạm 15 phút / khóa vĩnh viễn
-        setNotice({ tone: 'danger', message: apiErr.message });
+        // Khóa hẳn (10 lần sai) chỉ quản trị viên mở -> không gợi ý đặt lại qua email
+        setNotice({ tone: 'danger', message: apiErr.message, canReset: apiErr.data === 'ACCOUNT_TEMP_LOCKED' });
       } else if (apiErr.code === 403 && apiErr.data === 'EMAIL_NOT_VERIFIED') {
         setNotice({
           tone: 'warning',
@@ -125,6 +137,7 @@ export default function Login() {
         setNotice({
           tone: 'danger',
           message: 'Bạn đã nhập sai mật khẩu 5 lần. Tài khoản tạm khóa 15 phút, email cảnh báo đã được gửi.',
+          canReset: true,
         });
       } else if (apiErr.code === 401 && apiErr.data === 'ACCOUNT_LOCKED') {
         setNotice({ tone: 'danger', message: 'Tài khoản đã bị khóa, vui lòng liên hệ quản trị viên.' });
@@ -188,6 +201,18 @@ export default function Login() {
               Gửi lại email xác thực
             </Button>
           )}
+          {notice.canReset && (
+            <p className="mt-2">
+              Không nhớ mật khẩu?{' '}
+              <Link
+                to={PATH.FORGOT_PASSWORD}
+                state={{ email: values.email.trim() }}
+                className="font-bold underline"
+              >
+                Nhận mật khẩu tạm qua email
+              </Link>
+            </p>
+          )}
         </div>
       )}
 
@@ -221,6 +246,15 @@ export default function Login() {
           >
             {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
           </button>
+        </div>
+        <div className="-mt-1 flex justify-end">
+          <Link
+            to={PATH.FORGOT_PASSWORD}
+            state={{ email: values.email.trim() }}
+            className="text-xs font-semibold text-gold-700 hover:underline"
+          >
+            Quên mật khẩu?
+          </Link>
         </div>
         <Button type="submit" size="lg" className="w-full" loading={loading}>
           Đăng nhập

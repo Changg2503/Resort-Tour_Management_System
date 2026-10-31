@@ -4,6 +4,7 @@ import com.dev.backend.constant.enums.AuditAction;
 import com.dev.backend.constant.enums.UserStatus;
 import com.dev.backend.dto.request.LoginRequest;
 import com.dev.backend.dto.request.RegisterRequest;
+import com.dev.backend.dto.response.ForgotPasswordResponse;
 import com.dev.backend.dto.response.LoginResponse;
 import com.dev.backend.dto.response.RegisterResponse;
 import com.dev.backend.dto.response.ResendVerificationResponse;
@@ -41,6 +42,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -48,6 +50,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -77,6 +80,8 @@ public class AuthServiceImpl implements AuthService {
                     + "Nếu chưa nhận được, bạn có thể yêu cầu gửi lại.";
     static final String MSG_RESEND =
             "Nếu email đã đăng ký và chưa được xác thực, chúng tôi đã gửi lại link kích hoạt. Vui lòng kiểm tra hộp thư.";
+    static final String MSG_FORGOT =
+            "Nếu email đã đăng ký, chúng tôi đã gửi mật khẩu tạm mới tới hộp thư của bạn. Vui lòng kiểm tra email (kể cả mục Spam).";
 
     /** Mã lỗi trong BaseResponse.data để FE hiển thị đúng thông báo / nút hành động. */
     public static final String CODE_EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
@@ -114,10 +119,19 @@ public class AuthServiceImpl implements AuthService {
     private long resendCooldownSeconds = 60;
     @Value("${app.security.resend-verification.max-per-hour:5}")
     private int resendMaxPerHour = 5;
+    @Value("${app.security.password-reset.temp-password-ttl-minutes:30}")
+    private int tempPasswordTtlMinutes = 30;
+    @Value("${app.security.password-reset.cooldown-seconds:60}")
+    private long resetCooldownSeconds = 60;
+    @Value("${app.security.password-reset.max-per-hour:5}")
+    private int resetMaxPerHour = 5;
 
     private static final int RESEND_TRACK_MAX = 100_000;
     /** userId -> các thời điểm (ms) đã gửi lại trong 1 giờ qua (W1-m4). */
     private final Map<String, Deque<Long>> resendHistory = new ConcurrentHashMap<>();
+    /** userId -> các thời điểm (ms) đã gửi email quên mật khẩu trong 1 giờ qua. */
+    private final Map<String, Deque<Long>> resetHistory = new ConcurrentHashMap<>();
+    private final SecureRandom secureRandom = new SecureRandom();
 
     private Clock clock = Clock.systemDefaultZone();
     /** Hash giả để so sánh khi email không tồn tại -> thời gian phản hồi tương đương (chống dò email). */
@@ -262,6 +276,105 @@ public class AuthServiceImpl implements AuthService {
             Long last = e.getValue().peekLast();
             return last == null || last <= cutoff;
         });
+        resetHistory.entrySet().removeIf(e -> {
+            Long last = e.getValue().peekLast();
+            return last == null || last <= cutoff;
+        });
+    }
+
+    // ===================================================================== QUÊN MẬT KHẨU
+
+    /**
+     * UC01 — quên mật khẩu: hệ thống sinh MẬT KHẨU TẠM ngẫu nhiên (đạt BR-BIZ-01) và gửi qua email.
+     * <ul>
+     *   <li>Luôn trả cùng 1 thông báo 200 và luôn băm BCrypt 1 lần (kể cả email không tồn tại) để thời gian phản hồi
+     *       như nhau — không dò được email nào có tài khoản.</li>
+     *   <li>Chỉ tài khoản khách (GUEST) ACTIVE / chưa xác thực email nhận mật khẩu tạm; nhân viên nhận email hướng dẫn
+     *       liên hệ quản trị viên (UC03); LOCKED / DISABLED / ANONYMIZED: không gửi gì.</li>
+     *   <li>Mật khẩu tạm lưu BCrypt ở {@code temp_password_hash}, hạn {@code tempPasswordTtlMinutes} phút.
+     *       Mật khẩu CŨ vẫn dùng được -> người khác nhập email của bạn không khóa được tài khoản của bạn.
+     *       Đăng nhập bằng mật khẩu tạm lần đầu: mật khẩu tạm thay mật khẩu cũ + bắt buộc đổi mật khẩu.</li>
+     *   <li>Chống spam: 1 email / {@code resetCooldownSeconds} giây, tối đa {@code resetMaxPerHour} email / giờ / tài khoản.</li>
+     * </ul>
+     */
+    @Override
+    @Transactional
+    public ForgotPasswordResponse forgotPassword(String email) {
+        String tempPassword = StaffServiceImpl.generateTemporaryPassword(secureRandom);
+        String tempHash = passwordEncoder.encode(tempPassword);   // luôn băm -> thời gian phản hồi như nhau
+        NguoiDung user = StringUtils.isBlank(email) ? null
+                : nguoiDungRepository.findByEmail(normalizeEmail(email)).orElse(null);
+        boolean coTheGui = user != null && user.getDeletedAt() == null
+                && (user.getStatus() == UserStatus.ACTIVE || user.getStatus() == UserStatus.PENDING_VERIFICATION);
+        if (coTheGui && allowResetRequest(user)) {
+            String role = primaryRole(user);
+            if (!isGuestOnly(user)) {
+                auditLogService.logAs(user.getId(), role, AuditAction.PASSWORD_RESET_REQUESTED, TARGET_USER, user.getId(),
+                        "result=STAFF_REFERRED_TO_ADMIN");
+                sendAfterCommitAsync(user.getEmail(), "[PhucNguyen Resort] Yêu cầu cấp lại mật khẩu",
+                        "Xin chào " + user.getFullName() + ",\n\n"
+                                + "Chúng tôi nhận được yêu cầu cấp lại mật khẩu cho tài khoản nhân viên của bạn.\n"
+                                + "Tài khoản nhân viên không tự cấp lại mật khẩu qua email. "
+                                + "Vui lòng liên hệ quản trị viên để được cấp mật khẩu tạm.\n\n"
+                                + "Nếu không phải bạn yêu cầu, hãy bỏ qua email này.");
+            } else {
+                LocalDateTime hetHan = now().plusMinutes(tempPasswordTtlMinutes);
+                user.setTempPasswordHash(tempHash);
+                user.setTempPasswordExpiresAt(hetHan);
+                nguoiDungRepository.save(user);
+                auditLogService.logAs(user.getId(), role, AuditAction.PASSWORD_RESET_REQUESTED, TARGET_USER, user.getId(),
+                        "ttlMinutes=" + tempPasswordTtlMinutes);
+                boolean dangKhoaTam = user.getLockedUntil() != null && user.getLockedUntil().isAfter(now());
+                sendAfterCommitAsync(user.getEmail(), "[PhucNguyen Resort] Mật khẩu tạm mới",
+                        "Xin chào " + user.getFullName() + ",\n\n"
+                                + "Chúng tôi nhận được yêu cầu cấp lại mật khẩu cho tài khoản của bạn.\n\n"
+                                + "Mật khẩu tạm: " + tempPassword + "\n"
+                                + "Hiệu lực tới " + hetHan.format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")) + ".\n\n"
+                                + "Đăng nhập tại " + StringUtils.removeEnd(frontendUrl, "/") + "/login bằng mật khẩu tạm, "
+                                + "hệ thống sẽ yêu cầu bạn đặt mật khẩu mới ngay.\n"
+                                + (dangKhoaTam ? "Tài khoản đang tạm khóa do nhập sai nhiều lần — vui lòng đăng nhập sau "
+                                        + user.getLockedUntil().format(HH_MM) + ".\n" : "")
+                                + "\nNếu không phải bạn yêu cầu, hãy bỏ qua email này — mật khẩu hiện tại của bạn vẫn dùng được "
+                                + "và mật khẩu tạm sẽ tự hết hạn.");
+            }
+        }
+        return ForgotPasswordResponse.builder().message(MSG_FORGOT).build();
+    }
+
+    /** Chống spam hộp thư: cooldown theo thời điểm phát mật khẩu tạm gần nhất (DB) + tối đa N email / giờ (bộ nhớ). */
+    private boolean allowResetRequest(NguoiDung user) {
+        LocalDateTime now = now();
+        if (user.getTempPasswordExpiresAt() != null) {
+            LocalDateTime issuedAt = user.getTempPasswordExpiresAt().minusMinutes(tempPasswordTtlMinutes);
+            if (issuedAt.plusSeconds(resetCooldownSeconds).isAfter(now)) return false;
+        }
+        long nowMs = clock.millis();
+        if (resetHistory.size() >= RESEND_TRACK_MAX && !resetHistory.containsKey(user.getId())) {
+            return false;
+        }
+        boolean[] allowed = {false};
+        resetHistory.compute(user.getId(), (k, times) -> {
+            Deque<Long> q = times == null ? new ArrayDeque<>() : times;
+            while (!q.isEmpty() && q.peekFirst() <= nowMs - 3_600_000L) q.pollFirst();
+            if (q.size() < resetMaxPerHour) {
+                q.addLast(nowMs);
+                allowed[0] = true;
+            }
+            return q;
+        });
+        return allowed[0];
+    }
+
+    /** Chỉ tài khoản có duy nhất vai trò GUEST được tự cấp lại mật khẩu. */
+    private static boolean isGuestOnly(NguoiDung user) {
+        return user.getRoles() != null && !user.getRoles().isEmpty()
+                && user.getRoles().stream().allMatch(r -> "GUEST".equals(r.getCode()));
+    }
+
+    /** Mật khẩu tạm còn hạn và chưa bị thay bởi yêu cầu mới hơn (so với hash đọc ở bước 1 của login). */
+    private static boolean matKhauTamConHieuLuc(NguoiDung user, String tempHashDaSo, LocalDateTime now) {
+        return user.getTempPasswordHash() != null && user.getTempPasswordHash().equals(tempHashDaSo)
+                && user.getTempPasswordExpiresAt() != null && user.getTempPasswordExpiresAt().isAfter(now);
     }
 
     // ===================================================================== ĐĂNG NHẬP
@@ -283,7 +396,8 @@ public class AuthServiceImpl implements AuthService {
 
         // (1) Đọc không khóa
         LoginSnapshot snap = readOnlyTx().execute(s -> nguoiDungRepository.findByEmail(email)
-                .map(u -> new LoginSnapshot(u.getId(), u.getPasswordHash(), u.getStatus(), u.getLockedUntil(), primaryRole(u)))
+                .map(u -> new LoginSnapshot(u.getId(), u.getPasswordHash(), u.getStatus(), u.getLockedUntil(), primaryRole(u),
+                        u.getTempPasswordHash(), u.getTempPasswordExpiresAt()))
                 .orElse(null));
         if (snap == null) {
             passwordEncoder.matches(request.getPassword(), dummyHash());   // cân bằng thời gian phản hồi (chống dò email)
@@ -294,14 +408,20 @@ public class AuthServiceImpl implements AuthService {
         if (locked != null) throw locked;
 
         // (2) BCrypt ngoài transaction / ngoài khóa
-        boolean passwordOk = passwordEncoder.matches(request.getPassword(), snap.passwordHash());
+        boolean mainOk = passwordEncoder.matches(request.getPassword(), snap.passwordHash());
+        // Quên mật khẩu: thử mật khẩu tạm còn hạn (mật khẩu cũ vẫn được chấp nhận song song)
+        boolean tempOk = !mainOk && snap.tempHash() != null && snap.tempExpiresAt() != null
+                && snap.tempExpiresAt().isAfter(now)
+                && passwordEncoder.matches(request.getPassword(), snap.tempHash());
+        boolean passwordOk = mainOk || tempOk;
         // BR-BIZ-01: hash cũ cost thấp (10) -> băm lại cost 12 (cũng tính trước, ngoài khóa)
-        String upgradedHash = passwordOk && passwordEncoder.upgradeEncoding(snap.passwordHash())
+        String upgradedHash = mainOk && passwordEncoder.upgradeEncoding(snap.passwordHash())
                 ? passwordEncoder.encode(request.getPassword()) : null;
+        String tempHashDaSo = tempOk ? snap.tempHash() : null;
 
         // (3) Transaction ngắn có khóa dòng
         LoginOutcome outcome = writeTx().execute(s -> passwordOk
-                ? completeLogin(email, upgradedHash, now)
+                ? completeLogin(email, upgradedHash, tempHashDaSo, now)
                 : recordWrongPassword(email, now));
 
         // (4) Ném lỗi sau commit
@@ -323,8 +443,12 @@ public class AuthServiceImpl implements AuthService {
         return LoginOutcome.fail(handleWrongPassword(user, role, now));
     }
 
-    /** Mật khẩu đúng: khóa dòng, kiểm tra lại khóa + trạng thái, reset bộ đếm, cấp token. */
-    private LoginOutcome completeLogin(String email, String upgradedHash, LocalDateTime now) {
+    /**
+     * Mật khẩu đúng: khóa dòng, kiểm tra lại khóa + trạng thái, reset bộ đếm, cấp token.
+     * {@code tempHashDaSo != null}: đăng nhập bằng mật khẩu tạm (quên mật khẩu) -> mật khẩu tạm thay mật khẩu cũ,
+     * bắt đổi mật khẩu, đăng xuất phiên cũ; tài khoản chưa xác thực được kích hoạt (đã chứng minh sở hữu email).
+     */
+    private LoginOutcome completeLogin(String email, String upgradedHash, String tempHashDaSo, LocalDateTime now) {
         NguoiDung user = nguoiDungRepository.findForUpdateByEmail(email).orElse(null);
         if (user == null) {
             return LoginOutcome.fail(new CommonException(HttpStatus.UNAUTHORIZED, MSG_BAD_CREDENTIALS));
@@ -334,9 +458,34 @@ public class AuthServiceImpl implements AuthService {
         CommonException locked = lockedError(user.getId(), role, user.getStatus(), user.getLockedUntil(), now);
         if (locked != null) return LoginOutcome.fail(locked);
 
+        if (tempHashDaSo != null && (!matKhauTamConHieuLuc(user, tempHashDaSo, now) || user.getDeletedAt() != null
+                || (user.getStatus() != UserStatus.ACTIVE && user.getStatus() != UserStatus.PENDING_VERIFICATION))) {
+            // Mật khẩu tạm vừa bị thay / hết hạn trong lúc so (request song song) -> coi như sai
+            return LoginOutcome.fail(handleWrongPassword(user, role, now));
+        }
         // Mật khẩu đúng: xóa bộ đếm sai (lockedUntil đã quá hạn nếu còn)
         user.setFailedLoginCount(0);
         user.setLockedUntil(null);
+        if (tempHashDaSo != null) {
+            user.setPasswordHash(user.getTempPasswordHash());   // mật khẩu tạm thành mật khẩu chính
+            user.setMustChangePassword(true);                   // UC03: bắt đổi ngay
+            if (user.getStatus() == UserStatus.PENDING_VERIFICATION) {
+                user.setStatus(UserStatus.ACTIVE);
+                user.setEmailVerifiedAt(now);
+                user.setVerificationToken(null);
+                user.setVerificationExpiresAt(null);
+                auditLogService.logAs(user.getId(), role, AuditAction.EMAIL_VERIFIED, TARGET_USER, user.getId(),
+                        "source=temp-password");
+            }
+            refreshTokenService.revokeAllForUser(user.getId());   // đăng xuất các phiên cũ
+            auditLogService.logAs(user.getId(), role, AuditAction.PASSWORD_RESET_COMPLETED, TARGET_USER, user.getId(),
+                    "via=temp-password");
+        }
+        if (user.getTempPasswordHash() != null) {
+            // Đã dùng mật khẩu tạm, hoặc nhớ lại mật khẩu cũ -> mật khẩu tạm hết hiệu lực
+            user.setTempPasswordHash(null);
+            user.setTempPasswordExpiresAt(null);
+        }
 
         if (user.getStatus() == UserStatus.PENDING_VERIFICATION) {
             nguoiDungRepository.save(user);
@@ -373,7 +522,8 @@ public class AuthServiceImpl implements AuthService {
     }
 
     /** Dữ liệu đọc ở bước 1 (không giữ entity ngoài transaction để tránh LazyInitialization). */
-    private record LoginSnapshot(String id, String passwordHash, UserStatus status, LocalDateTime lockedUntil, String role) {
+    private record LoginSnapshot(String id, String passwordHash, UserStatus status, LocalDateTime lockedUntil, String role,
+                                 String tempHash, LocalDateTime tempExpiresAt) {
     }
 
     /** Kết quả transaction ghi: thành công hoặc lỗi để ném sau commit. */
@@ -518,6 +668,30 @@ public class AuthServiceImpl implements AuthService {
                 log.error("Gửi email thất bại (subject={}): {}", subject, ex.getMessage());
             }
         };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
+    }
+
+    /**
+     * Như {@link #sendAfterCommit} nhưng gửi ở luồng nền: API quên mật khẩu trả về ngay, thời gian phản hồi
+     * không phụ thuộc việc có gửi email hay không (khó dò email tồn tại qua thời gian).
+     */
+    private void sendAfterCommitAsync(String to, String subject, String body) {
+        Runnable task = () -> CompletableFuture.runAsync(() -> {
+            try {
+                emailService.send(to, subject, body);
+            } catch (RuntimeException ex) {
+                log.error("Gửi email thất bại (subject={}): {}", subject, ex.getMessage());
+            }
+        });
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override

@@ -50,6 +50,11 @@ export interface VerifyEmailResponse {
   emailVerifiedAt: string | null;
 }
 
+/** POST /api/auth/forgot-password -> BaseResponse<ForgotPasswordResponse> (luôn 200, không lộ email tồn tại) */
+export interface ForgotPasswordResponse {
+  message: string;
+}
+
 /** POST /api/auth/resend-verification -> BaseResponse<ResendVerificationResponse> (luôn 200) */
 export interface ResendVerificationResponse {
   message: string;

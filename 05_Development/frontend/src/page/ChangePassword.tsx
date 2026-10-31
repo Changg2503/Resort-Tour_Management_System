@@ -53,8 +53,10 @@ export function ChangePasswordForm({ submitLabel = 'Đổi mật khẩu' }: { su
       });
       setForm(EMPTY);
       toast.success('Đổi mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.');
+      // Chuyển trang TRƯỚC khi xóa phiên: nếu logout trước, RequireAuth của /change-password tự đẩy về
+      // /login với from='/change-password' -> đăng nhập lại bị đưa về trang đổi mật khẩu (vòng lặp).
+      navigate('/login', { replace: true, state: null });
       await logout();
-      navigate('/login', { replace: true });
     } catch (err) {
       const fieldErrors = getFieldErrors(err);
       if (Object.keys(fieldErrors).length) setErrors(fieldErrors);
@@ -137,8 +139,8 @@ export default function ChangePassword() {
       {mustChange && (
         <div className="mb-6">
           <Alert tone="warning">
-            Bạn đang dùng mật khẩu tạm do quản trị viên cấp. Vui lòng đổi mật khẩu trước khi tiếp tục sử dụng hệ
-            thống.
+            Bạn đang dùng mật khẩu tạm (do quản trị viên cấp hoặc gửi qua email khi quên mật khẩu). Vui lòng đổi
+            mật khẩu trước khi tiếp tục sử dụng hệ thống. Ô “Mật khẩu hiện tại” là mật khẩu tạm đó.
           </Alert>
         </div>
       )}
