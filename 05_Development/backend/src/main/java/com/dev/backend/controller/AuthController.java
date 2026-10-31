@@ -1,10 +1,12 @@
 package com.dev.backend.controller;
 
+import com.dev.backend.dto.request.ForgotPasswordRequest;
 import com.dev.backend.dto.request.LoginRequest;
 import com.dev.backend.dto.request.RegisterRequest;
 import com.dev.backend.dto.request.ResendVerificationRequest;
 import com.dev.backend.dto.request.VerifyEmailRequest;
 import com.dev.backend.dto.response.BaseResponse;
+import com.dev.backend.dto.response.ForgotPasswordResponse;
 import com.dev.backend.dto.response.LoginResponse;
 import com.dev.backend.dto.response.RegisterResponse;
 import com.dev.backend.dto.response.ResendVerificationResponse;
@@ -29,7 +31,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
-@Tag(name = "Auth", description = "UC01 — Đăng ký, xác thực email, đăng nhập, refresh, đăng xuất")
+@Tag(name = "Auth", description = "UC01 — Đăng ký, xác thực email, đăng nhập, quên mật khẩu, refresh, đăng xuất")
 public class AuthController {
 
     private final AuthService authService;
@@ -63,6 +65,18 @@ public class AuthController {
             @Valid @RequestBody ResendVerificationRequest request) {
         ResendVerificationResponse data = authService.resendVerification(request.getEmail());
         return ResponseEntity.ok(BaseResponse.<ResendVerificationResponse>builder()
+                .code(200)
+                .msg(data.getMessage())
+                .data(data)
+                .build());
+    }
+
+    @Operation(summary = "Quên mật khẩu: gửi mật khẩu tạm ngẫu nhiên tới email (luôn 200, không tiết lộ email có tồn tại)")
+    @PostMapping("/forgot-password")
+    public ResponseEntity<BaseResponse<ForgotPasswordResponse>> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request) {
+        ForgotPasswordResponse data = authService.forgotPassword(request.getEmail());
+        return ResponseEntity.ok(BaseResponse.<ForgotPasswordResponse>builder()
                 .code(200)
                 .msg(data.getMessage())
                 .data(data)

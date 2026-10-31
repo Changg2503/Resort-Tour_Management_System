@@ -42,6 +42,8 @@ CREATE TABLE nguoi_dung (
                             email_verified_at   DATETIME         NULL,
                             verification_token  VARCHAR(100)     NULL,   -- SHA-256 của token xác thực email
                             verification_expires_at DATETIME     NULL,   -- BR-BIZ-04: token sống 24h
+                            temp_password_hash  VARCHAR(100)     NULL,   -- UC01 quên mật khẩu: BCrypt của mật khẩu tạm gửi qua email
+                            temp_password_expires_at DATETIME    NULL,   -- mật khẩu tạm sống 30 phút; mật khẩu cũ vẫn dùng được tới khi dùng mật khẩu tạm
                             last_login_at       DATETIME         NULL,
                             failed_login_count  INT          NOT NULL DEFAULT 0,   -- BR-BIZ-02
                             locked_until        DATETIME         NULL,             -- BR-BIZ-02: khóa tạm 15 phút
@@ -54,6 +56,7 @@ CREATE TABLE nguoi_dung (
                             CONSTRAINT pk_nguoi_dung PRIMARY KEY (id),
                             CONSTRAINT uq_nguoi_dung_email UNIQUE (email)
 ) ENGINE = InnoDB;
+
 
 CREATE TABLE vai_tro (
                          id          CHAR(36)    NOT NULL DEFAULT (UUID()),
@@ -1283,6 +1286,8 @@ BEGIN
         full_name          = CONCAT('Anonymous_', LEFT(id, 8)),
         phone              = NULL,
         verification_token = NULL,
+        temp_password_hash = NULL,
+        temp_password_expires_at = NULL,
         status             = 'ANONYMIZED',
         anonymized_at      = NOW(),
         deleted_at         = NOW()

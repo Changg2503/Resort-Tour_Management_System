@@ -170,6 +170,8 @@ public class DataAnonymizationService {
         user.setPhone(null);
         user.setPasswordHash(passwordEncoder.encode(randomSecret()));
         user.setVerificationToken(null);
+        user.setTempPasswordHash(null);
+        user.setTempPasswordExpiresAt(null);
         user.setVerificationExpiresAt(null);
         user.setStatus(UserStatus.ANONYMIZED);
         if (user.getAnonymizedAt() == null) user.setAnonymizedAt(now);

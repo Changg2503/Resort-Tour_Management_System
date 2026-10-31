@@ -41,6 +41,17 @@ public class NguoiDung extends BaseEntity {
     @Column(name = "verification_expires_at")
     private LocalDateTime verificationExpiresAt;
 
+    /**
+     * UC01 quên mật khẩu: BCrypt của mật khẩu tạm hệ thống gửi qua email. Mật khẩu cũ VẪN dùng được cho tới khi
+     * người dùng đăng nhập bằng mật khẩu tạm (lúc đó mật khẩu tạm thay mật khẩu cũ + bắt đổi mật khẩu).
+     */
+    @Column(name = "temp_password_hash", length = 100)
+    private String tempPasswordHash;
+
+    /** Hạn của mật khẩu tạm (mặc định 30 phút). */
+    @Column(name = "temp_password_expires_at")
+    private LocalDateTime tempPasswordExpiresAt;
+
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
 
