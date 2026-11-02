@@ -6,12 +6,14 @@ import { toast } from 'sonner';
 import Badge from '@/components/common/Badge';
 import Button from '@/components/common/Button';
 import { EmptyState, Loading } from '@/components/common/Feedback';
+import { useConfirm } from '@/components/common/ConfirmModal';
 import PaymentModal from '@/components/payment/PaymentModal';
 import TourItineraryModal from '../../tour/TourItineraryModal';
 import ReviewModal from '../../tour/ReviewModal';
 import { StarDisplay } from '../../tour/StarRating';
 import { formatTime } from '@/lib/tourFormat';
 import { tourService } from '../../../services/tourService';
+import { danhGiaService } from '../../../services/danhGiaService';
 import { getErrorMessage } from '../../../services/http';
 import { formatDate, formatVnd } from '../../../lib/format';
 import PATH from '../../../configs/path';
@@ -28,6 +30,8 @@ const STATUS: Partial<Record<BookingStatus, { text: string; tone: 'gold' | 'gree
 /**
  * Danh sách booking tour của khách (UC16) — thanh toán booking đang chờ, xem lịch trình, đánh giá.
  * Không có chức năng hủy: dự án không hỗ trợ hủy / hoàn tiền.
+ *
+ * @trace UC16, UC18 | BR-BIZ-35, BR-BIZ-36, BR-BIZ-37, BR-BIZ-38
  */
 export const TourBookingsTab: React.FC = () => {
   const [bookings, setBookings] = useState<DatTourResponse[]>([]);
@@ -35,6 +39,7 @@ export const TourBookingsTab: React.FC = () => {
   const [lichTrinh, setLichTrinh] = useState<DatTourResponse | null>(null);
   const [paying, setPaying] = useState<DatTourResponse | null>(null);
   const [reviewing, setReviewing] = useState<DatTourResponse | null>(null);
+  const { confirm, confirmModal } = useConfirm();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -46,6 +51,26 @@ export const TourBookingsTab: React.FC = () => {
       setLoading(false);
     }
   }, []);
+
+  const handleDeleteReview = async (b: DatTourResponse) => {
+    if (!b.myReviewId) return;
+    const ok = await confirm({
+      title: 'Xóa đánh giá tour',
+      description: `Bạn có chắc chắn muốn xóa đánh giá cho tour "${b.tourName}"? Bạn có thể gửi lại đánh giá mới sau này nếu muốn.`,
+      confirmLabel: 'Xóa đánh giá',
+      cancelLabel: 'Giữ lại',
+      tone: 'danger',
+    });
+    if (!ok) return;
+
+    try {
+      await danhGiaService.xoaDanhGia(b.myReviewId);
+      toast.success('Đã xóa đánh giá thành công.');
+      await load();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -69,6 +94,7 @@ export const TourBookingsTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {confirmModal}
       <TourItineraryModal booking={lichTrinh} onClose={() => setLichTrinh(null)} />
       <ReviewModal booking={reviewing} onClose={() => setReviewing(null)} onSubmitted={() => void load()} />
       {paying && (
@@ -114,9 +140,27 @@ export const TourBookingsTab: React.FC = () => {
               <div className="mt-4 flex items-center justify-end gap-2">
                 {/* UC18: mời đánh giá sau khi tour hoàn thành (BR-BIZ-35, 36) */}
                 {b.status === 'COMPLETED' && tourDaHoanThanh && b.reviewed && (
-                  <span className="mr-auto inline-flex items-center gap-1.5 text-xs text-ink-400">
-                    Bạn đã đánh giá <StarDisplay value={b.myRating ?? 0} size={12} />
-                  </span>
+                  <div className="mr-auto flex items-center gap-1.5 flex-wrap">
+                    <span className="inline-flex items-center gap-1 text-xs text-ink-400">
+                      Đã đánh giá: <StarDisplay value={b.myRating ?? 0} size={12} />
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs text-navy-700 hover:text-gold-700"
+                      onClick={() => setReviewing(b)}
+                    >
+                      Sửa
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                      onClick={() => void handleDeleteReview(b)}
+                    >
+                      Xóa
+                    </Button>
+                  </div>
                 )}
                 {b.status === 'COMPLETED' && tourDaHoanThanh && !b.reviewed && (
                   <Button size="sm" variant="outline" onClick={() => setReviewing(b)}>

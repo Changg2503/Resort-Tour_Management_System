@@ -40,6 +40,28 @@ public class DanhGiaController {
         return ResponseEntity.ok(danhGiaService.guiDanhGia(request, authentication.getName()));
     }
 
+    /** PUT /api/danh-gia/{id} — Khách chỉnh sửa đánh giá của mình (UC18). */
+    @PutMapping("/api/danh-gia/{id}")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "UC18 - Chỉnh sửa đánh giá tour")
+    public ResponseEntity<DanhGiaResponse> suaDanhGia(
+            @PathVariable String id,
+            @Valid @RequestBody com.dev.backend.dto.request.CapNhatDanhGiaRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(danhGiaService.suaDanhGia(id, request, authentication.getName()));
+    }
+
+    /** DELETE /api/danh-gia/{id} — Khách xóa đánh giá của mình (hoặc Admin/Manager xóa) (UC18/UC19). */
+    @DeleteMapping("/api/danh-gia/{id}")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "UC18/UC19 - Xóa đánh giá")
+    public ResponseEntity<Void> xoaDanhGia(
+            @PathVariable String id,
+            Authentication authentication) {
+        danhGiaService.xoaDanhGia(id, authentication.getName());
+        return ResponseEntity.noContent().build();
+    }
+
     /** GET /api/admin/danh-gia?status= — Danh sách review, ưu tiên chờ duyệt (UC19). */
     @GetMapping("/api/admin/danh-gia")
     @PreAuthorize("hasAnyRole('ADMIN','MANAGER','RECEPTIONIST','TOUR_GUIDE')")

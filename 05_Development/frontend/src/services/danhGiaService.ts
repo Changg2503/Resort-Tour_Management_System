@@ -1,5 +1,5 @@
 import http from './http';
-import type { BaseResponsePaging, DanhGiaRequest, DanhGiaResponse, ReviewStatus } from '../types';
+import type { BaseResponsePaging, CapNhatDanhGiaRequest, DanhGiaRequest, DanhGiaResponse, ReviewStatus } from '../types';
 
 /** UC18 / UC19 — DanhGiaController trả DTO trực tiếp (không bọc BaseResponse). */
 export const danhGiaService = {
@@ -15,6 +15,17 @@ export const danhGiaService = {
   async guiDanhGia(data: DanhGiaRequest): Promise<DanhGiaResponse> {
     const res = await http.post<DanhGiaResponse>('/danh-gia', data);
     return res.data;
+  },
+
+  /** UC18: khách chỉnh sửa đánh giá đã gửi trước đó. */
+  async suaDanhGia(id: string, data: CapNhatDanhGiaRequest): Promise<DanhGiaResponse> {
+    const res = await http.put<DanhGiaResponse>(`/danh-gia/${id}`, data);
+    return res.data;
+  },
+
+  /** UC18 / UC19: xóa đánh giá. */
+  async xoaDanhGia(id: string): Promise<void> {
+    await http.delete(`/danh-gia/${id}`);
   },
 
   /** UC19: danh sách đánh giá cho Admin/Manager, ưu tiên chờ duyệt. */

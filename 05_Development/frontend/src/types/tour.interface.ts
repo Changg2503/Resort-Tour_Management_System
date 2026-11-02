@@ -160,7 +160,9 @@ export interface DatTourResponse {
   status: BookingStatus;
   /** UC18: khách đã đánh giá booking này chưa */
   reviewed?: boolean;
+  myReviewId?: string | null;
   myRating?: number | null;
+  myComment?: string | null;
   createdAt?: string;
   cancelledAt?: string | null;
   /** Có khi booking online vừa tạo: QR SePay để thanh toán 100% */
@@ -224,6 +226,11 @@ export type ReviewStatus = 'PENDING_MODERATION' | 'APPROVED' | 'HIDDEN';
 
 export interface DanhGiaRequest {
   datTourId: string;
+  rating: number;
+  comment?: string;
+}
+
+export interface CapNhatDanhGiaRequest {
   rating: number;
   comment?: string;
 }

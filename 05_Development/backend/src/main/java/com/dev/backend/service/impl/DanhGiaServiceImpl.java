@@ -4,6 +4,7 @@ import com.dev.backend.constant.enums.BookingStatus;
 import com.dev.backend.constant.enums.DepartureStatus;
 import com.dev.backend.constant.enums.ReviewTargetType;
 import com.dev.backend.constant.enums.UserStatus;
+import com.dev.backend.dto.request.CapNhatDanhGiaRequest;
 import com.dev.backend.dto.request.DanhGiaRequest;
 import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.DanhGiaResponse;
@@ -103,6 +104,73 @@ public class DanhGiaServiceImpl implements DanhGiaService {
         log.info("Review mới chờ duyệt: datTourId={}, user={}, rating={}",
                 datTour.getId(), username, request.getRating());
         return toResponse(danhGia, datTour, true);
+    }
+
+    /**
+     * UC18 — Khách chỉnh sửa đánh giá đã gửi.
+     *
+     * @trace UC18 | BR-BIZ-37, BR-BIZ-38
+     */
+    @Override
+    @Transactional
+    public DanhGiaResponse suaDanhGia(String danhGiaId, CapNhatDanhGiaRequest request, String username) {
+        NguoiDung nguoiDung = findUser(username);
+        DanhGia danhGia = danhGiaRepository.findById(danhGiaId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy đánh giá"));
+
+        if (!danhGia.getNguoiDung().getId().equals(nguoiDung.getId())) {
+            throw error(HttpStatus.FORBIDDEN, "Bạn không có quyền chỉnh sửa đánh giá này");
+        }
+
+        DatTour datTour = datTourRepository.findById(danhGia.getTargetId())
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy booking tour tương ứng"));
+
+        // [BR-BIZ-38] Trong vòng 30 ngày kể từ ngày tour
+        LocalDate deadline = datTour.getLichKhoiHanh().getDepartureDate().plusDays(REVIEW_WINDOW_DAYS);
+        if (LocalDate.now(VN_ZONE).isAfter(deadline)) {
+            throw error(HttpStatus.BAD_REQUEST,
+                    "Đã hết thời hạn chỉnh sửa đánh giá (tối đa " + REVIEW_WINDOW_DAYS + " ngày sau ngày tour)");
+        }
+
+        String comment = request.getComment() != null && !request.getComment().isBlank()
+                ? request.getComment().trim() : null;
+
+        // [BR-BIZ-37] Review sửa lại được chuyển về chờ duyệt, chưa hiển thị public
+        danhGia.setRating(request.getRating());
+        danhGia.setComment(comment);
+        danhGia.setIsVisible(false);
+        danhGia.setModeratedBy(null);
+        danhGia.setModeratedAt(null);
+        danhGiaRepository.save(danhGia);
+
+        notifyModerators(danhGia, datTour);
+        log.info("Khách chỉnh sửa review: id={}, datTourId={}, user={}, rating={}",
+                danhGiaId, datTour.getId(), username, request.getRating());
+        return toResponse(danhGia, datTour, true);
+    }
+
+    /**
+     * UC18/UC19 — Khách xóa đánh giá của chính mình (hoặc Admin/Manager xóa).
+     *
+     * @trace UC18, UC19
+     */
+    @Override
+    @Transactional
+    public void xoaDanhGia(String danhGiaId, String username) {
+        NguoiDung nguoiDung = findUser(username);
+        DanhGia danhGia = danhGiaRepository.findById(danhGiaId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy đánh giá"));
+
+        boolean isOwner = danhGia.getNguoiDung().getId().equals(nguoiDung.getId());
+        boolean isStaff = nguoiDung.getRoles() != null && nguoiDung.getRoles().stream()
+                .anyMatch(r -> "ADMIN".equals(r.getCode()) || "MANAGER".equals(r.getCode()));
+
+        if (!isOwner && !isStaff) {
+            throw error(HttpStatus.FORBIDDEN, "Bạn không có quyền xóa đánh giá này");
+        }
+
+        danhGiaRepository.delete(danhGia);
+        log.info("Xóa đánh giá: id={}, người thực hiện={}", danhGiaId, username);
     }
 
     @Override
