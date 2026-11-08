@@ -1,0 +1,6 @@
+node_modules/
+.runtime/
+.auth/
+test-results/
+reports/html/
+reports/*.json

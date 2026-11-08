@@ -1,4 +1,5 @@
 # TEST-DRIVEN DEVELOPMENT SPECIFICATION
+
 # Đặc tả Kiểm thử — Module 2: Đặt phòng & Lễ tân
 
 **Document ID:** `EIS-G2-ROOM-TDD-001`
@@ -14,6 +15,7 @@
 **Template:** [PHASE-4_Test-Spec.md](../../00_Policy/PHASE-4_Test-Spec.md)
 
 **References:**
+
 - [EIS-G2-ROOM-IMP-001](EIS-G2-ROOM-IMP-001_TDS_Room-FrontDesk.md) — Technical Specification gốc
 - [EIS-G2-CORE-TDD-000](../EIS-G2-CORE-IMP-000/EIS-G2-CORE-TDD-000_TestSpec_Test-Harness.md) — Khung test dùng chung
 - UC06–UC10 trong [UseCase_Specifications.md](../../02_Requirements/UseCase/UseCase_Specifications.md)
@@ -26,9 +28,9 @@
 
 ## CHANGELOG
 
-| Ngày | Người thực hiện | Nội dung thay đổi |
-|------|-----------------|-------------------|
-| 2026-09-30 | [Tên] | Khởi tạo — TDD cho UC06–UC10 |
+| Ngày      | Người thực hiện | Nội dung thay đổi             |
+| ---------- | ------------------- | -------------------------------- |
+| 2026-09-30 | [Tên]              | Khởi tạo — TDD cho UC06–UC10 |
 
 ---
 
@@ -49,56 +51,56 @@
 
 ## 0. Đọc nhanh
 
-| Chỉ số | Giá trị |
-|---|---|
-| Tổng số test case | 44 |
-| Trường hợp A (đỏ tự nhiên) | 36 |
-| Trường hợp B (cần mutation check) | 5 |
-| Kiểm thử thủ công hoặc thuộc module khác | 3 |
-| Ưu tiên chạy đầu tiên | TC-UC07-14 (xác nhận miễn phí), TC-UC07-12/13 (IDOR), TC-UC07-01 (đặt trùng), TC-UC09-08 (nợ khi trả phòng) |
+| Chỉ số                                        | Giá trị                                                                                                             |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Tổng số test case                             | 44                                                                                                                    |
+| Trường hợp A (đỏ tự nhiên)               | 36                                                                                                                    |
+| Trường hợp B (cần mutation check)           | 5                                                                                                                     |
+| Kiểm thử thủ công hoặc thuộc module khác | 3                                                                                                                     |
+| Ưu tiên chạy đầu tiên                     | TC-UC07-14 (xác nhận miễn phí), TC-UC07-12/13 (IDOR), TC-UC07-01 (đặt trùng), TC-UC09-08 (nợ khi trả phòng) |
 
 ---
 
 ## 1. Thông tin Module
 
-| Field | Value |
-|-------|-------|
-| **Feature / Gap ID** | `G1` … `G26` trong TDS §2 |
-| **Module** | `M2 — Reservation, Front Office, Housekeeping` |
-| **Spec gốc** | `EIS-G2-ROOM-IMP-001` |
-| **Priority** | 🔴 P0 (BR-BIZ-12, BR-BIZ-19, IDOR, cọc miễn phí) · 🟠 P1 (check-in, hủy) · 🟡 P2 (UC06, UC08, UC10) |
-| **Sprint** | `[điền theo kế hoạch]` |
-| **Data Classification** | `Sensitive-PII` + `Financial` |
-| **Compliance Scope** | NĐ 356/2025 Điều 4; Luật Cư trú 2020; TT 55/2021/TT-BCA |
-| **Upstream Dependencies** | CORE (`CommonException`, `EncryptionService`, `AuditLogService`); M1 (`UserStatus.ACTIVE`) |
-| **Downstream Consumers** | M3, M4 (Folio `OPEN`), M5 (Folio, Night Audit) |
+| Field                           | Value                                                                                                     |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Feature / Gap ID**      | `G1` … `G26` trong TDS §2                                                                           |
+| **Module**                | `M2 — Reservation, Front Office, Housekeeping`                                                         |
+| **Spec gốc**             | `EIS-G2-ROOM-IMP-001`                                                                                   |
+| **Priority**              | 🔴 P0 (BR-BIZ-12, BR-BIZ-19, IDOR, cọc miễn phí) · 🟠 P1 (check-in, hủy) · 🟡 P2 (UC06, UC08, UC10) |
+| **Sprint**                | `[điền theo kế hoạch]`                                                                              |
+| **Data Classification**   | `Sensitive-PII` + `Financial`                                                                         |
+| **Compliance Scope**      | NĐ 356/2025 Điều 4; Luật Cư trú 2020; TT 55/2021/TT-BCA                                             |
+| **Upstream Dependencies** | CORE (`CommonException`, `EncryptionService`, `AuditLogService`); M1 (`UserStatus.ACTIVE`)        |
+| **Downstream Consumers**  | M3, M4 (Folio `OPEN`), M5 (Folio, Night Audit)                                                          |
 
 ### 1.1. AI Generation Context (CASE 2.0)
 
-| Field | Value |
-|-------|-------|
-| **AI Assisted?** | `Yes` |
-| **Constraint Source** | `EIS-G2-ROOM-IMP-001 §17`, ADR-001, ADR-005, ADR-007 |
+| Field                          | Value                                                                                                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **AI Assisted?**         | `Yes`                                                                                                                                                             |
+| **Constraint Source**    | `EIS-G2-ROOM-IMP-001 §17`, ADR-001, ADR-005, ADR-007                                                                                                             |
 | **Constraints Injected** | C1 `giuCho()` nguyên tử; C2 chỉ webhook/lễ tân xác nhận; C3 chốt chặn Folio; C4 điều kiện check-in; C5 username từ `Authentication`; C6 enum thật |
-| **Model** | `Claude — claude-fable-5-1` |
-| **Trust Level** | `T2 → T3 (pending Red Gate)` |
+| **Model**                | `Claude — claude-fable-5-1`                                                                                                                                      |
+| **Trust Level**          | `T2 → T3 (pending Red Gate)`                                                                                                                                     |
 
 ---
 
 ## 2. Logic Issues Resolved
 
-| # | Spec gốc | Thực tế | Fix áp dụng trong test |
-|---|---|---|---|
-| L1 | Cọc 50% (UC09, Screen_Flow, RTM, tài liệu tích hợp) | BR-BIZ-14 và code: 30% | Test dùng tỷ lệ đọc từ cấu hình, giá trị mặc định **0.30**. Nếu BA chốt 50%, chỉ sửa cấu hình và fixture |
-| L2 | RTM: giữ chỗ 15 phút | BR-BIZ-13: 10 phút | Test dùng 10 phút |
-| L3 | `PENDING_PAYMENT`; check-out → `COMPLETED` | Enum: `PENDING`, `CHECKED_OUT` | Assert enum thật |
-| L4 | `VACANT_CLEAN`, `CLEANING` | 3 trục trạng thái | Assert từng trục theo bảng TDS §6.4 |
-| L5 | UC06: check-in ≥ ngày mai | BR-BIZ-11: ≥ hôm nay | Hôm nay hợp lệ |
-| L6 | SecurityConfig cho đặt không đăng nhập | UC07, BR-BIZ-04 yêu cầu đăng nhập | TC-UC07-15 kỳ vọng 401 khi không có token |
-| L7 | ADMIN/MANAGER xem CCCD đầy đủ | BR-LEGAL-06: mọi vai trò xem dạng che | TC-UC09-16 kỳ vọng ADMIN cũng nhận bản che |
-| L8 | Mốc 48 giờ | Business_Rules không nói mốc là 00:00 hay 14:00 | Test dùng 00:00 ngày check-in. Đánh dấu cần BA xác nhận |
-| L9 | `sp_giu_cho_phong` | Tự COMMIT, phá transaction Spring | Không test procedure này; test `TonKhoPhongRepository.giuCho()` |
-| L10 | Code `checkInLuuTru` nhận 2 tham số | Đích nhận thêm `receptionistUsername` | Test viết theo chữ ký đích (TDS §8.1); đỏ do không biên dịch là Red hợp lệ |
+| #   | Spec gốc                                                | Thực tế                                           | Fix áp dụng trong test                                                                                                           |
+| --- | -------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| L1  | Cọc 50% (UC09, Screen_Flow, RTM, tài liệu tích hợp) | BR-BIZ-14 và code: 30%                             | Test dùng tỷ lệ đọc từ cấu hình, giá trị mặc định **0.30**. Nếu BA chốt 50%, chỉ sửa cấu hình và fixture |
+| L2  | RTM: giữ chỗ 15 phút                                  | BR-BIZ-13: 10 phút                                 | Test dùng 10 phút                                                                                                                |
+| L3  | `PENDING_PAYMENT`; check-out → `COMPLETED`          | Enum: `PENDING`, `CHECKED_OUT`                  | Assert enum thật                                                                                                                  |
+| L4  | `VACANT_CLEAN`, `CLEANING`                           | 3 trục trạng thái                                | Assert từng trục theo bảng TDS §6.4                                                                                            |
+| L5  | UC06: check-in ≥ ngày mai                              | BR-BIZ-11: ≥ hôm nay                              | Hôm nay hợp lệ                                                                                                                  |
+| L6  | SecurityConfig cho đặt không đăng nhập             | UC07, BR-BIZ-04 yêu cầu đăng nhập              | TC-UC07-15 kỳ vọng 401 khi không có token                                                                                      |
+| L7  | ADMIN/MANAGER xem CCCD đầy đủ                        | BR-LEGAL-06: mọi vai trò xem dạng che            | TC-UC09-16 kỳ vọng ADMIN cũng nhận bản che                                                                                    |
+| L8  | Mốc 48 giờ                                             | Business_Rules không nói mốc là 00:00 hay 14:00 | Test dùng 00:00 ngày check-in. Đánh dấu cần BA xác nhận                                                                    |
+| L9  | `sp_giu_cho_phong`                                     | Tự COMMIT, phá transaction Spring                 | Không test procedure này; test `TonKhoPhongRepository.giuCho()`                                                                |
+| L10 | Code `checkInLuuTru` nhận 2 tham số                  | Đích nhận thêm `receptionistUsername`         | Test viết theo chữ ký đích (TDS §8.1); đỏ do không biên dịch là Red hợp lệ                                           |
 
 ---
 
@@ -124,61 +126,61 @@ M2 bao gồm:
 
 ### TDS-02 — Test Basis
 
-| Source | Items Derived |
-|---|---|
-| UC06 Main Flow, BR06-1/2/3 | Tìm theo ngày, sức chứa |
-| UC07 Main Flow, AF07-A/B, EF07-A/B/C, BR07-1/2/3 | Giữ chỗ, cọc, hủy |
-| UC08 Main Flow | 3 danh sách |
-| UC09 Check-in, Check-out, EF09-A/B, BR09-1/2 | Điều kiện check-in, chốt chặn |
-| UC10 State Machine, BR10-1/2 | Vòng đời phòng |
-| Screen_Flow §5.1, §5.2 | Thông báo lỗi nguyên văn |
-| BR-BIZ-11…22, BR-LEGAL-01/06/11/13/14, BR-DATA-02/05/06/08, BR-TECH-02/03/05 | TDS §2 |
-| ADR-005, ADR-007 | Giữ chỗ nguyên tử; xác nhận cọc |
+| Source                                                                        | Items Derived                          |
+| ----------------------------------------------------------------------------- | -------------------------------------- |
+| UC06 Main Flow, BR06-1/2/3                                                    | Tìm theo ngày, sức chứa            |
+| UC07 Main Flow, AF07-A/B, EF07-A/B/C, BR07-1/2/3                              | Giữ chỗ, cọc, hủy                  |
+| UC08 Main Flow                                                                | 3 danh sách                           |
+| UC09 Check-in, Check-out, EF09-A/B, BR09-1/2                                  | Điều kiện check-in, chốt chặn     |
+| UC10 State Machine, BR10-1/2                                                  | Vòng đời phòng                     |
+| Screen_Flow §5.1, §5.2                                                      | Thông báo lỗi nguyên văn          |
+| BR-BIZ-11…22, BR-LEGAL-01/06/11/13/14, BR-DATA-02/05/06/08, BR-TECH-02/03/05 | TDS §2                                |
+| ADR-005, ADR-007                                                              | Giữ chỗ nguyên tử; xác nhận cọc |
 
 ### TDS-03 — Test Conditions and Coverage Items
 
-| Condition ID | Test Condition | Coverage Item | Test Cases |
-|---|---|---|---|
-| ROOM-COND-01 | Ngày và số đêm hợp lệ | `taoDatPhong`, `timPhongTrong` | TC-UC06-01 |
-| ROOM-COND-02 | Tìm phòng đúng tồn kho, sức chứa | `timPhongTrong` | TC-UC06-02, 04, 05 |
-| ROOM-COND-03 | Không đặt trùng | `TonKhoPhongRepository.giuCho` | TC-UC07-01 |
-| ROOM-COND-04 | Giữ chỗ hết hạn | `huyDonQuaHanGiuCho` | TC-UC07-02 |
-| ROOM-COND-05 | Cọc đúng, chỉ xác nhận khi có tiền | `taoDatPhong`, `khoiTaoThanhToanCoc`, webhook | TC-UC07-03, 09, 10, 14 |
-| ROOM-COND-06 | Hoàn cọc theo 48 giờ | `huyDatPhongWithPolicy` | TC-UC07-04, 05 |
-| ROOM-COND-07 | Máy trạng thái đơn | Toàn bộ method đổi status | TC-UC07-08, TC-UC09-10 |
-| ROOM-COND-08 | Chủ đơn mới được thao tác | Controller + Service | TC-UC07-12, 13, 15; TC-UC09-13 |
-| ROOM-COND-09 | Dashboard đúng tập đơn | `layBangDieuKhien` | TC-UC08-01, 03 |
-| ROOM-COND-10 | Check-in đủ điều kiện pháp lý và vận hành | `checkInLuuTru` | TC-UC09-01, 04, 09, 11, 12, 15, 16 |
-| ROOM-COND-11 | Check-out chặn nợ, đóng Folio | `checkOutLuuTru` | TC-UC09-08, 17 |
-| ROOM-COND-12 | Gán, đổi phòng chỉ vào phòng sẵn sàng | `checkInLuuTru`, `doiPhongLuuTru` | TC-UC10-02, TC-UC09-14 |
-| ROOM-COND-13 | Vòng đời housekeeping | `PhongServiceImpl.updateTrangThai` | TC-UC10-01, 03, 04 |
+| Condition ID | Test Condition                                      | Coverage Item                                     | Test Cases                         |
+| ------------ | --------------------------------------------------- | ------------------------------------------------- | ---------------------------------- |
+| ROOM-COND-01 | Ngày và số đêm hợp lệ                        | `taoDatPhong`, `timPhongTrong`                | TC-UC06-01                         |
+| ROOM-COND-02 | Tìm phòng đúng tồn kho, sức chứa             | `timPhongTrong`                                 | TC-UC06-02, 04, 05                 |
+| ROOM-COND-03 | Không đặt trùng                                 | `TonKhoPhongRepository.giuCho`                  | TC-UC07-01                         |
+| ROOM-COND-04 | Giữ chỗ hết hạn                                 | `huyDonQuaHanGiuCho`                            | TC-UC07-02                         |
+| ROOM-COND-05 | Cọc đúng, chỉ xác nhận khi có tiền          | `taoDatPhong`, `khoiTaoThanhToanCoc`, webhook | TC-UC07-03, 09, 10, 14             |
+| ROOM-COND-06 | Hoàn cọc theo 48 giờ                             | `huyDatPhongWithPolicy`                         | TC-UC07-04, 05                     |
+| ROOM-COND-07 | Máy trạng thái đơn                             | Toàn bộ method đổi status                     | TC-UC07-08, TC-UC09-10             |
+| ROOM-COND-08 | Chủ đơn mới được thao tác                   | Controller + Service                              | TC-UC07-12, 13, 15; TC-UC09-13     |
+| ROOM-COND-09 | Dashboard đúng tập đơn                         | `layBangDieuKhien`                              | TC-UC08-01, 03                     |
+| ROOM-COND-10 | Check-in đủ điều kiện pháp lý và vận hành | `checkInLuuTru`                                 | TC-UC09-01, 04, 09, 11, 12, 15, 16 |
+| ROOM-COND-11 | Check-out chặn nợ, đóng Folio                   | `checkOutLuuTru`                                | TC-UC09-08, 17                     |
+| ROOM-COND-12 | Gán, đổi phòng chỉ vào phòng sẵn sàng      | `checkInLuuTru`, `doiPhongLuuTru`             | TC-UC10-02, TC-UC09-14             |
+| ROOM-COND-13 | Vòng đời housekeeping                            | `PhongServiceImpl.updateTrangThai`              | TC-UC10-01, 03, 04                 |
 
 ### TDS-04 — Test Techniques
 
-| Technique | Applied To | Rationale |
-|---|---|---|
-| Boundary Value | 30/31 đêm; hủy lúc còn 48h00m01s / 48h00m00s; `sold = allotment - 1` / `= allotment` | Ranh giới BR-BIZ-11, 15, 16, 12 |
-| State Transition | `BookingStatus`, `HousekeepingStatus` | TDS §6.4 |
-| Decision Table | Điều kiện phòng khi check-in: 3 trục × 2 giá trị | BR-BIZ-21, BR10-1 |
-| Concurrency | 20 luồng đặt cùng lúc | BR-BIZ-12 |
-| Error Guessing | Webhook giả, gửi lại webhook, `chiTietDatPhongId` của đơn khác | BR-TECH-02/03, G22 |
+| Technique        | Applied To                                                                                    | Rationale                        |
+| ---------------- | --------------------------------------------------------------------------------------------- | -------------------------------- |
+| Boundary Value   | 30/31 đêm; hủy lúc còn 48h00m01s / 48h00m00s; `sold = allotment - 1` / `= allotment` | Ranh giới BR-BIZ-11, 15, 16, 12 |
+| State Transition | `BookingStatus`, `HousekeepingStatus`                                                     | TDS §6.4                        |
+| Decision Table   | Điều kiện phòng khi check-in: 3 trục × 2 giá trị                                      | BR-BIZ-21, BR10-1                |
+| Concurrency      | 20 luồng đặt cùng lúc                                                                    | BR-BIZ-12                        |
+| Error Guessing   | Webhook giả, gửi lại webhook, `chiTietDatPhongId` của đơn khác                       | BR-TECH-02/03, G22               |
 
 ### TDS-05 — Test Data Requirements
 
-| Fixture ID | Type | Value / Logic | Mục đích |
-|---|---|---|---|
-| `FX-M2-01` | Entity | `HangPhong` `hp-dlx`, `basePrice = 2_800_000.00`, `maxAdults = 2`, `maxChildren = 1` | Hạng chuẩn |
-| `FX-M2-02` | Entity | `Phong` `p-301` hạng `hp-dlx`, `VACANT`/`CLEAN`/`IN_SERVICE` | Phòng sẵn sàng |
-| `FX-M2-03` | Entity | `Phong` `p-302` hạng `hp-dlx`, `VACANT`/`DIRTY`/`IN_SERVICE` | Phòng chưa dọn |
-| `FX-M2-04` | Entity | `Phong` `p-303` hạng `hp-dlx`, `VACANT`/`CLEAN`/`OUT_OF_ORDER` | Phòng bảo trì |
-| `FX-M2-05` | Entity | `DatPhong` `dp-001` của `u-001`, `CONFIRMED`, check-in hôm nay, 1 `ChiTietDatPhong` `ct-001` hạng `hp-dlx` | Đơn chờ check-in |
-| `FX-M2-06` | Entity | `DatPhong` `dp-002` của `u-001`, `CHECKED_IN`, `ct-002` gán `p-301` | Đơn đang ở |
-| `FX-M2-07` | DTO | `GuestDeclarationDto` đủ 6 trường, `nationality = "Việt Nam"`, `idType = CCCD`, `idNumber = "000000000123"` | Khai báo hợp lệ |
-| `FX-M2-08` | DTO | Như `FX-M2-07` nhưng `nationality = "Japan"`, `idType = CCCD` | Vi phạm BR-LEGAL-14 |
-| `FX-M2-09` | Clock | `Clock.fixed(Instant.parse("2026-10-01T03:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"))` = 10:00 giờ VN | Thời gian cố định cho test 48 giờ, 10 phút |
-| `FX-M2-10` | DB seed | `ton_kho_phong (hp-dlx, 2026-10-10, allotment=1, sold=0)` | Tranh chấp phòng cuối |
-| `FX-M2-11` | DB seed | `so_khach` OPEN cho `dp-002` + `giao_dich_so_khach` FNB DEBIT 1.200.000 | Còn nợ |
-| `FX-M2-12` | Webhook | Payload mẫu `02_Third_Party_Integrations.md` §1.2, `content = "BK12345678 COC PHONG"`, `transferAmount = 1800000` | Webhook hợp lệ |
+| Fixture ID   | Type    | Value / Logic                                                                                                               | Mục đích                                      |
+| ------------ | ------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `FX-M2-01` | Entity  | `HangPhong` `hp-dlx`, `basePrice = 2_800_000.00`, `maxAdults = 2`, `maxChildren = 1`                              | Hạng chuẩn                                     |
+| `FX-M2-02` | Entity  | `Phong` `p-301` hạng `hp-dlx`, `VACANT`/`CLEAN`/`IN_SERVICE`                                                   | Phòng sẵn sàng                                |
+| `FX-M2-03` | Entity  | `Phong` `p-302` hạng `hp-dlx`, `VACANT`/`DIRTY`/`IN_SERVICE`                                                   | Phòng chưa dọn                                |
+| `FX-M2-04` | Entity  | `Phong` `p-303` hạng `hp-dlx`, `VACANT`/`CLEAN`/`OUT_OF_ORDER`                                                 | Phòng bảo trì                                 |
+| `FX-M2-05` | Entity  | `DatPhong` `dp-001` của `u-001`, `CONFIRMED`, check-in hôm nay, 1 `ChiTietDatPhong` `ct-001` hạng `hp-dlx` | Đơn chờ check-in                              |
+| `FX-M2-06` | Entity  | `DatPhong` `dp-002` của `u-001`, `CHECKED_IN`, `ct-002` gán `p-301`                                           | Đơn đang ở                                   |
+| `FX-M2-07` | DTO     | `GuestDeclarationDto` đủ 6 trường, `nationality = "Việt Nam"`, `idType = CCCD`, `idNumber = "000000000123"`    | Khai báo hợp lệ                               |
+| `FX-M2-08` | DTO     | Như `FX-M2-07` nhưng `nationality = "Japan"`, `idType = CCCD`                                                       | Vi phạm BR-LEGAL-14                             |
+| `FX-M2-09` | Clock   | `Clock.fixed(Instant.parse("2026-10-01T03:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"))` = 10:00 giờ VN                       | Thời gian cố định cho test 48 giờ, 10 phút |
+| `FX-M2-10` | DB seed | `ton_kho_phong (hp-dlx, 2026-10-10, allotment=1, sold=0)`                                                                 | Tranh chấp phòng cuối                         |
+| `FX-M2-11` | DB seed | `so_khach` OPEN cho `dp-002` + `giao_dich_so_khach` FNB DEBIT 1.200.000                                               | Còn nợ                                         |
+| `FX-M2-12` | Webhook | Payload mẫu `02_Third_Party_Integrations.md` §1.2, `content = "BK12345678 COC PHONG"`, `transferAmount = 1800000`   | Webhook hợp lệ                                 |
 
 ---
 
@@ -258,11 +260,11 @@ class DatPhongServiceImplTest {
 **Feature Under Test:** `DatPhongServiceImpl.taoDatPhong()`, `HangPhongServiceImpl.timPhongTrong()`
 **Technique:** Boundary Value (hôm nay = 2026-10-01 theo `FX-M2-09`)
 
-| Check-in | Check-out | Kỳ vọng | Hiện trạng |
-|---|---|---|---|
-| 2026-09-30 | 2026-10-02 | 400 `ROOM-001` | 🟢 đã chặn |
-| 2026-10-01 | 2026-10-01 | 400 `ROOM-002` | 🟢 đã chặn |
-| 2026-10-01 | 2026-10-31 (30 đêm) | Hợp lệ | |
+| Check-in   | Check-out             | Kỳ vọng        | Hiện trạng   |
+| ---------- | --------------------- | ---------------- | -------------- |
+| 2026-09-30 | 2026-10-02            | 400 `ROOM-001` | 🟢 đã chặn  |
+| 2026-10-01 | 2026-10-01            | 400 `ROOM-002` | 🟢 đã chặn  |
+| 2026-10-01 | 2026-10-31 (30 đêm) | Hợp lệ         |                |
 | 2026-10-01 | 2026-11-01 (31 đêm) | 400 `ROOM-003` | 🔴 chưa chặn |
 
 **TDD Phase:** Hàng 1–2 trường hợp B (mutation: xóa `isBefore(today)`); hàng 4 trường hợp A.
@@ -293,7 +295,7 @@ Dùng chung **TC-CORE-09** với path `/api/hang-phong/con-trong`.
 ### TC-UC06-04 — Chỉ trả hạng còn chỗ **mọi** đêm trong khoảng
 
 **Severity:** `HIGH` · **Oracle Source:** UC06 Main Flow bước 3–4
-**Feature Under Test:** `HangPhongServiceImpl.timPhongTrong()` *(MỚI)*
+**Feature Under Test:** `HangPhongServiceImpl.timPhongTrong()` _(MỚI)_
 **Test File:** `integration/TimPhongTrongIT.java`
 **TDD Phase:** 🔴 RED
 
@@ -311,11 +313,11 @@ Dùng chung **TC-CORE-09** với path `/api/hang-phong/con-trong`.
 **Feature Under Test:** `taoDatPhong()`, `timPhongTrong()`
 **TDD Phase:** 🔴 RED — trường hợp A
 
-| numAdults | numChildren | Hạng `FX-M2-01` (2 + 1) | Kỳ vọng |
-|---|---|---|---|
-| 2 | 1 | | Hợp lệ |
-| 3 | 0 | | 400 `ROOM-004` |
-| 2 | 2 | | 400 `ROOM-004` |
+| numAdults | numChildren | Hạng `FX-M2-01` (2 + 1) | Kỳ vọng        |
+| --------- | ----------- | -------------------------- | ---------------- |
+| 2         | 1           |                            | Hợp lệ         |
+| 3         | 0           |                            | 400 `ROOM-004` |
+| 2         | 2           |                            | 400 `ROOM-004` |
 
 **Current Status:** 🔴 Not written
 
@@ -377,14 +379,14 @@ void TC_UC07_01_dongThoi_chiMotDonThanhCong() throws Exception {
 ### TC-UC07-02 — Đơn chưa cọc sau 10 phút bị hủy và trả tồn kho
 
 **Severity:** `CRITICAL` · **Oracle Source:** `BR-BIZ-13`, UC07 EF07-B, L2
-**Feature Under Test:** `DatPhongServiceImpl.huyDonQuaHanGiuCho()` *(MỚI)*
+**Feature Under Test:** `DatPhongServiceImpl.huyDonQuaHanGiuCho()` _(MỚI)_
 **TDD Phase:** 🔴 RED
 
-| Case | `createdAt` so với `FX-M2-09` | Status | Kỳ vọng |
-|---|---|---|---|
-| a | −11 phút | `PENDING` | `CANCELLED`, `traCho()` gọi 1 lần |
-| b | −9 phút | `PENDING` | Giữ nguyên |
-| c | −30 phút | `CONFIRMED` | Giữ nguyên |
+| Case | `createdAt` so với `FX-M2-09` | Status        | Kỳ vọng                               |
+| ---- | ---------------------------------- | ------------- | --------------------------------------- |
+| a    | −11 phút                         | `PENDING`   | `CANCELLED`, `traCho()` gọi 1 lần |
+| b    | −9 phút                          | `PENDING`   | Giữ nguyên                            |
+| c    | −30 phút                         | `CONFIRMED` | Giữ nguyên                            |
 
 **Current Status:** 🔴 Not written
 
@@ -397,6 +399,7 @@ void TC_UC07_01_dongThoi_chiMotDonThanhCong() throws Exception {
 **TDD Phase:** 🔴 RED cho phần làm tròn; 🟢 trường hợp B cho `status = PENDING`
 
 **Test Steps:**
+
 1. Hạng giá `3333333.33`, 1 đêm.
 2. Capture `DatPhong` được lưu.
 
@@ -423,10 +426,10 @@ void TC_UC07_01_dongThoi_chiMotDonThanhCong() throws Exception {
 
 **Severity:** `CRITICAL` · **Oracle Source:** `BR-BIZ-16`, UC07 AF07-B
 
-| Clock | Check-in (00:00) | Giờ còn lại | refundAmount |
-|---|---|---|---|
-| 01/10 00:00:00 | 03/10 | 48h00m00s | `0.00` (≤ 48) |
-| 30/09 23:59:59 | 03/10 | 48h00m01s | `1680000.00` (> 48) |
+| Clock          | Check-in (00:00) | Giờ còn lại | refundAmount          |
+| -------------- | ---------------- | -------------- | --------------------- |
+| 01/10 00:00:00 | 03/10            | 48h00m00s      | `0.00` (≤ 48)      |
+| 30/09 23:59:59 | 03/10            | 48h00m01s      | `1680000.00` (> 48) |
 
 **Current Status:** 🔴 Not written
 
@@ -461,15 +464,15 @@ Dùng cùng kiểu kiểm tra TC-UC01-05 cho `dat_phong.id`. Trường hợp B.
 **Technique:** State Transition
 **TDD Phase:** 🔴 RED — trường hợp A
 
-| Method | Status nguồn | Kỳ vọng |
-|---|---|---|
-| `xacNhanDatPhong` | `PENDING` | → `CONFIRMED` |
-| `xacNhanDatPhong` | `CANCELLED` | 409 `ROOM-007` (hiện đổi được) |
-| `xacNhanDatPhong` | `CHECKED_OUT` | 409 |
-| `huyDatPhongWithPolicy` | `CHECKED_IN` | 409 (hiện hủy được) |
-| `huyDatPhongWithPolicy` | `CHECKED_OUT` | 409 |
-| `checkInLuuTru` | `PENDING` | 409 (hiện check-in được) |
-| `checkInLuuTru` | `CANCELLED` | 409 |
+| Method                    | Status nguồn   | Kỳ vọng                              |
+| ------------------------- | --------------- | -------------------------------------- |
+| `xacNhanDatPhong`       | `PENDING`     | → `CONFIRMED`                       |
+| `xacNhanDatPhong`       | `CANCELLED`   | 409 `ROOM-007` (hiện đổi được) |
+| `xacNhanDatPhong`       | `CHECKED_OUT` | 409                                    |
+| `huyDatPhongWithPolicy` | `CHECKED_IN`  | 409 (hiện hủy được)               |
+| `huyDatPhongWithPolicy` | `CHECKED_OUT` | 409                                    |
+| `checkInLuuTru`         | `PENDING`     | 409 (hiện check-in được)           |
+| `checkInLuuTru`         | `CANCELLED`   | 409                                    |
 
 **Current Status:** 🔴 Not written
 
@@ -482,6 +485,7 @@ Dùng cùng kiểu kiểm tra TC-UC01-05 cho `dat_phong.id`. Trường hợp B.
 **TDD Phase:** 🔴 RED
 
 **Test Steps:**
+
 1. Gọi `khoiTaoThanhToanCoc("dp-001","khach01@test.local","key-1")` hai lần.
 2. Webhook `FX-M2-12` gửi hai lần.
 
@@ -493,7 +497,7 @@ Dùng cùng kiểu kiểm tra TC-UC01-05 cho `dat_phong.id`. Trường hợp B.
 ### TC-UC07-10 — Webhook sai chữ ký bị từ chối (SECURITY)
 
 **Severity:** `CRITICAL` · **OWASP:** `A08:2021 — Software and Data Integrity Failures` · **CWE:** `CWE-345 — Insufficient Verification of Data Authenticity`
-**Feature Under Test:** `POST /api/webhooks/sepay` *(MỚI)*
+**Feature Under Test:** `POST /api/webhooks/sepay` _(MỚI)_
 **TDD Phase:** 🔴 RED
 **Oracle Source:** `BR-TECH-03`, L10
 
@@ -520,11 +524,11 @@ Dùng cùng kiểu kiểm tra TC-UC01-05 cho `dat_phong.id`. Trường hợp B.
 **TDD Phase:** 🔴 RED — trường hợp A
 **Oracle Source:** `BR-LEGAL-06`
 
-| Người gọi | Đơn | Kỳ vọng |
-|---|---|---|
+| Người gọi      | Đơn                     | Kỳ vọng        |
+| ----------------- | ------------------------- | ---------------- |
 | `u-002` (GUEST) | `dp-001` của `u-001` | 403 `ROOM-008` |
-| `u-001` | `dp-001` | 200 |
-| Lễ tân | `dp-001` | 200 |
+| `u-001`         | `dp-001`                | 200              |
+| Lễ tân          | `dp-001`                | 200              |
 
 **Expected Result (FAIL):** `u-002` nhận 200 kèm tên, email, SĐT của `u-001`.
 **Current Status:** 🔴 Not written
@@ -552,6 +556,7 @@ Dùng cùng kiểu kiểm tra TC-UC01-05 cho `dat_phong.id`. Trường hợp B.
 **Oracle Source:** `BR-BIZ-14` ("chỉ sau khi cọc thành công"), ADR-007
 
 **Test Steps (Attack Simulation):**
+
 1. Gọi endpoint **không có token**.
 2. Gọi endpoint với token chủ đơn, **không có** webhook sau đó.
 
@@ -566,11 +571,11 @@ Dùng cùng kiểu kiểm tra TC-UC01-05 cho `dat_phong.id`. Trường hợp B.
 **Severity:** `HIGH` · **Oracle Source:** UC07 Precondition, `BR-BIZ-04`, L6
 **Feature Under Test:** `SecurityConfig`, `taoDatPhong()`
 
-| Người gọi | Kỳ vọng |
-|---|---|
-| Không token | 401 |
+| Người gọi                  | Kỳ vọng        |
+| ----------------------------- | ---------------- |
+| Không token                  | 401              |
 | User `PENDING_VERIFICATION` | 403 `ROOM-006` |
-| User `ACTIVE` | 201 |
+| User `ACTIVE`               | 201              |
 
 **Current Status:** 🔴 Not written — **chờ BA xác nhận L6 trước khi viết**
 
@@ -584,10 +589,10 @@ Dùng cùng kiểu kiểm tra TC-UC01-05 cho `dat_phong.id`. Trường hợp B.
 **Feature Under Test:** `GET /api/dat-phong/admin/all`, `/admin/dashboard`
 **TDD Phase:** 🟢 trường hợp B cho `admin/all` — mutation: bỏ `@PreAuthorize`; 🔴 cho `dashboard`
 
-| Vai trò | Kỳ vọng |
-|---|---|
-| GUEST, FNB_STAFF, TOUR_GUIDE | 403 |
-| RECEPTIONIST, MANAGER, ADMIN | 200 |
+| Vai trò                     | Kỳ vọng |
+| ---------------------------- | --------- |
+| GUEST, FNB_STAFF, TOUR_GUIDE | 403       |
+| RECEPTIONIST, MANAGER, ADMIN | 200       |
 
 **Current Status:** 🔴 Not written
 
@@ -602,17 +607,17 @@ Thủ công, cùng TC-UC01-07.
 ### TC-UC08-03 — Dashboard trả đúng 3 danh sách
 
 **Severity:** `MEDIUM` · **Oracle Source:** UC08 Main Flow bước 2
-**Feature Under Test:** `layBangDieuKhien(LocalDate)` *(MỚI)*
+**Feature Under Test:** `layBangDieuKhien(LocalDate)` _(MỚI)_
 
 **Preconditions (ngày 2026-10-01):**
 
-| Đơn | Status | Check-in | Check-out |
-|---|---|---|---|
-| A | `CONFIRMED` | 01/10 | 03/10 |
-| B | `CHECKED_IN` | 29/09 | 01/10 |
-| C | `CHECKED_IN` | 30/09 | 05/10 |
-| D | `CONFIRMED` | 02/10 | 04/10 |
-| E | `CANCELLED` | 01/10 | 02/10 |
+| Đơn | Status         | Check-in | Check-out |
+| ----- | -------------- | -------- | --------- |
+| A     | `CONFIRMED`  | 01/10    | 03/10     |
+| B     | `CHECKED_IN` | 29/09    | 01/10     |
+| C     | `CHECKED_IN` | 30/09    | 05/10     |
+| D     | `CONFIRMED`  | 02/10    | 04/10     |
+| E     | `CANCELLED`  | 01/10    | 02/10     |
 
 **Expected Result (PASS):** `denHomNay = [A]`, `diHomNay = [B]`, `dangO = [B, C]`. D và E không xuất hiện.
 **Current Status:** 🔴 Not written
@@ -681,11 +686,11 @@ Thuộc M5 UC24 → xem **EIS-G2-BILL-TDD-001 TC-UC24-01**.
 **Feature Under Test:** `checkInLuuTru()`
 **TDD Phase:** 🔴 RED
 
-| Khai báo | Kỳ vọng |
-|---|---|
-| `FX-M2-07` (Việt Nam, CCCD) | Hợp lệ |
-| `FX-M2-08` (Japan, CCCD) | 400 `ROOM-011` |
-| Japan, PASSPORT | Hợp lệ |
+| Khai báo                      | Kỳ vọng        |
+| ------------------------------ | ---------------- |
+| `FX-M2-07` (Việt Nam, CCCD) | Hợp lệ         |
+| `FX-M2-08` (Japan, CCCD)     | 400 `ROOM-011` |
+| Japan, PASSPORT                | Hợp lệ         |
 
 **Implementation Note:** So `nationality` theo danh sách chuẩn hóa (`"Việt Nam"`, `"Vietnam"`, `"VN"`). Đề xuất lưu mã ISO `VN` để tránh sai chính tả.
 **Current Status:** 🔴 Not written
@@ -784,6 +789,7 @@ void TC_UC09_08_checkOut_folioKhacKhong_biChan(String balance) {
 **TDD Phase:** 🔴 RED — trường hợp A
 
 **Expected Result (PASS):**
+
 - `verify(soKhachRepository).save(argThat(sk -> sk.getDatPhong() == dp && sk.getStatus() == OpenClosedStatus.OPEN))`
 - `ct.getActualCheckIn()` = thời điểm Clock; `ct.getCheckedInBy().getEmail()` = lễ tân
 - `folioNumber` dài ≤ 20 ký tự
@@ -810,12 +816,12 @@ void TC_UC09_08_checkOut_folioKhacKhong_biChan(String balance) {
 **Severity:** `HIGH` · **Oracle Source:** `BR-BIZ-21`, BR10-1
 **Feature Under Test:** `doiPhongLuuTru()`
 
-| Phòng mới | Kỳ vọng |
-|---|---|
-| `FX-M2-02` (sẵn sàng) | Thành công; phòng cũ → `VACANT` + `DIRTY` |
-| `FX-M2-03` (DIRTY) | 409 `ROOM-012` |
-| `FX-M2-04` (OUT_OF_ORDER) | 409 `ROOM-012` |
-| Phòng `OCCUPIED` | 409 `ROOM-012` |
+| Phòng mới                 | Kỳ vọng                                          |
+| --------------------------- | -------------------------------------------------- |
+| `FX-M2-02` (sẵn sàng)   | Thành công; phòng cũ → `VACANT` + `DIRTY` |
+| `FX-M2-03` (DIRTY)        | 409 `ROOM-012`                                   |
+| `FX-M2-04` (OUT_OF_ORDER) | 409 `ROOM-012`                                   |
+| Phòng `OCCUPIED`         | 409 `ROOM-012`                                   |
 
 **Current Status:** 🔴 Not written
 
@@ -839,6 +845,7 @@ void TC_UC09_08_checkOut_folioKhacKhong_biChan(String balance) {
 **Severity:** `CRITICAL` · **Legal:** NĐ 356/2025 Điều 4 · **Oracle Source:** `BR-LEGAL-01`, `BR-LEGAL-06`, L7
 
 **Test Steps:**
+
 1. Check-in hợp lệ với `FX-M2-07`; mock `encrypt("000000000123")` trả `{9,9,9}`.
 2. Capture `KhaiBaoLuuTru`: `idNumberEncrypted = {9,9,9}`.
 3. Đặt `SecurityContext` là ADMIN, gọi `layChiTietDatPhong`.
@@ -856,13 +863,13 @@ void TC_UC09_08_checkOut_folioKhacKhong_biChan(String balance) {
 
 **Expected Result (PASS):**
 
-| Kiểm tra | Giá trị |
-|---|---|
-| `dat_phong.status` | `CHECKED_OUT` |
+| Kiểm tra                                            | Giá trị                                     |
+| ---------------------------------------------------- | --------------------------------------------- |
+| `dat_phong.status`                                 | `CHECKED_OUT`                               |
 | `phong.occupancy_status` / `housekeeping_status` | `VACANT` / `DIRTY` (hiện giữ `CLEAN`) |
-| `so_khach.status`, `closed_at` | `CLOSED`, thời điểm Clock |
-| `ct.actual_check_out`, `checked_out_by` | Có giá trị |
-| `nhat_ky_thong_bao` | Có dòng mời đánh giá |
+| `so_khach.status`, `closed_at`                   | `CLOSED`, thời điểm Clock                |
+| `ct.actual_check_out`, `checked_out_by`          | Có giá trị                                 |
+| `nhat_ky_thong_bao`                                | Có dòng mời đánh giá                    |
 
 **Current Status:** 🔴 Not written
 
@@ -877,12 +884,12 @@ void TC_UC09_08_checkOut_folioKhacKhong_biChan(String balance) {
 **Technique:** State Transition
 **TDD Phase:** 🔴 RED — trường hợp A
 
-| Từ | Sang | Kỳ vọng `response.getCode()` |
-|---|---|---|
-| `DIRTY` | `CLEAN` | 200 |
-| `CLEAN` | `INSPECTED` | 200 |
-| `DIRTY` | `INSPECTED` | 422 `ROOM-015` |
-| `CLEAN` | `DIRTY` | 200 |
+| Từ       | Sang          | Kỳ vọng `response.getCode()` |
+| --------- | ------------- | -------------------------------- |
+| `DIRTY` | `CLEAN`     | 200                              |
+| `CLEAN` | `INSPECTED` | 200                              |
+| `DIRTY` | `INSPECTED` | 422 `ROOM-015`                 |
+| `CLEAN` | `DIRTY`     | 200                              |
 
 **Current Status:** 🔴 Not written
 
@@ -893,14 +900,14 @@ void TC_UC09_08_checkOut_folioKhacKhong_biChan(String balance) {
 **Severity:** `CRITICAL` · **Oracle Source:** `BR-BIZ-21`, UC10 BR10-1, UC09 EF09-A
 **Technique:** Decision Table
 
-| Phòng | occupancy | housekeeping | service | Kỳ vọng |
-|---|---|---|---|---|
-| `FX-M2-02` | VACANT | CLEAN | IN_SERVICE | Check-in được |
-| — | VACANT | INSPECTED | IN_SERVICE | Check-in được |
-| `FX-M2-03` | VACANT | DIRTY | IN_SERVICE | 409 `ROOM-012` |
-| `FX-M2-04` | VACANT | CLEAN | OUT_OF_ORDER | 409 |
-| — | VACANT | CLEAN | OUT_OF_SERVICE | 409 |
-| — | OCCUPIED | CLEAN | IN_SERVICE | 409 |
+| Phòng       | occupancy | housekeeping | service        | Kỳ vọng        |
+| ------------ | --------- | ------------ | -------------- | ---------------- |
+| `FX-M2-02` | VACANT    | CLEAN        | IN_SERVICE     | Check-in được |
+| —           | VACANT    | INSPECTED    | IN_SERVICE     | Check-in được |
+| `FX-M2-03` | VACANT    | DIRTY        | IN_SERVICE     | 409 `ROOM-012` |
+| `FX-M2-04` | VACANT    | CLEAN        | OUT_OF_ORDER   | 409              |
+| —           | VACANT    | CLEAN        | OUT_OF_SERVICE | 409              |
+| —           | OCCUPIED  | CLEAN        | IN_SERVICE     | 409              |
 
 **TDD Phase:** 🔴 RED — hiện chỉ kiểm cùng hạng phòng.
 **Current Status:** 🔴 Not written
@@ -929,37 +936,37 @@ void TC_UC09_08_checkOut_folioKhacKhong_biChan(String balance) {
 
 ## 5. Red-Green-Refactor Tracker
 
-| TC ID | Test File | Case | 🔴 RED | 🟢 GREEN | 🔵 REFACTOR |
-|---|---|---|---|---|---|
-| TC-UC06-01 | `service/impl/DatPhongServiceImplTest` | A + B | `[ ]` | | |
-| TC-UC06-02 | `integration/TonKhoPhongIT` | B | `[ ]` | | |
-| TC-UC06-04 | `integration/TimPhongTrongIT` | A | `[ ]` | | |
-| TC-UC06-05 | `service/impl/DatPhongServiceImplTest` | A | `[ ]` | | |
-| TC-UC07-01 | `integration/DatPhongConcurrencyIT` | A | `[ ]` | | |
-| TC-UC07-02…05, 08 | `service/impl/DatPhongServiceImplTest` | A | `[ ]` | | Gộp `huyDatPhong` vào `huyDatPhongWithPolicy` |
-| TC-UC07-06, 07 | `integration/SchemaIT` | B | `[ ]` | | |
-| TC-UC07-09, 10 | `controller/SePayWebhookControllerTest` | A | `[ ]` | | |
-| TC-UC07-12…15 | `controller/DatPhongControllerSecurityTest` | A | `[ ]` | | |
-| TC-UC08-01 | `controller/DatPhongControllerSecurityTest` | A + B | `[ ]` | | |
-| TC-UC08-03 | `service/impl/DatPhongServiceImplTest` | A | `[ ]` | | |
-| TC-UC09-01, 04, 08, 10…12, 14, 16, 17 | `service/impl/DatPhongServiceImplTest` | A | `[ ]` | | Tách `CheckInValidator` nếu method quá dài |
-| TC-UC09-08 (IT) | `integration/CheckOutGateIT` | A | `[ ]` | | |
-| TC-UC09-09, 15 | `dto/CheckInRequestValidationTest` | B / A | `[ ]` | | |
-| TC-UC09-13 | `controller/DatPhongControllerSecurityTest` | A | `[ ]` | | |
-| TC-UC10-01, 03 | `service/impl/PhongServiceImplTest` | A / B | `[ ]` | | |
-| TC-UC10-02 | `service/impl/DatPhongServiceImplTest` | A | `[ ]` | | |
-| TC-UC10-04 | `controller/PhongControllerTest` | A | `[ ]` | | |
+| TC ID                                  | Test File                                     | Case  | 🔴 RED  | 🟢 GREEN | 🔵 REFACTOR                                         |
+| -------------------------------------- | --------------------------------------------- | ----- | ------- | -------- | --------------------------------------------------- |
+| TC-UC06-01                             | `service/impl/DatPhongServiceImplTest`      | A + B | `[ ]` |          |                                                     |
+| TC-UC06-02                             | `integration/TonKhoPhongIT`                 | B     | `[ ]` |          |                                                     |
+| TC-UC06-04                             | `integration/TimPhongTrongIT`               | A     | `[ ]` |          |                                                     |
+| TC-UC06-05                             | `service/impl/DatPhongServiceImplTest`      | A     | `[ ]` |          |                                                     |
+| TC-UC07-01                             | `integration/DatPhongConcurrencyIT`         | A     | `[ ]` |          |                                                     |
+| TC-UC07-02…05, 08                     | `service/impl/DatPhongServiceImplTest`      | A     | `[ ]` |          | Gộp `huyDatPhong` vào `huyDatPhongWithPolicy` |
+| TC-UC07-06, 07                         | `integration/SchemaIT`                      | B     | `[ ]` |          |                                                     |
+| TC-UC07-09, 10                         | `controller/SePayWebhookControllerTest`     | A     | `[ ]` |          |                                                     |
+| TC-UC07-12…15                         | `controller/DatPhongControllerSecurityTest` | A     | `[ ]` |          |                                                     |
+| TC-UC08-01                             | `controller/DatPhongControllerSecurityTest` | A + B | `[ ]` |          |                                                     |
+| TC-UC08-03                             | `service/impl/DatPhongServiceImplTest`      | A     | `[ ]` |          |                                                     |
+| TC-UC09-01, 04, 08, 10…12, 14, 16, 17 | `service/impl/DatPhongServiceImplTest`      | A     | `[ ]` |          | Tách `CheckInValidator` nếu method quá dài    |
+| TC-UC09-08 (IT)                        | `integration/CheckOutGateIT`                | A     | `[ ]` |          |                                                     |
+| TC-UC09-09, 15                         | `dto/CheckInRequestValidationTest`          | B / A | `[ ]` |          |                                                     |
+| TC-UC09-13                             | `controller/DatPhongControllerSecurityTest` | A     | `[ ]` |          |                                                     |
+| TC-UC10-01, 03                         | `service/impl/PhongServiceImplTest`         | A / B | `[ ]` |          |                                                     |
+| TC-UC10-02                             | `service/impl/DatPhongServiceImplTest`      | A     | `[ ]` |          |                                                     |
+| TC-UC10-04                             | `controller/PhongControllerTest`            | A     | `[ ]` |          |                                                     |
 
 ### 5.1. Red Gate Protocol (GATE-2)
 
-| TC ID | Stub / Code | Expected | Actual | Root Cause nếu PASS |
-|---|---|---|---|---|
-| Nhóm A | Code hiện tại hoặc stub | 🔴 FAIL | ☐ FAIL ☐ PASS | ☐ Tautology ☐ Shared state ☐ Hallucinated import |
-| TC-UC06-01 (hàng 1–2) | mutation: xóa kiểm ngày | 🔴 | ☐ | |
-| TC-UC06-02 | mutation: procedure bỏ `IN_SERVICE` | 🔴 | ☐ | |
-| TC-UC07-06 | mutation: cột `DOUBLE` | 🔴 | ☐ | |
-| TC-UC09-09 | mutation: bỏ `@NotBlank phongId` | 🔴 | ☐ | |
-| TC-UC10-03 | mutation: xóa khối chặn OCCUPIED | 🔴 | ☐ | |
+| TC ID                   | Stub / Code                            | Expected | Actual          | Root Cause nếu PASS                                |
+| ----------------------- | -------------------------------------- | -------- | --------------- | --------------------------------------------------- |
+| Nhóm A                 | Code hiện tại hoặc stub             | 🔴 FAIL  | ☐ FAIL ☐ PASS | ☐ Tautology ☐ Shared state ☐ Hallucinated import |
+| TC-UC06-01 (hàng 1–2) | mutation: xóa kiểm ngày             | 🔴       | ☐              |                                                     |
+| TC-UC06-02              | mutation: procedure bỏ `IN_SERVICE` | 🔴       | ☐              |                                                     |
+| TC-UC07-06              | mutation: cột `DOUBLE`              | 🔴       | ☐              |                                                     |
+| TC-UC09-09              | mutation: bỏ `@NotBlank phongId`    | 🔴       | ☐              |                                                     |
+| TC-UC10-03              | mutation: xóa khối chặn OCCUPIED    | 🔴       | ☐              |                                                     |
 
 **Red Gate Evidence:** Log `07_Reports/red-gate/EIS-G2-ROOM-TDD-001.log` · Tất cả FAIL? ☐ Yes → GATE-2 PASS
 
@@ -1002,41 +1009,41 @@ mysql -u root -p hotel_management < 05_Development\database\hotel_management.sql
 
 ## 8. CASE 2.0 Anti-Pattern Detection (AI-Assisted TCs)
 
-| AP-ID | Anti-Pattern | Dấu hiệu | Check | Gate |
-|---|---|---|---|---|
-| AP-AI-001 | Unconstrained Generation | TC không có Oracle | ☑ | G-0 |
-| AP-AI-002 | Green-from-Birth | 5 TC nhóm B chưa mutation | ☐ Chờ chạy | G-2 ★ |
-| AP-AI-003 | Implicit Decision | Test dựa vào 50% cọc | ☑ Dùng 30% theo L1, đọc từ cấu hình | G-1 |
-| AP-AI-004 | Layer Violation | Test kiểm BR ở Controller | ☑ Controller test chỉ kiểm 401/403/HTTP status | G-4 |
-| AP-AI-005 | Hallucinated Contract | `TonKhoPhongRepository`, `laySoDuFolio`, `ThanhToanRepository` | ☑ Đánh dấu MỚI trong TDS §8. Entity `TonKhoPhong` + khóa `HangPhongNgayId` đã xác minh tồn tại | G-3 |
+| AP-ID     | Anti-Pattern             | Dấu hiệu                                                           | Check                                                                                                          | Gate   |
+| --------- | ------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------ |
+| AP-AI-001 | Unconstrained Generation | TC không có Oracle                                                 | ☑                                                                                                             | G-0    |
+| AP-AI-002 | Green-from-Birth         | 5 TC nhóm B chưa mutation                                          | ☐ Chờ chạy                                                                                                  | G-2 ★ |
+| AP-AI-003 | Implicit Decision        | Test dựa vào 50% cọc                                              | ☑ Dùng 30% theo L1, đọc từ cấu hình                                                                     | G-1    |
+| AP-AI-004 | Layer Violation          | Test kiểm BR ở Controller                                          | ☑ Controller test chỉ kiểm 401/403/HTTP status                                                              | G-4    |
+| AP-AI-005 | Hallucinated Contract    | `TonKhoPhongRepository`, `laySoDuFolio`, `ThanhToanRepository` | ☑ Đánh dấu MỚI trong TDS §8. Entity `TonKhoPhong` + khóa `HangPhongNgayId` đã xác minh tồn tại | G-3    |
 
 | AP detected | TC ID | Mô tả | Fix action | Fixed? |
-|---|---|---|---|---|
-| — | — | — | — | — |
+| ----------- | ----- | ------- | ---------- | ------ |
+| —          | —    | —      | —         | —     |
 
 ---
 
 ## 9. Đề xuất bổ sung RTM
 
-| Mã mới | UC | BR / Nguồn | Mô tả |
-|---|---|---|---|
-| TC-UC06-04 | UC06 | UC06 Main Flow | Tìm phòng theo tồn kho mọi đêm |
-| TC-UC06-05 | UC06 | UC06 BR06-3 | Sức chứa |
-| TC-UC07-12 | UC07 | BR-LEGAL-06 | IDOR xem đơn |
-| TC-UC07-13 | UC07 | BR-LEGAL-06 | IDOR hủy, sửa đơn |
-| TC-UC07-14 | UC07 | BR-BIZ-14, ADR-007 | Xác nhận không cần tiền |
-| TC-UC07-15 | UC07 | BR-BIZ-04 | Bắt đăng nhập ACTIVE |
-| TC-UC08-03 | UC08 | UC08 Main Flow | 3 danh sách dashboard |
-| TC-UC09-11 | UC09 | — | Chi tiết thuộc đúng đơn |
-| TC-UC09-12 | UC09 | UC09 bước 6, BR-DATA-06 | Mở Folio |
-| TC-UC09-13 | UC09 | BR-LEGAL-06 | IDOR check-out khách |
-| TC-UC09-14 | UC09 | BR-BIZ-21 | Đổi phòng |
-| TC-UC09-15 | UC09 | BR-LEGAL-11 | Validation lồng |
-| TC-UC09-16 | UC09 | BR-LEGAL-01, 06 | Mã hóa, che CCCD khai báo |
-| TC-UC09-17 | UC09 | UC09 Check-out bước 6 | Đóng Folio, phòng DIRTY |
-| TC-UC10-03 | UC10 | — | Không bảo trì phòng có khách |
-| TC-UC10-04 | UC10 | Coding Convention | HTTP status |
+| Mã mới   | UC   | BR / Nguồn               | Mô tả                              |
+| ---------- | ---- | ------------------------- | ------------------------------------ |
+| TC-UC06-04 | UC06 | UC06 Main Flow            | Tìm phòng theo tồn kho mọi đêm |
+| TC-UC06-05 | UC06 | UC06 BR06-3               | Sức chứa                           |
+| TC-UC07-12 | UC07 | BR-LEGAL-06               | IDOR xem đơn                       |
+| TC-UC07-13 | UC07 | BR-LEGAL-06               | IDOR hủy, sửa đơn                |
+| TC-UC07-14 | UC07 | BR-BIZ-14, ADR-007        | Xác nhận không cần tiền         |
+| TC-UC07-15 | UC07 | BR-BIZ-04                 | Bắt đăng nhập ACTIVE             |
+| TC-UC08-03 | UC08 | UC08 Main Flow            | 3 danh sách dashboard               |
+| TC-UC09-11 | UC09 | —                        | Chi tiết thuộc đúng đơn        |
+| TC-UC09-12 | UC09 | UC09 bước 6, BR-DATA-06 | Mở Folio                            |
+| TC-UC09-13 | UC09 | BR-LEGAL-06               | IDOR check-out khách                |
+| TC-UC09-14 | UC09 | BR-BIZ-21                 | Đổi phòng                         |
+| TC-UC09-15 | UC09 | BR-LEGAL-11               | Validation lồng                     |
+| TC-UC09-16 | UC09 | BR-LEGAL-01, 06           | Mã hóa, che CCCD khai báo         |
+| TC-UC09-17 | UC09 | UC09 Check-out bước 6   | Đóng Folio, phòng DIRTY           |
+| TC-UC10-03 | UC10 | —                        | Không bảo trì phòng có khách   |
+| TC-UC10-04 | UC10 | Coding Convention         | HTTP status                          |
 
 ---
 
-*TDD Template v2.0 — Tích hợp CASE 2.0 Anti-Pattern Detection & Red Gate Protocol.*
+_TDD Template v2.0 — Tích hợp CASE 2.0 Anti-Pattern Detection & Red Gate Protocol._

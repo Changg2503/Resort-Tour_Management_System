@@ -9,15 +9,7 @@ import thanhToanService from '@/services/thanhToanService';
 import { getErrorMessage } from '@/services/http';
 import type { LoaiThanhToan, ThanhToanResponse } from '@/types';
 import { clearPendingPayment, isBookingPaid, isPaymentSettled, savePendingPayment } from './pendingPayment';
-
-const POLL_INTERVAL_MS = 3000;
-/**
- * Cứ mỗi N lần poll (~15s) thì nhờ backend tự hỏi SePay API thay vì chỉ đọc DB. Nhờ vậy vẫn tự phát hiện tiền về
- * khi webhook không tới được backend (chạy localhost không có ngrok). Backend cache kết quả SePay 5s nên không vượt giới hạn.
- */
-const SEPAY_PULL_EVERY_N_POLLS = 5;
-/** SePay API có giới hạn tần suất — khóa nút vài giây sau mỗi lần bấm. */
-const CHECK_COOLDOWN_MS = 5000;
+import { SEPAY_CONFIG } from '@/configs/sepay.config';
 
 interface Props {
   /** QR có sẵn từ response tạo đơn / tra cứu đơn — khi có thì không gọi API tạo. */
@@ -95,14 +87,14 @@ export default function SepayPaymentPanel({ initialPayment, loai, doiTuongId, on
     const timer = window.setInterval(async () => {
       tick += 1;
       try {
-        const latest = tick % SEPAY_PULL_EVERY_N_POLLS === 0
+        const latest = tick % SEPAY_CONFIG.sepayPullEveryNPolls === 0
           ? await thanhToanService.kiemTra(paymentCode)
           : await thanhToanService.layTrangThai(paymentCode);
         if (isPaymentSettled(latest)) setPayment(latest);
       } catch {
         // lỗi mạng tạm thời — lần poll sau thử lại
       }
-    }, POLL_INTERVAL_MS);
+    }, SEPAY_CONFIG.pollIntervalMs);
     return () => window.clearInterval(timer);
   }, [paymentCode, finished]);
 
@@ -169,7 +161,7 @@ export default function SepayPaymentPanel({ initialPayment, loai, doiTuongId, on
     } catch (e) {
       toast.error(getErrorMessage(e));
     } finally {
-      window.setTimeout(() => setChecking(false), CHECK_COOLDOWN_MS);
+      window.setTimeout(() => setChecking(false), SEPAY_CONFIG.checkCountDownMs);
     }
   };
 
