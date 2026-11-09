@@ -35,6 +35,7 @@ import com.dev.backend.repository.NguoiDungRepository;
 import com.dev.backend.repository.SoKhachRepository;
 import com.dev.backend.service.DonMonService;
 import com.dev.backend.service.KotRealtimeService;
+import com.dev.backend.service.HoaDonPhienBanService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
@@ -73,6 +74,7 @@ public class DonMonServiceImpl implements DonMonService {
     private static final int ORDER_NOTE_MAX_LENGTH = 300;
     private static final String ROOM_SERVICE_DELIVERY_PREFIX = "Giao phòng ";
     private static final String LEGACY_ROOM_SERVICE_DELIVERY_PREFIX = "Room Service - Giao phòng ";
+    private static final String CANCELLATION_NOTE_PREFIX = "Lý do hủy: ";
     private static final Map<OrderStatus, List<OrderStatus>> ALLOWED_TRANSITIONS = new EnumMap<>(OrderStatus.class);
 
     static {
@@ -91,6 +93,7 @@ public class DonMonServiceImpl implements DonMonService {
     private final SoKhachRepository soKhachRepository;
     private final GiaoDichSoKhachRepository giaoDichSoKhachRepository;
     private final KotRealtimeService kotRealtimeService;
+    private final HoaDonPhienBanService hoaDonPhienBanService;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -148,6 +151,9 @@ public class DonMonServiceImpl implements DonMonService {
             }
             if (datBan.getStatus() != TableReservationStatus.SEATED) {
                 return BaseResponse.error(409, "Phiên đặt bàn chưa sẵn sàng phục vụ.");
+            }
+            if (hoaDonPhienBanService.isSessionSettled(datBan)) {
+                return BaseResponse.error(409, "Phiên bàn đã thanh toán, không thể gọi thêm món.");
             }
             if (datBan.getBanAn() == null || !request.getBanAnId().equals(datBan.getBanAn().getId())) {
                 return BaseResponse.error(409, "Bàn ăn không thuộc phiên đặt bàn đang phục vụ.");
@@ -235,13 +241,16 @@ public class DonMonServiceImpl implements DonMonService {
             OrderStatus status,
             OrderType orderType,
             String keyword,
+            LocalDate orderedDate,
             int page,
             int size) {
         int safePage = Math.max(page, 0);
         int safeSize = safePageSize(size);
         Pageable pageable = PageRequest.of(safePage, safeSize);
-        Page<DonMon> pageResult = donMonRepository.findKitchenOrdersPage(status, orderType, trimToNull(keyword),
-                pageable);
+        LocalDateTime orderedStart = orderedDate == null ? null : orderedDate.atStartOfDay();
+        LocalDateTime orderedEnd = orderedDate == null ? null : orderedDate.plusDays(1).atStartOfDay();
+        Page<DonMon> pageResult = donMonRepository.findKitchenOrdersPage(
+                status, orderType, trimToNull(keyword), orderedStart, orderedEnd, pageable);
         List<String> ids = pageResult.getContent().stream().map(DonMon::getId).toList();
 
         List<DonMonResponse> responses;
@@ -344,7 +353,11 @@ public class DonMonServiceImpl implements DonMonService {
 
     @Override
     @Transactional
-    public BaseResponse<DonMonResponse> updateStatus(String id, OrderStatus targetStatus, String nguoiDungId) {
+    public BaseResponse<DonMonResponse> updateStatus(
+            String id,
+            OrderStatus targetStatus,
+            String cancellationReason,
+            String nguoiDungId) {
         if (targetStatus == null) {
             return BaseResponse.error(400, "Trạng thái cần cập nhật không được để trống.");
         }
@@ -357,6 +370,18 @@ public class DonMonServiceImpl implements DonMonService {
         OrderStatus currentStatus = donMon.getStatus();
         if (!ALLOWED_TRANSITIONS.getOrDefault(currentStatus, List.of()).contains(targetStatus)) {
             return BaseResponse.error(422, "Không thể chuyển trạng thái đơn món theo thao tác đã chọn.");
+        }
+
+        if (targetStatus == OrderStatus.CANCELLED) {
+            String normalizedReason = trimToNull(cancellationReason);
+            if (normalizedReason == null) {
+                return BaseResponse.error(400, "Vui lòng nhập lý do hủy đơn món.");
+            }
+            String noteWithCancellationReason = appendCancellationReason(donMon.getNote(), normalizedReason);
+            if (noteWithCancellationReason.length() > ORDER_NOTE_MAX_LENGTH) {
+                return BaseResponse.error(400, "Ghi chú đơn món không đủ chỗ để lưu lý do hủy.");
+            }
+            donMon.setNote(noteWithCancellationReason);
         }
 
         NguoiDung actor = resolveNguoiDung(nguoiDungId);
@@ -501,16 +526,21 @@ public class DonMonServiceImpl implements DonMonService {
     }
 
     private boolean isReservationServingNow(DatBan datBan) {
+        return isReservationServingAt(datBan, LocalDateTime.now(VIETNAM_ZONE));
+    }
+
+    static boolean isReservationServingAt(DatBan datBan, LocalDateTime currentTime) {
         if (datBan.getReservationDate() == null
-                || !LocalDate.now().equals(datBan.getReservationDate())
                 || datBan.getSlotStart() == null
-                || datBan.getSlotEnd() == null) {
+                || datBan.getSlotEnd() == null
+                || currentTime == null) {
             return false;
         }
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime start = LocalDateTime.of(datBan.getReservationDate(), datBan.getSlotStart());
         LocalDateTime end = LocalDateTime.of(datBan.getReservationDate(), datBan.getSlotEnd());
-        return !now.isBefore(start) && now.isBefore(end);
+        if (!datBan.getSlotEnd().isAfter(datBan.getSlotStart())) {
+            end = end.plusDays(1);
+        }
+        return currentTime.isBefore(end);
     }
 
     private String generateOrderCode() {
@@ -609,6 +639,12 @@ public class DonMonServiceImpl implements DonMonService {
             return delivery;
         }
         return staffNote.startsWith(delivery + " | ") ? staffNote : delivery + " | " + staffNote;
+    }
+
+    private String appendCancellationReason(String note, String cancellationReason) {
+        String reasonNote = CANCELLATION_NOTE_PREFIX + cancellationReason;
+        String normalizedNote = trimToNull(note);
+        return normalizedNote == null ? reasonNote : normalizedNote + " | " + reasonNote;
     }
 
     /** Chuỗi này chỉ phục vụ hiển thị; phòng đã được xác minh trước khi lưu KOT. */

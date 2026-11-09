@@ -19,7 +19,8 @@ public interface DatBanService {
             boolean staffRequest);
 
     BaseResponse<Page<DatBanResponse>> getStaffReservations(
-            LocalDate reservationDate,
+            LocalDate startDate,
+            LocalDate endDate,
             TableReservationStatus status,
             String keyword,
             Pageable pageable);

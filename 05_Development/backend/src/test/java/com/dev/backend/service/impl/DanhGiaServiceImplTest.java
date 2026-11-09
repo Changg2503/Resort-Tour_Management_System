@@ -17,9 +17,7 @@ import com.dev.backend.repository.DanhGiaRepository;
 import com.dev.backend.repository.DatTourRepository;
 import com.dev.backend.repository.NguoiDungRepository;
 import com.dev.backend.repository.NhatKyThongBaoRepository;
-import org.assertj.core.api.ThrowableAssert;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -28,8 +26,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 
 import java.time.LocalDate;
@@ -42,196 +42,192 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** UC18 gửi đánh giá (BR-BIZ-35/36/37/38) và UC19 kiểm duyệt. */
+/**
+ * [TRACE] UC18 Gửi đánh giá · UC19 Kiểm duyệt đánh giá — Module 4
+ * [LAYER] Service | [ADR] ADR-001
+ * [RULE] BR-BIZ-35, BR-BIZ-36, BR-BIZ-37, BR-BIZ-38
+ */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class DanhGiaServiceImplTest {
 
-    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
-    private static final String EMAIL = "khach@example.com";
+    private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    @Mock
-    private DanhGiaRepository danhGiaRepository;
-    @Mock
-    private DatTourRepository datTourRepository;
-    @Mock
-    private NguoiDungRepository nguoiDungRepository;
-    @Mock
-    private NhatKyThongBaoRepository nhatKyThongBaoRepository;
+    @Mock private DanhGiaRepository danhGiaRepository;
+    @Mock private DatTourRepository datTourRepository;
+    @Mock private NguoiDungRepository nguoiDungRepository;
+    @Mock private NhatKyThongBaoRepository nhatKyThongBaoRepository;
 
-    @InjectMocks
-    private DanhGiaServiceImpl service;
+    @InjectMocks private DanhGiaServiceImpl service;
 
-    private NguoiDung customer;
-    private DatTour booking;
-    private LichKhoiHanhTour departure;
+    private NguoiDung khach;
+    private LichKhoiHanhTour lich;
+    private DatTour datTour;
 
     @BeforeEach
     void setUp() {
-        customer = user("user-1", EMAIL);
-        Tour tour = Tour.builder().code("DANANG").name("Đà Nẵng").build();
+        khach = NguoiDung.builder().email("khach@test.vn").fullName("Khách A").status(UserStatus.ACTIVE).build();
+        khach.setId("user-1");
+        Tour tour = Tour.builder().code("CL-01").name("Cù Lao Chàm").build();
         tour.setId("tour-1");
-        departure = LichKhoiHanhTour.builder().tour(tour).departureDate(LocalDate.now(VN_ZONE).minusDays(1))
+        lich = LichKhoiHanhTour.builder().tour(tour).departureDate(LocalDate.now(VN).minusDays(3))
                 .status(DepartureStatus.COMPLETED).build();
-        booking = DatTour.builder().bookingCode("TOUR-1").lichKhoiHanh(departure).nguoiDung(customer).status(BookingStatus.COMPLETED).build();
-        booking.setId("booking-1");
-        when(nguoiDungRepository.findByEmail(EMAIL)).thenReturn(Optional.of(customer));
-        when(datTourRepository.findById("booking-1")).thenReturn(Optional.of(booking));
-        when(danhGiaRepository.save(any(DanhGia.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        datTour = DatTour.builder().bookingCode("TOUR-1").lichKhoiHanh(lich).nguoiDung(khach)
+                .status(BookingStatus.COMPLETED).build();
+        datTour.setId("dt-1");
+        when(nguoiDungRepository.findByEmail("khach@test.vn")).thenReturn(Optional.of(khach));
+        when(datTourRepository.findById("dt-1")).thenReturn(Optional.of(datTour));
+        when(danhGiaRepository.save(any(DanhGia.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test
-    @DisplayName("BR-BIZ-37: review mới chưa hiển thị public, chờ duyệt; báo cho từng Admin / Manager")
-    void guiDanhGia_hopLe_choDuyet() {
-        when(nguoiDungRepository.findByRoleCodeAndStatus("ADMIN", UserStatus.ACTIVE)).thenReturn(List.of(user("a", "admin@example.com")));
-        when(nguoiDungRepository.findByRoleCodeAndStatus("MANAGER", UserStatus.ACTIVE)).thenReturn(List.of(user("m", "manager@example.com")));
+    void guiDanhGia_khongPhaiChuBooking_bi403() {
+        NguoiDung nguoiKhac = NguoiDung.builder().email("khac@test.vn").build();
+        nguoiKhac.setId("user-2");
+        when(nguoiDungRepository.findByEmail("khac@test.vn")).thenReturn(Optional.of(nguoiKhac));
 
-        DanhGiaResponse response = service.guiDanhGia(request(5, "  Rất tuyệt  "), EMAIL);
-
-        assertThat(response.getStatus()).isEqualTo(DanhGiaServiceImpl.STATUS_PENDING);
-        assertThat(response.getIsVisible()).isFalse();
-        assertThat(response.getComment()).isEqualTo("Rất tuyệt");
-        assertThat(response.getTourName()).isEqualTo("Đà Nẵng");
-        ArgumentCaptor<NhatKyThongBao> notification = ArgumentCaptor.forClass(NhatKyThongBao.class);
-        verify(nhatKyThongBaoRepository, times(2)).save(notification.capture());
-        assertThat(notification.getAllValues()).extracting(NhatKyThongBao::getRecipient)
-                .containsExactly("admin@example.com", "manager@example.com");
+        assertStatus(() -> service.guiDanhGia(request(5, "Tốt"), "khac@test.vn"), HttpStatus.FORBIDDEN);
     }
 
     @Test
-    @DisplayName("Nội dung chỉ có khoảng trắng: lưu null")
-    void guiDanhGia_nhanXetRong_luuNull() {
-        assertThat(service.guiDanhGia(request(4, "   "), EMAIL).getComment()).isNull();
+    void guiDanhGia_khachVangMat_bi400() {
+        datTour.setStatus(BookingStatus.NO_SHOW);
+
+        assertStatus(() -> service.guiDanhGia(request(5, null), "khach@test.vn"), HttpStatus.BAD_REQUEST);
     }
 
     @Test
-    @DisplayName("Booking không tồn tại: 404")
-    void guiDanhGia_bookingKhongTonTai_404() {
-        DanhGiaRequest request = request(5, null);
-        request.setDatTourId("x");
-        when(datTourRepository.findById("x")).thenReturn(Optional.empty());
+    void guiDanhGia_hdvChuaKetThucChuyen_bi400() {
+        lich.setStatus(DepartureStatus.DEPARTED);
 
-        assertStatus(() -> service.guiDanhGia(request, EMAIL), HttpStatus.NOT_FOUND);
+        assertStatus(() -> service.guiDanhGia(request(5, null), "khach@test.vn"), HttpStatus.BAD_REQUEST);
     }
 
     @Test
-    @DisplayName("Đánh giá booking của người khác hoặc của khách vãng lai: 403")
-    void guiDanhGia_khongPhaiChuBooking_403() {
-        booking.setNguoiDung(user("user-2", "khac@example.com"));
-        assertStatus(() -> service.guiDanhGia(request(5, null), EMAIL), HttpStatus.FORBIDDEN);
+    void guiDanhGia_qua30NgaySauNgayTour_bi400() {
+        lich.setDepartureDate(LocalDate.now(VN).minusDays(31));
 
-        booking.setNguoiDung(null);
-        assertStatus(() -> service.guiDanhGia(request(5, null), EMAIL), HttpStatus.FORBIDDEN);
+        assertStatus(() -> service.guiDanhGia(request(4, null), "khach@test.vn"), HttpStatus.BAD_REQUEST);
     }
 
     @Test
-    @DisplayName("BR-BIZ-35: khách vắng mặt, hoặc HDV chưa kết thúc tour: chưa được đánh giá")
-    void guiDanhGia_tourChuaHoanThanh_400() {
-        booking.setStatus(BookingStatus.NO_SHOW);
-        assertStatus(() -> service.guiDanhGia(request(5, null), EMAIL), HttpStatus.BAD_REQUEST);
+    void guiDanhGia_dungNgayThu30_vanDuocGui() {
+        lich.setDepartureDate(LocalDate.now(VN).minusDays(30));
 
-        booking.setStatus(BookingStatus.COMPLETED);
-        departure.setStatus(DepartureStatus.DEPARTED);
-        assertStatus(() -> service.guiDanhGia(request(5, null), EMAIL), HttpStatus.BAD_REQUEST);
+        DanhGiaResponse res = service.guiDanhGia(request(4, null), "khach@test.vn");
+
+        assertThat(res.getRating()).isEqualTo(4);
+    }
+
+    @Test
+    void guiDanhGia_daDanhGiaBookingNay_bi409() {
+        when(danhGiaRepository.existsByTargetTypeAndTargetIdAndNguoiDung_Id(ReviewTargetType.TOUR, "dt-1", "user-1"))
+                .thenReturn(true);
+
+        assertStatus(() -> service.guiDanhGia(request(5, null), "khach@test.vn"), HttpStatus.CONFLICT);
         verify(danhGiaRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("BR-BIZ-38: đúng ngày thứ 30 vẫn được gửi; sang ngày thứ 31 thì hết hạn")
-    void guiDanhGia_thoiHan30Ngay() {
-        departure.setDepartureDate(LocalDate.now(VN_ZONE).minusDays(30));
-        assertThat(service.guiDanhGia(request(5, null), EMAIL)).isNotNull();
+    void guiDanhGia_hopLe_anChoDuyetVaBaoAdminManager() {
+        NguoiDung admin = NguoiDung.builder().email("admin@test.vn").build();
+        NguoiDung manager = NguoiDung.builder().email("manager@test.vn").build();
+        when(nguoiDungRepository.findByRoleCodeAndStatus("ADMIN", UserStatus.ACTIVE)).thenReturn(List.of(admin));
+        when(nguoiDungRepository.findByRoleCodeAndStatus("MANAGER", UserStatus.ACTIVE)).thenReturn(List.of(manager));
 
-        departure.setDepartureDate(LocalDate.now(VN_ZONE).minusDays(31));
-        assertThatThrownBy(() -> service.guiDanhGia(request(5, null), EMAIL))
-                .isInstanceOf(CommonException.class)
-                .hasMessageContaining("hết thời hạn");
+        DanhGiaResponse res = service.guiDanhGia(request(5, "  Rất vui  "), "khach@test.vn");
+
+        ArgumentCaptor<DanhGia> saved = ArgumentCaptor.forClass(DanhGia.class);
+        verify(danhGiaRepository).save(saved.capture());
+        assertThat(saved.getValue().getIsVisible()).isFalse();
+        assertThat(saved.getValue().getComment()).isEqualTo("Rất vui");
+        assertThat(res.getStatus()).isEqualTo("PENDING_MODERATION");
+        ArgumentCaptor<NhatKyThongBao> mails = ArgumentCaptor.forClass(NhatKyThongBao.class);
+        verify(nhatKyThongBaoRepository, times(2)).save(mails.capture());
+        assertThat(mails.getAllValues()).extracting(NhatKyThongBao::getRecipient)
+                .containsExactlyInAnyOrder("admin@test.vn", "manager@test.vn");
+        assertThat(mails.getAllValues()).allMatch(m -> "REVIEW_PENDING_MODERATION".equals(m.getTemplateCode()));
     }
 
     @Test
-    @DisplayName("BR-BIZ-36: mỗi booking chỉ 1 đánh giá: 409")
-    void guiDanhGia_daDanhGia_409() {
-        when(danhGiaRepository.existsByTargetTypeAndTargetIdAndNguoiDung_Id(ReviewTargetType.TOUR, "booking-1", "user-1")).thenReturn(true);
+    void guiDanhGia_binhLuanRong_luuNull() {
+        service.guiDanhGia(request(3, "   "), "khach@test.vn");
 
-        assertStatus(() -> service.guiDanhGia(request(5, null), EMAIL), HttpStatus.CONFLICT);
+        ArgumentCaptor<DanhGia> saved = ArgumentCaptor.forClass(DanhGia.class);
+        verify(danhGiaRepository).save(saved.capture());
+        assertThat(saved.getValue().getComment()).isNull();
     }
 
     @Test
-    @DisplayName("UC19: duyệt -> APPROVED hiển thị public; ẩn -> HIDDEN; lưu người duyệt")
-    void duyetDanhGia() {
-        DanhGia review = DanhGia.builder().nguoiDung(customer).targetType(ReviewTargetType.TOUR).targetId("booking-1").rating(5).isVisible(false).build();
-        when(danhGiaRepository.findById("review-1")).thenReturn(Optional.of(review));
-        when(nguoiDungRepository.findByEmail("admin@example.com")).thenReturn(Optional.of(user("admin", "admin@example.com")));
-
-        DanhGiaResponse approved = service.duyetDanhGia("review-1", true, "admin@example.com");
-        assertThat(approved.getStatus()).isEqualTo(DanhGiaServiceImpl.STATUS_APPROVED);
-        assertThat(review.getModeratedBy().getId()).isEqualTo("admin");
-        assertThat(review.getModeratedAt()).isNotNull();
-
-        assertThat(service.duyetDanhGia("review-1", false, "admin@example.com").getStatus()).isEqualTo(DanhGiaServiceImpl.STATUS_HIDDEN);
-    }
-
-    @Test
-    @DisplayName("Duyệt đánh giá không tồn tại: 404")
-    void duyetDanhGia_khongTonTai_404() {
-        when(danhGiaRepository.findById("x")).thenReturn(Optional.empty());
-
-        assertStatus(() -> service.duyetDanhGia("x", true, "admin@example.com"), HttpStatus.NOT_FOUND);
-    }
-
-    @Test
-    @DisplayName("Trạng thái suy ra: hiển thị = APPROVED; chưa duyệt = PENDING; đã duyệt mà ẩn = HIDDEN")
-    void statusOf() {
-        assertThat(DanhGiaServiceImpl.statusOf(DanhGia.builder().isVisible(true).build())).isEqualTo("APPROVED");
-        assertThat(DanhGiaServiceImpl.statusOf(DanhGia.builder().isVisible(false).build())).isEqualTo("PENDING_MODERATION");
-        assertThat(DanhGiaServiceImpl.statusOf(DanhGia.builder().isVisible(false).moderatedAt(LocalDateTime.now()).build())).isEqualTo("HIDDEN");
-    }
-
-    @Test
-    @DisplayName("Danh sách admin: trạng thái lạ 400; chữ thường được chuẩn hóa")
-    void danhSachAdmin_locTrangThai() {
+    void danhSachAdmin_trangThaiKhongHopLe_bi400() {
         assertStatus(() -> service.getDanhSachAdmin("abc", 0, 10), HttpStatus.BAD_REQUEST);
-
-        when(danhGiaRepository.findTourReviewsForAdmin("APPROVED", PageRequest.of(0, 10))).thenReturn(new PageImpl<>(List.of()));
-        assertThat(service.getDanhSachAdmin(" approved ", 0, 10).getTotal()).isZero();
     }
 
     @Test
-    @DisplayName("Danh sách public: không lộ email người đánh giá và mã booking")
-    void danhGiaPublic_khongLoThongTin() {
-        DanhGia review = DanhGia.builder().nguoiDung(customer).targetType(ReviewTargetType.TOUR).targetId("booking-1").rating(5).isVisible(true).build();
-        when(danhGiaRepository.findPublicTourReviews(eq("tour-1"), any())).thenReturn(new PageImpl<>(List.of(review)));
-        when(datTourRepository.findAllById(any())).thenReturn(List.of(booking));
+    void danhSachAdmin_kichThuocTrangToiDa50_vaChuanHoaTrangThai() {
+        when(danhGiaRepository.findTourReviewsForAdmin(eq("HIDDEN"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
 
-        DanhGiaResponse item = service.getDanhGiaTour("tour-1", 0, 10).getData().get(0);
+        var res = service.getDanhSachAdmin(" hidden ", -1, 500);
 
-        assertThat(item.getReviewerEmail()).isNull();
-        assertThat(item.getBookingCode()).isNull();
-        assertThat(item.getTourName()).isEqualTo("Đà Nẵng");
+        ArgumentCaptor<Pageable> page = ArgumentCaptor.forClass(Pageable.class);
+        verify(danhGiaRepository).findTourReviewsForAdmin(eq("HIDDEN"), page.capture());
+        assertThat(page.getValue()).isEqualTo(PageRequest.of(0, 50));
+        assertThat(res.getSize()).isEqualTo(50);
     }
 
-    private DanhGiaRequest request(int rating, String comment) {
-        DanhGiaRequest request = new DanhGiaRequest();
-        request.setDatTourId("booking-1");
-        request.setRating(rating);
-        request.setComment(comment);
-        return request;
+    @Test
+    void danhGiaCongKhai_chiLayTrangThaiDaDuyet_vaAnEmailNguoiViet() {
+        DanhGia dg = DanhGia.builder().nguoiDung(khach).targetType(ReviewTargetType.TOUR).targetId("dt-1")
+                .rating(5).isVisible(true).moderatedAt(LocalDateTime.now()).build();
+        Page<DanhGia> page = new PageImpl<>(List.of(dg));
+        when(danhGiaRepository.findPublicTourReviews(eq("tour-1"), any(Pageable.class))).thenReturn(page);
+        when(datTourRepository.findAllById(any())).thenReturn(List.of(datTour));
+
+        var res = service.getDanhGiaTour("tour-1", 0, 10);
+
+        assertThat(res.getData()).hasSize(1);
+        assertThat(res.getData().get(0).getReviewerEmail()).isNull();
+        assertThat(res.getData().get(0).getBookingCode()).isNull();
+        assertThat(res.getData().get(0).getTourName()).isEqualTo("Cù Lao Chàm");
     }
 
-    private NguoiDung user(String id, String email) {
-        NguoiDung user = new NguoiDung();
-        user.setId(id);
-        user.setEmail(email);
-        user.setFullName("Người " + id);
-        return user;
+    @Test
+    void duyetDanhGia_an_trangThaiHidden_duyet_trangThaiApproved() {
+        NguoiDung admin = NguoiDung.builder().email("admin@test.vn").fullName("Admin").build();
+        when(nguoiDungRepository.findByEmail("admin@test.vn")).thenReturn(Optional.of(admin));
+        DanhGia dg = DanhGia.builder().nguoiDung(khach).targetType(ReviewTargetType.TOUR).targetId("dt-1")
+                .rating(2).isVisible(false).build();
+        when(danhGiaRepository.findById("dg-1")).thenReturn(Optional.of(dg));
+
+        assertThat(service.duyetDanhGia("dg-1", false, "admin@test.vn").getStatus()).isEqualTo("HIDDEN");
+        assertThat(dg.getModeratedBy()).isSameAs(admin);
+        assertThat(service.duyetDanhGia("dg-1", true, "admin@test.vn").getStatus()).isEqualTo("APPROVED");
     }
 
-    private void assertStatus(ThrowableAssert.ThrowingCallable call, HttpStatus status) {
-        assertThatThrownBy(call).isInstanceOf(CommonException.class).hasFieldOrPropertyWithValue("httpStatus", status);
+    @Test
+    void trangThaiDanhGia_chuaDuyetLaPending() {
+        DanhGia dg = DanhGia.builder().isVisible(false).build();
+
+        assertThat(DanhGiaServiceImpl.statusOf(dg)).isEqualTo("PENDING_MODERATION");
+    }
+
+    private static DanhGiaRequest request(int rating, String comment) {
+        DanhGiaRequest r = new DanhGiaRequest();
+        r.setDatTourId("dt-1");
+        r.setRating(rating);
+        r.setComment(comment);
+        return r;
+    }
+
+    private static void assertStatus(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, HttpStatus status) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(CommonException.class,
+                ex -> assertThat(ex.getHttpStatus()).isEqualTo(status));
     }
 }

@@ -38,9 +38,8 @@ public class DatBanRequest {
     @Size(max = 150, message = "Tên liên hệ không được vượt quá 150 ký tự")
     String contactName;
 
-    @NotBlank(message = "Số điện thoại không được để trống")
     @Size(max = 20, message = "Số điện thoại không được vượt quá 20 ký tự")
-    @Pattern(regexp = "^[0-9+()\\s.-]{8,20}$", message = "Số điện thoại không hợp lệ")
+    @Pattern(regexp = "^$|^[0-9+()\\s.-]{8,20}$", message = "Số điện thoại không hợp lệ")
     String contactPhone;
 
     @Email(message = "Email liên hệ không hợp lệ")

@@ -1,9 +1,11 @@
 package com.dev.backend.controller;
 
 import java.lang.reflect.Field;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.GrantedAuthority;
@@ -63,9 +65,10 @@ public class DonMonController {
             @RequestParam(required = false) OrderStatus status,
             @RequestParam(required = false) OrderType orderType,
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate orderedDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "9") int size) {
-        return ResponseEntity.ok(donMonService.getKitchenOrders(status, orderType, keyword, page, size));
+        return ResponseEntity.ok(donMonService.getKitchenOrders(status, orderType, keyword, orderedDate, page, size));
     }
 
     @GetMapping("/billing")
@@ -116,7 +119,9 @@ public class DonMonController {
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         String nguoiDungId = currentUserId(userDetails);
         OrderStatus targetStatus = requestStatus(request);
-        BaseResponse<DonMonResponse> response = donMonService.updateStatus(id, targetStatus, nguoiDungId);
+        String cancellationReason = requestCancellationReason(request);
+        BaseResponse<DonMonResponse> response = donMonService.updateStatus(
+                id, targetStatus, cancellationReason, nguoiDungId);
         return ResponseEntity.status(responseCode(response)).body(response);
     }
 
@@ -148,6 +153,10 @@ public class DonMonController {
 
     private OrderStatus requestStatus(DonMonStatusRequest request) {
         return readField(request, "status", OrderStatus.class);
+    }
+
+    private String requestCancellationReason(DonMonStatusRequest request) {
+        return readField(request, "cancellationReason", String.class);
     }
 
     private int responseCode(BaseResponse<?> response) {

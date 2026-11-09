@@ -16,13 +16,28 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Repository
 public interface DatBanRepository extends JpaRepository<DatBan, String> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select db from DatBan db left join fetch db.banAn where db.id = :id")
     java.util.Optional<DatBan> findByIdForUpdate(@Param("id") String id);
+
+    boolean existsByBanAn_IdAndStatusAndIdNot(
+            String banAnId,
+            TableReservationStatus status,
+            String id);
+
+    @Query("""
+            select distinct db.banAn.id
+            from DatBan db
+            where db.banAn is not null
+              and db.status = :status
+            """)
+    List<String> findTableIdsByStatus(@Param("status") TableReservationStatus status);
 
     @Query(value = """
             SELECT DISTINCT db.ban_an_id
@@ -58,12 +73,15 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
             requestedEnd = requestedEnd.plusDays(1);
         }
 
-        return findOccupiedTableIdsInWindow(
+        Set<String> occupiedIds = new HashSet<>(findOccupiedTableIdsInWindow(
                 reservationDate.minusDays(1),
                 requestedEnd.toLocalDate(),
                 requestedStart,
                 requestedEnd,
-                statuses.stream().map(TableReservationStatus::name).toList());
+                statuses.stream().map(TableReservationStatus::name).toList()));
+        // @trace UC12 | BR-BIZ-26 - Lượt đang phục vụ chỉ được giải phóng khi đã kết thúc hợp lệ.
+        occupiedIds.addAll(findTableIdsByStatus(TableReservationStatus.SEATED));
+        return List.copyOf(occupiedIds);
     }
 
     List<DatBan> findByReservationDateOrderBySlotStartAsc(LocalDate reservationDate);
@@ -81,7 +99,8 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
     @Query(value = """
             SELECT db FROM DatBan db
             LEFT JOIN db.banAn ba
-            WHERE db.reservationDate = :reservationDate
+            WHERE (:startDate IS NULL OR db.reservationDate >= :startDate)
+              AND (:endDate IS NULL OR db.reservationDate <= :endDate)
               AND (:status IS NULL OR db.status = :status)
               AND (:keyword IS NULL
                    OR LOWER(db.contactName) LIKE LOWER(CONCAT('%', :keyword, '%'))
@@ -137,7 +156,8 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
             countQuery = """
             SELECT COUNT(db) FROM DatBan db
             LEFT JOIN db.banAn ba
-            WHERE db.reservationDate = :reservationDate
+            WHERE (:startDate IS NULL OR db.reservationDate >= :startDate)
+              AND (:endDate IS NULL OR db.reservationDate <= :endDate)
               AND (:status IS NULL OR db.status = :status)
               AND (:keyword IS NULL
                    OR LOWER(db.contactName) LIKE LOWER(CONCAT('%', :keyword, '%'))
@@ -149,7 +169,8 @@ public interface DatBanRepository extends JpaRepository<DatBan, String> {
                    OR LOWER(db.note) LIKE LOWER(CONCAT('%', :keyword, '%')))
             """)
     Page<DatBan> findStaffReservationsPage(
-            @Param("reservationDate") LocalDate reservationDate,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
             @Param("status") TableReservationStatus status,
             @Param("keyword") String keyword,
             Pageable pageable);

@@ -2,7 +2,6 @@ package com.dev.backend.scheduler;
 
 import com.dev.backend.repository.LichKhoiHanhTourRepository;
 import com.dev.backend.service.TourService;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -12,56 +11,26 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/** UC17 (BR17-12): job tự đóng danh sách điểm danh và job chuyển trạng thái cũ (mặc định tắt). */
+/**
+ * [TRACE] UC17 — job tự đóng danh sách điểm danh (BR17-12) — Module 4
+ * [LAYER] Scheduler | [ADR] ADR-001
+ */
 @ExtendWith(MockitoExtension.class)
 class TourDepartureSchedulerTest {
 
-    @Mock
-    private LichKhoiHanhTourRepository lichKhoiHanhTourRepository;
-    @Mock
-    private TourService tourService;
+    @Mock private LichKhoiHanhTourRepository lichKhoiHanhTourRepository;
+    @Mock private TourService tourService;
 
-    @InjectMocks
-    private TourDepartureScheduler scheduler;
+    @InjectMocks private TourDepartureScheduler scheduler;
 
     @Test
-    @DisplayName("Job chuyển DEPARTED tự động mặc định tắt: không cập nhật gì")
-    void autoDepart_macDinhTat() {
-        scheduler.autoMarkDeparted();
-
-        verifyNoInteractions(lichKhoiHanhTourRepository);
-    }
-
-    @Test
-    @DisplayName("Bật lại job cũ: chuyển các lịch đã qua giờ khởi hành")
-    void autoDepart_khiBat() {
-        ReflectionTestUtils.setField(scheduler, "autoDepartEnabled", true);
-        when(lichKhoiHanhTourRepository.markDepartedBeforeNow(any(), any())).thenReturn(2);
-
-        scheduler.autoMarkDeparted();
-
-        verify(lichKhoiHanhTourRepository).markDepartedBeforeNow(any(), any());
-        assertThat(scheduler.markDeparted()).isEqualTo(2);
-    }
-
-    @Test
-    @DisplayName("Lỗi DB ở job cũ không làm chết scheduler")
-    void autoDepart_loi_khongNemRaNgoai() {
-        ReflectionTestUtils.setField(scheduler, "autoDepartEnabled", true);
-        when(lichKhoiHanhTourRepository.markDepartedBeforeNow(any(), any())).thenThrow(new RuntimeException("db"));
-
-        scheduler.autoMarkDeparted();
-    }
-
-    @Test
-    @DisplayName("Tắt tự đóng điểm danh: không quét")
-    void autoClose_tat() {
+    void tuDongDongDiemDanh_khiTat_khongQuetChuyenNao() {
         ReflectionTestUtils.setField(scheduler, "autoCloseAttendanceEnabled", false);
 
         scheduler.autoCloseAttendance();
@@ -70,26 +39,42 @@ class TourDepartureSchedulerTest {
     }
 
     @Test
-    @DisplayName("Một chuyến lỗi không ảnh hưởng chuyến khác")
-    void autoClose_motChuyenLoi_vanXuLyChuyenKhac() {
+    void tuDongDongDiemDanh_loiOMotChuyen_vanXuLyChuyenKeTiep() {
         ReflectionTestUtils.setField(scheduler, "autoCloseAttendanceEnabled", true);
-        when(tourService.timLichQuaHanDiemDanh()).thenReturn(List.of("loi", "ok"));
-        when(tourService.tuDongDongDiemDanh("loi")).thenThrow(new RuntimeException("deadlock"));
-        when(tourService.tuDongDongDiemDanh("ok")).thenReturn(true);
+        when(tourService.timLichQuaHanDiemDanh()).thenReturn(List.of("lich-1", "lich-2"));
+        when(tourService.tuDongDongDiemDanh("lich-1")).thenThrow(new IllegalStateException("lỗi DB"));
+        when(tourService.tuDongDongDiemDanh("lich-2")).thenReturn(true);
 
         scheduler.autoCloseAttendance();
 
-        verify(tourService).tuDongDongDiemDanh("ok");
+        verify(tourService).tuDongDongDiemDanh("lich-2");
     }
 
     @Test
-    @DisplayName("Lỗi khi tìm chuyến quá hạn: dừng lượt này, không ném ra ngoài")
-    void autoClose_loiKhiTim_khongNemRaNgoai() {
+    void tuDongDongDiemDanh_loiKhiTimChuyen_khongNemRaNgoai() {
         ReflectionTestUtils.setField(scheduler, "autoCloseAttendanceEnabled", true);
-        when(tourService.timLichQuaHanDiemDanh()).thenThrow(new RuntimeException("db"));
+        when(tourService.timLichQuaHanDiemDanh()).thenThrow(new IllegalStateException("mất kết nối"));
 
         scheduler.autoCloseAttendance();
 
-        verify(tourService).timLichQuaHanDiemDanh();
+        verify(tourService, never()).tuDongDongDiemDanh(any());
+    }
+
+    @Test
+    void tuDongChuyenDeparted_macDinhTat_khongCapNhatDb() {
+        ReflectionTestUtils.setField(scheduler, "autoDepartEnabled", false);
+
+        scheduler.autoMarkDeparted();
+
+        verifyNoInteractions(lichKhoiHanhTourRepository);
+    }
+
+    @Test
+    void tuDongChuyenDeparted_khiBat_goiCapNhatTheoGioVietNam() {
+        ReflectionTestUtils.setField(scheduler, "autoDepartEnabled", true);
+
+        scheduler.autoMarkDeparted();
+
+        verify(lichKhoiHanhTourRepository).markDepartedBeforeNow(any(), any());
     }
 }

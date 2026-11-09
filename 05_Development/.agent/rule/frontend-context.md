@@ -104,7 +104,7 @@ src/
 - Room: `components/room/{RoomCard,AmenityList}.tsx`.
 - Legal: `components/legal/LegalDocumentView.tsx` (render văn bản pháp lý data-driven từ `constants/legal/*`, hỗ trợ slot nội dung động).
 - Restaurant: `components/restaurant/{FloatingCart,MenuItemCard,MenuItemDetailModal,MenuOrderPanel,TableReservationPanel}.tsx`.
-- Tour: `components/tour/{ReviewModal,ReviewSection,StarRating,TourBookingModal,TourCard,TourMap,TourTicketModal}.tsx`; helper tour ở `lib/tourFormat.ts`.
+- Tour: `components/tour/{ReviewModal,ReviewSection,StarRating,TourBookingModal,TourCard,TourItineraryModal}.tsx`; helper tour ở `lib/tourFormat.ts`.
 - Booking lưu trú: `components/booking/accommodation/{AccommodationBookingCard,BookingDepositStep,BookingDetailModal,BookingForm,BookingModal,BookingReviewStep,BookingSuccessView,DepositPaymentModal,MaskedIdNumber}.tsx`.
 - Booking khác: `components/booking/tour/TourBookingsTab.tsx`, `components/booking/restaurant/DiningBookingsTab.tsx`.
 - Guide: `components/guide/TourManifestModal.tsx`.

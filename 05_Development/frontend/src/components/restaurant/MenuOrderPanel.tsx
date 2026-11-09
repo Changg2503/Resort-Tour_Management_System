@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, EmptyState, Loading } from '@/components/common/Feedback';
 import { Input } from '@/components/common/Field';
 import Pagination from '@/components/common/Pagination';
@@ -17,6 +17,8 @@ type Props = {
   tableLabel?: string;
   /** UC11: nhân viên tạo Room Service cho phòng thực tế đang lưu trú. */
   staffRoomService?: boolean;
+  /** Phiên tại bàn đã thanh toán, chỉ áp dụng cho DINE_IN. */
+  orderLocked?: boolean;
   onOrderCreated?: (order: DonMonResponse) => void;
 };
 
@@ -29,6 +31,7 @@ export default function MenuOrderPanel({
   datBanId,
   tableLabel,
   staffRoomService = false,
+  orderLocked = false,
   onOrderCreated,
 }: Props) {
   const { isAuthenticated } = useAuth();
@@ -48,6 +51,8 @@ export default function MenuOrderPanel({
   const [selectedRoomId, setSelectedRoomId] = useState('');
   const [roomSearch, setRoomSearch] = useState('');
   const [roomServiceStaysLoading, setRoomServiceStaysLoading] = useState(false);
+  const [roomSuggestionsOpen, setRoomSuggestionsOpen] = useState(false);
+  const roomSearchRef = useRef<HTMLDivElement>(null);
 
   const selectedRoom = useMemo(
     () => roomServiceStays.find((stay) => stay.roomId === selectedRoomId) ?? null,
@@ -56,7 +61,7 @@ export default function MenuOrderPanel({
 
   const matchingRoomStays = useMemo(() => {
     const keyword = roomSearch.trim().toLowerCase();
-    if (!keyword) return roomServiceStays;
+    if (!keyword) return [];
     return roomServiceStays.filter((stay) => stay.roomNumber.toLowerCase().includes(keyword));
   }, [roomSearch, roomServiceStays]);
 
@@ -112,6 +117,16 @@ export default function MenuOrderPanel({
       window.clearTimeout(timer);
     };
   }, [mode, staffRoomService]);
+
+  useEffect(() => {
+    const closeSuggestionsWhenClickOutside = (event: MouseEvent) => {
+      if (!roomSearchRef.current?.contains(event.target as Node)) {
+        setRoomSuggestionsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', closeSuggestionsWhenClickOutside);
+    return () => document.removeEventListener('mousedown', closeSuggestionsWhenClickOutside);
+  }, []);
   const total = useMemo(
     () => cart.reduce((sum, row) => sum + row.item.price * row.quantity, 0),
     [cart]
@@ -123,6 +138,10 @@ export default function MenuOrderPanel({
   };
 
   const addToCart = (item: MonAnResponse) => {
+    if (orderLocked) {
+      setError('Phiên bàn đã thanh toán, không thể gọi thêm món.');
+      return;
+    }
     setSuccess(null);
     setCart((current) => {
       const existing = current.find((row) => row.item.id === item.id);
@@ -152,6 +171,11 @@ export default function MenuOrderPanel({
   const submitOrder = async () => {
     setError('');
     setSuccess(null);
+
+    if (orderLocked) {
+      setError('Phiên bàn đã thanh toán, không thể gọi thêm món.');
+      return;
+    }
 
     if (!isAuthenticated) {
       setError('Vui lòng đăng nhập để đặt món.');
@@ -200,6 +224,10 @@ export default function MenuOrderPanel({
     return <Loading label="Đang tải thực đơn..." />;
   }
 
+  if (orderLocked) {
+    return <Alert>Phiên bàn đã thanh toán, không thể gọi thêm món.</Alert>;
+  }
+
   return (
     <div>
       {/* Section thông báo lỗi và kết quả đặt món */}
@@ -219,41 +247,49 @@ export default function MenuOrderPanel({
 
       {mode === 'ROOM_SERVICE' && staffRoomService && (
         <div className="mb-5 rounded-sm border border-cream-200 bg-cream-50 p-4">
-          <Input
-            label="Tìm phòng giao món"
-            required
-            value={roomSearch}
-            placeholder="Nhập số phòng, ví dụ 201"
-            disabled={roomServiceStaysLoading || submitting}
-            onChange={(event) => {
-              setRoomSearch(event.target.value);
-              setSelectedRoomId('');
-              setError('');
-              setSuccess(null);
-            }}
-          />
-          {!roomServiceStaysLoading && roomSearch.trim() && matchingRoomStays.length === 0 && (
-            <p className="mt-3 text-sm font-semibold text-ink-500">Không tìm thấy phòng đang lưu trú phù hợp.</p>
-          )}
-          {!roomServiceStaysLoading && matchingRoomStays.length > 0 && (
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {matchingRoomStays.map((stay) => (
-                <button
-                  key={stay.roomId}
-                  type="button"
-                  className={`rounded-lg border px-3 py-2 text-left text-sm font-bold transition ${selectedRoomId === stay.roomId ? 'border-gold-500 bg-gold-100 text-navy-900' : 'border-cream-300 bg-white text-ink-700 hover:border-gold-400'}`}
-                  onClick={() => {
-                    setSelectedRoomId(stay.roomId);
-                    setRoomSearch(stay.roomNumber);
-                    setError('');
-                    setSuccess(null);
-                  }}
-                >
-                  Phòng {stay.roomNumber}
-                </button>
-              ))}
-            </div>
-          )}
+          <div ref={roomSearchRef} className="relative">
+            <Input
+              label="Tìm phòng giao món"
+              required
+              value={roomSearch}
+              placeholder="Nhập số phòng để tìm kiếm..."
+              disabled={roomServiceStaysLoading || submitting}
+              onFocus={() => setRoomSuggestionsOpen(Boolean(roomSearch.trim()) && !selectedRoom)}
+              onChange={(event) => {
+                setRoomSearch(event.target.value);
+                setSelectedRoomId('');
+                setRoomSuggestionsOpen(Boolean(event.target.value.trim()));
+                setError('');
+                setSuccess(null);
+              }}
+            />
+            {roomSuggestionsOpen && roomSearch.trim() && (
+              <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-cream-300 bg-white p-1 shadow-soft">
+                {roomServiceStaysLoading ? (
+                  <p className="px-3 py-2 text-sm font-semibold text-ink-500">Đang tìm phòng đang lưu trú...</p>
+                ) : matchingRoomStays.length === 0 ? (
+                  <p className="px-3 py-2 text-sm font-semibold text-ink-500">Không tìm thấy phòng đang lưu trú phù hợp.</p>
+                ) : (
+                  matchingRoomStays.map((stay) => (
+                    <button
+                      key={stay.roomId}
+                      type="button"
+                      className="block w-full rounded-md px-3 py-2 text-left text-sm font-bold text-ink-700 transition hover:bg-cream-50 hover:text-navy-900"
+                      onClick={() => {
+                        setSelectedRoomId(stay.roomId);
+                        setRoomSearch(stay.roomNumber);
+                        setRoomSuggestionsOpen(false);
+                        setError('');
+                        setSuccess(null);
+                      }}
+                    >
+                      Phòng {stay.roomNumber}
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
           {selectedRoom ? (
             <p className="mt-3 text-sm font-semibold text-ink-600">
               Đã chọn giao đến phòng {selectedRoom.roomNumber}. Chi phí sẽ được ghi vào hóa đơn phòng sau khi phục vụ.
