@@ -93,10 +93,10 @@ Business Rules được phân loại theo **4 nhóm chính** theo chuẩn phân 
 | :--- | :--- | :--- | :--- | :---: |
 | **BR-BIZ-11** | Ngày Check-in hợp lệ | Check-in date phải ≥ ngày hiện tại. Check-out date phải > Check-in date. Số đêm tối thiểu = 1. Số đêm tối đa = 30 (có thể cấu hình). | UC06, UC07 | 🟠 High |
 | **BR-BIZ-12** | **STRICT CONCURRENCY — Chống Double-Booking Phòng** | ⚠️ **Rule quan trọng nhất của Module 2.** Một phòng vật lý (physical room) hoặc loại phòng không được phép bị đặt bởi 2 khách cho cùng khoảng thời gian chồng lấp. Triển khai bằng: `SELECT FOR UPDATE` trong DB transaction khi confirm booking. | UC07 | 🔴 Critical |
-| **BR-BIZ-13** | Lock phòng 10 phút khi đang thanh toán | Từ khi Guest click "Xác nhận đặt" đến khi nhận Webhook thanh toán, hệ thống LOCK phòng 10 phút. Sau 10 phút nếu không có xác nhận thanh toán → tự động release lock. | UC07 | 🔴 Critical |
-| **BR-BIZ-14** | Tiền cọc = 30% tổng giá trị | Khi đặt phòng, Guest bắt buộc đặt cọc 30% tổng giá trị booking (có thể cấu hình). Chỉ sau khi cọc thành công, booking mới có `status = CONFIRMED`. | UC07 | 🟠 High |
-| **BR-BIZ-15** | Chính sách Hoàn cọc > 48 giờ | Hủy đặt phòng trước > 48 giờ so với check-in date → Hoàn **100%** tiền cọc trong vòng 5-7 ngày làm việc. Thời điểm hủy được tính theo múi giờ UTC+7. | UC07 | 🔴 Critical |
-| **BR-BIZ-16** | Chính sách KHÔNG Hoàn cọc ≤ 48 giờ | Hủy đặt phòng trong vòng 48 giờ hoặc ít hơn trước check-in date → **Không hoàn cọc**. Hệ thống gửi Email xác nhận chính sách này tại thời điểm Guest đặt phòng (phải có consent). | UC07 | 🔴 Critical |
+| **BR-BIZ-13** | Giữ phòng 8 phút khi chờ thanh toán | Từ khi Guest bấm "Xác nhận đặt phòng", hệ thống giữ phòng (trừ tồn kho) trong **8 phút** (cấu hình `app.payment.hold-minutes`). Hết 8 phút chưa nhận đủ tiền → tự động hủy đơn và trả phòng. | UC07 | 🔴 Critical |
+| **BR-BIZ-14** | Thanh toán trước 100% — không nhận cọc | Đặt phòng / đặt tour online phải thanh toán trước **100%** tổng giá trị (đã gồm VAT) qua SePay VietQR. Resort **không nhận đặt cọc** và không nhận thanh toán một phần. Đơn chỉ chuyển `CONFIRMED` khi nhận đủ tiền. | UC07 | 🟠 High |
+| **BR-BIZ-15** | Không hủy, không hoàn tiền sau khi thanh toán | Đơn đã thanh toán **không hỗ trợ hủy, đổi hoặc hoàn tiền**, kể cả trường hợp khách không đến (No-show). | UC07 | 🔴 Critical |
+| **BR-BIZ-16** | Bỏ đơn chưa thanh toán | Đơn đang chờ thanh toán có thể được khách bỏ bất kỳ lúc nào ("Bỏ đơn này và trả lại chỗ"); phòng/chỗ được trả ngay. Mỗi khách tối đa 2 đơn chờ thanh toán. | UC07 | 🔴 Critical |
 | **BR-BIZ-17** | Check-in chỉ từ 14:00 | Thời gian check-in tiêu chuẩn từ **14:00** (có thể cấu hình). Early check-in phụ thuộc vào tình trạng phòng. Hệ thống hiển thị giờ check-in tiêu chuẩn trên trang xác nhận booking. | UC09 | 🟡 Medium |
 | **BR-BIZ-18** | Check-out trước 12:00 | Thời gian check-out tiêu chuẩn trước **12:00** (có thể cấu hình). Late check-out có thể áp dụng phụ phí (cần cấu hình Admin). | UC09 | 🟡 Medium |
 | **BR-BIZ-19** | **Consolidated Billing Gate — Chặn Check-out** | ⚠️ **Business Rule nghiệp vụ quan trọng nhất.** Receptionist **KHÔNG THỂ** hoàn tất Check-out nếu Guest còn BẤT KỲ khoản nợ nào chưa thanh toán trong Guest_Folio (F&B orders, Tour bookings). Hệ thống phải validate và chặn ở cả tầng UI và API. | UC09 | 🔴 Critical |
@@ -142,7 +142,7 @@ Business Rules được phân loại theo **4 nhóm chính** theo chuẩn phân 
 | :--- | :--- | :--- | :--- | :---: |
 | **BR-BIZ-39** | **Consolidated Invoice = Tổng hợp BẮT BUỘC** | Hóa đơn tổng hợp phải bao gồm **100% các khoản phát sinh** trong Guest_Folio: Room Charges + F&B Charges + Tour Charges + Thuế VAT. Không được phép bỏ sót bất kỳ khoản nào. Đây là nghiệp vụ then chốt nhất của Module 5. | UC20 | 🔴 Critical |
 | **BR-BIZ-40** | Tính Thuế VAT | VAT được tính trên tổng doanh thu trước thuế theo tỷ lệ quy định (mặc định 8% VAT theo Nghị định 15/2022/NĐ-CP đối với dịch vụ lưu trú và du lịch). Admin có thể cấu hình tỷ lệ VAT. | UC20 | 🔴 Critical |
-| **BR-BIZ-41** | Tiền cọc được khấu trừ vào Invoice | Số tiền cọc đã thanh toán khi đặt phòng (UC07) phải được **tự động khấu trừ** vào Consolidated Invoice khi check-out. Guest chỉ trả phần chênh lệch. | UC20 | 🔴 Critical |
+| **BR-BIZ-41** | Tiền trả trước ghi Có vào Folio | Khoản thanh toán trước 100% tiền phòng được ghi **CREDIT** vào Folio khi Check-in, vì vậy lượt lưu trú không phát sinh thêm chi phí có số dư = 0. Hóa đơn tổng hợp chỉ thu phần phát sinh thêm. | UC20 | 🔴 Critical |
 | **BR-BIZ-42** | Invoice Immutable sau khi Paid | Sau khi Invoice có `status = PAID`, **không được phép** chỉnh sửa bất kỳ trường nào. Nếu cần điều chỉnh, phải tạo Credit Note (phiếu điều chỉnh) riêng. Chỉ Admin mới có quyền tạo Credit Note. | UC21 | 🔴 Critical |
 | **BR-BIZ-43** | Phương thức thanh toán | Hệ thống chấp nhận: (1) Tiền mặt (VND), (2) Thẻ tín dụng/ghi nợ qua Payment Gateway, (3) Chuyển khoản (với mã xác nhận). Không chấp nhận thanh toán một phần (partial payment) trừ khi Admin cấu hình đặc biệt. | UC21 | 🟠 High |
 | **BR-BIZ-44** | USALI Revenue Classification | Doanh thu phải phân loại đúng theo chuẩn USALI: **Rooms Revenue** (tiền phòng thuần), **Food & Beverage Revenue** (doanh thu F&B), **Minor Operated Departments** (doanh thu tour/hoạt động). Không được gộp chung. | UC23 | 🟠 High |
@@ -158,7 +158,7 @@ Business Rules được phân loại theo **4 nhóm chính** theo chuẩn phân 
 | ID | Tên Rule | Nội dung chi tiết | Áp dụng tại |
 | :--- | :--- | :--- | :--- |
 | **BR-DATA-01** | Khóa ngoại toàn vẹn | Mọi quan hệ FK trong DB phải có `ON DELETE RESTRICT` (không xóa cascade) để tránh mất dữ liệu quan trọng. | DB Schema |
-| **BR-DATA-02** | Dữ liệu tiền tệ | Mọi giá trị tiền tệ (giá phòng, tiền cọc, tổng hóa đơn...) lưu kiểu `DECIMAL(15,2)`. **Không dùng FLOAT hay DOUBLE** để tránh sai số làm tròn. | DB Schema |
+| **BR-DATA-02** | Dữ liệu tiền tệ | Mọi giá trị tiền tệ (giá phòng, tiền trả trước, tổng hóa đơn...) lưu kiểu `DECIMAL(15,2)`. **Không dùng FLOAT hay DOUBLE** để tránh sai số làm tròn. | DB Schema |
 | **BR-DATA-03** | Timestamp bắt buộc | Mọi bảng trong DB phải có `created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP` và `updated_at TIMESTAMP NOT NULL ON UPDATE CURRENT_TIMESTAMP`. | DB Schema |
 | **BR-DATA-04** | Soft Delete thay vì Hard Delete | Dữ liệu nghiệp vụ (Booking, KOT, Invoice, Review) không được xóa vật lý (hard delete). Dùng cột `deleted_at` hoặc `is_deleted = TRUE` để soft delete. | DB Schema |
 | **BR-DATA-05** | UUID cho Primary Key | Dùng **UUID v4** làm Primary Key cho các bảng nghiệp vụ chính (User, Booking, Invoice, KOT, TourBooking). Tránh sequential integer ID để bảo mật (prevent enumeration attack). | DB Schema |
@@ -199,10 +199,10 @@ Business Rules được phân loại theo **4 nhóm chính** theo chuẩn phân 
 | 8 | BR-LEGAL-18 | Chính sách hoàn tiền tour phải rõ ràng, có consent |
 | 9 | BR-BIZ-01 | Mật khẩu bcrypt, không lưu plaintext |
 | 10 | BR-BIZ-12 | **Strict Concurrency — Chống Double-Booking Phòng** |
-| 11 | BR-BIZ-13 | Lock phòng 10 phút trong quá trình thanh toán |
-| 12 | BR-BIZ-14 | Tiền cọc 30% bắt buộc khi đặt phòng |
-| 13 | BR-BIZ-15 | Hoàn 100% cọc nếu hủy > 48 giờ |
-| 14 | BR-BIZ-16 | Không hoàn cọc nếu hủy ≤ 48 giờ |
+| 11 | BR-BIZ-13 | Giữ phòng 8 phút khi chờ thanh toán |
+| 12 | BR-BIZ-14 | Thanh toán trước 100%, không nhận cọc |
+| 13 | BR-BIZ-15 | Không hủy / không hoàn tiền sau khi thanh toán |
+| 14 | BR-BIZ-16 | Khách được bỏ đơn chưa thanh toán |
 | 15 | BR-BIZ-19 | **Consolidated Billing Gate — Chặn Check-out khi còn nợ** |
 | 16 | BR-BIZ-22 | Bắt buộc gán số phòng vật lý khi Check-in |
 | 17 | BR-BIZ-23 | Room Service chỉ cho Guest đang CHECKED_IN |
@@ -212,7 +212,7 @@ Business Rules được phân loại theo **4 nhóm chính** theo chuẩn phân 
 | 21 | BR-BIZ-34 | Tour Guide chỉ xem manifest tour của mình |
 | 22 | BR-BIZ-39 | Consolidated Invoice phải gộp 100% khoản phát sinh |
 | 23 | BR-BIZ-40 | Tính thuế VAT đúng quy định |
-| 24 | BR-BIZ-41 | Khấu trừ tiền cọc tự động vào Invoice |
+| 24 | BR-BIZ-41 | Tiền trả trước 100% ghi Có vào Folio |
 | 25 | BR-BIZ-42 | Invoice Immutable sau khi Paid |
 | 26 | BR-BIZ-09 | Không xóa Master Data đang active |
 | 27 | BR-BIZ-10 | Right to Deletion chỉ sau khi không còn booking active |
