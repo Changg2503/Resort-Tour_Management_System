@@ -219,7 +219,6 @@ export default function RestaurantBillingPage() {
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ nhà hàng</p>
           <h1 className="text-2xl font-black text-navy-900">Thanh toán nhà hàng</h1>
-          <p className="mt-1 text-sm text-ink-500">Theo dõi hóa đơn phiên bàn và các đơn phục vụ phòng.</p>
         </div>
       </div>
 

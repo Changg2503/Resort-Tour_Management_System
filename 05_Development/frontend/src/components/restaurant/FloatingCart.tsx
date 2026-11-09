@@ -56,7 +56,7 @@ export default function FloatingCart({
         <button
           type="button"
           onClick={onOpen}
-          aria-label={`Giỏ món có ${itemCount} sản phẩm`}
+          aria-label={`Giỏ hàng có ${itemCount} sản phẩm`}
           className="fixed right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-60 grid size-14 cursor-pointer place-items-center bg-navy-900 text-gold-400 shadow-xl transition hover:-translate-y-1 hover:bg-navy-800 sm:right-6"
         >
           <ShoppingCart size={25} />
@@ -69,9 +69,9 @@ export default function FloatingCart({
       )}
 
       {/* Overlay - nền*/}
-      {open && <button type="button" aria-label="Đóng giỏ món" className="fixed inset-0 z-50 cursor-default bg-navy-950/35 backdrop-blur-[1px]" onClick={onClose} />}
+      {open && <button type="button" aria-label="Đóng giỏ hàng" className="fixed inset-0 z-50 cursor-default bg-navy-950/35 backdrop-blur-[1px]" onClick={onClose} />}
 
-      {/* Giỏ món: bottom sheet trên mobile, popup bên phải trên desktop */}
+      {/* Giỏ hàng: bottom sheet trên mobile, popup bên phải trên desktop */}
       {open && (
         <aside className="fixed inset-x-0 bottom-0 z-60 flex max-h-[88dvh] flex-col overflow-hidden bg-white text-navy-900 shadow-2xl ring-1 ring-cream-300 sm:inset-x-auto sm:right-6 sm:bottom-24 sm:max-h-[min(72vh,620px)] sm:w-105 sm:rounded-2xl">
           <div className="mx-auto mt-2 h-1 w-10 bg-cream-300 sm:hidden" aria-hidden="true" />
@@ -80,7 +80,7 @@ export default function FloatingCart({
           <div className="flex items-center justify-between border-b border-cream-200 px-4 py-3 sm:px-5">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h3 className="text-lg font-black">Giỏ món</h3>
+                <h3 className="text-lg font-black">Giỏ hàng</h3>
                 <span className="rounded-full bg-gold-500/15 px-2 py-0.5 text-[11px] font-bold text-gold-700">{itemCount} sản phẩm</span>
               </div>
               <p className="mt-0.5 truncate text-xs text-ink-400">
@@ -97,7 +97,7 @@ export default function FloatingCart({
             {cart.length === 0 ? (
               <div className="py-10 text-center">
                 <ShoppingCart className="mx-auto text-cream-400" size={34} />
-                <p className="mt-3 text-sm font-semibold text-ink-500">Giỏ món đang trống</p>
+                <p className="mt-3 text-sm font-semibold text-ink-500">Giỏ hàng đang trống</p>
               </div>
             ) : (
               cart.map((row) => (
