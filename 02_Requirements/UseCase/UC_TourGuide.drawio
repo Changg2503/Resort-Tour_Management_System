@@ -1,0 +1,62 @@
+<mxfile host="65bd71144e">
+    <diagram id="_m05ikQ00ABBuc8aQROj" name="Page 1">
+        <mxGraphModel dx="693" dy="947" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="4681" pageHeight="3300" background="light-dark(#FFFFFF,#FFFFFF)" backgroundImage="{&quot;src&quot;:&quot;data:page/id,wQoLQz75JToFc8wb9OcQ&quot;}" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-1" value="" style="text;html=1;whiteSpace=wrap;strokeColor=light-dark(#000000,#000000);fillColor=none;align=center;verticalAlign=middle;rounded=0;fontColor=light-dark(#000000,#000000);" parent="1" vertex="1">
+                    <mxGeometry x="753" y="281" width="332" height="337" as="geometry"/>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-2" value="Login" style="ellipse;whiteSpace=wrap;html=1;shapeInside=1;fillStyle=auto;" parent="1" vertex="1">
+                    <mxGeometry x="883.5" y="326" width="83" height="33" as="geometry"/>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-3" value="View tour guest manifest" style="ellipse;whiteSpace=wrap;html=1;shapeInside=1;fillStyle=auto;" parent="1" vertex="1">
+                    <mxGeometry x="840.3800000000001" y="378" width="169.25" height="33" as="geometry"/>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-4" value="View assigned tour schedule" style="ellipse;whiteSpace=wrap;html=1;shapeInside=1;fillStyle=auto;" parent="1" vertex="1">
+                    <mxGeometry x="836.1999999999999" y="441" width="177.62" height="41" as="geometry"/>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-5" value="Take attendance" style="ellipse;whiteSpace=wrap;html=1;shapeInside=1;fillStyle=auto;" parent="1" vertex="1">
+                    <mxGeometry x="840.3699999999999" y="499" width="171.63" height="41" as="geometry"/>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-6" value="Mark tour as completed" style="ellipse;whiteSpace=wrap;html=1;shapeInside=1;fillStyle=auto;" parent="1" vertex="1">
+                    <mxGeometry x="832.46" y="563" width="187.44" height="29" as="geometry"/>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-7" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="html=1;verticalAlign=bottom;labelBackgroundColor=none;endArrow=open;endFill=0;dashed=1;rounded=0;fontFamily=Helvetica;fontSize=12;fontColor=light-dark(#000000,#000000);fontStyle=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=light-dark(#000000,#000000);" parent="1" source="0MDM92qk8XkF3Nl5txNM-3" target="0MDM92qk8XkF3Nl5txNM-4" edge="1">
+                    <mxGeometry x="0.7064" y="36" width="160" relative="1" as="geometry">
+                        <mxPoint as="offset"/>
+                        <mxPoint x="662" y="456" as="sourcePoint"/>
+                        <mxPoint x="822" y="456" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-8" value="Guest" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;strokeColor=light-dark(#000000,#000000);fontColor=light-dark(#000000,#000000);fillColor=none;" parent="1" vertex="1">
+                    <mxGeometry x="521" y="434" width="25" height="48" as="geometry"/>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontFamily=Helvetica;fontSize=12;fontColor=light-dark(#000000,#000000);fontStyle=1;strokeColor=light-dark(#000000,#000000);endArrow=block;endFill=0;" parent="1" source="0MDM92qk8XkF3Nl5txNM-14" target="0MDM92qk8XkF3Nl5txNM-8" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-10" style="edgeStyle=none;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontFamily=Helvetica;fontSize=12;fontColor=light-dark(#000000,#000000);fontStyle=1;strokeColor=light-dark(#000000,#000000);" parent="1" source="0MDM92qk8XkF3Nl5txNM-14" target="0MDM92qk8XkF3Nl5txNM-2" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-11" style="edgeStyle=none;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontFamily=Helvetica;fontSize=12;fontColor=light-dark(#000000,#000000);fontStyle=1;strokeColor=light-dark(#000000,#000000);" parent="1" source="0MDM92qk8XkF3Nl5txNM-14" target="0MDM92qk8XkF3Nl5txNM-3" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-12" style="edgeStyle=none;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontFamily=Helvetica;fontSize=12;fontColor=light-dark(#000000,#000000);fontStyle=1;strokeColor=light-dark(#000000,#000000);" parent="1" source="0MDM92qk8XkF3Nl5txNM-14" target="0MDM92qk8XkF3Nl5txNM-5" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-13" style="edgeStyle=none;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontFamily=Helvetica;fontSize=12;fontColor=light-dark(#000000,#000000);fontStyle=1;strokeColor=light-dark(#000000,#000000);" parent="1" source="0MDM92qk8XkF3Nl5txNM-14" target="0MDM92qk8XkF3Nl5txNM-6" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-14" value="Tour Guide" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;strokeColor=light-dark(#000000,#000000);fontColor=light-dark(#000000,#000000);fillColor=none;" parent="1" vertex="1">
+                    <mxGeometry x="626" y="434" width="25" height="48" as="geometry"/>
+                </mxCell>
+                <mxCell id="0MDM92qk8XkF3Nl5txNM-15" style="edgeStyle=none;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.015;entryY=0.588;entryDx=0;entryDy=0;entryPerimeter=0;fontFamily=Helvetica;fontSize=12;fontColor=light-dark(#000000,#000000);fontStyle=1;strokeColor=light-dark(#000000,#000000);" parent="1" source="0MDM92qk8XkF3Nl5txNM-14" target="0MDM92qk8XkF3Nl5txNM-4" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="0ilmxnhT500neNS3sU6z-2" value="&lt;b&gt;PhucNguyen Resort &amp;amp; TourHub&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontColor=light-dark(#000000,#000000);" parent="1" vertex="1">
+                    <mxGeometry x="802.1800000000001" y="287" width="248" height="30" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>
