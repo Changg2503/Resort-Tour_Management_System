@@ -3,10 +3,12 @@ import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import Button from '@/components/common/Button';
+import { useConfirm } from '@/components/common/ConfirmModal';
 import BankTransferDetails from '@/components/common/BankTransferDetails';
 import { BANK_TRANSFER_INFO } from '@/constants/payment.constants';
 import { folioService } from '@/services/folioService';
 import { getErrorMessage } from '@/services/http';
+import { formatVnd } from '@/lib/format';
 import type { FolioItem } from '@/types/folio.interface';
 
 interface FolioPaymentModalProps {
@@ -29,6 +31,7 @@ export function FolioPaymentModal({
   onSuccess,
 }: FolioPaymentModalProps) {
   const [submitting, setSubmitting] = useState(false);
+  const { confirm, confirmModal } = useConfirm();
 
   if (!folio) return null;
 
@@ -36,7 +39,21 @@ export function FolioPaymentModal({
   const transferContent = folio.folioNumber;
   const qrUrl = `https://qr.sepay.vn/img?acc=${BANK_TRANSFER_INFO.accountNumber}&bank=${BANK_TRANSFER_INFO.bankCode}&amount=${Math.round(balance)}&des=${encodeURIComponent(transferContent)}`;
 
+  // Luồng tiền: bắt lễ tân xác minh lại số tiền + nội dung CK trước khi ghi CREDIT và đóng folio
   const handleConfirm = async () => {
+    const ok = await confirm({
+      title: 'Xác nhận đã nhận đủ tiền?',
+      description: (
+        <>
+          Chỉ xác nhận khi đã <b>kiểm tra tài khoản ngân hàng</b> và thấy giao dịch <b>{formatVnd(balance)}</b> với nội dung{' '}
+          <b className="font-mono">{transferContent}</b>. Hệ thống sẽ ghi nhận thanh toán và <b>ĐÓNG Folio #{folio.folioNumber}</b>, không thể hoàn tác.
+        </>
+      ),
+      confirmLabel: 'Đã nhận đủ tiền',
+      cancelLabel: 'Kiểm tra lại',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       setSubmitting(true);
       await folioService.thanhToanQuyetToanFolio(folio.id);
@@ -95,6 +112,7 @@ export function FolioPaymentModal({
           </Button>
         </div>
       </DialogContent>
+      {confirmModal}
     </Dialog>
   );
 }

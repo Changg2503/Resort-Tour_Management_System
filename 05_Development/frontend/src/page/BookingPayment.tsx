@@ -40,6 +40,8 @@ export default function BookingPayment() {
     setPhone,
     isGuestStaying,
     setIsGuestStaying,
+    specialRequest,
+    setSpecialRequest,
     acceptTerms,
     setAcceptTerms,
     acceptPrivacyPolicy,
@@ -166,6 +168,8 @@ export default function BookingPayment() {
                 onConfirmEmailChange={setConfirmEmail}
                 onPhoneChange={setPhone}
                 onIsGuestStayingChange={setIsGuestStaying}
+                specialRequest={specialRequest}
+                onSpecialRequestChange={setSpecialRequest}
               />
 
               <BookingPaymentMethods

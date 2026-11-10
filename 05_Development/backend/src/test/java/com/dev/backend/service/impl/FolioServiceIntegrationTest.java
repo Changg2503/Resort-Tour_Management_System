@@ -35,9 +35,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Transactional
 class FolioServiceIntegrationTest {
 
-    /** Folio mẫu đang mở của BK-DEMO-004: nợ 6.500.000 + 645.000, đã trả 6.500.000 → dư nợ 645.000. */
+    /** Folio mẫu FO-DEMO-004 (BK-DEMO-004) đang mở: nợ 7.020.000 + 645.000, đã trả 7.020.000 → dư nợ 645.000. */
     private static final String FOLIO = "60000000-0000-0000-0000-000000000002";
-    /** BK-DEMO-002: CONFIRMED, chưa có folio, tổng 19.500.000, đã trả 19.500.000. */
+    /** BK-DEMO-002: CONFIRMED, chưa có folio, tổng 21.060.000 (3 đêm × 7.020.000 gồm VAT 8%), đã trả đủ. */
     private static final String DAT_PHONG_CHUA_CO_FOLIO = "30000000-0000-0000-0000-000000000002";
 
     @Autowired private FolioService folioService;
@@ -104,10 +104,10 @@ class FolioServiceIntegrationTest {
         BigDecimal noTrongDb = jdbc.queryForObject("""
                 SELECT COALESCE(SUM(amount),0) FROM giao_dich_so_khach WHERE so_khach_id = ? AND direction = 'DEBIT'
                 """, BigDecimal.class, res.getId());
-        assertThat(noTrongDb).isEqualByComparingTo("19500000");
+        assertThat(noTrongDb).isEqualByComparingTo("21060000");
         assertThat(res.getTotalDebit())
                 .as("Phản hồi khi mở folio phải khớp DB (tổng nợ %s)", noTrongDb)
-                .isEqualByComparingTo("19500000");
+                .isEqualByComparingTo("21060000");
     }
 
     private BigDecimal soDuTrongDb(String folioId) {

@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { User } from 'lucide-react';
-import { Input } from '@/components/common/Field';
+import { Input, Textarea } from '@/components/common/Field';
+
+/** Khớp @Size(max = 500) của DatPhongCreateRequest.specialRequest / cột dat_phong.special_request */
+export const SPECIAL_REQUEST_MAX_LENGTH = 500;
 
 interface BookingCustomerInfoProps {
   fullName: string;
@@ -14,6 +17,8 @@ interface BookingCustomerInfoProps {
   onPhoneChange?: (val: string) => void;
   onIsGuestStayingChange: (val: boolean) => void;
   confirmEmailError?: string;
+  specialRequest: string;
+  onSpecialRequestChange: (val: string) => void;
 }
 
 /**
@@ -33,6 +38,8 @@ export default function BookingCustomerInfo({
   onPhoneChange,
   onIsGuestStayingChange,
   confirmEmailError: externalError,
+  specialRequest,
+  onSpecialRequestChange,
 }: BookingCustomerInfoProps) {
   const [touched, setTouched] = useState(false);
 
@@ -104,6 +111,21 @@ export default function BookingCustomerInfo({
             error={errorText}
             required
           />
+        </div>
+
+        {/* Yêu cầu đặc biệt -> dat_phong.special_request */}
+        <div>
+          <Textarea
+            label="Yêu cầu đặc biệt (không bắt buộc)"
+            placeholder="Ví dụ: phòng tầng cao, cần nôi em bé, nhận phòng sớm..."
+            rows={3}
+            maxLength={SPECIAL_REQUEST_MAX_LENGTH}
+            value={specialRequest}
+            onChange={(e) => onSpecialRequestChange(e.target.value)}
+          />
+          <p className="mt-1 text-right text-xs text-ink-400">
+            {specialRequest.length}/{SPECIAL_REQUEST_MAX_LENGTH} · Resort sẽ cố gắng đáp ứng, tùy tình trạng phòng thực tế
+          </p>
         </div>
 
         {/* Checkbox: Tôi là khách lưu trú */}
