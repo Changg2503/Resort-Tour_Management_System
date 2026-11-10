@@ -79,7 +79,7 @@ test.describe('FrontDeskFlow', () => {
       const dlg = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Sổ Folio' }) });
       await expect(dlg.getByText(`#${code}`)).toBeVisible();
       await expect(dlg.getByText('Dư Nợ Hiện Tại')).toBeVisible();
-      await dlg.getByRole('button', { name: 'Đóng' }).click();
+      await dlg.getByRole('button', { name: 'Đóng', exact: true }).click();
     });
     await test.step('3. "Quyết toán" -> "Xác nhận đã thanh toán" -> folio ĐÃ ĐÓNG, còn nợ 0 ₫', async () => {
       await page.getByRole('row', { name: new RegExp(folio) }).getByRole('button', { name: 'Quyết toán' }).click();

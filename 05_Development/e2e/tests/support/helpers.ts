@@ -35,6 +35,9 @@ export const SEED = {
 /** Hậu tố duy nhất cho dữ liệu tạo trong lần chạy */
 export const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
+/** SĐT ngẫu nhiên — PAY-12 giới hạn 2 đơn chờ thanh toán / SĐT nên mỗi đơn test cần SĐT riêng */
+export const randomPhone = () => `09${Math.floor(Math.random() * 1e8).toString().padStart(8, '0')}`;
+
 /** Ngày theo giờ Việt Nam, dạng yyyy-MM-dd, lệch `days` ngày so với hôm nay */
 export function vnDate(days = 0): string {
   const d = new Date(Date.now() + 7 * 3600_000 + days * 86_400_000);
@@ -109,7 +112,7 @@ export async function getPayment(request: APIRequestContext, paymentCode: string
 }
 
 /** Tạo đơn đặt phòng khách vãng lai qua API, trả về {booking, payment} */
-export async function createRoomBooking(request: APIRequestContext, opts: { hangPhongId?: string; checkIn?: string; checkOut?: string; rooms?: number; email?: string } = {}) {
+export async function createRoomBooking(request: APIRequestContext, opts: { hangPhongId?: string; checkIn?: string; checkOut?: string; rooms?: number; email?: string; phone?: string } = {}) {
   const hangPhongId = opts.hangPhongId ?? SEED.roomTypeDeluxeGarden;
   const res = await request.post(`${API}/dat-phong`, {
     data: {
@@ -117,7 +120,7 @@ export async function createRoomBooking(request: APIRequestContext, opts: { hang
       hangPhongIds: Array(opts.rooms ?? 1).fill(hangPhongId),
       contactName: 'Khách API E2E',
       contactEmail: opts.email ?? `api.${uid()}@example.com`,
-      contactPhone: '0912000999',
+      contactPhone: opts.phone ?? randomPhone(),
       checkInDate: opts.checkIn ?? vnDate(20),
       checkOutDate: opts.checkOut ?? vnDate(21),
       numAdults: 1,

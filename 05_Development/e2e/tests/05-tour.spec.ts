@@ -19,12 +19,16 @@ test.describe('TourFlow', () => {
 
   test('TOUR-FLOW-01 Tìm kiếm và lọc tour theo từ khóa, giá tối đa', async ({ page }) => {
     await page.goto('/tours');
-    await test.step('A. Nhập "Hội An" -> "Lọc": chỉ còn tour có "Hội An"', async () => {
-      await page.getByPlaceholder('Bà Nà Hills, Hội An, Cù Lao Chàm…').fill('Hội An');
-      await page.getByRole('button', { name: 'Lọc' }).click();
+    await test.step('A. Nhập "Hội An" -> "Lọc": danh sách thu hẹp, chỉ còn tour liên quan Hội An (khớp tên hoặc mô tả)', async () => {
       const cards = page.locator('main a[href^="/tours/"]');
       await expect(cards.first()).toBeVisible();
-      for (const t of await cards.allInnerTexts()) expect(t).toMatch(/Hội An/);
+      const totalBefore = await cards.count();
+      await page.getByPlaceholder('Bà Nà Hills, Hội An, Cù Lao Chàm…').fill('Hội An');
+      await page.getByRole('button', { name: 'Lọc' }).click();
+      await expect.poll(() => cards.count()).toBeLessThan(totalBefore);
+      await expect(cards.first()).toBeVisible();
+      // Từ khóa tìm cả trong mô tả (vd tour "Trà Quế" mô tả "làng quê Hội An") nên card có thể không chứa chữ "Hội An"
+      expect((await cards.allInnerTexts()).some((t) => /Hội An/.test(t))).toBe(true);
     });
     await test.step('B. Xóa từ khóa, chọn giá "≤ 1.000.000 ₫" -> mọi tour hiển thị có giá ≤ 1.000.000 ₫/người', async () => {
       await page.getByPlaceholder('Bà Nà Hills, Hội An, Cù Lao Chàm…').fill('');
@@ -32,10 +36,10 @@ test.describe('TourFlow', () => {
       await page.getByRole('button', { name: 'Lọc' }).click();
       const cards = page.locator('main a[href^="/tours/"]');
       await expect(cards.first()).toBeVisible();
-      for (const t of await cards.allInnerTexts()) {
-        const price = Number(t.match(/([\d.]+) ₫\/người/)![1].replace(/\./g, ''));
-        expect(price).toBeLessThanOrEqual(1_000_000);
-      }
+      // Danh sách tải lại bất đồng bộ sau khi bấm Lọc -> poll tới khi giá lớn nhất đạt điều kiện
+      const maxPrice = async () => Math.max(...(await cards.allInnerTexts())
+        .map((t) => Number(t.match(/([\d.]+) ₫\/người/)![1].replace(/\./g, ''))));
+      await expect.poll(maxPrice).toBeLessThanOrEqual(1_000_000);
     });
   });
 
