@@ -178,6 +178,30 @@ class AdminTourServiceImplTest {
     }
 
     @Test
+    void taoLich_ngayHomNay_bi400() {
+        // Ngày khởi hành phải LỚN HƠN ngày hiện tại — kể cả giờ còn ở tương lai (23:59 hôm nay) cũng không được
+        LichKhoiHanhRequest req = lichRequest(LocalDate.now(VN), LocalTime.of(23, 59), 10);
+
+        assertStatus(() -> service.taoLichKhoiHanh("tour-1", req), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void taoLich_ngayMai_hopLe() {
+        LichKhoiHanhRequest req = lichRequest(LocalDate.now(VN).plusDays(1), LocalTime.of(0, 30), 10);
+
+        LichKhoiHanhResponse res = service.taoLichKhoiHanh("tour-1", req);
+
+        assertThat(res.getStatus()).isEqualTo(DepartureStatus.SCHEDULED);
+    }
+
+    @Test
+    void capNhatLich_doiSangNgayHomNay_bi400() {
+        LichKhoiHanhRequest req = lichRequest(LocalDate.now(VN), LocalTime.of(23, 59), 10);
+
+        assertStatus(() -> service.capNhatLichKhoiHanh("lich-1", req), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void taoLich_trungNgayGio_bi409() {
         LichKhoiHanhRequest req = lichRequest(LocalDate.now(VN).plusDays(3), LocalTime.of(8, 0), 10);
         when(lichKhoiHanhRepository.existsByTour_IdAndDepartureDateAndDepartureTime("tour-1", req.getDepartureDate(),
