@@ -7,7 +7,6 @@ import { CalendarDays, CheckCircle2, Clock, MapPin, ShieldAlert, ShieldCheck, Us
 import Button from '@/components/common/Button';
 import Badge from '@/components/common/Badge';
 import { Loading } from '@/components/common/Feedback';
-import TourMap from '../components/tour/TourMap';
 import TourBookingModal from '../components/tour/TourBookingModal';
 import ReviewSection from '../components/tour/ReviewSection';
 import { StarDisplay } from '../components/tour/StarRating';
@@ -19,7 +18,7 @@ import PATH from '../configs/path';
 import { useAuth } from '../context/useAuth';
 import type { TourResponse } from '../types';
 
-/** UC15 — Chi tiết tour: mô tả, lịch trình, giá, số chỗ, cảnh báo an toàn, bảo hiểm, thời tiết, bản đồ. */
+/** UC15 — Chi tiết tour: mô tả, lịch trình, giá, số chỗ, cảnh báo an toàn, bảo hiểm, thời tiết. */
 export default function TourDetail() {
   const { id = '' } = useParams();
   const { isAuthenticated } = useAuth();
@@ -182,10 +181,6 @@ export default function TourDetail() {
                 {tour.insuranceInfo}
               </InfoBlock>
             </div>
-          </Section>
-
-          <Section title="Bản đồ điểm hẹn">
-            <TourMap latitude={tour.latitude} longitude={tour.longitude} label={tour.meetingPoint} />
           </Section>
 
           <Section title="Đánh giá từ khách" id="danh-gia">

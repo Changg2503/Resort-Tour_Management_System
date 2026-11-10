@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import Modal from '@/components/common/Modal';
 import Button from '@/components/common/Button';
@@ -12,21 +12,42 @@ import type { DatTourResponse } from '../../types';
 const MAX_COMMENT = 2000;
 
 /**
- * UC18 — Gửi đánh giá & rating 5 sao cho booking tour đã hoàn thành.
+ * UC18 — Gửi & Chỉnh sửa đánh giá & rating 5 sao cho booking tour đã hoàn thành.
  * Review được lưu PENDING_MODERATION, chỉ hiển thị public sau khi Admin duyệt (UC19).
+ *
+ * @trace UC18 | BR-BIZ-37, BR-BIZ-38
  */
 export default function ReviewModal({
   booking,
+  initialRating,
+  initialComment,
+  reviewId,
   onClose,
   onSubmitted,
 }: {
   booking: DatTourResponse | null;
+  initialRating?: number | null;
+  initialComment?: string | null;
+  reviewId?: string | null;
   onClose: () => void;
   onSubmitted?: () => void;
 }) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const currentReviewId = reviewId || booking?.myReviewId;
+  const isEdit = Boolean(currentReviewId);
+
+  useEffect(() => {
+    if (booking) {
+      setRating(initialRating ?? booking.myRating ?? 0);
+      setComment(initialComment ?? booking.myComment ?? '');
+    } else {
+      setRating(0);
+      setComment('');
+    }
+  }, [booking, initialRating, initialComment]);
 
   const close = () => {
     setRating(0);
@@ -42,8 +63,13 @@ export default function ReviewModal({
     }
     setSubmitting(true);
     try {
-      await danhGiaService.guiDanhGia({ datTourId: booking.id, rating, comment: comment.trim() || undefined });
-      toast.success('Cảm ơn bạn! Đánh giá đã được gửi và đang chờ kiểm duyệt.');
+      if (isEdit && currentReviewId) {
+        await danhGiaService.suaDanhGia(currentReviewId, { rating, comment: comment.trim() || undefined });
+        toast.success('Đã cập nhật đánh giá thành công và đang chờ kiểm duyệt lại.');
+      } else {
+        await danhGiaService.guiDanhGia({ datTourId: booking.id, rating, comment: comment.trim() || undefined });
+        toast.success('Cảm ơn bạn! Đánh giá đã được gửi và đang chờ kiểm duyệt.');
+      }
       onSubmitted?.();
       close();
     } catch (err) {
@@ -56,17 +82,17 @@ export default function ReviewModal({
   return (
     <Modal
       open={!!booking}
-      title="Đánh giá tour"
+      title={isEdit ? 'Chỉnh sửa đánh giá' : 'Đánh giá tour'}
       subtitle={booking ? `${booking.tourName} · ${formatDate(booking.departureDate)}` : undefined}
       onClose={close}
       size="sm"
       footer={
         <>
           <Button variant="ghost" onClick={close} disabled={submitting}>
-            Để sau
+            Hủy
           </Button>
           <Button onClick={submit} loading={submitting} disabled={rating < 1}>
-            Gửi đánh giá
+            {isEdit ? 'Lưu thay đổi' : 'Gửi đánh giá'}
           </Button>
         </>
       }
@@ -90,7 +116,9 @@ export default function ReviewModal({
           </p>
         </div>
         <p className="text-xs text-ink-400">
-          Đánh giá sẽ được hiển thị công khai sau khi bộ phận quản lý kiểm duyệt. Mỗi booking chỉ được đánh giá một lần.
+          {isEdit
+            ? 'Đánh giá sau khi chỉnh sửa sẽ được gửi lại cho bộ phận quản lý kiểm duyệt trước khi hiển thị công khai.'
+            : 'Đánh giá sẽ được hiển thị công khai sau khi bộ phận quản lý kiểm duyệt. Mỗi booking chỉ được đánh giá một lần.'}
         </p>
       </div>
     </Modal>

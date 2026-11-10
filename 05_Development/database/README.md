@@ -72,7 +72,7 @@ Thư mục `backups/` đã được `.gitignore` loại trừ để tránh commi
 
 ### PowerShell
 
-PowerShell không hỗ trợ toán tử `<` giống Bash. Dùng lệnh `source` của MySQL:
+PowerShell không hỗ trợ toán tử `<` giố	ng Bash. Dùng lệnh `source` của MySQL:
 
 ```powershell
 mysql -u root -p --default-character-set=utf8mb4 --execute="source hotel_management.sql"

@@ -1,11 +1,12 @@
 package com.dev.backend.service;
 
+import com.dev.backend.dto.request.CapNhatDanhGiaRequest;
 import com.dev.backend.dto.request.DanhGiaRequest;
 import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.DanhGiaResponse;
 
 /**
- * UC18: Gửi Đánh giá & Rating 5 sao
+ * UC18: Gửi, Chỉnh sửa & Xóa Đánh giá & Rating 5 sao
  * UC19: Kiểm duyệt Đánh giá
  */
 public interface DanhGiaService {
@@ -18,6 +19,18 @@ public interface DanhGiaService {
      * Review mới ở trạng thái PENDING_MODERATION (BR-BIZ-37).
      */
     DanhGiaResponse guiDanhGia(DanhGiaRequest request, String username);
+
+    /**
+     * UC18 — Khách chỉnh sửa đánh giá đã gửi.
+     * BR-BIZ-37: Review được chuyển về PENDING_MODERATION để kiểm duyệt lại.
+     * BR-BIZ-38: Trong vòng 30 ngày sau ngày tour.
+     */
+    DanhGiaResponse suaDanhGia(String danhGiaId, CapNhatDanhGiaRequest request, String username);
+
+    /**
+     * UC18/UC19 — Khách xóa đánh giá của chính mình (hoặc Admin/Manager xóa).
+     */
+    void xoaDanhGia(String danhGiaId, String username);
 
     /** Public — review đã duyệt của một tour. */
     BaseResponsePaging<DanhGiaResponse> getDanhGiaTour(String tourId, int page, int size);

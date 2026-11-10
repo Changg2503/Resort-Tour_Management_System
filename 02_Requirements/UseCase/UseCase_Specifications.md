@@ -21,12 +21,12 @@
 | Nhóm Tác nhân | Tác nhân (Actor) | Vai trò & Trách nhiệm nghiệp vụ chính | Mô hình hóa UML |
 | :--- | :--- | :--- | :--- |
 | **Human Actors** | **Guest** (Khách vãng lai) | Khách truy cập ẩn danh (chưa đăng nhập): Tìm kiếm phòng trống, xem danh mục tour/menu, xem thời tiết, tra cứu mã booking, đăng ký tài khoản. | Base Actor |
-| | **Customer** (Khách thành viên) | Khách đã đăng ký & đăng nhập. Thực hiện các giao dịch cá nhân & tài chính: Đặt phòng, cọc 50%, gọi món Room Service, nợ Folio, đặt tour, gửi review, quản lý hồ sơ CCCD, yêu cầu xóa dữ liệu NĐ 356. | Kế thừa `Customer <\|- Guest` |
+| | **Customer** (Khách thành viên) | Khách đã đăng ký & đăng nhập. Thực hiện các giao dịch cá nhân & tài chính: Đặt phòng và thanh toán trước 100% (không nhận cọc), gọi món Room Service, nợ Folio, đặt tour, gửi review, quản lý hồ sơ CCCD, yêu cầu xóa dữ liệu NĐ 356. | Kế thừa `Customer <\|- Guest` |
 | | **Receptionist** (Lễ tân) | Quản lý tiền sảnh (Front Desk): Check-In, gán phòng vật lý, mã hóa CCCD/Passport AES-256, kích hoạt Master Folio, tiếp nhận walk-in booking, Check-Out, thu ngân cấn trừ nợ Folio, xuất hóa đơn VAT điện tử. | Front-Desk Staff |
 | | **F&B Staff** (Nhân viên F&B/Bếp) | Vận hành nhà hàng/bếp: Tiếp nhận order queue, duyệt/từ chối món (kèm lý do), cập nhật trạng thái chế biến (Cooking/Delivered), quản lý đặt bàn, quẹt nợ hóa đơn phòng (Charge to Room Folio). | Service Staff |
 | | **Tour Guide** (Hướng dẫn viên) | Quản lý tour thực địa: Xem lịch trình được phân công, xem danh sách đoàn khách (Passenger Manifest) kèm ghi chú của khách, điểm danh Có mặt / Vắng mặt, đóng danh sách điểm danh & xác nhận khởi hành, xác nhận hoàn tất tour. | Service Staff |
 | | **Admin** (Quản trị & Night Auditor) | Quản trị toàn diện: Phân quyền nhân viên (RBAC), quản lý Master Data (phòng, menu, tour), duyệt xóa dữ liệu trong 72h theo NĐ 356, kiểm duyệt review, chốt ca đêm (Night Audit - Daily Closing), xem dashboard USALI và xuất báo cáo. | System Manager |
-| **External Systems** | **Payment Gateway API** | Cổng thanh toán trực tuyến (VNPay / SePay Sandbox): Xử lý tiền cọc và thanh toán hóa đơn tổng hợp qua Webhook IPN an toàn (HMAC SHA256). | Secondary System |
+| **External Systems** | **Payment Gateway API** | Cổng thanh toán SePay VietQR: Xử lý thanh toán trước 100% (đặt phòng, đặt tour) và thanh toán hóa đơn qua Webhook xác thực bằng API key. | Secondary System |
 | | **Email Service API** | Mail Server (SendGrid / Gmail SMTP): Gửi email kích hoạt tài khoản OTP, xác nhận booking phòng, lịch trình tour kèm thông tin liên hệ Hướng dẫn viên (BR16-3), và hóa đơn điện tử PDF. | Secondary System |
 | | **Weather & Map API** | Cổng tích hợp thời tiết & bản đồ (OpenWeather / Google Maps): Cung cấp dự báo thời tiết 7 ngày cảnh báo an toàn tour biển đảo và bản đồ số resort. | Secondary System |
 | **Legal Entity** | **Cơ quan Công an** | Tiếp nhận dữ liệu khai báo tạm trú trích xuất từ hệ thống theo đúng quy định của Luật Cư trú 2020 và Thông tư 55/2021/TT-BCA. | Legal Observer |
@@ -274,33 +274,33 @@
 
 ---
 
-## UC07: Đặt phòng & Thanh toán tiền cọc
+## UC07: Đặt phòng & Thanh toán trước 100%
 
 | Thuộc tính                  | Nội dung                                                                                  |
 | :-------------------------- | :---------------------------------------------------------------------------------------- |
 | **Use Case ID**             | UC07                                                                                      |
-| **Use Case Name**           | Đặt phòng & Thanh toán tiền cọc                                                           |
+| **Use Case Name**           | Đặt phòng & Thanh toán trước 100%                                                           |
 | **Actor(s)**                | Customer (Primary), Payment Gateway API (Secondary), Email/SMS API (Secondary)            |
 | **Module**                  | Module 2 — Room Reservation & Front Desk                                                  |
 | **Priority**                | 🔴 Critical                                                                               |
 | **«include»**               | UC01 (Xác thực), UC06 (Tìm kiếm phòng)                                                    |
-| **«extend»**                | UC07-EX1 (Hủy & Hoàn cọc), UC07-EX2 (Hủy không hoàn)                                      |
+| **«extend»**                | UC07-EX1 (Bỏ đơn chưa thanh toán)                                       |
 | **Precondition**            | Customer đã đăng nhập; Phòng còn available trong khoảng thời gian được chọn               |
-| **Postcondition (Success)** | Booking được tạo với `status = CONFIRMED`; Cọc được thanh toán; Email xác nhận được gửi |
+| **Postcondition (Success)** | Booking được tạo với `status = CONFIRMED`; Đã thanh toán đủ 100%; Email xác nhận được gửi |
 
 ### Main Flow:
 
 1. Guest chọn phòng từ kết quả UC06 và nhấn **"Đặt ngay"**.
 2. Hệ thống yêu cầu Guest đăng nhập nếu chưa (redirect UC01).
-3. Hệ thống **LOCK** phòng trong 10 phút (Pessimistic Lock) để tránh double-booking.
-4. Hệ thống hiển thị trang xác nhận đặt phòng: Thông tin phòng, Ngày check-in/out, Số đêm, Tổng tiền, Tiền cọc (30% tổng giá trị).
-5. Guest xem lại và nhấn **"Xác nhận & Thanh toán cọc"**.
-6. Hệ thống khởi tạo phiên thanh toán với **Payment Gateway API (Stripe/VNPay)**.
-7. Guest nhập thông tin thẻ/ví điện tử và xác nhận thanh toán.
+3. Hệ thống **giữ phòng** 8 phút bằng một lệnh UPDATE nguyên tử trên tồn kho để tránh double-booking.
+4. Hệ thống hiển thị trang xác nhận đặt phòng: Thông tin phòng, Ngày check-in/out, Số đêm, Tổng tiền phải thanh toán (100% tổng giá trị, đã gồm VAT), chính sách: không hủy, không hoàn tiền sau khi thanh toán.
+5. Guest xem lại và nhấn **"Xác nhận đặt phòng"**.
+6. Hệ thống khởi tạo phiên thanh toán với **Payment Gateway API (SePay VietQR)** (mã thanh toán + mã QR).
+7. Guest quét mã VietQR và chuyển khoản đủ 100% với nội dung là mã thanh toán.
 8. Payment Gateway API trả về kết quả giao dịch (Webhook callback).
 9. Hệ thống nhận webhook xác nhận `payment_status = SUCCESS`:
    - Tạo bản ghi `Booking` với `status = CONFIRMED`.
-   - Lưu `deposit_transaction_id` từ Payment Gateway.
+   - Lưu mã giao dịch SePay (`gateway_txn_id`), số tiền đã trả = 100% tổng tiền.
    - Tạo bản ghi `Guest_Folio` trống liên kết với Booking.
    - Giải phóng lock phòng (lock đã được confirm → phòng chuyển sang `BOOKED`).
 10. Hệ thống gọi **Email/SMS API** gửi xác nhận booking kèm thông tin đặt phòng.
@@ -309,22 +309,22 @@
 
 | AF     | Điểm kích hoạt                              | Hành động                           |
 | :----- | :------------------------------------------ | :---------------------------------- |
-| AF07-A | Guest hủy đặt phòng > 48 giờ trước check-in | «extend» → UC07-EX1: Hoàn 100% cọc  |
-| AF07-B | Guest hủy đặt phòng ≤ 48 giờ trước check-in | «extend» → UC07-EX2: Không hoàn cọc |
+| AF07-A | Guest bỏ đơn khi chưa thanh toán | «extend» → UC07-EX1: Hủy đơn, trả phòng ngay |
+| AF07-B | Đơn đã thanh toán | Không hỗ trợ hủy, đổi, hoàn tiền (kể cả No-show) |
 
 ### Exception Flows:
 
 | EF     | Điều kiện                                   | Xử lý                                                           |
 | :----- | :------------------------------------------ | :-------------------------------------------------------------- |
 | EF07-A | Payment Gateway trả về FAILED               | Hủy lock phòng; hiển thị lỗi thanh toán; đề xuất thử lại        |
-| EF07-B | Lock hết hạn 10 phút (người khác đặt trước) | Thông báo "Phòng vừa được đặt bởi người khác"; redirect về UC06 |
+| EF07-B | Hết 8 phút giữ chỗ mà chưa nhận đủ tiền | Hệ thống tự hủy đơn, trả phòng; khách đặt lại |
 | EF07-C | Webhook không nhận được trong 5 phút        | Trigger job kiểm tra trạng thái giao dịch với Gateway API       |
 
 ### Business Rules:
 
 - BR07-1: **Strict Concurrency:** Dùng DB transaction + SELECT FOR UPDATE để lock phòng, tránh tuyệt đối double-booking.
-- BR07-2: Tiền cọc = 30% tổng giá trị booking (có thể cấu hình trong Admin).
-- BR07-3: **Chính sách hủy:** Hoàn 100% nếu hủy trước > 48 giờ; 0% nếu hủy trong 48 giờ.
+- BR07-2: Thanh toán trước 100% tổng giá trị booking; không nhận cọc, không thanh toán một phần (BR-BIZ-14).
+- BR07-3: **Chính sách hủy:** Đơn đã thanh toán không hủy, không đổi, không hoàn tiền (kể cả No-show); chỉ đơn chưa thanh toán mới được bỏ (BR-BIZ-15, BR-BIZ-16).
 
 ---
 
@@ -367,7 +367,7 @@
 ### Main Flow — Check-In:
 
 1. Receptionist tìm booking của khách qua mã đặt phòng hoặc tên (hoặc tạo booking walk-in tại quầy nếu là khách vãng lai «extend» UC09-EX3).
-2. Hệ thống hiển thị thông tin booking: Loại phòng, Ngày check-in/out, Tiền cọc 50% đã thanh toán.
+2. Hệ thống hiển thị thông tin booking: Loại phòng, Ngày check-in/out, số tiền đã thanh toán trước 100%.
 3. Receptionist xác minh danh tính khách (đối chiếu CCCD/Passport).
 4. Hệ thống thực thi **«include» Collect & Encrypt Stored Information**: Thu thập và mã hóa số CCCD/Passport bằng AES-256-GCM theo NĐ 356/2025 và xuất dữ liệu khai báo tạm trú Công an («extend» UC09-EX2).
 5. Receptionist thực thi **«include» Assign Room & Key**: Chọn số phòng vật lý sẵn sàng (`VACANT/CLEAN`) và bàn giao khóa phòng.
@@ -381,7 +381,7 @@
 
 1. Receptionist tìm booking của khách khi khách đến quầy làm thủ tục trả phòng.
 2. Hệ thống thực thi **«include» Check Folio Balance**: Kiểm tra số dư Master Folio. Nếu còn bất kỳ khoản F&B, minibar, hoặc Tour chưa thanh toán → kích hoạt chốt chặn «extend» UC09-EX1 (Chặn check-out nếu số dư Folio khác 0 theo quy tắc `BR-BIZ-19`).
-3. Hệ thống tự động kích hoạt **«include» Generate Final Invoice (UC20)**: Gom toàn bộ tiền phòng còn lại + dịch vụ phát sinh, cấn trừ tiền cọc 50%.
+3. Hệ thống tự động kích hoạt **«include» Generate Final Invoice (UC20)**: Gom toàn bộ dịch vụ phát sinh; tiền phòng đã trả trước 100% được ghi Có trong Folio.
 4. Receptionist xác nhận Hóa đơn tổng hợp với khách.
 5. Receptionist kích hoạt **UC21: Xử lý thanh toán** (tiền mặt / POS quầy / QR động).
 6. Sau khi thanh toán thành công (Folio Balance = 0):
@@ -831,13 +831,13 @@ Chờ khởi hành (SCHEDULED / FULL) ──(HDV đóng danh sách điểm danh,
 2. Hệ thống tổng hợp tất cả các khoản:
    ```
    Invoice = {
-     room_charge:  [Giá phòng/đêm × số đêm - Cọc đã trả],
+     room_charge:  [Giá phòng/đêm × số đêm],
      fnb_charges:  [SUM của tất cả UNPAID F&B KOTs trong Folio],
      tour_charges: [SUM của tất cả UNPAID Tour Bookings trong Folio],
      taxes:        [room_charge × VAT%],
      subtotal:     room_charge + fnb_charges + tour_charges + taxes,
-     deposit_paid: [Số tiền cọc đã trả khi UC07],
-     total_due:    subtotal - deposit_paid
+     prepaid:      [Tiền phòng đã trả trước 100% khi UC07],
+     total_due:    subtotal - prepaid
    }
    ```
 3. Hệ thống tạo bản ghi `Invoice` với `status = UNPAID`.
@@ -971,7 +971,7 @@ Chờ khởi hành (SCHEDULED / FULL) ──(HDV đóng danh sách điểm danh,
 | Tổng quan hệ «extend» | 10 | Các nhánh rẽ nghiệp vụ có điều kiện |
 | **Số Tác nhân Con người (Human Actors)** | **6** | Guest, Customer, Receptionist, F&B Staff, Tour Guide, Admin |
 | **Quan hệ Kế thừa Tác nhân** | 1 | `Customer <\|- Guest` (Khách đăng nhập kế thừa Khách vãng lai) |
-| **Số Hệ thống Ngoài (External Systems)** | **3** | Payment Gateway (VNPay/SePay), Email Service (SendGrid), Weather API |
+| **Số Hệ thống Ngoài (External Systems)** | **3** | Payment Gateway (SePay VietQR), Email Service (SendGrid), Weather API |
 | **Thực thể Pháp lý (Legal Observer)** | **1** | Cơ quan Công an (Khai báo tạm trú Luật Cư trú 2020) |
 
 ---

@@ -26,12 +26,7 @@ import { folioService } from '@/services/folioService';
 import type { HoaDonPhienBanResponse, PaymentMethod, SessionPaymentMethod } from '@/types';
 import type { FolioItem } from '@/types/folio.interface';
 import { isSessionSettled } from './sessionPayment';
-
-const POLL_INTERVAL_MS = 3000;
-/** Giống SepayPaymentPanel: mỗi ~15s nhờ backend tự hỏi SePay (chạy localhost không có webhook vẫn tự phát hiện tiền về). */
-const SEPAY_PULL_EVERY_N_POLLS = 5;
-/** SePay API có giới hạn tần suất — khóa nút kiểm tra vài giây sau mỗi lần bấm. */
-const CHECK_COOLDOWN_MS = 5000;
+import { SEPAY_CONFIG } from '@/configs/sepay.config';
 
 type PanelOption = SessionPaymentMethod | 'CHARGE_TO_ROOM';
 
@@ -221,7 +216,7 @@ export default function SessionInvoicePaymentPanel({ invoice, onInvoiceChange }:
     const timer = window.setInterval(async () => {
       tick += 1;
       try {
-        const latest = tick % SEPAY_PULL_EVERY_N_POLLS === 0
+        const latest = tick % SEPAY_CONFIG.sepayPullEveryNPolls === 0
           ? await thanhToanService.kiemTra(pendingCode)
           : await thanhToanService.layTrangThai(pendingCode);
         if (latest.status === 'INITIATED' || stopped) return;
@@ -232,7 +227,7 @@ export default function SessionInvoicePaymentPanel({ invoice, onInvoiceChange }:
       } catch {
         // lỗi mạng tạm thời — lần poll sau thử lại
       }
-    }, POLL_INTERVAL_MS);
+    }, SEPAY_CONFIG.pollIntervalMs);
     return () => {
       stopped = true;
       window.clearInterval(timer);
@@ -307,7 +302,7 @@ export default function SessionInvoicePaymentPanel({ invoice, onInvoiceChange }:
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
-      window.setTimeout(() => setChecking(false), CHECK_COOLDOWN_MS);
+      window.setTimeout(() => setChecking(false), SEPAY_CONFIG.checkCountDownMs);
     }
   };
 
@@ -319,8 +314,8 @@ export default function SessionInvoicePaymentPanel({ invoice, onInvoiceChange }:
           {invoice.paymentStatus === 'CHARGED_TO_ROOM'
             ? `Đã gộp ${formatVnd(invoice.roomChargedAmount)} vào Sổ Folio phòng ${invoice.roomNumber ?? ''} (đơn ${invoice.roomBookingCode ?? '—'}).`
             : `Đã thanh toán ${formatVnd(invoice.paidAmount)} bằng ${invoice.paidMethod ? METHOD_LABELS[invoice.paidMethod] : '—'}`
-              + `${invoice.paidAt ? ` lúc ${new Date(invoice.paidAt).toLocaleString('vi-VN')}` : ''}`
-              + `${invoice.paymentCode ? ` · mã ${invoice.paymentCode}` : ''}.`}
+            + `${invoice.paidAt ? ` lúc ${new Date(invoice.paidAt).toLocaleString('vi-VN')}` : ''}`
+            + `${invoice.paymentCode ? ` · mã ${invoice.paymentCode}` : ''}.`}
         </span>
       </Alert>
     );
@@ -356,11 +351,10 @@ export default function SessionInvoicePaymentPanel({ invoice, onInvoiceChange }:
             aria-checked={option === item.value}
             onClick={() => setOption(item.value)}
             disabled={submitting}
-            className={`flex items-center justify-center gap-2 rounded-sm border px-3 py-2.5 text-sm font-bold transition ${
-              option === item.value
-                ? 'border-navy-900 bg-navy-900 text-white'
-                : 'border-cream-200 bg-white text-navy-900 hover:border-navy-900/40'
-            }`}
+            className={`flex items-center justify-center gap-2 rounded-sm border px-3 py-2.5 text-sm font-bold transition ${option === item.value
+              ? 'border-navy-900 bg-navy-900 text-white'
+              : 'border-cream-200 bg-white text-navy-900 hover:border-navy-900/40'
+              }`}
           >
             {item.icon} {item.label}
           </button>
@@ -410,11 +404,10 @@ export default function SessionInvoicePaymentPanel({ invoice, onInvoiceChange }:
                   <button
                     type="button"
                     onClick={() => setOnlyMatchingRooms((previousState) => !previousState)}
-                    className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
-                      onlyMatchingRooms
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 ring-1 ring-emerald-300'
-                    }`}
+                    className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${onlyMatchingRooms
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 ring-1 ring-emerald-300'
+                      }`}
                   >
                     <Sparkles size={12} />
                     {onlyMatchingRooms ? 'Hiện tất cả phòng' : `Gợi ý: ${matchingRoomsCount} phòng khớp khách`}
