@@ -3,6 +3,9 @@ import { ACCOUNTS, API, SEED, apiLogin, authFile, bearer, blockExternal, uid, vn
 
 /** Sheet: RestaurantFlow — M3 Nhà hàng / POS (UC14–UC17, BR-TECH-04 KOT real-time) */
 
+/** Lỗi hệ thống đã xác nhận khi chạy system test — ghi vào cột Note của báo cáo nếu test Fail */
+const DEFECT_SEATED_EARLY = 'Nhân viên được nhận khách sớm tới 30 phút trước giờ đặt (đơn chuyển SEATED), nhưng POST /api/don-mon trả 409 "Bàn chưa có lượt đặt bàn đang sử dụng" vì DonMonServiceImpl.isReservationServingNow() yêu cầu now >= slotStart -> khách đã ngồi bàn không gọi món được cho tới đúng giờ đặt. Đề xuất: cho phép gọi món khi phiên đặt bàn ở trạng thái SEATED (hoặc dùng cùng khung ±30 phút với bước nhận khách).';
+
 /** Khách đặt bàn qua API với giờ bắt đầu cách hiện tại `minutes` phút -> trả về đơn đặt bàn */
 async function reserveTable(request: APIRequestContext, contactName: string, minutes = 5, partySize = 2) {
   const res = await request.post(`${API}/dat-ban`, {
@@ -89,6 +92,7 @@ test.describe('RestaurantFlow', () => {
   });
 
   test('FNB-FLOW-02 Nhận khách -> gọi món tại bàn -> bếp nhận KOT -> chế biến -> phục vụ', async ({ browser, request }) => {
+    test.info().annotations.push({ type: 'Defect', description: DEFECT_SEATED_EARLY });
     const name = `Khách Ăn ${uid()}`;
     const reservation = await reserveTable(request, name, 5);
     const ctx = await browser.newContext({ storageState: authFile('restaurant') });
@@ -136,6 +140,7 @@ test.describe('RestaurantFlow', () => {
   });
 
   test('FNB-FLOW-03 [BR-TECH-04] Màn hình bếp nhận KOT mới theo thời gian thực (SSE) trong < 3 giây, không cần tải lại', async ({ browser, request }) => {
+    test.info().annotations.push({ type: 'Defect', description: DEFECT_SEATED_EARLY });
     const name = `Khách SSE ${uid()}`;
     const reservation = await reserveTable(request, name, 5);
     const token = await apiLogin(request, ACCOUNTS.restaurant);

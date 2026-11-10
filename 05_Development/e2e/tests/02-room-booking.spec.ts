@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { API, SEED, authFile, blockExternal, createRoomBooking, getPayment, sepayWebhook, uid, vnDate } from './support/helpers';
+import { API, SEED, authFile, blockExternal, createRoomBooking, getPayment, randomPhone, sepayWebhook, uid, vnDate } from './support/helpers';
 
 /** Sheet: RoomBookingFlow — M2 Phòng & Lưu trú + M5 Thanh toán (UC07, BR-BIZ-11/12/13, PAY-03/10) */
 
@@ -14,7 +14,7 @@ async function goToGuestInfo(page: Page, roomName = 'Deluxe Garden View') {
 
 async function fillGuestInfo(page: Page, name: string, email: string, confirmEmail = email) {
   await page.getByPlaceholder('Ví dụ: Nguyễn Văn A').fill(name);
-  await page.getByPlaceholder('0912345678').fill('0912888777');
+  await page.getByPlaceholder('0912345678').fill(randomPhone());
   await page.getByPlaceholder('example@gmail.com').nth(0).fill(email);
   await page.getByPlaceholder('example@gmail.com').nth(1).fill(confirmEmail);
 }
@@ -100,7 +100,7 @@ test.describe('RoomBookingFlow', () => {
     });
     await test.step('2. Mở "Dịch vụ đã đặt của tôi" -> tab Chỗ ở có đơn vừa đặt, trạng thái "Chờ thanh toán"', async () => {
       await page.goto('/my-bookings');
-      await expect(page.getByText(`#${bookingCode}`)).toBeVisible();
+      await expect(page.getByText(`#${bookingCode}`).first()).toBeVisible();
       await expect(page.getByText(new RegExp(`#${bookingCode}\\s*Chờ thanh toán`))).toBeVisible();
     });
     await ctx.close();
@@ -127,8 +127,9 @@ test.describe('RoomBookingFlow', () => {
       await page.getByPlaceholder('BK-20261011-AB12CD').fill(bookingCode);
       await page.getByPlaceholder('example@gmail.com').fill(contactEmail);
       await page.getByRole('button', { name: 'Tra cứu' }).click();
-      await page.getByRole('button', { name: /thanh toán|Quét QR|Tiếp tục thanh toán/i }).first().click();
+      // Trang tra cứu hiển thị luôn khối thanh toán (QR) của đơn PENDING
       await page.getByRole('button', { name: /Bỏ đơn này và trả lại chỗ/ }).click();
+      await expect(page.getByRole('heading', { name: 'Bỏ đơn chưa thanh toán?' })).toBeVisible();
       await page.getByRole('button', { name: 'Bỏ đơn', exact: true }).click();
     });
     await test.step('3. Đơn chuyển CANCELLED, số phòng trống trở lại như trước', async () => {
@@ -150,7 +151,7 @@ test.describe('RoomBookingFlow', () => {
       await fillGuestInfo(page, 'Khách Kiểm Tra', 'e2e.form@example.com', 'khac@example.com');
       await page.getByRole('checkbox', { name: /Tôi đã đọc và đồng ý/ }).check();
       await pay.click();
-      await expect(page.getByText(/không khớp/i).first()).toBeVisible();
+      await expect(page.getByText(/(không|chưa)( trùng)? khớp/i).first()).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Xác nhận thông tin đặt phòng' })).toHaveCount(0);
     });
     await test.step('C. Bỏ trống họ tên -> báo lỗi bắt buộc', async () => {

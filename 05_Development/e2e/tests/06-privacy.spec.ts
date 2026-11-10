@@ -32,14 +32,14 @@ test.describe('PrivacyFlow', () => {
       await page.goto('/admin/yeu-cau-du-lieu');
       await page.getByRole('tab', { name: 'Yêu cầu xóa tài khoản' }).click();
       const row = page.getByRole('row', { name: new RegExp(ACCOUNTS.erasureOk.replace(/\./g, '\\.')) });
-      await expect(row).toContainText('CHỜ DUYỆT');
+      await expect(row).toContainText(/chờ duyệt/i);
     });
     await test.step('2. "Duyệt" -> đọc cảnh báo hậu quả -> "Duyệt & thực thi" -> trạng thái ĐÃ ẨN DANH HÓA', async () => {
       await page.getByRole('row', { name: /Trương Thanh Bình/ }).getByRole('button', { name: 'Duyệt' }).click();
       const dlg = page.getByRole('dialog', { name: 'Duyệt yêu cầu xóa dữ liệu' });
       await expect(dlg.getByText(/ẩn danh hóa ngay dữ liệu cá nhân của khách Trương Thanh Bình/)).toBeVisible();
       await dlg.getByRole('button', { name: 'Duyệt & thực thi' }).click();
-      await expect(page.getByRole('row').filter({ hasText: 'ĐÃ ẨN DANH HÓA' }).filter({ hasText: /Không còn nhu cầu sử dụng dịch vụ/ })).toBeVisible();
+      await expect(page.getByRole('row').filter({ hasText: /đã ẩn danh hóa/i }).filter({ hasText: /Không còn nhu cầu sử dụng dịch vụ/ })).toBeVisible();
       await expect(page.getByRole('row', { name: /Trương Thanh Bình/ })).toHaveCount(0);
     });
     await test.step('3. Tài khoản đã ẩn danh hóa không đăng nhập được bằng email/mật khẩu cũ', async () => {
@@ -53,7 +53,7 @@ test.describe('PrivacyFlow', () => {
     const { ctx, page } = await openPrivacyTab(browser, ACCOUNTS.erasureBlockedRoom);
     const { res } = await submitErasure(page, DEMO_PASSWORD);
     expect(res.status()).toBe(409);
-    await expect(page.getByText(/đơn|đặt phòng/i).filter({ hasText: /chưa|còn|đang/i }).first()).toBeVisible();
+    await expect(page.getByText(/hoàn tất các đặt chỗ/i).first()).toBeVisible();
     await expect(page.getByText('Bạn chưa gửi yêu cầu nào.')).toBeVisible();
     await ctx.close();
   });
@@ -74,7 +74,7 @@ test.describe('PrivacyFlow', () => {
     await test.step('2. Gửi yêu cầu mới với đúng mật khẩu -> thành công, lịch sử có yêu cầu "Chờ duyệt"', async () => {
       const { res } = await submitErasure(page, DEMO_PASSWORD, 'Gửi lại sau khi khiếu nại đã giải quyết');
       expect(res.status()).toBeLessThan(300);
-      await expect(page.getByText(/chờ duyệt/i).first()).toBeVisible();
+      await expect(page.getByText(/chờ (xét )?duyệt/i).first()).toBeVisible();
     });
     await ctx.close();
   });
