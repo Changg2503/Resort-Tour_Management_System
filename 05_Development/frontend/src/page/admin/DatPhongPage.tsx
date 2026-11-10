@@ -106,20 +106,30 @@ export default function DatPhongPage() {
     }
   };
 
-  // [BR-BIZ-19] Còn nợ Folio thì chặn check-out, yêu cầu lễ tân quyết toán trước
+  // [BR-BIZ-19] Folio phải được quyết toán (CLOSED) trước khi check-out — kể cả khi dư nợ = 0.
+  // Kiểm tra ở đây chỉ để báo sớm; backend chặn lại cùng điều kiện.
   const handleCheckOutBooking = async (id: string) => {
     try {
       const folio = await folioService.layChiTietFolioTheoBookingId(id);
-      const balance = folio?.balance ?? 0;
-      if (balance > 0) {
+      if ((folio?.balance ?? 0) > 0) {
         toast.error('Chưa thể Check-out: Khách còn dư nợ Folio');
         return;
       }
+      if (folio?.status === 'OPEN') {
+        toast.error(`Chưa thể Check-out: Folio chưa được quyết toán. Vui lòng quyết toán Folio trước khi Check-out.`);
+        return;
+      }
     } catch {
-      // Nếu khách chưa có folio thì tiếp tục luồng check-out bình thường
+      // Không đọc được folio -> để backend quyết định (backend vẫn chặn nếu folio chưa quyết toán)
     }
 
-    if (!window.confirm('Xác nhận hoàn tất Check-out cho đơn này?')) return;
+    const booking = bookings.find((bookingItem) => bookingItem.id === id);
+    const ok = await confirm({
+      title: 'Xác nhận Check-out?',
+      description: `Hoàn tất trả phòng cho đơn ${booking?.bookingCode ?? ''}. Phòng sẽ chuyển sang trống và chờ dọn dẹp.`,
+      confirmLabel: 'Check-out',
+    });
+    if (!ok) return;
     try {
       await datPhongService.checkOutAdmin(id);
       toast.success('Đã hoàn tất Check-out thành công');
@@ -131,7 +141,13 @@ export default function DatPhongPage() {
 
 
   const handleNoShowBooking = async (id: string) => {
-    if (!window.confirm('Đánh dấu khách NO SHOW (Không đến nhận phòng)?')) return;
+    const ok = await confirm({
+      title: 'Đánh dấu khách không đến (No Show)?',
+      description: 'Đơn chuyển sang NO_SHOW và phòng được trả lại để bán. Tiền đã trả không được hoàn.',
+      confirmLabel: 'Đánh dấu No Show',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await datPhongService.danhDauNoShow(id);
       toast.success('Đã đánh dấu No Show');

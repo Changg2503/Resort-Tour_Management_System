@@ -29,7 +29,7 @@ const SHEETS = [
     feature: 'Front Desk & Guest Folio (Tra cứu đơn -> Thu tiền tại quầy -> Folio -> Quyết toán -> Check-out)',
     requirement: 'Lễ tân tra cứu/lọc đơn, xác nhận đã thu tiền tại quầy; Folio ghi nợ khách lưu trú; KHÔNG cho check-out khi Folio còn dư nợ — chặn ở cả giao diện và API (BR-BIZ-19); quyết toán đóng Folio rồi mới check-out (BR-DATA-08).',
     description: 'Nghiệp vụ quầy lễ tân với đơn đặt phòng và sổ Folio, tập trung vào quy tắc chặn check-out khi còn nợ.',
-    precondition: 'Đăng nhập RECEPTIONIST (reception@phucnguyenresort.vn); dữ liệu demo BK-DEMO-004 đang CHECKED_IN với FOLIO-DEMO-002 còn nợ 645.000 ₫.',
+    precondition: 'Đăng nhập RECEPTIONIST (reception@phucnguyenresort.vn); dữ liệu demo BK-DEMO-004 đang CHECKED_IN với FO-DEMO-004 còn nợ 645.000 ₫.',
   },
   {
     sheet: 'RestaurantFlow',

@@ -577,6 +577,12 @@ public class DatPhongServiceImpl implements DatPhongService {
                         + formattedBalance + " VNĐ trên Sổ Folio #"
                         + folio.getFolioNumber() + ". Vui lòng quyết toán chi phí trước khi làm thủ tục trả phòng!");
             }
+            // Dư nợ = 0 vẫn phải quyết toán (đóng Folio) trước — không để Folio OPEN sau khi khách đã trả phòng
+            if (folio != null && folio.getStatus() == OpenClosedStatus.OPEN) {
+                throw new CommonException(HttpStatus.BAD_REQUEST, "Không thể hoàn tất Check-out: Sổ Folio #"
+                        + folio.getFolioNumber() + " chưa được quyết toán. Vui lòng kiểm tra dư nợ và quyết toán Folio "
+                        + "trước khi làm thủ tục trả phòng!");
+            }
         } catch (CommonException e) {
             throw e;
         }
@@ -584,12 +590,23 @@ public class DatPhongServiceImpl implements DatPhongService {
 
 
 
-        ChiTietDatPhong chiTiet = datPhong.getDetails().isEmpty() ? null : datPhong.getDetails().get(0);
-        if (chiTiet != null && chiTiet.getPhong() != null) {
-            Phong phong = chiTiet.getPhong();
-            phong.setOccupancyStatus(OccupancyStatus.VACANT);
-            phongRepository.save(phong);
+        // Trả MỌI phòng của đơn: phòng trống nhưng cần dọn (DIRTY) — lễ tân chuyển lại CLEAN / INSPECTED thủ công
+        LocalDateTime thoiDiemTraPhong = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        NguoiDung nguoiThucHien = SecurityUtils.currentUserId().flatMap(nguoiDungRepository::findById).orElse(null);
+        for (ChiTietDatPhong chiTietPhong : datPhong.getDetails()) {
+            Phong phong = chiTietPhong.getPhong();
+            if (phong != null) {
+                phong.setOccupancyStatus(OccupancyStatus.VACANT);
+                phong.setHousekeepingStatus(HousekeepingStatus.DIRTY);
+                phongRepository.save(phong);
+            }
+            if (chiTietPhong.getActualCheckOut() == null) {
+                chiTietPhong.setActualCheckOut(thoiDiemTraPhong);
+                chiTietPhong.setCheckedOutBy(nguoiThucHien);
+                chiTietDatPhongRepository.save(chiTietPhong);
+            }
         }
+        ChiTietDatPhong chiTiet = datPhong.getDetails().isEmpty() ? null : datPhong.getDetails().get(0);
 
         datPhong.setStatus(BookingStatus.CHECKED_OUT);
         DatPhong updated = datPhongRepository.save(datPhong);
@@ -751,6 +768,10 @@ public class DatPhongServiceImpl implements DatPhongService {
         boolean daGanChoChiTietNay = chiTiet.getPhong() != null && chiTiet.getPhong().getId().equals(phong.getId());
         if (phong.getOccupancyStatus() == OccupancyStatus.OCCUPIED && !daGanChoChiTietNay) {
             throw new CommonException("Phòng " + phong.getRoomNumber() + " đang có khách, vui lòng chọn phòng khác");
+        }
+        // Phòng vừa trả (DIRTY) chưa dọn xong thì không xếp khách mới
+        if (phong.getHousekeepingStatus() == HousekeepingStatus.DIRTY && !daGanChoChiTietNay) {
+            throw new CommonException("Phòng " + phong.getRoomNumber() + " đang chờ dọn dẹp, vui lòng chọn phòng khác");
         }
     }
 

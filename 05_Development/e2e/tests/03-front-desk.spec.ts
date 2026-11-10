@@ -68,7 +68,7 @@ test.describe('FrontDeskFlow', () => {
   test('FD-FLOW-03 Quyết toán Folio -> Folio đóng -> Check-out thành công', async ({ page }) => {
     const { code, folio } = SEED.bookingCheckedInWithDebt;
 
-    await test.step('1. Mở "Quản lý Sổ Folio": FOLIO-DEMO-002 đang mở, còn phải trả 645.000 ₫', async () => {
+    await test.step('1. Mở "Quản lý Sổ Folio": FO-DEMO-004 đang mở, còn phải trả 645.000 ₫', async () => {
       await page.goto('/admin/folio');
       const row = page.getByRole('row', { name: new RegExp(folio) });
       await expect(row).toContainText('645.000 ₫');
@@ -84,15 +84,20 @@ test.describe('FrontDeskFlow', () => {
     await test.step('3. "Quyết toán" -> "Xác nhận đã thanh toán" -> folio ĐÃ ĐÓNG, còn nợ 0 ₫', async () => {
       await page.getByRole('row', { name: new RegExp(folio) }).getByRole('button', { name: 'Quyết toán' }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận đã thanh toán' }).click();
+      // Luồng tiền có thêm bước xác minh: ConfirmModal "Xác nhận đã nhận đủ tiền?"
+      const moneyConfirm = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Xác nhận đã nhận đủ tiền?' }) });
+      await moneyConfirm.getByRole('button', { name: 'Đã nhận đủ tiền' }).click();
       const row = page.getByRole('row', { name: new RegExp(folio) });
       await expect(row).toContainText('ĐÃ ĐÓNG');
       await expect(row).toContainText('0 ₫');
     });
     await test.step('4. Quay lại "Đặt phòng & Check-in" -> "Check-out" BK-DEMO-004 -> xác nhận -> "Đã trả phòng"', async () => {
       await page.goto('/admin/dat-phong');
-      page.once('dialog', (d) => d.accept());
       const row = page.getByRole('row', { name: new RegExp(code) });
       await row.getByRole('button', { name: 'Check-out' }).click();
+      // Xác nhận bằng ConfirmModal (không còn window.confirm)
+      const confirmDlg = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Xác nhận Check-out?' }) });
+      await confirmDlg.getByRole('button', { name: 'Check-out' }).click();
       await expect(toast(page).filter({ hasText: 'Đã hoàn tất Check-out thành công' })).toBeVisible();
       await expect(page.getByRole('row', { name: new RegExp(code) })).toContainText('Đã trả phòng');
     });

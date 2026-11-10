@@ -55,6 +55,8 @@ export function useBookingPayment() {
   const [confirmEmailError, setConfirmEmailError] = useState('');
   const [phone, setPhone] = useState(user?.phone || '');
   const [isGuestStaying, setIsGuestStaying] = useState(true);
+  // Yêu cầu đặc biệt -> DatPhongCreateRequest.specialRequest (tối đa 500 ký tự)
+  const [specialRequest, setSpecialRequest] = useState('');
 
   // Điều khoản & Chính sách bảo mật
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -272,6 +274,7 @@ export function useBookingPayment() {
       checkOutDate,
       numAdults,
       numChildren,
+      specialRequest: specialRequest.trim() || undefined,
       consentAccepted: true,
     };
 
@@ -355,6 +358,8 @@ export function useBookingPayment() {
     setPhone,
     isGuestStaying,
     setIsGuestStaying,
+    specialRequest,
+    setSpecialRequest,
     acceptTerms,
     setAcceptTerms,
     acceptPrivacyPolicy,

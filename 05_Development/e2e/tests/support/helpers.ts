@@ -26,7 +26,7 @@ export const SEED = {
   roomTypeDeluxeGarden: '20000000-0000-0000-0000-000000000001',
   roomTypeDeluxeOcean: '20000000-0000-0000-0000-000000000002',
   tourDanangCity: '50000000-0000-0000-0000-000000000009',
-  bookingCheckedInWithDebt: { id: '30000000-0000-0000-0000-000000000004', code: 'BK-DEMO-004', folio: 'FOLIO-DEMO-002' },
+  bookingCheckedInWithDebt: { id: '30000000-0000-0000-0000-000000000004', code: 'BK-DEMO-004', folio: 'FO-DEMO-004' },
   bookingPendingDemo: 'BK-DEMO-001',
   menuGoiCuon: 'Gỏi cuốn tôm',
   menuBoLucLac: 'Bò lúc lắc khoai tây',
