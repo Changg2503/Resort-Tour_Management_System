@@ -1,0 +1,21 @@
+{
+  "name": "phucnguyen-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "description": "System / functional test (Playwright) cho PhucNguyen Resort & Tour Hub",
+  "scripts": {
+    "build:backend": "node scripts/build-backend.js",
+    "db:reset": "node scripts/reset-db.js",
+    "pretest": "node scripts/reset-db.js",
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report reports/html",
+    "export:xlsx": "node scripts/export-xlsx.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "@types/node": "^22.20.5",
+    "exceljs": "^4.4.0",
+    "jszip": "^3.10.1"
+  }
+}

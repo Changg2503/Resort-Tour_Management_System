@@ -14,6 +14,7 @@ import {
   describeAttendanceOverdue,
   formatActualDuration,
   formatActualTime,
+  addDaysIso,
   todayIso,
 } from '@/lib/departureStatus';
 import { adminTourService } from '../../../services/adminTourService';
@@ -43,10 +44,9 @@ const TOUR_INACTIVE_STATUS = { text: 'Ngừng bán', tone: 'slate' as const };
  * UC04: thời điểm khởi hành đang chọn trên form (ngày + giờ) theo đồng hồ máy.
  * Trả null khi chưa chọn ngày hoặc giá trị không hợp lệ.
  */
-function departureMoment(date: string, time: string): Date | null {
-  if (!date) return null;
-  const d = new Date(`${date}T${time || '00:00'}:00`);
-  return Number.isNaN(d.getTime()) ? null : d;
+/** UC04: thông báo khi Ngày khởi hành không lớn hơn ngày hiện tại (ngày tạo lịch). */
+function loiNgayKhoiHanh(isNew: boolean, today: string): string {
+  return `${isNew ? 'Không thể thêm lịch mới' : 'Không thể lưu lịch khởi hành'}: Ngày khởi hành phải lớn hơn ngày hiện tại (${formatDate(today)}), vui lòng chọn từ ngày mai trở đi.`;
 }
 
 /** Kiểm tra lịch khởi hành đã quá giờ khởi hành chưa. */
@@ -143,20 +143,14 @@ export default function TourDepartureModal({ tour, onClose, onChanged }: Props) 
     if (!tour || !editingId) return;
     if (!form.departureDate) return toast.error('Chọn ngày khởi hành');
     if (!(Number(form.capacity) >= 1)) return toast.error('Sức chứa tối thiểu 1');
-    // UC04: lịch mới / lịch vừa đổi ngày-giờ phải khởi hành ở tương lai (19:00 ngày 15/10 không tạo được chuyến 08:00 cùng ngày)
+    // UC04: lịch mới / lịch vừa đổi ngày-giờ: Ngày khởi hành > Ngày hiện tại (không tạo lịch trong chính hôm nay)
     const truocDo = editingId !== 'new' ? departures.find((d) => d.id === editingId) : undefined;
     const doiNgayGio = !truocDo
       || form.departureDate !== truocDo.departureDate
       || form.departureTime !== formatTime(truocDo.departureTime);
-    if (doiNgayGio) {
-      const batDau = departureMoment(form.departureDate, form.departureTime);
-      const khongLuuDuoc = editingId === 'new' ? 'Không thể thêm lịch mới' : 'Không thể lưu lịch khởi hành';
-      if (form.departureTime && batDau && batDau.getTime() <= Date.now()) {
-        return toast.error(`${khongLuuDuoc}, hãy chọn giờ muộn hơn hoặc đổi sang ngày khác.`);
-      }
-      if (!form.departureTime && form.departureDate < todayIso()) {
-        return toast.error(`${khongLuuDuoc}, hãy chọn ngày từ hôm nay trở đi.`);
-      }
+    const homNay = todayIso();
+    if (doiNgayGio && form.departureDate <= homNay) {
+      return toast.error(loiNgayKhoiHanh(editingId === 'new', homNay));
     }
     if (editingId === 'new' && !form.guideId) {
       return toast.error('Vui lòng phân công hướng dẫn viên trước khi tạo lịch khởi hành');
@@ -213,17 +207,14 @@ export default function TourDepartureModal({ tour, onClose, onChanged }: Props) 
     (dangSua?.status === 'DEPARTED' && !!dangSua.actualDepartureAt) || dangSua?.status === 'COMPLETED';
   /** UC17 (BR17-13): lý do cụ thể chuyến đang sửa quá hạn điểm danh. */
   const dangSuaQuaHan = dangSua ? describeAttendanceOverdue(dangSua) : null;
-  const now = new Date();
   const today = todayIso();
-  /** UC04: lịch mới hoặc lịch đang đổi ngày-giờ — chỉ khi đó mới cần thời điểm khởi hành ở tương lai. */
+  const tomorrow = addDaysIso(today, 1);
+  /** UC04: lịch mới hoặc lịch đang đổi ngày-giờ — chỉ khi đó mới kiểm tra ngày khởi hành. */
   const doiNgayGio = !dangSua
     || form.departureDate !== dangSua.departureDate
     || form.departureTime !== formatTime(dangSua.departureTime);
-  const batDau = departureMoment(form.departureDate, form.departureTime);
-  /** Thời điểm khởi hành đã chọn nằm trong quá khứ → không cho lưu. */
-  const khoiHanhDaQua = !daKhoiHanh && doiNgayGio && (form.departureTime
-    ? !!batDau && batDau.getTime() <= now.getTime()
-    : !!form.departureDate && form.departureDate < today);
+  /** Ngày khởi hành phải > ngày hiện tại (ngày tạo lịch) → hôm nay hoặc quá khứ thì không cho lưu. */
+  const khoiHanhDaQua = !daKhoiHanh && doiNgayGio && !!form.departureDate && form.departureDate <= today;
 
   return (
     <Modal
@@ -246,10 +237,9 @@ export default function TourDepartureModal({ tour, onClose, onChanged }: Props) 
           </p>
           {/* Lưới 3 cột: mỗi ô đủ rộng cho ngày/giờ và tên HDV dài, không bị cắt chữ */}
           <div className="grid gap-x-3 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Input label="Ngày khởi hành" required type="date" min={editingId === 'new' ? today : undefined}
+            <Input label="Ngày khởi hành" required type="date" min={editingId === 'new' ? tomorrow : undefined}
               value={form.departureDate} onChange={(e) => setForm({ ...form, departureDate: e.target.value })} />
             <Input label="Giờ khởi hành" type="time" value={form.departureTime}
-              min={doiNgayGio && form.departureDate === today ? now.toTimeString().slice(0, 5) : undefined}
               onChange={(e) => setForm({ ...form, departureTime: e.target.value })} />
             <Input label="Sức chứa" required type="number" min={1} max={500} value={form.capacity}
               onChange={(e) => setForm({ ...form, capacity: e.target.value })} />
@@ -276,10 +266,7 @@ export default function TourDepartureModal({ tour, onClose, onChanged }: Props) 
           {(khoiHanhDaQua || dangSuaQuaHan || daKhoiHanh || guides.length === 0 || !tour.isActive) && (
             <div className="mt-3 space-y-1.5 text-xs leading-relaxed">
               {khoiHanhDaQua && (
-                <p className="font-semibold text-red-600">
-                  {editingId === 'new' ? 'Không thể thêm lịch mới' : 'Không thể lưu lịch khởi hành'}
-                  {form.departureTime ? ', hãy chọn giờ muộn hơn hoặc đổi sang ngày khác.' : ', hãy chọn ngày từ hôm nay trở đi.'}
-                </p>
+                <p className="font-semibold text-red-600">{loiNgayKhoiHanh(editingId === 'new', today)}</p>
               )}
               {dangSuaQuaHan && (
                 <p className={`font-semibold ${dangSuaQuaHan.autoClosing ? 'text-ink-600' : 'text-red-700'}`}>

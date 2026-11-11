@@ -30,8 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
 
@@ -140,7 +139,7 @@ public class AdminTourServiceImpl implements AdminTourService {
     @Transactional
     public LichKhoiHanhResponse taoLichKhoiHanh(String tourId, LichKhoiHanhRequest request) {
         Tour tour = findTour(tourId);
-        ensureDepartureInFuture(request.getDepartureDate(), request.getDepartureTime());
+        ensureDepartureAfterToday(request.getDepartureDate());
         if (lichKhoiHanhRepository.existsByTour_IdAndDepartureDateAndDepartureTime(
                 tourId, request.getDepartureDate(), request.getDepartureTime())) {
             throw error(HttpStatus.CONFLICT, "Tour đã có lịch khởi hành vào ngày giờ này");
@@ -194,7 +193,7 @@ public class AdminTourServiceImpl implements AdminTourService {
             if (hasBookings) {
                 throw error(HttpStatus.CONFLICT, "Lịch đã có khách đặt, không thể đổi ngày/giờ khởi hành");
             }
-            ensureDepartureInFuture(request.getDepartureDate(), request.getDepartureTime());
+            ensureDepartureAfterToday(request.getDepartureDate());
             if (lichKhoiHanhRepository.existsByTour_IdAndDepartureDateAndDepartureTime(
                     lich.getTour().getId(), request.getDepartureDate(), request.getDepartureTime())) {
                 throw error(HttpStatus.CONFLICT, "Tour đã có lịch khởi hành vào ngày giờ này");
@@ -363,18 +362,14 @@ public class AdminTourServiceImpl implements AdminTourService {
     }
 
     /**
-     * UC04: thời điểm khởi hành của lịch mới (hoặc lịch vừa đổi ngày/giờ) phải ở tương lai theo giờ Việt Nam.
-     *
-     * <p>Kiểm tra cả ngày <b>và</b> giờ: 19:00 ngày 15/10 không thể tạo lịch khởi hành 08:00 cùng ngày 15/10.
-     * Lịch chưa nhập giờ khởi hành chỉ kiểm tra theo ngày (giờ sẽ bổ sung sau).
+     * UC04: ngày khởi hành của lịch mới (hoặc lịch vừa đổi ngày/giờ) phải LỚN HƠN ngày hiện tại (ngày tạo lịch)
+     * theo giờ Việt Nam: Ngày khởi hành &gt; Ngày hiện tại — không tạo lịch khởi hành trong chính ngày hôm nay.
      */
-    private void ensureDepartureInFuture(LocalDate ngay, LocalTime gio) {
-        LocalDateTime now = LocalDateTime.now(TourMapper.VN_ZONE);
-        if (ngay.isBefore(now.toLocalDate())) {
-            throw error(HttpStatus.BAD_REQUEST, "Không thể lưu lịch khởi hành, hãy chọn ngày từ hôm nay trở đi.");
-        }
-        if (gio != null && !ngay.atTime(gio).isAfter(now)) {
-            throw error(HttpStatus.BAD_REQUEST, "Không thể lưu lịch khởi hành, hãy chọn giờ muộn hơn hoặc đổi sang ngày khác.");
+    private void ensureDepartureAfterToday(LocalDate ngay) {
+        LocalDate homNay = LocalDate.now(TourMapper.VN_ZONE);
+        if (!ngay.isAfter(homNay)) {
+            throw error(HttpStatus.BAD_REQUEST, "Ngày khởi hành phải lớn hơn ngày hiện tại ("
+                    + homNay.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + "), vui lòng chọn từ ngày mai trở đi.");
         }
     }
 

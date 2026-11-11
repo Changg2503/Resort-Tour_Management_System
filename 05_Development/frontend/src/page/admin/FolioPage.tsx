@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import Button from '@/components/common/Button';
 import { Loading } from '@/components/common/Feedback';
 import Pagination from '@/components/common/Pagination';
+import { useConfirm } from '@/components/common/ConfirmModal';
 import { folioService } from '@/services/folioService';
 import { getErrorMessage } from '@/services/http';
 import type { FolioItem } from '@/types/folio.interface';
@@ -18,6 +19,7 @@ const PAGE_SIZE = 10;
 
 export default function FolioPage() {
   const [searchParams] = useSearchParams();
+  const { confirm, confirmModal } = useConfirm();
   const [folios, setFolios] = useState<FolioItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -85,9 +87,12 @@ export default function FolioPage() {
       setSelectedFolio(null);
       setFolioToSettle(folio);
     } else {
-      if (!window.confirm(`Xác nhận quyết toán toàn bộ và ĐÓNG Folio #${folio.folioNumber}?`)) {
-        return;
-      }
+      const ok = await confirm({
+        title: 'Quyết toán & đóng Folio?',
+        description: `Xác nhận quyết toán toàn bộ và ĐÓNG Folio #${folio.folioNumber}. Sau khi đóng sẽ không ghi thêm giao dịch được nữa.`,
+        confirmLabel: 'Quyết toán & đóng',
+      });
+      if (!ok) return;
       try {
         await folioService.thanhToanQuyetToanFolio(folio.id);
         toast.success(`Đã quyết toán & đóng Folio #${folio.folioNumber} thành công!`);
@@ -242,6 +247,9 @@ export default function FolioPage() {
           await loadData();
         }}
       />
+
+      {/* Render sau cùng để nằm trên modal chi tiết Folio */}
+      {confirmModal}
     </div>
   );
 }

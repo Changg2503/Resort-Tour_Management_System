@@ -160,9 +160,33 @@ Tất cả tài khoản sau dùng mật khẩu `123456`:
 | `tourguide@phucnguyenresort.vn`  | TOUR_GUIDE               |
 | `giahan@phucnguyen.vn`           | GUEST                    |
 | `david@phucnguyen.vn`            | GUEST                    |
-| `operations@phucnguyenresort.vn` | RECEPTIONIST + FNB_STAFF |
+| `operations@phucnguyenresort.vn` | RECEPTIONIST |
+| `guide.lan@`, `guide.phong@`, `guide.mai@`, `guide.son@phucnguyenresort.vn` | TOUR_GUIDE (đã phân công lịch) |
+| `guide.nhu@phucnguyenresort.vn`  | TOUR_GUIDE (chưa có lịch nào — test màn hình trống) |
+| `ducminh@`, `thutrang@`, `quochuy@`, `ngocanh@`, `thanhtam@`, `khanhlinh@`, `giabao@`, `sarah@`, `minjun@`, `myduyen@`, `hainam@`, `baochau@phucnguyen.vn` | GUEST (có đơn tour / đánh giá) |
 
 Mật khẩu được lưu trong SQL dưới dạng BCrypt, không phải chuỗi thuần.
+
+### Kịch bản demo đã khớp sẵn
+
+Quy ước mã: folio = mã đơn đổi `BK-` thành `FO-` (giống code thật), ví dụ `BK-DEMO-004` ↔ `FO-DEMO-004`. Tổng tiền phòng = giá × 1,08 (VAT) × số đêm.
+
+| Mã đơn | Khách | Phòng | Trạng thái | Dùng để demo |
+| ------ | ----- | ----- | ---------- | ------------- |
+| BK-DEMO-001 | Nguyễn Gia Hân | DGV (chưa gán) | PENDING, chưa có QR | Thanh toán SePay từ "Đặt chỗ của tôi" |
+| BK-DEMO-002 | David Wilson | DOV (chưa gán) | CONFIRMED | Tra cứu đơn, check-in |
+| BK-DEMO-003 | Nguyễn Gia Hân | DGV-T2 | CHECKED_IN, FO-DEMO-003 nợ 2.850.000 | Folio có room service + tour ghi vào phòng |
+| BK-DEMO-004 | Trần Bảo Ngọc | DOV-T5 | CHECKED_IN, FO-DEMO-004 nợ 645.000 | Chặn check-out khi còn nợ → quyết toán → check-out |
+| BK-DEMO-005 | David Wilson | DOV-T4 | CHECKED_OUT, FO-DEMO-005 đã đóng | Lịch sử lưu trú, hàng chờ xóa dữ liệu |
+| BK-DEMO-008 | Phạm Đức Minh | VGV-1 | CHECKED_IN, trả phòng hôm nay, nợ 0 | Quyết toán (không thu thêm) rồi check-out |
+| BK-DEMO-009 | Lê Thu Trang | SGV-K1 | CHECKED_IN, FO-DEMO-009 còn nợ | Quyết toán folio có tour + room service |
+| BK-DEMO-010 | Hoàng Quốc Huy | DOV (chưa gán) | CONFIRMED, nhận phòng hôm nay | Check-in + khai báo lưu trú |
+
+Tour: 13 tour × 7–8 lịch, mỗi tour đủ trạng thái `COMPLETED` / `DEPARTED` / `SCHEDULED` (có khách và còn trống) / `FULL` / `CANCELLED`, 29–34 khách/tour, 6 hướng dẫn viên. Đánh giá tour có đủ đã duyệt / chờ duyệt / đã ẩn; còn đơn hoàn thành chưa đánh giá để demo gửi mới.
+
+Khai báo lưu trú và số giấy tờ được mã hóa bằng **khóa AES dev** trong `application-dev.yml`. Nếu đặt `APP_CRYPTO_AES_KEY` khác thì màn hình không giải mã được các dòng seed này.
+
+Cuối script có 2 bảng `invalid_*` đối soát chéo (mã folio, hạng phòng, trạng thái phòng, tiền, ghế tour, điểm danh, đánh giá, HDV trùng lịch…): tất cả phải bằng `0`.
 
 ## 8. Dữ liệu được tạo
 

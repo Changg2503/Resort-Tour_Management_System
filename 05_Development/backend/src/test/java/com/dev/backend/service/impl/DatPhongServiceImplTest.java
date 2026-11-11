@@ -3,7 +3,9 @@ package com.dev.backend.service.impl;
 import com.dev.backend.constant.enums.AuditAction;
 import com.dev.backend.constant.enums.BookingStatus;
 import com.dev.backend.constant.enums.IdType;
+import com.dev.backend.constant.enums.HousekeepingStatus;
 import com.dev.backend.constant.enums.OccupancyStatus;
+import com.dev.backend.constant.enums.OpenClosedStatus;
 import com.dev.backend.constant.enums.PaymentMethod;
 import com.dev.backend.constant.enums.UserStatus;
 import com.dev.backend.dto.request.CheckInRequest;
@@ -449,22 +451,35 @@ class DatPhongServiceImplTest {
     }
 
     @Test
-    void checkOut_hetNo_checkedOutVaTraPhongVeVacant() {
+    void checkOut_folioHetNoNhungChuaQuyetToan_bi400() {
+        loginAs("staff-1", "RECEPTIONIST");
+        DatPhong dp = donCo(BookingStatus.CHECKED_IN);
+        when(folioService.layChiTietFolioTheoBookingId("dp-1")).thenReturn(FolioResponse.builder()
+                .folioNumber("FO-1").balance(BigDecimal.ZERO).status(OpenClosedStatus.OPEN).build());
+
+        assertThatThrownBy(() -> service.checkOutLuuTru("dp-1")).isInstanceOf(CommonException.class)
+                .hasMessageContaining("chưa được quyết toán");
+        assertThat(dp.getStatus()).isEqualTo(BookingStatus.CHECKED_IN);
+    }
+
+    @Test
+    void checkOut_daQuyetToan_checkedOutVaPhongTrongChoDon() {
         loginAs("staff-1", "RECEPTIONIST");
         DatPhong dp = donCo(BookingStatus.CHECKED_IN);
         Phong p101 = phong("p-101", "101", deluxe, OccupancyStatus.OCCUPIED);
         dp.getDetails().get(0).setPhong(p101);
-        when(folioService.layChiTietFolioTheoBookingId("dp-1")).thenReturn(FolioResponse.builder().balance(BigDecimal.ZERO).build());
+        when(folioService.layChiTietFolioTheoBookingId("dp-1")).thenReturn(FolioResponse.builder()
+                .balance(BigDecimal.ZERO).status(OpenClosedStatus.CLOSED).build());
 
         service.checkOutLuuTru("dp-1");
 
         assertThat(dp.getStatus()).isEqualTo(BookingStatus.CHECKED_OUT);
         assertThat(p101.getOccupancyStatus()).isEqualTo(OccupancyStatus.VACANT);
+        assertThat(p101.getHousekeepingStatus()).isEqualTo(HousekeepingStatus.DIRTY);
+        assertThat(dp.getDetails().get(0).getActualCheckOut()).isNotNull();
     }
 
     @Test
-    @Disabled("BUG-M2-02 (31/10/2026): checkOutLuuTru() chỉ trả phòng của chi tiết đầu tiên về VACANT "
-            + "— bỏ @Disabled sau khi sửa DatPhongServiceImpl")
     void checkOut_donNhieuPhong_traTatCaPhongVeVacant() {
         loginAs("staff-1", "RECEPTIONIST");
         DatPhong dp = donCo(BookingStatus.CHECKED_IN);
@@ -473,7 +488,8 @@ class DatPhongServiceImplTest {
         dp.getDetails().get(0).setPhong(p101);
         ChiTietDatPhong ct2 = ChiTietDatPhong.builder().datPhong(dp).hangPhong(deluxe).phong(p102).build();
         dp.getDetails().add(ct2);
-        when(folioService.layChiTietFolioTheoBookingId("dp-1")).thenReturn(FolioResponse.builder().balance(BigDecimal.ZERO).build());
+        when(folioService.layChiTietFolioTheoBookingId("dp-1")).thenReturn(FolioResponse.builder()
+                .balance(BigDecimal.ZERO).status(OpenClosedStatus.CLOSED).build());
 
         service.checkOutLuuTru("dp-1");
 
