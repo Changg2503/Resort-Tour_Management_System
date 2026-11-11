@@ -24,7 +24,7 @@ export interface MonAnResponse {
   isAvailable: boolean;
 }
 
-/** Một dòng trong giỏ món ở client trước khi tạo đơn. */
+/** Một dòng trong giỏ hàng ở client trước khi tạo đơn. */
 export interface RestaurantCartItem {
   item: MonAnResponse;
   quantity: number;

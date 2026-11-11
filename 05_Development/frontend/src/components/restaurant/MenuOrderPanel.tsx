@@ -337,7 +337,7 @@ export default function MenuOrderPanel({
       {/* Section phân trang thực đơn */}
       <Pagination page={page} size={PAGE_SIZE} total={totalItems} onChange={setPage} />
 
-      {/* Section giỏ món nổi góc dưới phải */}
+      {/* Section giỏ hàng nổi góc dưới phải */}
       <FloatingCart
         open={cartOpen}
         mode={mode}

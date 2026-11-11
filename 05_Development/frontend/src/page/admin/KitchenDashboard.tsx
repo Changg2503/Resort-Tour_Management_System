@@ -506,7 +506,7 @@ export default function KitchenDashboard() {
       <Modal
         open={roomServiceOpen}
         title="Tạo dịch vụ tại phòng"
-        subtitle="Chọn phòng đang lưu trú, món ăn và ghi chú. Đơn sẽ được đưa vào luồng KOT hiện có."
+        subtitle="Chọn phòng đang lưu trú, món ăn và ghi chú."
         onClose={() => setRoomServiceOpen(false)}
         size="lg"
       >

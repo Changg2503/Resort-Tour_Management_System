@@ -656,8 +656,8 @@ export default function ReservationBoard() {
     <div className="space-y-6">
       <div className="space-y-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ Nhà hàng POS</p>
-          <h1 className="text-2xl font-black text-navy-900">Quản lý đặt bàn Nhà hàng</h1>
+          <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ Nhà hàng</p>
+          <h1 className="text-2xl font-black text-navy-900">Quản lý đặt bàn nhà hàng</h1>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <Input label="Ngày" type="date" value={reservationDate} onChange={(event) => changeDate(event.target.value)} className="min-w-40" />

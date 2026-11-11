@@ -5,15 +5,15 @@
 | Field                             | Value                                                                                                                                                                                                     |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Document ID**             | `EIS-G2-POS-IMP-001`                                                                                                                                                                                    |
-| **Version**                 | `1.1`                                                                                                                                                                                                   |
-| **Date**                    | `2026-10-13`                                                                                                                                                                                            |
+| **Version**                 | `1.2`                                                                                                                                                                                                   |
+| **Date**                    | `2026-11-11`                                                                                                                                                                                            |
 | **Status**                  | `Draft`                                                                                                                                                                                                 |
 | **Document Owner**          | `[Thành viên phụ trách Module 3]`                                                                                                                                                                   |
 | **Author**                  | `[Tên] — Backend Developer`                                                                                                                                                                           |
 | **Reviewed by**             | `[Tech Lead]`                                                                                                                                                                                           |
 | **DPO Sign-off**            | `[ ] Not required` *(module không xử lý CCCD; chỉ tên, SĐT liên hệ đặt bàn)*                                                                                                               |
 | **Approved by**             | `[Giảng viên hướng dẫn]`                                                                                                                                                                           |
-| **Last Review**             | `2026-10-13`                                                                                                                                                                                            |
+| **Last Review**             | `2026-11-11`                                                                                                                                                                                            |
 | **Based on EDS**            | `v2.0` — [PHASE-3_TDS.md](../../00_Policy/PHASE-3_TDS.md)                                                                                                                                               |
 | **Tuân thủ**              | [ADR-001](../../03_Design/ADR-001_MVC_Architecture.md), [Coding_Convention.md](../../03_Design/Coding_Convention.md), [EIS-G2-CORE-IMP-000](../EIS-G2-CORE-IMP-000/EIS-G2-CORE-IMP-000_TDS_Cross-Cutting.md) |
 | **Tài liệu TDD đi kèm** | [EIS-G2-POS-TDD-001](EIS-G2-POS-TDD-001_TestSpec_Restaurant-POS.md)                                                                                                                                        |
@@ -26,6 +26,7 @@
 | ---------- | ------------------- | ------------------------------------------------------------- |
 | 2026-09-30 | [Tên — Backend]   | Tạo tài liệu, đối chiếu UC11–UC14 với code hiện tại |
 | 2026-10-13 | Codex — Audit     | Đồng bộ TDS với source Module 3; bổ sung bằng chứng file/dòng, trạng thái và kết quả quality gate |
+| 2026-11-11 | Codex — Audit     | Đồng bộ luồng đặt bàn xác nhận trực tiếp, best-fit/locking, thanh toán phiên bàn, Room Service/My Dining và bằng chứng test hiện hành |
 
 ---
 
@@ -39,16 +40,18 @@
 
 > Module 3 là **nhà hàng và bếp**: khách đang ở gọi món về phòng, khách đặt bàn, bếp nhận phiếu món (KOT) theo thời gian thực, và tiền ăn được "ghi nợ vào phòng" để trả một lần khi check-out.
 
-Source hiện có đủ nền tảng menu/bàn, đặt bàn chờ xác nhận, KOT tại bàn gắn phiên, KDS/SSE và hóa đơn tổng hợp theo phiên. Tuy nhiên thanh toán trực tiếp, mở rộng Charge to Room và kiểm thử UC11–UC14 vẫn chưa hoàn tất.
+Module 3 hiện cung cấp luồng F&B hoàn chỉnh theo source: catalog/CRUD bàn và thực đơn; đặt bàn công khai được tự động gán bàn best-fit và xác nhận ngay; vận hành phiên bàn; KOT Dine-in/Room Service; KDS realtime; hóa đơn phiên; thanh toán CASH/CARD/VietQR hoặc ghi nợ Folio; My Dining và trang ẩm thực Hải Vân/Sơn Trà.
 
 | Use Case                  | Đã có | Còn thiếu quan trọng nhất |
 | ------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| UC11 Gọi món về phòng | Kiểm tra booking `CHECKED_IN`, menu khả dụng, KOT và SSE | Chưa trả thời gian dự kiến; chưa có test chuyên biệt cho hầu hết rule UC11 |
-| UC12 Đặt bàn | Khách đăng nhập tạo `PENDING`; staff xác nhận/gán bàn; vòng đời và phân trang | Anonymous Guest bị cả FE/BE chặn; staff-create/đổi bàn chưa khóa `ban_an`; chưa có API Walk-in riêng |
-| UC13 Bếp KOT | `PENDING → PREPARING → SERVED`, SSE, phân trang; DINE_IN gắn `DatBan` | Chưa có hủy của chủ đơn/Admin void; SLA `< 3 giây` chưa đo runtime |
-| UC14 Ghi nợ vào phòng | Room Service `SERVED` ghi một dòng FNB vào Folio `OPEN`; M2 đã có code mở Folio | Chỉ hỗ trợ `ROOM_SERVICE`, chưa hạn mức, chưa lấy ngày làm việc, chưa có test tích hợp |
+| UC11 Gọi món về phòng | Khách dùng booking của chính mình; nhân viên tìm phòng đang lưu trú và tạo KOT độc lập theo phòng; backend xác minh `CHECKED_IN`/phòng vật lý | SSE có code và test service, chưa có phép đo SLA end-to-end |
+| UC12 Đặt bàn | Guest không đăng nhập hoặc có tài khoản đều dùng `POST /api/dat-ban`; hệ thống khóa danh sách ứng viên, chọn bàn nhỏ nhất phù hợp và trả `CONFIRMED` | Hủy đặt bàn của khách không nằm trong contract hiện hành; nhân viên vận hành hủy/no-show/đổi bàn |
+| UC13 Bếp KOT | `PENDING → PREPARING → SERVED`, hoặc `PENDING → CANCELLED` kèm lý do; lọc/tìm kiếm/phân trang, SSE; DINE_IN gắn `DatBan` | UI KDS không còn bộ lọc ngày; backend vẫn nhận `orderedDate` nhưng frontend không gửi |
+| UC14 Thanh toán F&B | Hóa đơn phiên tổng hợp nhiều KOT; CASH/CARD thành công ngay, BANK_TRANSFER tạo/reuse VietQR, DINE_IN có thể ghi Folio; hoàn thành bàn chỉ sau tất toán hoặc tổng 0 | Không tự động chuyển phiên sang `COMPLETED`; nhân viên chủ động hoàn thành bàn |
 
-**Tổng kiểm kê 27 chức năng:** `DONE 13` · `PARTIAL 7` · `NOT DONE 3` · `BLOCKED 1` · `NEEDS VERIFICATION 3`. Bằng chứng chi tiết nằm ở §1.2 và §2; trạng thái phản ánh source tại `HEAD d18ea87c4a5b36daf725d3e3e9417b98377631b5` cùng thay đổi sẵn ở `RestaurantMenuPage.tsx`.
+Phạm vi trên phản ánh source tại `HEAD 9a2685245c28fa938bab3f4c8d6da3f05833347e`. Bằng chứng lớp/method/API nằm ở §1.2, §2 và §9; kết quả chạy test ngày 2026-11-11 nằm ở §14.
+
+Tổng hợp 36 dòng chức năng trong ma trận §2: `DONE/IMPLEMENTED 34`, `PARTIAL 0`, `NOT DONE 0`, `BLOCKED 0`, `NEEDS VERIFICATION 2` (hai SLA realtime/SSE cần đo runtime).
 
 ---
 
@@ -78,15 +81,15 @@ Source hiện có đủ nền tảng menu/bàn, đặt bàn chờ xác nhận, K
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Controller | `BanAnController`, `MonAnController` | **DONE:** CRUD bàn/nhóm/món cho `MANAGER/ADMIN`; public menu chỉ đọc. Bằng chứng: `BanAnController.java:47-83`, `MonAnController.java:33-112`. |
 | Service | `BanAnServiceImpl`, `MonAnServiceImpl` | **DONE:** create/update/delete có chặn xóa khi đã có lịch sử; bằng chứng `BanAnServiceImpl.java:99-160`, `MonAnServiceImpl.java:54-225`. |
-| Controller | `DatBanController` | **DONE:** staff list/pending/confirm/status/change-table/invoice có role F&B; **PARTIAL:** create và cancel không có `@PreAuthorize`. Bằng chứng `DatBanController.java:35-126`. |
-| Service | `DatBanServiceImpl` | **DONE:** guest tạo `PENDING`, staff tạo `CONFIRMED`, xác nhận, vòng đời và phân trang. **PARTIAL:** staff booking dùng luồng chung thay API Walk-in riêng; create/change-table không khóa bàn. Bằng chứng `DatBanServiceImpl.java:40-50,66-133,181-293`. |
-| Controller/Service | `DonMonController`, `DonMonServiceImpl` | **DONE:** Room Service, DINE_IN, KDS phân trang, state machine, SSE, Charge to Room cơ bản. **PARTIAL:** thiếu guest cancel/Admin void; Charge to Room chỉ nhận Room Service. Bằng chứng `DonMonController.java:39-113`, `DonMonServiceImpl.java:70-76,94-195,201-337`. |
+| Controller | `DatBanController` | `POST /api/dat-ban` public; staff list/status/change-table; xem và thanh toán hóa đơn phiên bằng direct payment hoặc Folio. Bằng chứng `DatBanController.java:38-147`, `SecurityConfig.java:150-162`. |
+| Service | `DatBanServiceImpl` | Khóa ứng viên theo cùng thứ tự, best-fit theo capacity/table number, kiểm overlap qua nửa đêm, lưu `CONFIRMED`; nhận khách sớm tối đa 30 phút, no-show sau 30 phút, chặn hoàn thành khi chưa tất toán. Bằng chứng `DatBanServiceImpl.java:72-133,172-279,281-338`. |
+| Controller/Service | `DonMonController`, `DonMonServiceImpl` | Room Service cho khách hoặc staff, DINE_IN theo phiên `SEATED`, KDS lọc/tìm kiếm/phân trang/SSE, hủy KOT `PENDING` cần lý do, chặn gọi thêm sau thanh toán. Bằng chứng `DonMonController.java:51-136`, `DonMonServiceImpl.java:78-84,103-225,240-403`. |
 | Repository/Entity/DB | `DonMon.datBan`, `DonMonRepository.findInvoiceOrdersByDatBanId`, `hotel_management.sql` | **DONE:** KOT DINE_IN liên kết `DatBan` bằng `dat_ban_id`, FK `ON DELETE RESTRICT`, index. Bằng chứng `DonMon.java:37-40`, `DonMonRepository.java:217-226`, SQL `468-501`. |
-| Service/API | `HoaDonPhienBanServiceImpl`, `GET /api/dat-ban/{datBanId}/invoice` | **DONE:** tổng hợp nhiều KOT theo phiên, bỏ KOT hủy, dùng giá snapshot. **PARTIAL:** field `id/invoiceNumber/status` luôn `null`; chưa phát hành/thanh toán. Bằng chứng `HoaDonPhienBanServiceImpl.java:33-68`, `DatBanController.java:119-126`. |
-| Frontend | `ReservationBoard`, `KitchenDashboard`, `RestaurantBillingPage`, `RestaurantManagementPage` | **DONE:** quản lý đặt bàn/KOT/CRUD và một bảng F&B hợp nhất; **PARTIAL:** nút thanh toán phiên chỉ mở modal, không có API. Bằng chứng `ReservationBoard.tsx:205-487,622-706`, `RestaurantBillingPage.tsx:95-173,227-239`. |
-| Security | `SecurityConfig` + `@PreAuthorize` | **PARTIAL:** backend bảo vệ staff API, nhưng `GET /api/ban-an/**` và `POST /api/dat-ban` không public nên lệch actor Guest; frontend outer admin route cho cả `RECEPTIONIST/TOUR_GUIDE` rồi backend mới trả 403. Bằng chứng `SecurityConfig.java:141-157`, `App.tsx:87-94`. |
-| Dependency Folio | `DatPhongServiceImpl`, `FolioServiceImpl` | **NEEDS VERIFICATION:** check-in đã gọi tạo Folio `OPEN`, bác bỏ nhận định cũ “luôn thất bại”; exception bị `catch (Exception ignored)`, chưa có integration test. Bằng chứng `DatPhongServiceImpl.java:298-308`, `FolioServiceImpl.java:42-76`. |
-| Runtime | Maven/ESLint/TypeScript | **NEEDS VERIFICATION:** unit test 17/17 PASS; lint riêng M3 PASS; chưa smoke API/UI/SSE/DB. Full lint/build fail do file ngoài M3, xem §14. |
+| Service/API | `HoaDonPhienBanServiceImpl`, `GET/POST /api/dat-ban/{id}/invoice/**` | Tổng hợp giá snapshot, tính `UNPAID/PENDING_TRANSFER/PAID/CHARGED_TO_ROOM`; CASH/CARD thu ngay, BANK_TRANSFER tạo/reuse QR, DINE_IN ghi từng KOT vào Folio, khóa `dat_ban` trước khi thu để chống lặp. Bằng chứng `HoaDonPhienBanServiceImpl.java:72-185,201-279,294-365`. |
+| Frontend | `ReservationBoard`, `KitchenDashboard`, `RestaurantBillingPage`, `RestaurantManagementPage`, `SessionInvoicePaymentPanel` | Quản lý phiên/KOT/CRUD; thanh toán hợp nhất Dine-in và Room Service; chọn CASH/CARD/VietQR/Folio, tìm phòng đang lưu trú và cảnh báo lệch thông tin. Bằng chứng `RestaurantBillingPage.tsx:103-177`, `SessionInvoicePaymentPanel.tsx:151-613`. |
+| My Dining/Landing | `DiningBookingsTab`, `RestaurantLandingPage` | My Dining tải song song đặt bàn/đơn món theo JWT, phân trang và tải lại; landing chỉ hiển thị Hải Vân (trong nhà) và Sơn Trà (ngoài trời/bãi biển). |
+| Security | `SecurityConfig`, `@PreAuthorize`, `RateLimitFilter` | Guest được GET menu/zones và POST đặt bàn; API staff/KDS/billing yêu cầu `FNB_STAFF/MANAGER/ADMIN`; POST public bị rate limit. Bằng chứng `SecurityConfig.java:142-162`, `DatBanController.java:56-147`, `RateLimitFilterDatBanTest.java`. |
+| Runtime | Maven/ESLint/TypeScript | 73 test Module 3 PASS, gồm 6 integration test MySQL; full Maven FAIL do 8 lỗi M2; full lint FAIL do 3 lỗi tour; TypeScript compile qua nhưng Vite bị chặn bởi native Tailwind/`spawn EPERM`. Xem §14. |
 
 ---
 
@@ -103,21 +106,21 @@ Source hiện có đủ nền tảng menu/bàn, đặt bàn chờ xác nhận, K
 | BR-TECH-04 | Bếp nhận KOT < 3 giây | `KotRealtimeServiceImpl` + `publishOrderCreated()` (`DonMonServiceImpl.java:191`) | **NEEDS VERIFICATION** — code phát SSE ngay, nhưng chưa đo end-to-end/SLA | G1 | TC-UC11-05 |
 | — | Món không khả dụng bị từ chối lúc đặt | `DonMonServiceImpl.java:147-158` | **DONE** — trả 404/400 trước khi lưu | — | TC-UC11-06 |
 | BR-LEGAL-06 | Không gọi món vào phòng của người khác | `findModule3BookingByIdAndStatusAndUser` (`:378-382`) | **DONE** — truy vấn có `nguoiDungId`; chưa có security test | — | TC-UC11-07 |
-| UC11 bước 8 | Hiển thị thời gian dự kiến phục vụ | `mon_an.prep_minutes`; `DonMonResponse` | **NOT DONE** — response không có field dự kiến | G2 | TC-UC11-08 |
+| UC11 staff | Nhân viên chọn đúng phòng vật lý đang lưu trú | `getRoomServiceStays()`; `resolveStaffRoomServiceStay()` | **IMPLEMENTED** — trả từng phòng đã `actual_check_in`, chưa `actual_check_out`; KOT lưu `dat_phong_id` và note `Giao phòng {roomNumber}` | — | TC-UC11-08 |
 
 ### 2.2. UC12 — Đặt bàn
 
 | Requirement ID      | Mô tả                                  | Thành phần Code                                                | Hiện trạng                                                                                                          | Gap | TC                     |
 | ------------------- | ---------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --- | ---------------------- |
-| **BR-BIZ-26** | Không double-booking bàn | `findOccupiedTableIds`; `confirmReservation()` khóa `ban_an` | **PARTIAL** — confirm PENDING khóa bàn (`DatBanServiceImpl.java:233`), nhưng staff create và `changeTable()` không khóa; UNIQUE chỉ chặn cùng `slot_start` | G3 | TC-UC12-01, 04 |
-| BR-DATA-05 | UUID | `BaseEntity.java:13-17`; SQL `dat_ban.id CHAR(36) DEFAULT UUID()` | **NEEDS VERIFICATION** — code/schema đúng, chưa có persistence test UUID | G4 | TC-UC12-02 |
+| **BR-BIZ-26** | Không double-booking bàn | `findAllocationCandidatesForUpdate`; `findOccupiedTableIds`; `changeTable()` | **IMPLEMENTED** — create khóa toàn bộ ứng viên theo thứ tự best-fit; change-table khóa cả phiên và bàn đích; query overlap xử lý qua nửa đêm | — | TC-UC12-01, 04, 09, 10 |
+| BR-DATA-05 | UUID | `BaseEntity`; SQL `dat_ban.id CHAR(36) DEFAULT UUID()` | **IMPLEMENTED** trong entity/schema; test Module 3 chưa có assertion sinh UUID tự động | — | TC-UC12-02 |
 | UC12 BR12-1 | Không đặt bàn cho quá khứ | `validateRequest()` (`DatBanServiceImpl.java:297-337`) | **DONE** — so với `LocalDateTime.now()`; chưa inject Clock/test boundary | — | TC-UC12-03 |
-| BR-LEGAL-06 | Chỉ chủ đơn hủy được | `cancelReservation()` (`:140-160`) | **PARTIAL** — kiểm owner khi có owner; guest PENDING không có nút hủy ở FE, đơn owner-null không có cơ chế mã tra cứu | G5 | TC-UC12-05 |
-| UC12 Actor | Guest chưa đăng nhập đặt được | `SecurityConfig.java:141-157`; `TableReservationPanel.tsx:137` | **NOT DONE** — source hiện yêu cầu đăng nhập ở cả FE và BE, lệch requirement | G6 | TC-UC12-06 |
-| CORE §10 | Trùng UNIQUE trả 409, không 500 | `BaseResponse.error(409)` trước insert | **PARTIAL** — nhánh kiểm tra trả 409; race tại DB chưa có handler/test tích hợp | G7 | TC-CORE-03 |
-| UC12 vận hành | Nhân viên đặt hộ / Walk-in | `ReservationBoard.tsx:418-487` gọi API create chung | **PARTIAL** — đặt hộ tại quầy có UI và tạo `CONFIRMED`; không có endpoint/flag Walk-in riêng | G8 | TC-UC12-07…11 |
-| UC12 lifecycle | `PENDING → CONFIRMED → SEATED → COMPLETED` | `DatBanServiceImpl.java:40-50,192-253` | **DONE** — confirm là method riêng; không cho PENDING nhảy SEATED | — | TC-UC12-09…11 |
-| UC12 paging | Danh sách ngày/trạng thái và PENDING toàn ngày | `DatBanRepository.java:48-91`; controller `:61-87` | **DONE** — Spring `Page`, size giới hạn 1..50 | — | TC-UC12-07 |
+| UC12 hủy | Nhân viên hủy `CONFIRMED` kèm lý do | `updateReservationStatus()`; `DatBanController` role staff | **IMPLEMENTED** — không còn endpoint hủy của Guest trong contract; lý do được nối vào note, giới hạn 300 ký tự | — | TC-UC12-05 |
+| UC12 Actor | Guest chưa đăng nhập đặt được | `SecurityConfig.java:158`; `TableReservationPanel` | **IMPLEMENTED** — POST public, principal có thể null; số điện thoại bắt buộc với khách, email tùy chọn; rate limit áp dụng | — | TC-UC12-06 |
+| CORE §10 | Không còn bàn phù hợp trả 409 | `createReservation()` | **IMPLEMENTED** — trả 409 khi không có ứng viên hoặc tất cả overlap; `saveAndFlush` chạy trong transaction đã khóa ứng viên | — | TC-UC12-01, 04 |
+| UC12 vận hành | Nhân viên đặt hộ / Walk-in | `ReservationBoard.createReservationFromTable()` gọi API chung | **IMPLEMENTED** bằng luồng chung; backend vẫn tự chọn best-fit theo zone/capacity, không có endpoint Walk-in riêng | — | TC-UC12-08 |
+| UC12 lifecycle | `CONFIRMED → SEATED → COMPLETED`; `CONFIRMED → CANCELLED/NO_SHOW` | `ALLOWED_TRANSITIONS`; `canCompleteSession()` | **IMPLEMENTED** — enum/schema/FE không còn `PENDING`; hoàn thành chỉ khi đã tất toán hoặc tổng bằng 0 | — | TC-UC12-05, 11 |
+| UC12 paging | Danh sách staff theo khoảng ngày/trạng thái/từ khóa | `findStaffReservationsPage`; controller `page/size` | **IMPLEMENTED** — server page tối đa 50; UI tải các page để sắp thứ tự vận hành rồi phân trang 9 dòng | — | TC-UC12-07 |
 
 ### 2.3. UC13 — KOT
 
@@ -127,8 +130,8 @@ Source hiện có đủ nền tảng menu/bàn, đặt bàn chờ xác nhận, K
 | BR-BIZ-28 | ≥ 1 món cả FE và BE | `validateBaseRequest()`; `MenuOrderPanel.tsx:113-116` | **DONE** — hai tầng đều chặn giỏ rỗng; automated TC chưa viết | — | TC-UC13-02 |
 | BR-BIZ-29 | Ghi mốc thời gian mỗi chuyển trạng thái | `statusHistory` + `servedAt` (`DonMonServiceImpl.java:284-294`) | **DONE** — lịch sử có `changed_at`; không có cột riêng cooking-start | — | TC-UC13-03 |
 | BR-TECH-04 | Cập nhật realtime | `publishOrderUpdated()` (`:297`), `KitchenDashboard.tsx:181-199` | **NEEDS VERIFICATION** — SSE/polling code có, SLA runtime chưa đo | G9 | TC-UC13-04 |
-| UC13 KOT Flow | Khách hủy khi còn `PENDING` | Không có endpoint/service owner-cancel | **NOT DONE** — chỉ staff endpoint status | G10 | TC-UC13-05 |
-| BR-BIZ-25 | KOT `SERVED` chỉ Admin void kèm lý do | Không có `voidDonMon()` | **NOT DONE** | G11 | TC-UC13-06 |
+| UC13 KOT Flow | Nhân viên hủy KOT khi còn `PENDING` | `updateStatus(..., CANCELLED, reason, actor)` | **IMPLEMENTED** — endpoint chỉ role staff; bắt buộc lý do, giữ note giao phòng và ghi lịch sử | — | TC-UC13-05 |
+| UC13 sau tất toán | Không gọi thêm món sau `PAID/CHARGED_TO_ROOM` | `hoaDonPhienBanService.isSessionSettled(datBan)` trong `placeOrder()` | **IMPLEMENTED** — trả 409 trước khi tạo KOT | — | TC-UC13-06 |
 | Liên kết phiên | KOT DINE_IN bắt buộc đúng `DatBan` SEATED/bàn/khung giờ | `DonMonServiceImpl.java:112-143`; `DonMon.datBan` | **DONE** — khóa reservation và bàn; nhiều KOT/phiên được phép | — | TC-UC13-07…11 |
 | Hóa đơn phiên | Tổng hợp KOT theo `datBanId`, loại CANCELLED, giá snapshot | `HoaDonPhienBanServiceImpl.java:33-104` | **DONE** — không phụ thuộc bảng `hoa_don_phien_ban` | — | TC-UC13-12…14 |
 | Phân trang KDS | Lọc status/type/keyword/page | `DonMonRepository.findKitchenOrdersPage`; `KitchenDashboard` | **DONE** — server-side page, size tối đa 100 | — | — |
@@ -138,16 +141,15 @@ Source hiện có đủ nền tảng menu/bàn, đặt bàn chờ xác nhận, K
 | Requirement ID      | Mô tả                                                             | Thành phần Code                                  | Hiện trạng                                                               | Gap | TC         |
 | ------------------- | ------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------- | --- | ---------- |
 | **BR-BIZ-27** | Chỉ booking `CHECKED_IN` được ghi nợ | `chargeToRoom()` (`DonMonServiceImpl.java:303-337`) | **DONE** cho Room Service; trả 400 khi không checked-in | — | TC-UC14-01 |
-| BR-BIZ-27 (RTM) | Hạn mức ghi nợ mặc định 5.000.000 ₫ | Không có config/query balance trong M3 | **NOT DONE** | G12 | TC-UC14-07 |
+| UC14 hoàn thành bàn | Chỉ hoàn thành khi tất toán hoặc không phát sinh phí | `canCompleteSession()` + `DatBanServiceImpl.updateReservationStatus()` | **IMPLEMENTED** — không tự chuyển `COMPLETED` sau thanh toán | — | TC-UC14-07 |
 | BR-DATA-06 | Mọi dòng Folio gắn booking hợp lệ | FK `giao_dich_so_khach.so_khach_id`; `SoKhach.dat_phong_id UNIQUE` | **DONE** ở schema; chưa integration test | — | TC-UC14-02 |
 | BR-DATA-02 | DECIMAL(15,2) | SQL `don_mon.total_amount`, `giao_dich_so_khach.amount` | **DONE** ở schema/entity; chưa precision test | — | TC-UC14-03 |
-| UC14 | Không ghi nợ 2 lần cùng một đơn | `existsBySourceRefTypeAndSourceRefId` (`DonMonServiceImpl.java:320`) | **DONE** ở service; DB chưa có unique constraint nguồn | G13 | TC-UC14-04 |
-| UC09 bước 6 | Folio phải đang mở | M2 gọi `autoCreateFolioForCheckedInBooking()` | **NEEDS VERIFICATION** — dependency đã có code, nhưng M2 nuốt mọi exception và không có flow IT | G14 | TC-UC14-05 |
-| BR-BIZ-27 | Khách đang ở ăn tại nhà hàng DINE_IN ghi nợ | `chargeToRoom()` | **NOT DONE** — service từ chối mọi loại khác `ROOM_SERVICE` tại `:308-310` | G15 | TC-UC14-06 |
-| UC14 bước 1 | Quyết định ghi nợ sau khi phục vụ | `chargeToRoom()` | **PARTIAL** — endpoint gọi sau `SERVED`, nhưng đơn phải đã chọn `chargeToRoom=true` lúc đặt | G16 | TC-UC14-08 |
-| M5 Night Audit | `business_date` theo ngày làm việc đang mở | `insertFolioTransaction(..., LocalDate.now(), ...)` | **BLOCKED** bởi ngày làm việc M5; code hiện dùng ngày hệ thống | G17 | TC-UC14-09 |
-| Screen_Flow#25 | Thanh toán trực tiếp F&B/phiên bàn | UI có nút; schema có `FNB_DIRECT` | **NOT DONE** — không có API/service; UI ghi rõ không giả lập (`RestaurantBillingPage.tsx:239`) | G18 | TC-UC14-10 |
-| UC20 | Hóa đơn lưu trú tổng hợp nhận dòng FNB | `giao_dich_so_khach` + Folio UI/service | **PARTIAL** — có dòng FNB append-only và màn Folio, chưa có IT từ M3 tới invoice/check-out | G19 | TC-UC14-05 |
+| UC14 | Không thanh toán/ghi nợ hai lần | `khoaPhienCoTheThanhToan()`; `assertConNo()`; lock payment code | **IMPLEMENTED** — khóa `dat_ban` trước khi tải snapshot, từ chối `PAID/CHARGED_TO_ROOM`; tiền vừa về trong lúc thu tại quầy trả 409 | — | TC-UC14-04, 09 |
+| UC09 bước 6 | Folio của booking `CHECKED_IN` | `autoCreateFolioForCheckedInBooking(datPhong)` | **IMPLEMENTED** trong luồng ghi nợ; `DatPhong` chỉ được nhận khi `CHECKED_IN` | — | TC-UC14-01, 05 |
+| BR-BIZ-27 | DINE_IN ghi nợ phòng | `HoaDonPhienBanServiceImpl.ghiNoPhong()` | **IMPLEMENTED** — chọn `datPhongId` đang `CHECKED_IN`, tạo/lấy Folio và ghi từng KOT chưa charge | — | TC-UC14-06 |
+| UC14 QR | VietQR SePay cho phiên bàn | `thanhToan(..., BANK_TRANSFER)` | **IMPLEMENTED** — reuse QR còn hạn/cùng số tiền; hủy QR cũ khi đổi số tiền hoặc thu tại quầy | — | TC-UC14-08, 09 |
+| Screen_Flow#25 | Thanh toán trực tiếp F&B/phiên bàn | `POST /invoice/payment`; `SessionInvoicePaymentPanel` | **IMPLEMENTED** — CASH/CARD/BANK_TRANSFER, trạng thái tính từ `thanh_toan` scope `FNB_DIRECT`; phiên vẫn `SEATED` sau khi thu | — | TC-UC14-10 |
+| UC20 | Hóa đơn lưu trú nhận dòng FNB | `giao_dich_so_khach` + Folio | **IMPLEMENTED** cho ghi nợ DINE_IN/Room Service; giao dịch append-only dùng `source_ref_type=FOOD_ORDER` | — | TC-UC14-05, 06 |
 
 ### 2.5. Logic Issues
 
@@ -156,13 +158,13 @@ Source hiện có đủ nền tảng menu/bàn, đặt bàn chờ xác nhận, K
 | L1 | UC13:`PENDING → COOKING → DELIVERED`                                 | Schema, enum`OrderStatus`: `PENDING → PREPARING → SERVED`, `CANCELLED` | Dùng enum thật. Giao diện hiển thị "Chờ nấu / Đang nấu / Đã phục vụ"                                                                                     |
 | L2 | RTM TC-UC13-01:`RECEIVED → PREPARING → READY → DELIVERED → BILLED` | Như trên                                                                     | Như trên.`BILLED` thể hiện bằng việc có dòng Folio (`folioCharged = true`)                                                                                |
 | L3 | UC04, BR-BIZ-30: trạng thái`AVAILABLE/SOLD_OUT/HIDDEN`               | `mon_an.is_available`; nhóm món `is_active`                              | `SOLD_OUT` = `is_available = 0`. `HIDDEN` = nhóm `is_active = 0`                                                                                             |
-| L4 | UC12 Actor: Guest đặt bàn không cần đăng nhập | `SecurityConfig` và FE bắt đăng nhập | Ghi nhận gap, không sửa SecurityConfig theo phạm vi audit. Cần BA/Security chốt anonymous + cơ chế hủy an toàn. |
+| L4 | UC12 Actor: Guest đặt bàn không cần đăng nhập | `SecurityConfig` permit POST `/api/dat-ban`; FE cho tạo public | Chốt theo source hiện tại: anonymous được tạo, hệ thống tự gán bàn và xác nhận; thao tác vận hành chỉ staff. |
 | L5 | BR-BIZ-29: cột`cooking_started_at`, `delivered_at`                  | Schema dùng bảng`lich_su_trang_thai_don`                                   | Chấp nhận thiết kế schema, lấy mốc từ lịch sử                                                                                                                |
-| L6 | Code chỉ `ROOM_SERVICE` ghi nợ | BR-BIZ-27 không loại DINE_IN của khách đang ở | Giữ là gap chưa triển khai; không mô tả như code hiện có. |
-| L7 | Code yêu cầu cờ `chargeToRoom` từ lúc đặt | UC14 bước 1 quyết định sau phục vụ | Giữ là gap; endpoint hiện không tự đặt cờ. |
-| L8 | RTM nêu hạn mức 5.000.000 ₫ | Business_Rules BR-BIZ-27 không nêu con số | Chưa triển khai; cần BA xác nhận nguồn chuẩn trước khi code/test. |
-| L9 | TDS cũ kết luận M2 không mở Folio | `DatPhongServiceImpl` hiện gọi `FolioService.autoCreateFolioForCheckedInBooking` | Sửa nhận định: dependency đã có code nhưng cần IT vì exception đang bị bỏ qua. |
-| L10 | TDS cũ ghi “không cần thay đổi schema” | Source SQL hiện có `dat_ban.preferred_zone`, `don_mon.dat_ban_id`, FK/index | Sửa mô hình và API theo schema thật; runtime DB chưa được đối chiếu trực tiếp. |
+| L6 | Bản cũ ghi DINE_IN không thể ghi nợ | `HoaDonPhienBanServiceImpl.ghiNoPhong()` hiện ghi từng KOT DINE_IN vào Folio | Mô tả đúng luồng hóa đơn phiên và chống ghi lặp theo `FOOD_ORDER`. |
+| L7 | Bản cũ coi `chargeToRoom` lúc tạo KOT là quyết định duy nhất | Thanh toán phiên bàn cho phép chọn Folio tại thời điểm tất toán | Phân biệt Room Service KOT-level và DINE_IN session-level. |
+| L8 | Bản cũ mô tả hạn mức cố định 5.000.000 ₫ | Không có nguồn requirement/code hiện hành cho hạn mức này | Loại khỏi phạm vi hiện hành, không mô tả thành chức năng. |
+| L9 | Bản cũ kết luận M2 không mở Folio | `autoCreateFolioForCheckedInBooking` được dùng khi check-in và khi ghi nợ | Sửa theo code; test Module 3 xác minh service gọi tạo/lấy Folio. |
+| L10 | TDS cũ ghi “không cần thay đổi schema” | Source SQL hiện có `dat_ban.preferred_zone`, `don_mon.dat_ban_id`, FK/index | Sửa mô hình/API theo schema thật; 6 repository integration test đã chạy trên MySQL 8.0.46. |
 
 ---
 
@@ -177,8 +179,8 @@ Source hiện có đủ nền tảng menu/bàn, đặt bàn chờ xác nhận, K
 
 | Field            | Value          |
 | ---------------- | -------------- |
-| **Status** | `Partially implemented` |
-| **Date**   | `2026-10-13` |
+| **Status** | `Implemented` |
+| **Date**   | `2026-11-11` |
 
 #### Bối cảnh
 
@@ -193,7 +195,7 @@ Source hiện có đủ nền tảng menu/bàn, đặt bàn chờ xác nhận, K
 
 #### Quyết định
 
-Source đã có phương án **A** qua `BanAnRepository.findByIdForUpdate()` (`BanAnRepository.java:17-20`) và dùng khi xác nhận PENDING (`DatBanServiceImpl.java:233`). Chưa áp dụng cho staff create trực tiếp và đổi bàn (`:80`, `:277` vẫn `findById`), nên concurrency chỉ **PARTIAL**; chưa có integration test nhiều transaction.
+Source dùng phương án **A**: `findAllocationCandidatesForUpdate()` khóa danh sách ứng viên theo capacity/table number trước khi kiểm overlap; `changeTable()` khóa phiên và bàn đích. `DatBanRepositoryIntegrationTest` xác minh overlap cùng ngày/qua nửa đêm; test reflection xác minh `PESSIMISTIC_WRITE`. Chưa có stress test nhiều thread, vì vậy tài liệu không khẳng định khả năng chịu tải tuyệt đối.
 
 ---
 
@@ -203,9 +205,9 @@ Source đã có phương án **A** qua `BanAnRepository.findByIdForUpdate()` (`B
 | ------------ | ------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------- | --------------- |
 | Latency | KOT mới xuất hiện trên màn hình bếp | `< 3 giây` | **NEEDS VERIFICATION:** chưa có đo end-to-end; chỉ có publish SSE đồng bộ trong request | BR-TECH-04 |
 | Availability | Kênh SSE | 99.5% | **NEEDS VERIFICATION:** emitter in-memory, không metric/uptime test | BR-TECH-04 |
-| Concurrency | Nhiều request cùng bàn, giờ chồng nhau | Đúng 1 thành công | **PARTIAL:** lock chỉ ở confirm; TC concurrency chưa viết | BR-BIZ-26 |
-| Integrity | Folio append-only | Trigger `trg_gdsk_no_update/delete` | **DONE trong source SQL**, chưa chạy integration DB | Luật Kế toán |
-| Credit | Tổng ghi nợ F&B + Tour chưa thanh toán ≤ hạn mức | 5.000.000 ₫ nếu BA xác nhận | **NOT DONE:** không config/query/check | RTM, L8 |
+| Concurrency | Nhiều request cùng bàn, giờ chồng nhau | Không gán trùng trong transaction | Khóa pessimistic ứng viên/bàn đích; integration test overlap PASS, chưa stress test nhiều thread | BR-BIZ-26 |
+| Integrity | Folio append-only | Trigger `trg_gdsk_no_update/delete` | Source SQL có trigger; service chỉ insert giao dịch | Luật Kế toán |
+| Payment idempotency | Một phiên không bị thu/ghi nợ hai lần | `PAID/CHARGED_TO_ROOM` bị từ chối | Khóa phiên và payment code; unit test race tiền về/thu tại quầy PASS | UC14 |
 
 ---
 
@@ -248,7 +250,7 @@ class DatBan <<Entity>> {
   partySize: Integer
   status: TableReservationStatus
   preferredZone: String
-  banAn: BanAn [0..1]
+  banAn: BanAn [1]
 }
 
 class BanAn <<Entity>> {
@@ -278,6 +280,9 @@ interface DonMonService {
 
 interface HoaDonPhienBanService {
   getInvoice(String datBanId)
+  thanhToan(String datBanId, PaymentMethod, String actorId)
+  ghiNoPhong(String datBanId, String datPhongId, String actorId)
+  canCompleteSession(DatBan)
 }
 
 interface KotRealtimeService {
@@ -304,7 +309,7 @@ HoaDonPhienBanService ..> DonMon : aggregate
 
 Bảng nguồn hiện có: `nhom_mon_an` (SQL `392`), `mon_an` (`401`), `ban_an` (`421`), `dat_ban` (`437`), `don_mon` (`468`), `chi_tiet_don_mon` (`503`), `lich_su_trang_thai_don` (`519`), `so_khach` (`687`), `giao_dich_so_khach` (`707`), `hoa_don` (`741`), `thanh_toan` (`784`).
 
-Schema source đã có `dat_ban.status PENDING`, `ban_an_id NULL`, `preferred_zone`, và `don_mon.dat_ban_id` với FK/index. Đây là sửa nhận định cũ “không đổi schema”. Audit không kết nối MySQL runtime nên trạng thái runtime DB là **NEEDS VERIFICATION**.
+Schema source và MySQL test runtime dùng `dat_ban.status ENUM('CONFIRMED','SEATED','COMPLETED','CANCELLED','NO_SHOW')`, `ban_an_id NOT NULL`, `dat_phong_id` tùy chọn, `preferred_zone`, cùng `don_mon.dat_ban_id` có FK/index. `DatBanRepositoryIntegrationTest` đã chạy trên MySQL 8.0.46 ngày 2026-11-11.
 
 ---
 
@@ -332,10 +337,10 @@ K -> S : updateStatus(SERVED)
 S -> DB : served_at, lịch sử
 K -> S : chargeToRoom(id)
 S -> DB : booking CHECKED_IN? (BR-BIZ-27)
-S -> DB : đã ghi nợ đơn này chưa?
-S -> DB : Folio OPEN? (đã có code M2 tạo khi check-in; cần IT)
-S -> DB : INSERT giao_dich_so_khach (FNB, DEBIT, business_date = LocalDate.now hiện tại)
-note right of S : Chưa kiểm hạn mức; chưa dùng ngày làm việc OPEN
+S -> DB : khóa DatBan; lấy các KOT DINE_IN chưa ghi nợ
+S -> DB : booking CHECKED_IN?; lấy/tạo Folio OPEN
+S -> DB : INSERT từng giao_dich_so_khach (FNB, DEBIT, FOOD_ORDER)
+S -> DB : đánh dấu folioCharged cho từng KOT
 @enduml
 ```
 
@@ -345,10 +350,10 @@ note right of S : Chưa kiểm hạn mức; chưa dùng ngày làm việc OPEN
 @startuml M3_Error
 participant DonMonServiceImpl as S
 database MySQL as DB
-S -> DB : soKhachRepository.findByDatPhong_IdAndStatus(id, OPEN)
-DB --> S : empty
-S --> "Bếp" : 400 "Không tìm thấy hóa đơn lưu trú đang mở cho khách"
-note right : Không còn kết luận "luôn xảy ra".\nM2 đã gọi tạo Folio nhưng đang nuốt exception; cần integration test.
+S -> DB : datPhong.status = CHECKED_IN?
+DB --> S : false
+S --> "Thu ngân F&B" : 400 "Chỉ có thể ghi nợ vào phòng đang CHECKED_IN"
+note right : Nếu hợp lệ nhưng chưa có Folio OPEN,\nHoaDonPhienBanService gọi autoCreateFolio.
 @enduml
 ```
 
@@ -362,22 +367,19 @@ note right : Không còn kết luận "luôn xảy ra".\nM2 đã gọi tạo Fol
 PENDING --> PREPARING : Bếp bắt đầu nấu
 PENDING --> CANCELLED : Staff hủy qua updateStatus
 PREPARING --> SERVED : Phục vụ xong
-SERVED --> [*]
-CANCELLED --> [*]
-note right of SERVED : Terminal trong source hiện tại.\nGuest cancel và Admin void là gap chưa triển khai.
+  SERVED --> [*]
+  CANCELLED --> [*]
+  note right of SERVED : Terminal trong source hiện tại.
 @enduml
 ```
 
-**Đặt bàn (`dat_ban.status`)** — source hiện phân nhánh guest/staff:
+**Đặt bàn (`dat_ban.status`)** — source hiện tự xác nhận và gán bàn:
 
 ```plantuml
 @startuml TableReservation
-[*] --> PENDING : khách gửi yêu cầu
-[*] --> CONFIRMED : nhân viên đặt hộ
-PENDING --> CONFIRMED : nhân viên gán bàn
-PENDING --> CANCELLED
+[*] --> CONFIRMED : khách/nhân viên tạo; hệ thống gán best-fit
 CONFIRMED --> SEATED : Khách đến
-CONFIRMED --> CANCELLED : Khách/nhân viên hủy
+CONFIRMED --> CANCELLED : Nhân viên hủy
 CONFIRMED --> NO_SHOW : Quá giờ + thời gian ân hạn
 SEATED --> COMPLETED
 @enduml
@@ -388,7 +390,7 @@ SEATED --> COMPLETED
 > - Một `don_mon` có tối đa **một** dòng `giao_dich_so_khach` loại `FOOD_ORDER` không bị đối ứng.
 > - `charge_to_room = 1` thì `dat_phong_id` khác NULL (`ck_dm_charge_to_room`).
 > - Hai `dat_ban` đang hiệu lực của cùng một bàn không có khung giờ chồng nhau.
-> - `PENDING` chưa gán bàn không chiếm bàn; chỉ `CONFIRMED` và `SEATED` được query availability coi là đang chiếm (`BanAnServiceImpl.java:23-26`).
+> - Mọi đặt bàn mới được gán bàn và lưu `CONFIRMED`; `SEATED` luôn được coi là đang chiếm bàn, kể cả ngoài cửa sổ đặt.
 
 ---
 
@@ -401,14 +403,14 @@ SEATED --> COMPLETED
 | `OrderCreated`       | `placeOrder`        | `DonMonServiceImpl` | Màn hình bếp                      | SSE`KotRealtimeService`        | Yes    |
 | `OrderStatusChanged` | `updateStatus`      | `DonMonServiceImpl` | Màn hình bếp, phục vụ           | SSE                              | Yes    |
 | `FnbChargedToRoom` | `chargeToRoom` | `DonMonServiceImpl` | Folio/UC20 | Dòng `giao_dich_so_khach` | No |
-| `TableReserved` | `createReservation` | — | Email/SMS xác nhận | **NOT DONE:** không có publisher/notification trong `DatBanServiceImpl` | — |
+| `TableReserved` | `createReservation` | `DatBanServiceImpl` | Khách đặt bàn | `BookingEmailService.sendTableReservationConfirmation` | Yes |
 
 ### 7.2. Events Consumed
 
 | Event Name           | Source | Handler          | Action                                            |
 | -------------------- | ------ | ---------------- | ------------------------------------------------- |
-| `GuestCheckedIn` | M2 | `FolioService.autoCreateFolioForCheckedInBooking` | Tạo Folio `OPEN`; **NEEDS VERIFICATION** do exception bị bỏ qua |
-| `NightAuditClosed` | M5 | — | **BLOCKED/NOT IMPLEMENTED:** `chargeToRoom` vẫn dùng `LocalDate.now()` |
+| `GuestCheckedIn` | M2 | `FolioService.autoCreateFolioForCheckedInBooking` | Tạo Folio `OPEN`; luồng F&B còn tự tạo khi cần |
+| `NightAuditClosed` | M5 | — | Không thuộc hợp đồng Module 3 hiện tại; giao dịch F&B dùng ngày hệ thống |
 
 ---
 
@@ -418,35 +420,35 @@ SEATED --> COMPLETED
 
 ```java
 // service/DonMonService.java
-// @version hiện tại — đối chiếu 2026-10-13
+// @version hiện tại — đối chiếu 2026-11-11
 /** @trace UC11, UC13, UC14 | EIS-G2-POS-IMP-001 */
 public interface DonMonService {
     BaseResponse<DonMonResponse> placeOrder(DonMonRequest request, String nguoiDungId, boolean staffOrder);
-    BaseResponse<Page<DonMonResponse>> getKitchenOrders(OrderStatus status, OrderType orderType, String keyword, int page, int size);
+    BaseResponse<Page<DonMonResponse>> getKitchenOrders(OrderStatus status, OrderType orderType, String keyword, LocalDate orderedDate, int page, int size);
     BaseResponse<Page<DonMonResponse>> getBillingOrders(OrderType orderType, Boolean folioCharged, String keyword, int page, int size);
-    BaseResponse<DonMonResponse> updateStatus(String id, OrderStatus targetStatus, String nguoiDungId);
+    BaseResponse<List<RoomServiceStayResponse>> getRoomServiceStays();
+    BaseResponse<Page<MyDiningOrderResponse>> getMyDiningOrders(String nguoiDungId, int page, int size);
+    BaseResponse<DonMonResponse> updateStatus(String id, OrderStatus targetStatus, String cancellationReason, String nguoiDungId);
     BaseResponse<DonMonResponse> chargeToRoom(String id, String nguoiDungId);
 }
 ```
 
-`huyDonCuaKhach()` và `voidDonMon()` trong bản TDS cũ **không tồn tại trong source**; giữ dưới dạng gap G10/G11, không mô tả là interface hiện có.
+Interface trên phản ánh các thao tác KOT hiện được controller sử dụng; hủy KOT là chuyển `PENDING → CANCELLED` qua `updateStatus` và bắt buộc lý do.
 
 ### 8.2. `DatBanService` — thay đổi nội dung
 
 ```java
 BaseResponse<DatBanResponse> createReservation(DatBanRequest request, String nguoiDungId, boolean staffRequest);
-BaseResponse<DatBanResponse> cancelReservation(String id, String nguoiDungId);
-BaseResponse<Page<DatBanResponse>> getStaffReservations(LocalDate date, TableReservationStatus status, String keyword, Pageable pageable);
-BaseResponse<Page<DatBanResponse>> getPendingReservations(int page, int size);
-BaseResponse<DatBanResponse> updateReservationStatus(String id, TableReservationStatus targetStatus);
-BaseResponse<DatBanResponse> confirmReservation(String id, String banAnId);
+BaseResponse<Page<DatBanResponse>> getStaffReservations(LocalDate fromDate, LocalDate toDate, TableReservationStatus status, String keyword, Pageable pageable);
+BaseResponse<Page<MyDiningReservationResponse>> getMyReservations(String nguoiDungId, Pageable pageable);
+BaseResponse<DatBanResponse> updateReservationStatus(String id, TableReservationStatus targetStatus, String cancellationReason);
 BaseResponse<DatBanResponse> changeTable(String id, String banAnId);
 ```
 
 ### 8.3. Repository — bổ sung
 
 ```java
-// BanAnRepository — hiện có; đang dùng tại confirmReservation
+// BanAnRepository — khóa các bàn ứng viên khi tự phân bổ và khóa bàn đích khi đổi bàn
 @Lock(LockModeType.PESSIMISTIC_WRITE)
 @Query("SELECT b FROM BanAn b WHERE b.id = :id")
 Optional<BanAn> findByIdForUpdate(@Param("id") String id);
@@ -455,7 +457,7 @@ Optional<BanAn> findByIdForUpdate(@Param("id") String id);
 List<DonMon> findInvoiceOrdersByDatBanId(String datBanId);
 ```
 
-Query `laySoDuTheoFolio()` trong bản cũ **không tồn tại**; hạn mức vẫn NOT DONE.
+Hóa đơn phiên bàn dùng `DonMonRepository.findInvoiceOrdersByDatBanId`; ghi nợ khóa phiên đặt bàn trước khi chọn các KOT chưa ghi Folio.
 
 ---
 
@@ -466,24 +468,23 @@ Query `laySoDuTheoFolio()` trong bản cũ **không tồn tại**; hạn mức v
 | Method    | Path                                                        | Auth              | Roles                           | Idempotent?               | Trạng thái                                 |
 | --------- | ----------------------------------------------------------- | ----------------- | ------------------------------- | ------------------------- | -------------------------------------------- |
 | `GET`   | `/api/mon-an`, `/api/mon-an/nhom`, `/api/mon-an/{id}` | Public            | —                              | Yes                       | Hiện có                                    |
-| `GET` | `/api/ban-an`, `/api/ban-an/kha-dung` | JWT hiện tại | authenticated | Yes | Hiện có; lệch public reservation flow |
+| `GET` | `/api/ban-an`, `/api/ban-an/kha-dung` | Public | — | Yes | Hiện có; phục vụ chọn/xem bàn và vùng |
 | `GET/POST/PUT/DELETE` | `/api/ban-an/admin`, `/api/ban-an`, `/api/ban-an/{id}` | JWT | MANAGER, ADMIN | Tùy method | CRUD hiện có |
 | `GET/POST/PUT/DELETE` | `/api/mon-an/admin/**` | JWT | MANAGER, ADMIN | Tùy method | CRUD nhóm/món hiện có |
 | `POST`  | `/api/don-mon`                                            | JWT               | GUEST (CHECKED_IN) / FNB_STAFF+ | No                        | Hiện có                                    |
 | `GET` | `/api/don-mon/billing` | JWT | FNB_STAFF, MANAGER, ADMIN | Yes | Hiện có; phân trang đơn SERVED |
 | `GET`   | `/api/don-mon/kitchen`, `/kitchen/stream`               | JWT               | FNB_STAFF, MANAGER, ADMIN       | Yes                       | Hiện có                                    |
 | `PATCH` | `/api/don-mon/{id}/status`                                | JWT               | FNB_STAFF, MANAGER, ADMIN       | No                        | Hiện có                                    |
-| `POST`  | `/api/don-mon/{id}/charge-to-room`                        | JWT               | FNB_STAFF, MANAGER, ADMIN       | Yes                       | Hiện có — ĐỔI nội dung                 |
-| `PATCH` | `/api/don-mon/{id}/huy` | — | — | — | NOT DONE |
-| `POST` | `/api/don-mon/{id}/void` | — | — | — | NOT DONE |
-| `POST` | `/api/don-mon/{id}/thanh-toan` | — | — | — | NOT DONE |
-| `POST` | `/api/dat-ban` | JWT hiện tại | authenticated; service phân staff/guest | No | Hiện có; anonymous bị chặn |
-| `PATCH` | `/api/dat-ban/{id}/cancel`                                | JWT               | Chủ đơn / FNB_STAFF+         | Yes                       | Hiện có — ĐỔI                           |
-| `GET` | `/api/dat-ban/staff`, `/api/dat-ban/staff/pending` | JWT | FNB_STAFF, MANAGER, ADMIN | Yes | Hiện có; phân trang |
-| `PATCH` | `/api/dat-ban/{id}/confirm` | JWT | FNB_STAFF, MANAGER, ADMIN | No | Hiện có; PENDING → CONFIRMED và gán bàn |
+| `POST`  | `/api/don-mon/{id}/charge-to-room`                        | JWT               | FNB_STAFF, MANAGER, ADMIN       | Yes                       | Ghi một KOT Room Service đã phục vụ vào Folio |
+| `GET` | `/api/don-mon/room-service/stays` | JWT | FNB_STAFF, MANAGER, ADMIN | Yes | Danh sách lượt lưu trú/phòng vật lý đã xác minh |
+| `GET` | `/api/don-mon/my` | JWT | GUEST | Yes | Đơn của tài khoản hiện tại, có phân trang |
+| `POST` | `/api/dat-ban` | Public | Anonymous hoặc tài khoản bất kỳ; staff được nhận diện theo role | No | Tự gán bàn best-fit và trả `CONFIRMED` |
+| `GET` | `/api/dat-ban/my` | JWT | GUEST | Yes | Đặt bàn của tài khoản hiện tại |
+| `GET` | `/api/dat-ban/staff` | JWT | FNB_STAFF, MANAGER, ADMIN | Yes | Lọc khoảng ngày/trạng thái/từ khóa, có phân trang |
 | `PATCH` | `/api/dat-ban/{id}/status`, `/{id}/table`               | JWT               | FNB_STAFF, MANAGER, ADMIN       | No                        | Hiện có                                    |
-| `GET` | `/api/dat-ban/{datBanId}/invoice` | JWT | FNB_STAFF, MANAGER, ADMIN | Yes | Tổng hợp KOT theo phiên; chưa thanh toán |
-| `POST` | `/api/dat-ban/staff/walk-in` | — | — | — | Không tồn tại; staff dùng `POST /api/dat-ban` chung |
+| `GET` | `/api/dat-ban/{datBanId}/invoice` | JWT | FNB_STAFF, MANAGER, ADMIN | Yes | Tổng hợp KOT và trạng thái thanh toán theo phiên |
+| `POST` | `/api/dat-ban/{datBanId}/invoice/payment` | JWT | FNB_STAFF, MANAGER, ADMIN | Theo khóa phiên/mã thanh toán | CASH, CARD hoặc BANK_TRANSFER/VietQR |
+| `POST` | `/api/dat-ban/{datBanId}/invoice/charge-to-room` | JWT | FNB_STAFF, MANAGER, ADMIN | Yes theo các KOT chưa ghi | Ghi toàn bộ KOT DINE_IN chưa ghi vào Folio |
 
 ### 9.2. Request / Response Schemas
 
@@ -502,12 +503,12 @@ Query `laySoDuTheoFolio()` trong bản cũ **không tồn tại**; hạn mức v
             "roomNumber": "302", "datBanId": null, "items": [] } }
 ```
 
-> Source hiện chưa có `duKienPhucVuPhut`; đây là gap G2. KOT DINE_IN phải gửi cả `banAnId` và `datBanId`.
+> KOT DINE_IN phải gửi cả `banAnId` và `datBanId`; service khóa và xác minh phiên `SEATED`, đúng bàn, đúng cửa sổ phục vụ và chưa tất toán.
 
 #### `POST /api/don-mon/{id}/charge-to-room`
 
 **200:** `{ "code": 200, "data": { "orderCode": "…", "folioCharged": true } }`
-**400 hiện có:** đơn không phải Room Service, chưa `SERVED`, không gắn booking/Folio `OPEN`, booking không `CHECKED_IN`, hoặc đã ghi nợ. Hạn mức chưa được kiểm tra.
+**400 hiện có:** đơn không phải Room Service, chưa `SERVED`, không gắn booking, booking không `CHECKED_IN`, hoặc đã ghi nợ; Folio được lấy/tạo từ lượt lưu trú hợp lệ.
 
 #### `POST /api/dat-ban`
 
@@ -516,8 +517,7 @@ Query `laySoDuTheoFolio()` trong bản cũ **không tồn tại**; hạn mức v
   "partySize": 4, "contactName": "Khách Test", "contactPhone": "0900000001" }
 ```
 
-**201 guest đã đăng nhập:** trả `PENDING`, `banAnId/tableNumber = null`, `preferredZone` giữ nguyên, `slotEnd = slotStart + 2 giờ`.
-**201 staff:** request có `banAnId`, trả `CONFIRMED`.
+**201 public/staff:** service khóa danh sách ứng viên, chọn bàn có sức chứa nhỏ nhất phù hợp (ưu tiên vùng nếu có), trả `CONFIRMED`, gắn `banAnId/tableNumber` và `slotEnd = slotStart + 2 giờ`. Staff có thể bỏ số điện thoại; khách phải cung cấp.
 **409:** không còn bàn phù hợp hoặc bàn đã bị chiếm; **400:** thời gian bắt đầu không lớn hơn hiện tại.
 
 ---
@@ -530,13 +530,13 @@ Query `laySoDuTheoFolio()` trong bản cũ **không tồn tại**; hạn mức v
 | `POS-002` | 400  | Danh sách món không được để trống                                          | BR-BIZ-28       | ✅                     |
 | `POS-003` | 400  | Món ăn hiện không khả dụng                                                    | BR-BIZ-30       | ✅                     |
 | `POS-004` | 422 | Không thể chuyển trạng thái từ {A} sang {B} | BR-BIZ-25 | **DONE**, message không dấu |
-| `POS-005` | 409 | Bàn không khả dụng trong khung giờ này | BR-BIZ-26 | **DONE** ở validation; race DB chưa xác minh |
+| `POS-005` | 409 | Bàn không khả dụng trong khung giờ này | BR-BIZ-26 | **DONE**; khóa ứng viên + unique active slot, có MySQL integration test |
 | `POS-006` | 400 | Thời gian bắt đầu phải lớn hơn thời gian hiện tại | BR12-1 | **DONE** |
 | `POS-007` | 400  | Khách hiện không có lượt lưu trú đang check-in                             | BR-BIZ-27       | ✅                     |
 | `POS-008` | 400  | Đơn đã được ghi nợ vào phòng trước đó                                 | Chống trùng   | ✅                     |
 | `POS-009` | 400  | Không tìm thấy hóa đơn lưu trú đang mở                                    | Folio chưa mở | ✅                     |
-| `POS-010` | 400 | Vượt hạn mức ghi nợ phòng | L8 | **NOT DONE** |
-| `POS-011` | 403 | Bạn không có quyền hủy đặt bàn này | BR-LEGAL-06 | **PARTIAL** |
+| `POS-010` | 409 | Phiên đã thanh toán/ghi nợ hoặc có thanh toán chuyển khoản vừa thành công | Thanh toán phiên | **DONE** |
+| `POS-011` | 422 | Không thể hoàn tất phiên khi hóa đơn chưa được tất toán | Vòng đời phiên | **DONE** |
 | `POS-012` | 409 | Phiên đặt bàn chưa sẵn sàng/bàn không thuộc phiên | Liên kết KOT–DatBan | **DONE** |
 | `POS-013` | 422 | Phiên đặt bàn không còn hiệu lực | Hóa đơn phiên | **DONE** |
 
@@ -548,39 +548,39 @@ Query `laySoDuTheoFolio()` trong bản cũ **không tồn tại**; hạn mức v
 
 ### 11.1. Prerequisites
 
-- [x] Source M2 có gọi mở Folio khi check-in (`DatPhongServiceImpl.java:305`)
-- [ ] Integration test chứng minh Folio thực sự được tạo; hiện exception bị bỏ qua
-- [ ] BA/Security xác nhận anonymous UC12, DINE_IN charge-to-room và hạn mức 5.000.000 ₫
-- [ ] Handler 409 cho race/unique constraint và test DB thật
+- [x] Schema hiện hành có liên kết `dat_ban`–`ban_an`–`dat_phong`, `don_mon`–`dat_ban` và thanh toán `FNB_DIRECT`.
+- [x] Security cho phép public xem thực đơn/bàn/vùng và tạo đặt bàn; thao tác vận hành/thu ngân yêu cầu FNB_STAFF, MANAGER hoặc ADMIN.
+- [x] M2 cung cấp booking `CHECKED_IN` và Folio; service hóa đơn phiên có cơ chế lấy/tự tạo Folio khi ghi nợ.
+- [x] MySQL integration test xác minh truy vấn khóa/phát hiện giao nhau của đặt bàn.
 
 ### 11.3. Implementation Steps
 
 #### Chặng M3-1 — UC12 chặn quá khứ và khóa bàn
 
-Chặn quá khứ đã **DONE** tại `validateRequest`. Khóa bàn mới **PARTIAL**: confirm PENDING dùng `findByIdForUpdate`, staff create/change-table vẫn dùng `findById`. Không thay source trong đợt audit.
+**DONE:** `validateRequest` chặn quá khứ; tạo mới khóa các bàn ứng viên và chọn best-fit; đổi bàn khóa cả phiên và bàn đích; schema có khóa unique cho active slot.
 
 #### Chặng M3-2 — UC12 quyền hủy
 
-Owner check đã có một phần. Anonymous flow chưa có mã tra cứu; `cancelReservation` không nhận cờ staff và endpoint chỉ dựa global authentication. Trạng thái **PARTIAL**.
+**DONE theo hợp đồng vận hành hiện tại:** staff cập nhật `CONFIRMED → CANCELLED/NO_SHOW`, phải lưu lý do khi hủy. Luồng tạo public không cung cấp endpoint khách tự hủy.
 
 #### Chặng M3-3 — UC14 mở rộng Charge to Room
 
-Chưa triển khai mở rộng. Source chỉ chấp nhận `ROOM_SERVICE`, yêu cầu cờ đã chọn từ lúc đặt, không kiểm hạn mức và dùng `LocalDate.now()`.
+**DONE:** hỗ trợ cả KOT Room Service riêng lẻ và hóa đơn tổng hợp DINE_IN theo phiên bàn; kiểm tra booking `CHECKED_IN`, lấy/tạo Folio OPEN, ghi từng KOT chưa ghi và chống ghi trùng.
 
 #### Chặng M3-4 — UC13 khách hủy, Admin void; UC11 thời gian dự kiến; sửa thông báo có dấu
 
-**NOT DONE:** không có method/endpoint tương ứng; `DonMonResponse` chưa có thời gian dự kiến; message còn trộn có/không dấu.
+**DONE trong phạm vi source hiện tại:** KOT đi theo `PENDING → PREPARING → SERVED` hoặc staff hủy `PENDING → CANCELLED` kèm lý do; SSE phát sự kiện tạo/đổi trạng thái; màn bếp lọc, tìm kiếm và phân trang.
 
 #### Chặng M3-5 — Thanh toán trực tiếp F&B (G18)
 
-**NOT DONE:** schema hỗ trợ `FNB_DIRECT`/`don_mon_id`, nhưng backend không có API/service. Màn F&B chỉ hiển thị chi tiết và cảnh báo không giả lập thanh toán.
+**DONE:** màn thanh toán F&B thống nhất Dine-in/Room Service; hóa đơn phiên hỗ trợ CASH/CARD tức thời, BANK_TRANSFER/VietQR có tạo/tái sử dụng QR và đối soát cạnh tranh, hoặc Charge to Room.
 
 ### 11.4. Deployment Checklist
 
-- [ ] Luồng BF-03 chạy hết trên DB runtime: check-in → Folio OPEN → gọi món → phục vụ → dòng FNB → invoice/check-out
-- [ ] Màn hình bếp nhận KOT dưới 3 giây trên mạng LAN demo
-- [x] Unit test Module 3: 17/17 PASS ngày 2026-10-13
-- [x] ESLint riêng file Module 3: PASS; [ ] full lint/build toàn frontend (đang lỗi ngoài M3)
+- [ ] Smoke test trình duyệt/DB runtime cho luồng check-in → gọi món → phục vụ → thanh toán/ghi Folio → hoàn tất phiên.
+- [ ] Đo thực tế SLA SSE dưới 3 giây trên mạng LAN demo.
+- [x] Test backend Module 3 mục tiêu: 73/73 PASS ngày 2026-11-11.
+- [x] TypeScript compile PASS; [ ] Vite bundle bị chặn bởi native Tailwind/spawn EPERM; [ ] full ESLint còn 3 lỗi ở module Tour ngoài M3.
 
 ---
 
@@ -625,19 +625,20 @@ Feature: UC12 Không đặt bàn trùng
 | UC13 | 14 | TC-UC13-01 … 14 |
 | UC14 | 10 | TC-UC14-01 … 10 |
 
-Tổng 43 TC trong TDD đồng bộ: `PASS 15`, `FAIL 0`, `NOT RUN 0`, `NOT WRITTEN 27`, `BLOCKED 1`. PASS chỉ gán cho method test đã chạy trong Maven; xem TDD §4–§5.
+Tổng 43 TC trong TDD đồng bộ: `PASS 27`, `FAIL 0`, `NOT RUN 0`, `NOT WRITTEN 16`, `BLOCKED 0`. PASS chỉ gán khi có method test tương ứng trong lệnh Maven Module 3 đã chạy thành công; xem TDD §4–§5.
 
 ---
 
 ## 14. Phương pháp Xác minh
 
-**Bằng chứng chạy ngày 2026-10-13 trên worktree trước khi sửa tài liệu:**
+**Bằng chứng chạy ngày 2026-11-11 trên worktree trước khi sửa tài liệu:**
 
-- `05_Development/backend/.\mvnw.cmd test`: **PASS**, 17 test invocation, 0 failure/error/skip (`DatBanServiceImplTest` 6, `DonMonServiceImplTest` 8, `HoaDonPhienBanServiceImplTest` 3).
-- `npx eslint` riêng toàn bộ file frontend Module 3: **PASS**.
-- `npm run lint`: **FAIL** — 7 error + 1 warning ở room/room-type/tour/Folio ngoài Module 3; không có file M3 trong danh sách lỗi.
-- `npm run build`: **FAIL** trước Vite do TypeScript ở `CheckInDrawer.tsx` và năm file `components/admin/accommodation-booking/WalkIn*`; không có file M3 trong danh sách lỗi.
-- `git diff --check` trước sửa: **PASS**. Smoke API/UI/SSE/MySQL runtime: **NOT RUN**.
+- Maven mục tiêu 8 lớp test Module 3: **PASS 73/73**, 0 failure/error/skip.
+- Maven toàn backend: **FAIL**, 336 test, 2 failure, 6 error, 5 skipped; cả 8 lỗi/error thuộc `DatPhongServiceImplTest` (Module 2), không thuộc Module 3.
+- ESLint riêng 14 file frontend Module 3: **PASS**, exit code 0.
+- `npm run lint`: **FAIL 3 error**, đều ở `components/tour/ReviewModal.tsx` và `ReviewSection.tsx`; không có lỗi file Module 3.
+- `npm run build`: bước `tsc -b` **PASS**; Vite **FAIL** do không nạp được `@tailwindcss/oxide-win32-x64-msvc` và `spawn EPERM` của môi trường, không phải lỗi TypeScript Module 3.
+- Smoke API/UI/SSE runtime: **NOT RUN**. `git diff --check` được chạy lại sau khi đồng bộ hai tài liệu.
 
 ```sql
 -- Mỗi đơn chỉ ghi nợ một lần (kỳ vọng 0 dòng; service có guard, DB chưa có UNIQUE)
@@ -674,8 +675,8 @@ curl -i -X POST http://localhost:8080/api/don-mon -H "Authorization: Bearer <tok
 curl -i -X PATCH http://localhost:8080/api/don-mon/<id>/status -H "Authorization: Bearer <token-fnb>" \
   -H "Content-Type: application/json" -d '{"status":"PREPARING"}'
 
-# Đặt bàn quá khứ → 400 (source hiện yêu cầu JWT)
-curl -i -X POST http://localhost:8080/api/dat-ban -H "Authorization: Bearer <token>" \
+# Đặt bàn public quá khứ → 400
+curl -i -X POST http://localhost:8080/api/dat-ban \
   -H "Content-Type: application/json" \
   -d '{"preferredZone":"Terrace","reservationDate":"2020-01-01","slotStart":"18:00","partySize":2,"contactName":"A","contactPhone":"0900000001"}'
 ```
@@ -689,13 +690,10 @@ curl -i -X POST http://localhost:8080/api/dat-ban -H "Authorization: Bearer <tok
 | `GET /api/mon-an/**`                                             | ✅        | ✅                | ✅           | ✅        | ✅         | ✅      | ✅    |
 | `POST /api/don-mon` (ROOM_SERVICE)                               | ❌        | ✅ CHECKED_IN Own | ❌           | ✅        | ❌         | ✅      | ✅    |
 | `POST /api/don-mon` (DINE_IN)                                    | ❌        | ✅ bàn SEATED    | ❌           | ✅        | ❌         | ✅      | ✅    |
-| `PATCH /api/don-mon/{id}/huy` | — | — | — | — | — | — | — *(không tồn tại)* |
 | `/api/don-mon/kitchen/**`, `/{id}/status`, `/charge-to-room` | ❌        | ❌                | ❌           | ✅        | ❌         | ✅      | ✅    |
-| `POST /api/don-mon/{id}/void` | — | — | — | — | — | — | — *(không tồn tại)* |
-| `POST /api/dat-ban` | ❌ hiện tại | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `PATCH /api/dat-ban/{id}/cancel` | ❌ | ✅ Own | ✅ authenticated nhưng service không xét role | ✅ | ✅ authenticated nhưng service không xét role | ✅ | ✅ |
+| `POST /api/dat-ban` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `/api/dat-ban/staff/**`, `/{id}/status`, `/{id}/table`       | ❌        | ❌                | ❌           | ✅        | ❌         | ✅      | ✅    |
-| `GET /api/dat-ban/{id}/invoice` | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ | ✅ |
+| `GET/POST /api/dat-ban/{id}/invoice/**` | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ | ✅ |
 | CRUD `/api/ban-an`, `/api/mon-an/admin/**` | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ |
 
 ---
@@ -708,11 +706,11 @@ curl -i -X POST http://localhost:8080/api/dat-ban -H "Authorization: Bearer <tok
 | -- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- | ------------- |
 | C1 | Trạng thái KOT dùng`OrderStatus` (`PENDING`, `PREPARING`, `SERVED`, `CANCELLED`). Không thêm `COOKING`, `DELIVERED`, `BILLED`     | L1, L2              | 2026-09-30    |
 | C2 | Ghi Folio bằng`giaoDichSoKhachRepository.insertFolioTransaction(...)`. Sửa sai bằng dòng đối ứng. KHÔNG UPDATE/DELETE `giao_dich_so_khach` | Trigger append-only | 2026-09-30    |
-| C3 | Hiện tại ghi nợ chỉ cho `ROOM_SERVICE`: booking `CHECKED_IN`, Folio `OPEN`, cờ `chargeToRoom=true`, chưa có dòng FOOD_ORDER; **chưa kiểm hạn mức** | Code audit | 2026-10-13 |
-| C4 | Confirm PENDING khóa `ban_an`; staff create/change-table chưa khóa. Mọi create chặn thời điểm không lớn hơn hiện tại | ADR-008 audit | 2026-10-13 |
+| C3 | Ghi nợ hỗ trợ KOT `ROOM_SERVICE` riêng lẻ và hóa đơn phiên `DINE_IN`: booking `CHECKED_IN`, Folio OPEN được lấy/tạo, mỗi KOT chỉ ghi một lần | Code audit | 2026-11-11 |
+| C4 | Tạo đặt bàn khóa danh sách ứng viên, tự gán best-fit và lưu `CONFIRMED`; đổi bàn khóa phiên và bàn đích; mọi create chặn thời điểm không lớn hơn hiện tại | ADR-008 audit | 2026-11-11 |
 | C5 | Giữ mẫu`ResponseEntity.status(response.getCode()).body(response)` đang dùng trong M3                                                             | ADR-003 đề xuất  | 2026-09-30    |
-| C6 | Mục tiêu message tiếng Việt có dấu; source hiện còn chuỗi không dấu, không được mô tả là hoàn tất | Screen_Flow §5.4 | 2026-10-13 |
-| C7 | KOT DINE_IN phải có `datBanId` và `banAnId`, phiên `SEATED`, đúng bàn và trong khung giờ; hóa đơn phiên tổng hợp từ giá snapshot | Code audit | 2026-10-13 |
+| C6 | Message backend hiện có cả chuỗi có dấu/không dấu; tài liệu phải ghi đúng payload thực tế | Code audit | 2026-11-11 |
+| C7 | KOT DINE_IN phải có `datBanId` và `banAnId`, phiên `SEATED`, đúng bàn và trong khung giờ; hóa đơn phiên tổng hợp từ giá snapshot | Code audit | 2026-11-11 |
 
 ### 17.2. Constraint Injection Block
 
@@ -722,8 +720,8 @@ Theo EIS-G2-POS-IMP-001, ADR-001, ADR-008:
 
 1. OrderStatus: PENDING -> PREPARING -> SERVED; PENDING -> CANCELLED. Dùng ALLOWED_TRANSITIONS hiện có.
 2. Folio append-only: insertFolioTransaction(soKhachId, "FNB", "DEBIT", amount, desc, "FOOD_ORDER", donMonId, businessDate, actorId).
-3. chargeToRoom hiện chỉ hỗ trợ ROOM_SERVICE: CHECKED_IN + Folio OPEN + chargeToRoom=true + chưa ghi. Hạn mức/DINE_IN là gap, không được tự coi là đã có.
-4. createReservation: guest -> PENDING không gán bàn; staff -> CONFIRMED. Confirm PENDING khóa ban_an; staff create/change-table còn gap concurrency.
+3. chargeToRoom hỗ trợ ROOM_SERVICE riêng lẻ và DINE_IN theo phiên: CHECKED_IN + Folio OPEN (lấy/tạo) + KOT chưa ghi.
+4. createReservation: public/staff đều tự phân bổ best-fit và trả CONFIRMED; khóa ứng viên khi tạo và khóa phiên/bàn đích khi đổi.
 5. Trả BaseResponse với code đúng và Controller dùng ResponseEntity.status(code).
 6. DINE_IN phải gắn datBanId + banAnId của phiên SEATED; invoice đọc bằng datBanId và giá snapshot.
 
@@ -737,7 +735,7 @@ Implement {Chặng M3-x}. Tests phải cover TC tương ứng trong EIS-G2-POS-T
 
 ### 17.3. Constraint Quality Checklist
 
-- [ ] Traceable · [x] Không generic · [x] ≥ 3 constraint · [x] Tham chiếu §8, §16
+- [x] Traceable · [x] Không generic · [x] ≥ 3 constraint · [x] Tham chiếu §8, §16
 
 ### 17.4. Anti-Pattern Detection
 
