@@ -1,0 +1,106 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="UC_Admin_v2" name="Use Case Diagram v2 - Admin (role ADMIN + MANAGER)">
+    <mxGraphModel dx="2379" dy="1060" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="boundary" parent="1" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fontStyle=1;fontSize=14;" value="PhucNguyen Resort &amp;amp; Tour Hub" vertex="1">
+          <mxGeometry height="950" width="520" x="260" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="uc01" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Login" vertex="1">
+          <mxGeometry height="60" width="170" x="290" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="uc08" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="View operations dashboard" vertex="1">
+          <mxGeometry height="60" width="170" x="290" y="205" as="geometry" />
+        </mxCell>
+        <mxCell id="uc03" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Manage staff accounts &amp;amp; roles" vertex="1">
+          <mxGeometry height="60" width="170" x="290" y="290" as="geometry" />
+        </mxCell>
+        <mxCell id="uc04a" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Manage room types &amp;amp; rooms" vertex="1">
+          <mxGeometry height="60" width="170" x="290" y="375" as="geometry" />
+        </mxCell>
+        <mxCell id="uc04b" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Manage menu, dish groups &amp;amp; tables" vertex="1">
+          <mxGeometry height="60" width="170" x="290" y="460" as="geometry" />
+        </mxCell>
+        <mxCell id="uc04c" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Manage tours &amp;amp; departures" vertex="1">
+          <mxGeometry height="60" width="170" x="290" y="545" as="geometry" />
+        </mxCell>
+        <mxCell id="uc19" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Moderate tour reviews" vertex="1">
+          <mxGeometry height="60" width="170" x="310" y="630" as="geometry" />
+        </mxCell>
+        <mxCell id="uc05" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Approve / Reject deletion request" vertex="1">
+          <mxGeometry height="60" width="170" x="313" y="715" as="geometry" />
+        </mxCell>
+        <mxCell id="purge" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Force immediate purge" vertex="1">
+          <mxGeometry height="60" width="170" x="308" y="800" as="geometry" />
+        </mxCell>
+        <mxCell id="docs" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="View guest ID documents" vertex="1">
+          <mxGeometry height="60" width="170" x="308" y="888" as="geometry" />
+        </mxCell>
+        <mxCell id="reset" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Reset staff password / lock account" vertex="1">
+          <mxGeometry height="60" width="170" x="551" y="288" as="geometry" />
+        </mxCell>
+        <mxCell id="img" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Manage room type images" vertex="1">
+          <mxGeometry height="60" width="170" x="520" y="375" as="geometry" />
+        </mxCell>
+        <mxCell id="guide" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Assign tour guide" vertex="1">
+          <mxGeometry height="60" width="170" x="547" y="542" as="geometry" />
+        </mxCell>
+        <mxCell id="tbs" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Update tour booking status" vertex="1">
+          <mxGeometry height="60" width="170" x="308" y="960" as="geometry" />
+        </mxCell>
+        <mxCell id="queue" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Monitor purge queue" vertex="1">
+          <mxGeometry height="60" width="170" x="565" y="800" as="geometry" />
+        </mxCell>
+        <mxCell id="A" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=12;fontStyle=1;" value="Admin" vertex="1">
+          <mxGeometry height="90" width="60" x="60" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="l0" edge="1" parent="1" source="A" style="html=1;rounded=0;endArrow=none;endFill=0;strokeWidth=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc01">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l1" edge="1" parent="1" source="A" style="html=1;rounded=0;endArrow=none;endFill=0;strokeWidth=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc08">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l2" edge="1" parent="1" source="A" style="html=1;rounded=0;endArrow=none;endFill=0;strokeWidth=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc03">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l3" edge="1" parent="1" source="A" style="html=1;rounded=0;endArrow=none;endFill=0;strokeWidth=1;" target="uc04a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l4" edge="1" parent="1" source="A" style="html=1;rounded=0;endArrow=none;endFill=0;strokeWidth=1;" target="uc04b">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l5" edge="1" parent="1" source="A" style="html=1;rounded=0;endArrow=none;endFill=0;strokeWidth=1;" target="uc04c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l6" edge="1" parent="1" source="A" style="html=1;rounded=0;endArrow=none;endFill=0;strokeWidth=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l7" edge="1" parent="1" source="A" style="html=1;rounded=0;endArrow=none;endFill=0;strokeWidth=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc05">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l8" edge="1" parent="1" source="A" style="html=1;rounded=0;endArrow=none;endFill=0;strokeWidth=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="purge">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l9" edge="1" parent="1" source="A" style="html=1;rounded=0;endArrow=none;endFill=0;strokeWidth=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="docs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l10" edge="1" parent="1" source="A" style="html=1;rounded=0;endArrow=none;endFill=0;strokeWidth=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="tbs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r11" edge="1" parent="1" source="uc03" style="html=1;rounded=0;dashed=1;endArrow=open;endFill=0;strokeWidth=1;fontSize=10;labelBackgroundColor=#ffffff;" target="reset" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r12" edge="1" parent="1" source="uc04a" style="html=1;rounded=0;dashed=1;endArrow=open;endFill=0;strokeWidth=1;fontSize=10;labelBackgroundColor=#ffffff;" target="img" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r13" edge="1" parent="1" source="uc04c" style="html=1;rounded=0;dashed=1;endArrow=open;endFill=0;strokeWidth=1;fontSize=10;labelBackgroundColor=#ffffff;" target="guide" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r14" edge="1" parent="1" source="purge" style="html=1;rounded=0;dashed=1;endArrow=open;endFill=0;strokeWidth=1;fontSize=10;labelBackgroundColor=#ffffff;" target="queue" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

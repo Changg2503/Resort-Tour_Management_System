@@ -54,6 +54,8 @@ public enum AuditAction {
     PERSONAL_DATA_PURGE_RELEASED,
     /** Lễ tân đánh dấu khách yêu cầu xóa ngay, chờ ADMIN thực hiện. */
     PERSONAL_DATA_PURGE_REQUESTED,
+    /** Một mục hàng chờ lỗi liên tiếp tới ngưỡng cảnh báo — cần admin xem last_error. */
+    PERSONAL_DATA_PURGE_STUCK,
 
     // Thanh toán SePay (PAY-01..11)
     PAYMENT_SUCCEEDED,

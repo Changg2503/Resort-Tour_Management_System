@@ -64,9 +64,16 @@ export const PURGE_FILTER_OPTIONS: [PurgeQueueFilterKey, string][] = [
 ];
 
 /** Hàng chờ — trạng thái đơn khiến đơn vào hàng chờ */
+/** Loại đơn trong hàng chờ xóa dữ liệu */
+export const PURGE_TARGET_LABEL: Record<string, string> = {
+  DAT_PHONG: "Đặt phòng",
+  DAT_TOUR: "Đặt tour",
+  DAT_BAN: "Đặt bàn",
+};
+
 export const PURGE_TRIGGER_LABEL: Record<string, string> = {
   CHECKED_OUT: "Đã trả phòng",
-  COMPLETED: "Hoàn tất tour",
+  COMPLETED: "Hoàn tất",
   NO_SHOW: "Không đến",
   CANCELLED: "Đã hủy",
 };

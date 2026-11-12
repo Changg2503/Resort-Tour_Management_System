@@ -24,8 +24,6 @@ public class PersonalDataPurgeScheduler {
 
     /** Giới hạn mỗi lượt để job không chạy quá lâu; còn lại để lượt sau. */
     static final int BATCH_SIZE = 200;
-    /** Quá số lần lỗi này thì log ERROR để admin xử lý. */
-    // static final int ALERT_ATTEMPTS = 5;
 
     private final PersonalDataPurgeService purgeService;
 
@@ -52,8 +50,10 @@ public class PersonalDataPurgeScheduler {
             } catch (RuntimeException exception) {
                 log.error("Không xóa được dữ liệu cá nhân của mục hàng chờ {}", id, exception);
                 try {
-                    purgeService.recordFailure(id,
+                    int attempts = purgeService.recordFailure(id,
                             exception.getClass().getSimpleName() + ": " + exception.getMessage());
+                    if (attempts == PersonalDataPurgeService.ALERT_ATTEMPTS)
+                        log.error("Mục hàng chờ {} đã lỗi {} lần liên tiếp — cần admin xem last_error", id, attempts);
                 } catch (RuntimeException recordException) {
                     log.error("Không ghi được lỗi cho mục hàng chờ {}", id, recordException);
                 }

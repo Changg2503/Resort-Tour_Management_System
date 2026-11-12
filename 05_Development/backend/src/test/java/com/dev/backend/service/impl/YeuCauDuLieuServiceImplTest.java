@@ -67,6 +67,7 @@ class YeuCauDuLieuServiceImplTest {
     @Mock private NguoiDungRepository nguoiDungRepository;
     @Mock private DatPhongRepository datPhongRepository;
     @Mock private DatTourRepository datTourRepository;
+    @Mock private com.dev.backend.repository.DatBanRepository datBanRepository;
     @Mock private DataAnonymizationService anonymizationService;
     @Mock private AuditLogService auditLogService;
     @Mock private EmailService emailService;
@@ -82,7 +83,7 @@ class YeuCauDuLieuServiceImplTest {
     @SuppressWarnings("unchecked")
     void setUp() {
         service = new YeuCauDuLieuServiceImpl(yeuCauRepository, nguoiDungRepository, datPhongRepository, datTourRepository,
-                anonymizationService, auditLogService, emailService, jdbcTemplate, nguoiDungService, transactionManager, 72);
+                datBanRepository, anonymizationService, auditLogService, emailService, jdbcTemplate, nguoiDungService, transactionManager, 72);
         khach = NguoiDung.builder().email("khach@test.vn").fullName("Khách A").status(UserStatus.ACTIVE)
                 .roles(new HashSet<>(Set.of(VaiTro.builder().code("GUEST").build()))).build();
         khach.setId("u-1");
@@ -154,6 +155,30 @@ class YeuCauDuLieuServiceImplTest {
 
         assertThatThrownBy(() -> service.guiYeuCauXoa(req("Matkhau1")))
                 .isInstanceOf(CommonException.class).hasMessageContaining("hoàn tất các đặt chỗ");
+    }
+
+    @Test
+    void guiYeuCau_conDatBanSapToi_409() {
+        loginAs("u-1", "khach@test.vn", "GUEST");
+        when(datBanRepository.existsByNguoiDung_IdAndStatusInAndReservationDateGreaterThanEqual(
+                eq("u-1"), eq(YeuCauDuLieuServiceImpl.ACTIVE_TABLE), eq(java.time.LocalDate.now()))).thenReturn(true);
+
+        assertThatThrownBy(() -> service.guiYeuCauXoa(req("Matkhau1")))
+                .isInstanceOf(CommonException.class).hasMessageContaining("đặt bàn nhà hàng sắp tới");
+        verify(yeuCauRepository, never()).save(any());
+    }
+
+    @Test
+    void jobThuLai_khachVuaDatBanMoi_chuaAnDanhHoa() {
+        yc.setStatus(DataRequestStatus.PROCESSING);
+        when(yeuCauRepository.findByStatus(DataRequestStatus.PROCESSING)).thenReturn(List.of(yc));
+        when(datBanRepository.existsByNguoiDung_IdAndStatusInAndReservationDateGreaterThanEqual(
+                eq("u-1"), eq(YeuCauDuLieuServiceImpl.ACTIVE_TABLE), any())).thenReturn(true);
+
+        assertThat(service.retryProcessing(LocalDateTime.now())).isZero();
+
+        verify(anonymizationService, never()).anonymize(anyString());
+        assertThat(yc.getStatus()).isEqualTo(DataRequestStatus.PROCESSING);
     }
 
     @Test

@@ -302,7 +302,7 @@ CREATE TABLE dat_phong (
                            id                  CHAR(36)      NOT NULL DEFAULT (UUID()),
                            booking_code        VARCHAR(20)   NOT NULL,
                            nguoi_dung_id       CHAR(36)          NULL,   -- NULL = đặt tại quầy cho khách vãng lai
-                           contact_name        VARCHAR(150)  NOT NULL,   -- snapshot; UC05 thay bằng Anonymous_<id> khi ẩn danh
+                           contact_name        VARCHAR(150)  NOT NULL,   -- snapshot; UC05 thay bằng Anon_<8 ký tự cuối id> khi ẩn danh
                            contact_email       VARCHAR(190)      NULL,
                            contact_phone       VARCHAR(20)       NULL,
                            id_number_raw       VARCHAR(50)       NULL,   -- DEPRECATED (V2): luôn NULL, chỉ giữ để migrate dữ liệu cũ
@@ -1203,7 +1203,7 @@ END$$
 -- ---------------------------------------------------------------------
 -- Ẩn danh hóa khách (UC05) — công cụ DBA, cùng quy tắc với
 -- DataAnonymizationService (Java, luồng chính). BR-LEGAL-04:
---   Tên -> Anonymous_<8 ký tự đầu id>, Email -> SHA-256(email)@anonymized.local,
+--   Tên -> Anon_<8 ký tự hex cuối id>, Email -> anon_<8 ký tự hex cuối id>@anonymized.local,
 --   SĐT -> NULL. Giữ nguyên bản ghi tài chính (hóa đơn, thanh toán) — BR05-2.
 -- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_an_danh_hoa_khach(
@@ -1224,6 +1224,22 @@ BEGIN
 
     DELETE FROM ho_so_khach WHERE nguoi_dung_id = p_nguoi_dung_id;   -- file ảnh .enc do ứng dụng xóa
 
+    -- Nhật ký Email/SMS: che người nhận theo email / SĐT của tài khoản và liên hệ ghi trên đơn (chạy TRƯỚC khi xóa liên hệ)
+    UPDATE nhat_ky_thong_bao n
+    SET n.recipient = '[đã xóa]'
+    WHERE n.recipient IN (
+        SELECT email FROM nguoi_dung WHERE id = p_nguoi_dung_id
+        UNION SELECT phone FROM nguoi_dung WHERE id = p_nguoi_dung_id AND phone IS NOT NULL
+        UNION SELECT contact_email FROM dat_phong WHERE nguoi_dung_id = p_nguoi_dung_id AND contact_email IS NOT NULL
+        UNION SELECT contact_phone FROM dat_phong WHERE nguoi_dung_id = p_nguoi_dung_id AND contact_phone IS NOT NULL
+        UNION SELECT contact_email FROM dat_tour  WHERE nguoi_dung_id = p_nguoi_dung_id AND contact_email IS NOT NULL
+        UNION SELECT contact_phone FROM dat_tour  WHERE nguoi_dung_id = p_nguoi_dung_id AND contact_phone IS NOT NULL
+        UNION SELECT contact_email FROM dat_ban   WHERE nguoi_dung_id = p_nguoi_dung_id AND contact_email IS NOT NULL
+        UNION SELECT contact_phone FROM dat_ban   WHERE nguoi_dung_id = p_nguoi_dung_id AND contact_phone IS NOT NULL)
+       OR JSON_UNQUOTE(JSON_EXTRACT(n.payload, '$.bookingCode')) IN (
+        SELECT booking_code FROM dat_phong WHERE nguoi_dung_id = p_nguoi_dung_id
+        UNION SELECT booking_code FROM dat_tour WHERE nguoi_dung_id = p_nguoi_dung_id);
+
     UPDATE dong_y_du_lieu
     SET granted = 0, revoked_at = NOW()
     WHERE nguoi_dung_id = p_nguoi_dung_id AND revoked_at IS NULL;
@@ -1233,7 +1249,7 @@ BEGIN
     WHERE nguoi_dung_id = p_nguoi_dung_id AND revoked_at IS NULL;
 
     UPDATE dat_phong
-    SET contact_name        = CONCAT('Anonymous_', LEFT(p_nguoi_dung_id, 8)),
+    SET contact_name        = CONCAT('Anon_', RIGHT(REPLACE(p_nguoi_dung_id, '-', ''), 8)),
         contact_email       = NULL,
         contact_phone       = NULL,
         id_number_raw       = NULL,
@@ -1256,15 +1272,20 @@ BEGIN
 
     -- W2-M1: đặt tour / đặt bàn / đơn món
     UPDATE dat_tour
-    SET contact_name  = CONCAT('Anonymous_', LEFT(p_nguoi_dung_id, 8)),
+    SET contact_name  = CONCAT('Anon_', RIGHT(REPLACE(p_nguoi_dung_id, '-', ''), 8)),
         contact_phone = NULL
     WHERE nguoi_dung_id = p_nguoi_dung_id;
 
     UPDATE dat_ban
-    SET contact_name  = CONCAT('Anonymous_', LEFT(p_nguoi_dung_id, 8)),
+    SET contact_name  = CONCAT('Anon_', RIGHT(REPLACE(p_nguoi_dung_id, '-', ''), 8)),
         contact_phone = NULL,
+        contact_email = NULL,
         note          = NULL
     WHERE nguoi_dung_id = p_nguoi_dung_id;
+
+    -- Đánh giá: xóa nội dung khách tự viết, GIỮ số sao (điểm trung bình tour)
+    UPDATE danh_gia SET comment = NULL
+    WHERE nguoi_dung_id = p_nguoi_dung_id AND comment IS NOT NULL;
 
     UPDATE don_mon d
     SET d.note = NULL
@@ -1281,9 +1302,9 @@ BEGIN
       AND k.exported_at IS NOT NULL;
 
     UPDATE nguoi_dung
-    SET email              = CONCAT(SHA2(LOWER(email), 256), '@anonymized.local'),
+    SET email              = CONCAT('anon_', RIGHT(REPLACE(id, '-', ''), 8), '@anonymized.local'),
         password_hash      = '!',
-        full_name          = CONCAT('Anonymous_', LEFT(id, 8)),
+        full_name          = CONCAT('Anon_', RIGHT(REPLACE(id, '-', ''), 8)),
         phone              = NULL,
         verification_token = NULL,
         temp_password_hash = NULL,
@@ -1355,15 +1376,15 @@ UNION ALL SELECT '10000000-0000-0000-0000-000000000009', id FROM vai_tro WHERE c
 --   ...13 xoa.chan.tour : còn đơn tour CONFIRMED sắp khởi hành     -> gửi yêu cầu bị chặn (409)
 --   ...14 xoa.tuchoi    : đã có 1 yêu cầu REJECTED                  -> được gửi lại yêu cầu mới
 --   ...15 (đã ẩn danh)  : kết quả sau khi xóa, xem ở bộ lọc "Đã ẩn danh"
--- Mật khẩu 123456 (@demo_password). Email ẩn danh = SHA-256(email gốc) + '@anonymized.local' như DataAnonymizationService.
+-- Mật khẩu 123456 (@demo_password). Email ẩn danh = 'anon_' + 8 ký tự hex cuối id + '@anonymized.local' như DataAnonymizationService.
 -- ---------------------------------------------------------------------
 INSERT INTO nguoi_dung (id, email, password_hash, full_name, phone, status, email_verified_at, anonymized_at, deleted_at, created_at) VALUES
 ('10000000-0000-0000-0000-000000000011', 'xoa.ok@demo.phucnguyen.vn',         @demo_password, 'Trương Thanh Bình', '0912000011', 'ACTIVE', NOW() - INTERVAL 40 DAY, NULL, NULL, NOW() - INTERVAL 40 DAY),
 ('10000000-0000-0000-0000-000000000012', 'xoa.chan.phong@demo.phucnguyen.vn', @demo_password, 'Lý Hải Yến',        '0912000012', 'ACTIVE', NOW() - INTERVAL 30 DAY, NULL, NULL, NOW() - INTERVAL 30 DAY),
 ('10000000-0000-0000-0000-000000000013', 'xoa.chan.tour@demo.phucnguyen.vn',  @demo_password, 'Mai Quốc Việt',     '0912000013', 'ACTIVE', NOW() - INTERVAL 25 DAY, NULL, NULL, NOW() - INTERVAL 25 DAY),
 ('10000000-0000-0000-0000-000000000014', 'xoa.tuchoi@demo.phucnguyen.vn',     @demo_password, 'Đinh Thu Trang',    '0912000014', 'ACTIVE', NOW() - INTERVAL 20 DAY, NULL, NULL, NOW() - INTERVAL 20 DAY),
-('10000000-0000-0000-0000-000000000015', CONCAT(SHA2('da.xoa@demo.phucnguyen.vn', 256), '@anonymized.local'),
-                                                                              @demo_password, 'Anonymous_10000000', NULL,        'ANONYMIZED', NOW() - INTERVAL 60 DAY, NOW() - INTERVAL 10 DAY, NOW() - INTERVAL 10 DAY, NOW() - INTERVAL 60 DAY);
+('10000000-0000-0000-0000-000000000015', 'anon_00000015@anonymized.local',
+                                                                              @demo_password, 'Anon_00000015', NULL,        'ANONYMIZED', NOW() - INTERVAL 60 DAY, NOW() - INTERVAL 10 DAY, NOW() - INTERVAL 10 DAY, NOW() - INTERVAL 60 DAY);
 
 INSERT INTO nguoi_dung_vai_tro (nguoi_dung_id, vai_tro_id)
 SELECT '10000000-0000-0000-0000-000000000011', id FROM vai_tro WHERE code = 'GUEST'

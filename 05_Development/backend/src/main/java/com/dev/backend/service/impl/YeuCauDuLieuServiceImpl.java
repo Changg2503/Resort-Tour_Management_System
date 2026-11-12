@@ -4,6 +4,7 @@ import com.dev.backend.constant.enums.AuditAction;
 import com.dev.backend.constant.enums.BookingStatus;
 import com.dev.backend.constant.enums.DataRequestStatus;
 import com.dev.backend.constant.enums.DataRequestType;
+import com.dev.backend.constant.enums.TableReservationStatus;
 import com.dev.backend.constant.enums.UserStatus;
 import com.dev.backend.dto.request.YeuCauDuLieuCreateRequest;
 import com.dev.backend.dto.request.YeuCauDuLieuRejectRequest;
@@ -13,6 +14,7 @@ import com.dev.backend.entity.NguoiDung;
 import com.dev.backend.entity.VaiTro;
 import com.dev.backend.entity.YeuCauDuLieu;
 import com.dev.backend.exception.customize.CommonException;
+import com.dev.backend.repository.DatBanRepository;
 import com.dev.backend.repository.DatPhongRepository;
 import com.dev.backend.repository.DatTourRepository;
 import com.dev.backend.repository.NguoiDungRepository;
@@ -41,6 +43,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -63,6 +66,9 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
     static final Set<BookingStatus> ACTIVE_TOUR = Set.of(BookingStatus.CONFIRMED);
     /** Đơn đang giữ phòng / chỗ tour chờ chuyển khoản — phải thanh toán hoặc bỏ đơn trước (tránh lệch tồn kho) */
     static final Set<BookingStatus> UNPAID_BOOKING = Set.of(BookingStatus.PENDING);
+    /** Đặt bàn chưa kết thúc — ẩn danh lúc này làm nhà hàng mất liên hệ của bàn sắp tới */
+    static final Set<TableReservationStatus> ACTIVE_TABLE =
+            Set.of(TableReservationStatus.CONFIRMED, TableReservationStatus.SEATED);
     static final Set<DataRequestStatus> OPEN_REQUEST = Set.of(DataRequestStatus.RECEIVED, DataRequestStatus.PROCESSING);
     static final String OPEN_FOLIO_SQL = "SELECT COALESCE(SUM(v.balance),0) FROM v_so_du_folio v "
             + "JOIN dat_phong dp ON dp.id = v.dat_phong_id WHERE dp.nguoi_dung_id = ? AND v.status = 'OPEN'";
@@ -71,6 +77,7 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
     private final NguoiDungRepository nguoiDungRepository;
     private final DatPhongRepository datPhongRepository;
     private final DatTourRepository datTourRepository;
+    private final DatBanRepository datBanRepository;
     private final DataAnonymizationService dataAnonymizationService;
     private final AuditLogService auditLogService;
     private final EmailService emailService;
@@ -83,6 +90,7 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
                                    NguoiDungRepository nguoiDungRepository,
                                    DatPhongRepository datPhongRepository,
                                    DatTourRepository datTourRepository,
+                                   DatBanRepository datBanRepository,
                                    DataAnonymizationService dataAnonymizationService,
                                    AuditLogService auditLogService,
                                    EmailService emailService,
@@ -94,6 +102,7 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
         this.nguoiDungRepository = nguoiDungRepository;
         this.datPhongRepository = datPhongRepository;
         this.datTourRepository = datTourRepository;
+        this.datBanRepository = datBanRepository;
         this.dataAnonymizationService = dataAnonymizationService;
         this.auditLogService = auditLogService;
         this.emailService = emailService;
@@ -297,6 +306,10 @@ public class YeuCauDuLieuServiceImpl implements YeuCauDuLieuService {
         if (datPhongRepository.existsByNguoiDung_IdAndStatusIn(userId, ACTIVE_BOOKING)
                 || datTourRepository.existsByNguoiDung_IdAndStatusIn(userId, ACTIVE_TOUR)) {
             return "Vui lòng hoàn tất các đặt chỗ (phòng, tour) trước khi xóa tài khoản";
+        }
+        if (datBanRepository.existsByNguoiDung_IdAndStatusInAndReservationDateGreaterThanEqual(
+                userId, ACTIVE_TABLE, LocalDate.now())) {
+            return "Vui lòng hoàn tất hoặc hủy các đặt bàn nhà hàng sắp tới trước khi xóa tài khoản";
         }
         return null;
     }

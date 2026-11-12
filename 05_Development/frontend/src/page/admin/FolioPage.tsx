@@ -89,7 +89,11 @@ export default function FolioPage() {
     } else {
       const ok = await confirm({
         title: 'Quyết toán & đóng Folio?',
-        description: `Xác nhận quyết toán toàn bộ và ĐÓNG Folio #${folio.folioNumber}. Sau khi đóng sẽ không ghi thêm giao dịch được nữa.`,
+        description: (
+          <>
+            Xác nhận quyết toán toàn bộ và <b>ĐÓNG {folio.folioNumber}</b>. Sau khi đóng sẽ không ghi thêm giao dịch được nữa.
+          </>
+        ),
         confirmLabel: 'Quyết toán & đóng',
       });
       if (!ok) return;
@@ -179,7 +183,7 @@ export default function FolioPage() {
     <div className="space-y-6 pb-12">
       {/* HEADER BANNER */}
       <div className="rounded-3xl bg-navy-900 p-6 text-white shadow-xl relative overflow-hidden">
-        <div className="absolute right-0 top-0 h-full w-1/3 opacity-10 bg-gradient-to-l from-gold-400 to-transparent pointer-events-none" />
+        <div className="absolute right-0 top-0 h-full w-1/3 opacity-10 bg-linear-to-l from-gold-400 to-transparent pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">

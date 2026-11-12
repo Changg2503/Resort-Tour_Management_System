@@ -107,7 +107,7 @@ Luồng:
 | **TC-AD-07** | Chặn | Tài khoản nhân viên gọi API gửi yêu cầu | 403, nhân viên không dùng chức năng này |
 | **TC-AD-08** | Duyệt | Admin duyệt yêu cầu của `xoa.ok` | Trạng thái **Đã ẩn danh hóa**; mail xác nhận gửi tới email gốc (xem log nếu `APP_MAIL_MODE=log`) |
 | **TC-AD-09** | Sau khi xóa | Đăng nhập lại `xoa.ok` | Thất bại |
-| **TC-AD-10** | Sau khi xóa | Admin → Tài khoản, lọc Trạng thái = "Đã ẩn danh" | Thấy tài khoản dạng `…@anonymized.local`, tên `Anonymous_10000000` |
+| **TC-AD-10** | Sau khi xóa | Admin → Tài khoản, lọc Trạng thái = "Đã ẩn danh" | Thấy tài khoản dạng `…@anonymized.local`, tên `Anon_00000015` |
 | **TC-AD-11** | Từ chối | Admin từ chối yêu cầu mới của `xoa.tuchoi`, để trống lý do | Báo lỗi bắt nhập lý do |
 | **TC-AD-12** | Từ chối | Nhập lý do → Từ chối | Trạng thái **Đã từ chối**; khách thấy lý do trong lịch sử yêu cầu |
 | **TC-AD-13** | Tồn kho | Sau TC-AD-08, so `ton_kho_phong.sold` trước và sau | Không đổi (không còn tự hủy đơn PENDING) |

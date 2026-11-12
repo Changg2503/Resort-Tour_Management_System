@@ -13,7 +13,7 @@ import com.dev.backend.repository.DatPhongRepository;
 import com.dev.backend.repository.DongYDuLieuRepository;
 import com.dev.backend.repository.HoSoKhachRepository;
 import com.dev.backend.repository.NguoiDungRepository;
-import com.dev.backend.security.crypto.CryptoService;
+import com.dev.backend.service.privacy.PersonalDataPurgeService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import lombok.RequiredArgsConstructor;
@@ -28,8 +28,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -64,9 +66,28 @@ public class DataAnonymizationService {
     private final EntityManager entityManager;
     private final SecureRandom secureRandom = new SecureRandom();
 
-    /** Chuỗi thay cho họ tên: "Anonymous_" + 8 ký tự đầu của id (giống SP). */
+    /**
+     * Mã ngắn của tài khoản: 8 ký tự hex CUỐI của id (bỏ dấu '-'). Lấy cuối vì đầu id có thể trùng nhau
+     * (id dữ liệu mẫu đều bắt đầu bằng 10000000-...), còn phần cuối của UUID ngẫu nhiên.
+     */
+    static String shortId(String userId) {
+        String compact = userId.replace("-", "").toLowerCase(Locale.ROOT);
+        return compact.substring(Math.max(0, compact.length() - 8));
+    }
+
+    /** Chuỗi thay cho họ tên: "Anon_" + mã ngắn, vd Anon_1a2b3c4d (giống SP). */
     public static String anonymousName(String userId) {
-        return "Anonymous_" + userId.substring(0, Math.min(8, userId.length()));
+        return "Anon_" + shortId(userId);
+    }
+
+    /**
+     * Email thay thế: anon_1a2b3c4d@anonymized.local. Không dùng SHA-256(email gốc) nữa: chuỗi 64 ký tự quá dài,
+     * và băm email dò ngược được bằng từ điển email. Trùng (rất hiếm, cột email UNIQUE) -> dùng cả 32 ký tự id.
+     */
+    String anonymousEmail(String userId) {
+        String email = "anon_" + shortId(userId) + ANONYMIZED_EMAIL_DOMAIN;
+        if (!nguoiDungRepository.existsByEmail(email)) return email;
+        return "anon_" + userId.replace("-", "").toLowerCase(Locale.ROOT) + ANONYMIZED_EMAIL_DOMAIN;
     }
 
     /**
@@ -94,6 +115,11 @@ public class DataAnonymizationService {
         }
         activeTypes.forEach(type -> consentService.revoke(userId, type));
 
+        // 2b. Gom địa chỉ liên hệ + mã đơn TRƯỚC khi xóa — dùng để che nhật ký thông báo (bước 4e),
+        //     vì nhat_ky_thong_bao không có khóa ngoại tới người dùng.
+        Set<String> contacts = collectContacts(user, userId);
+        List<String> bookingCodes = collectBookingCodes(userId);
+
         // 3. Đặt phòng: xóa liên hệ, số giấy tờ, ghi chú tự do (W2-m7); GIỮ số tiền/ngày/trạng thái (chứng từ kế toán).
         //    Không còn tự hủy đơn PENDING ở đây: YeuCauDuLieuService chặn xóa khi còn đơn chờ thanh toán, vì hủy thẳng
         //    trạng thái sẽ không trả phòng / chỗ tour đang giữ và không đóng yêu cầu thanh toán SePay.
@@ -119,7 +145,7 @@ public class DataAnonymizationService {
                 .executeUpdate();
 
         // 4. Đặt bàn nhà hàng: tên/SĐT liên hệ + ghi chú (W2-m7)
-        entityManager.createQuery("update DatBan d set d.contactName = :name, d.contactPhone = null, d.note = null "
+        entityManager.createQuery("update DatBan d set d.contactName = :name, d.contactPhone = null, d.contactEmail = null, d.note = null "
                         + "where d.nguoiDung.id = :uid")
                 .setParameter("name", anonName)
                 .setParameter("uid", userId)
@@ -146,6 +172,15 @@ public class DataAnonymizationService {
                 .setParameter("uid", userId)
                 .executeUpdate();
 
+        // 4e. Nhật ký Email/SMS: người nhận là dữ liệu liên hệ — che theo địa chỉ gốc và theo mã đơn của khách
+        int notificationMasked = maskNotificationLog(contacts, bookingCodes);
+
+        // 4f. Đánh giá: xóa nội dung khách tự viết (có thể chứa thông tin cá nhân); GIỮ số sao cho điểm trung bình tour
+        int reviewCleared = entityManager.createQuery("update DanhGia g set g.comment = null "
+                        + "where g.nguoiDung.id = :uid and g.comment is not null")
+                .setParameter("uid", userId)
+                .executeUpdate();
+
         // 4d. W2-M2: khai báo lưu trú — xóa của booking đã CHECKED_OUT và ĐÃ khai báo công an (exported_at);
         //     còn lại (chưa khai báo / đang lưu trú) GIỮ theo nghĩa vụ Luật Cư trú, job BR-LEGAL-08 xử lý sau.
         int residenceDeleted = entityManager.createQuery("delete from KhaiBaoLuuTru k where k.exportedAt is not null "
@@ -164,7 +199,7 @@ public class DataAnonymizationService {
 
         // 5. Tài khoản: ẩn danh + soft delete (BR-DATA-04), mật khẩu ngẫu nhiên không ai biết
         if (!alreadyAnonymized) {
-            user.setEmail(CryptoService.sha256Hex(user.getEmail().toLowerCase(Locale.ROOT)) + ANONYMIZED_EMAIL_DOMAIN);
+            user.setEmail(anonymousEmail(userId));
         }
         user.setFullName(anonName);
         user.setPhone(null);
@@ -195,7 +230,9 @@ public class DataAnonymizationService {
         }
         log.info("Đã ẩn danh hóa người dùng {}", userId);
         return "residence_deleted=" + residenceDeleted
-                + ", residence_kept=" + residenceKept;
+                + ", residence_kept=" + residenceKept
+                + ", notification_masked=" + notificationMasked
+                + ", review_cleared=" + reviewCleared;
     }
 
     /**
@@ -252,6 +289,57 @@ public class DataAnonymizationService {
                     "deleted=" + deleted + ", pending_export=" + pending + ", daysAfterCheckout=" + daysAfterCheckout);
         }
         return deleted;
+    }
+
+    /** Email / SĐT của tài khoản và mọi liên hệ ghi trên đơn phòng, tour, bàn của khách (bỏ giá trị rỗng). */
+    private Set<String> collectContacts(NguoiDung user, String userId) {
+        Set<String> contacts = new HashSet<>();
+        contacts.add(user.getEmail());
+        contacts.add(user.getPhone());
+        for (String entity : List.of("DatPhong", "DatTour", "DatBan")) {
+            entityManager.createQuery("select e.contactEmail, e.contactPhone from " + entity
+                            + " e where e.nguoiDung.id = :uid", Object[].class)
+                    .setParameter("uid", userId)
+                    .getResultList()
+                    .forEach(row -> {
+                        contacts.add((String) row[0]);
+                        contacts.add((String) row[1]);
+                    });
+        }
+        contacts.removeIf(value -> value == null || value.isBlank());
+        return contacts;
+    }
+
+    private List<String> collectBookingCodes(String userId) {
+        List<String> codes = new ArrayList<>();
+        for (String entity : List.of("DatPhong", "DatTour")) {
+            codes.addAll(entityManager.createQuery("select e.bookingCode from " + entity
+                            + " e where e.nguoiDung.id = :uid and e.bookingCode is not null", String.class)
+                    .setParameter("uid", userId)
+                    .getResultList());
+        }
+        return codes;
+    }
+
+    /** Che người nhận trong nhật ký thông báo (cột NOT NULL nên thay bằng "[đã xóa]", giống cơ chế xóa theo đơn). */
+    private int maskNotificationLog(Set<String> contacts, List<String> bookingCodes) {
+        int masked = 0;
+        if (!contacts.isEmpty()) {
+            masked += entityManager.createNativeQuery("update nhat_ky_thong_bao set recipient = :masked "
+                            + "where recipient in (:contacts)")
+                    .setParameter("masked", PersonalDataPurgeService.PURGED_RECIPIENT)
+                    .setParameter("contacts", contacts)
+                    .executeUpdate();
+        }
+        if (!bookingCodes.isEmpty()) {
+            masked += entityManager.createNativeQuery("update nhat_ky_thong_bao set recipient = :masked "
+                            + "where recipient <> :masked "
+                            + "and JSON_UNQUOTE(JSON_EXTRACT(payload, '$.bookingCode')) in (:codes)")
+                    .setParameter("masked", PersonalDataPurgeService.PURGED_RECIPIENT)
+                    .setParameter("codes", bookingCodes)
+                    .executeUpdate();
+        }
+        return masked;
     }
 
     private static long count(TypedQuery<Long> query) {
