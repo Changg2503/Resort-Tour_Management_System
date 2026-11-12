@@ -7,7 +7,7 @@ import { Toaster } from './components/ui/sonner';
 createRoot(document.getElementById('root')!).render(
   <AuthProvider>
     <App />
-    <Toaster richColors position="top-right" duration={2000} /> {/* 2s */}
+    <Toaster richColors position="top-right" duration={1500} /> {/* 1.5s */}
   </AuthProvider>
 
 );

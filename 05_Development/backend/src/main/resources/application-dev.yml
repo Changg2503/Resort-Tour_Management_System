@@ -12,4 +12,4 @@ app:
   payment:
     # TẠM THỜI — CHỈ DEV: PAYMENT_MOCK_SUCCESS=true trong backend/.env thì thanh toán SePay tự coi là thành công
     # (bấm "Tôi đã chuyển khoản" hoặc chờ ~15s polling). Mặc định false = gọi SePay thật.
-    mock-success: ${PAYMENT_MOCK_SUCCESS:false}
+    mock-success: ${PAYMENT_MOCK_SUCCESS:true}

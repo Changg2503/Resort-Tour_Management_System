@@ -27,7 +27,7 @@ export default function BookingPaymentStep({
       <div>
         <h2 className="text-xl font-bold font-serif text-navy-900 sm:text-2xl">Thanh toán đặt phòng</h2>
         <p className="mt-1 text-xs text-ink-500 sm:text-sm">
-          Quét mã QR bằng ứng dụng ngân hàng để thanh toán 100%. Đặt phòng thành công ngay khi hệ thống nhận đủ tiền.
+          Quét mã QR bằng ứng dụng ngân hàng để thanh toán 100%.
         </p>
       </div>
 

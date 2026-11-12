@@ -5,6 +5,7 @@ import com.dev.backend.constant.enums.BookingStatus;
 import com.dev.backend.constant.enums.OpenClosedStatus;
 import com.dev.backend.constant.enums.PurgeQueueStatus;
 import com.dev.backend.constant.enums.PurgeTargetType;
+import com.dev.backend.constant.enums.TableReservationStatus;
 import com.dev.backend.dto.response.BaseResponsePaging;
 import com.dev.backend.dto.response.HangChoXoaResponse;
 import com.dev.backend.dto.response.HangChoXoaThongKeResponse;
@@ -48,7 +49,7 @@ public class PersonalDataPurgeService {
     /** Thay cho họ tên liên hệ sau khi xóa (giữ được dòng đơn cho thống kê). */
     public static final String PURGED_NAME = "Khách đã ẩn danh";
     /** Thay cho người nhận trong nhật ký thông báo (cột NOT NULL). */
-    static final String PURGED_RECIPIENT = "[đã xóa]";
+    public static final String PURGED_RECIPIENT = "[đã xóa]";
     static final String SYSTEM_ROLE = "SYSTEM";
     /** Gỡ hoãn: còn ít nhất 24 giờ trước khi xóa để nhân viên kịp hoãn lại nếu cần. */
     static final int RELEASE_GRACE_HOURS = 24;
@@ -57,6 +58,10 @@ public class PersonalDataPurgeService {
             Set.of(BookingStatus.CHECKED_OUT, BookingStatus.NO_SHOW, BookingStatus.CANCELLED);
     static final Set<BookingStatus> TOUR_ENDED =
             Set.of(BookingStatus.COMPLETED, BookingStatus.NO_SHOW, BookingStatus.CANCELLED);
+    static final Set<TableReservationStatus> TABLE_ENDED = Set.of(TableReservationStatus.COMPLETED,
+            TableReservationStatus.NO_SHOW, TableReservationStatus.CANCELLED);
+    /** Lỗi liên tiếp tới số lần này thì ghi audit + log ERROR một lần để admin xử lý. */
+    public static final int ALERT_ATTEMPTS = 5;
 
     private final HangChoXoaDuLieuRepository hangChoRepository;
     private final HangChoXoaMapper hangChoXoaMapper;
@@ -93,11 +98,13 @@ public class PersonalDataPurgeService {
         LocalDateTime dueAt = now.plusHours(purgeAfterHours);
         int rooms = hangChoRepository.enqueueEndedRoomBookings(now, dueAt);
         int tours = hangChoRepository.enqueueEndedTourBookings(now, dueAt);
-        if (rooms + tours > 0) {
+        int tables = hangChoRepository.enqueueEndedTableReservations(now, dueAt);
+        if (rooms + tours + tables > 0) {
             auditLogService.logAs(null, SYSTEM_ROLE, AuditAction.PERSONAL_DATA_PURGE_SCHEDULED, "HANG_CHO_XOA", null,
-                    "dat_phong=" + rooms + ", dat_tour=" + tours + ", purgeAfterHours=" + purgeAfterHours);
+                    "dat_phong=" + rooms + ", dat_tour=" + tours + ", dat_ban=" + tables
+                            + ", purgeAfterHours=" + purgeAfterHours);
         }
-        return rooms + tours;
+        return rooms + tours + tables;
     }
 
     @Transactional(readOnly = true)
@@ -131,14 +138,24 @@ public class PersonalDataPurgeService {
         return true;
     }
 
-    /** Job: ghi nhận lỗi để lần chạy sau thử lại (transaction xóa đã rollback). */
+    /**
+     * Job: ghi nhận lỗi để lần chạy sau thử lại (transaction xóa đã rollback).
+     * Đúng lúc chạm ngưỡng ALERT_ATTEMPTS thì ghi audit PERSONAL_DATA_PURGE_STUCK (chỉ một lần, không spam).
+     * @return số lần lỗi sau khi cộng (0 nếu mục không còn)
+     */
     @Transactional
-    public void recordFailure(String entryId, String error) {
-        hangChoRepository.findById(entryId).ifPresent(entry -> {
-            entry.setAttempts(entry.getAttempts() + 1);
-            entry.setLastError(error == null ? null : error.substring(0, Math.min(255, error.length())));
-            hangChoRepository.save(entry);
-        });
+    public int recordFailure(String entryId, String error) {
+        HangChoXoaDuLieu entry = hangChoRepository.findById(entryId).orElse(null);
+        if (entry == null) return 0;
+        int attempts = entry.getAttempts() + 1;
+        entry.setAttempts(attempts);
+        entry.setLastError(error == null ? null : error.substring(0, Math.min(255, error.length())));
+        hangChoRepository.save(entry);
+        if (attempts == ALERT_ATTEMPTS) {
+            auditLogService.logAs(null, SYSTEM_ROLE, AuditAction.PERSONAL_DATA_PURGE_STUCK,
+                    entry.getTargetType().name(), entry.getTargetId(), "attempts=" + attempts);
+        }
+        return attempts;
     }
 
     // ───────────────────────────── Nhân viên ─────────────────────────────
@@ -283,7 +300,14 @@ public class PersonalDataPurgeService {
                 BookingStatus status = statusOf("DatTour", entry.getTargetId());
                 yield status == null || TOUR_ENDED.contains(status) ? null : "Đơn tour đang ở trạng thái " + status;
             }
-            case DAT_BAN -> "Chưa hỗ trợ xóa theo đơn đặt bàn";
+            case DAT_BAN -> {
+                List<TableReservationStatus> rows = entityManager.createQuery(
+                                "select b.status from DatBan b where b.id = :id", TableReservationStatus.class)
+                        .setParameter("id", entry.getTargetId())
+                        .getResultList();
+                yield rows.isEmpty() || TABLE_ENDED.contains(rows.getFirst())
+                        ? null : "Đặt bàn đang ở trạng thái " + rows.getFirst();
+            }
         };
     }
 
@@ -333,7 +357,30 @@ public class PersonalDataPurgeService {
                         .setParameter("id", id)
                         .executeUpdate();
             }
-            case DAT_BAN -> throw new IllegalStateException("DAT_BAN chưa hỗ trợ");
+            case DAT_BAN -> {
+                // Đặt bàn không có mã đơn trong payload thông báo -> che nhật ký theo liên hệ gốc (lấy trước khi xóa)
+                List<String> contacts = new ArrayList<>();
+                entityManager.createQuery("select b.contactEmail, b.contactPhone from DatBan b where b.id = :id",
+                                Object[].class)
+                        .setParameter("id", id)
+                        .getResultList()
+                        .forEach(row -> {
+                            if (row[0] != null) contacts.add((String) row[0]);
+                            if (row[1] != null) contacts.add((String) row[1]);
+                        });
+                entityManager.createQuery("update DatBan b set b.contactName = :name, b.contactEmail = null, "
+                                + "b.contactPhone = null, b.note = null where b.id = :id")
+                        .setParameter("name", PURGED_NAME)
+                        .setParameter("id", id)
+                        .executeUpdate();
+                if (!contacts.isEmpty()) {
+                    entityManager.createNativeQuery("update nhat_ky_thong_bao set recipient = :masked "
+                                    + "where recipient in (:contacts)")
+                            .setParameter("masked", PURGED_RECIPIENT)
+                            .setParameter("contacts", contacts)
+                            .executeUpdate();
+                }
+            }
         }
         // Nhật ký Email/SMS đã gửi cho đơn: địa chỉ người nhận là dữ liệu cá nhân
         if (code != null) {
@@ -378,13 +425,18 @@ public class PersonalDataPurgeService {
     private Map<String, String> bookingCodes(List<HangChoXoaDuLieu> entries) {
         List<String> roomIds = new ArrayList<>();
         List<String> tourIds = new ArrayList<>();
+        List<String> tableIds = new ArrayList<>();
         for (HangChoXoaDuLieu entry : entries) {
-            if (entry.getTargetType() == PurgeTargetType.DAT_PHONG) roomIds.add(entry.getTargetId());
-            else if (entry.getTargetType() == PurgeTargetType.DAT_TOUR) tourIds.add(entry.getTargetId());
+            switch (entry.getTargetType()) {
+                case DAT_PHONG -> roomIds.add(entry.getTargetId());
+                case DAT_TOUR -> tourIds.add(entry.getTargetId());
+                case DAT_BAN -> tableIds.add(entry.getTargetId());
+            }
         }
         Map<String, String> codes = new HashMap<>();
         loadCodes("DatPhong", roomIds, codes);
         loadCodes("DatTour", tourIds, codes);
+        loadTableLabels(tableIds, codes);
         return codes;
     }
 
@@ -394,6 +446,16 @@ public class PersonalDataPurgeService {
                 .setParameter("ids", ids)
                 .getResultList()
                 .forEach(row -> into.put((String) row[0], (String) row[1]));
+    }
+
+    /** Đặt bàn không có mã đơn -> hiển thị "Bàn {số bàn} · {ngày}" (không chứa dữ liệu cá nhân). */
+    private void loadTableLabels(List<String> ids, Map<String, String> into) {
+        if (ids.isEmpty()) return;
+        entityManager.createQuery("select b.id, b.banAn.tableNumber, b.reservationDate from DatBan b where b.id in :ids",
+                        Object[].class)
+                .setParameter("ids", ids)
+                .getResultList()
+                .forEach(row -> into.put((String) row[0], "Bàn " + row[1] + " · " + row[2]));
     }
 
     /** Map qua MapStruct; mã đơn không nằm trên entity hàng chờ nên gán sau. */

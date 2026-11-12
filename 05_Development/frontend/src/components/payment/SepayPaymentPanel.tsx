@@ -79,8 +79,7 @@ export default function SepayPaymentPanel({ initialPayment, loai, doiTuongId, on
     }
   }, [payment, rememberPending]);
 
-  // Polling: mỗi 3s đọc trạng thái trong DB (webhook SePay cập nhật DB), mỗi ~15s nhờ backend tự hỏi SePay API
-  // (dùng được khi webhook không tới được backend, vd chạy localhost không có ngrok).
+  // Polling: mỗi 3s đọc trạng thái trong DB (webhook SePay cập nhật DB), mỗi 3 lần poll nhờ backend tự hỏi SePay API
   useEffect(() => {
     if (!paymentCode || finished) return;
     let tick = 0;

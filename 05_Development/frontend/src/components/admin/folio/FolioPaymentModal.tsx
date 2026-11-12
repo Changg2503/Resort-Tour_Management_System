@@ -45,8 +45,7 @@ export function FolioPaymentModal({
       title: 'Xác nhận đã nhận đủ tiền?',
       description: (
         <>
-          Chỉ xác nhận khi đã <b>kiểm tra tài khoản ngân hàng</b> và thấy giao dịch <b>{formatVnd(balance)}</b> với nội dung{' '}
-          <b className="font-mono">{transferContent}</b>. Hệ thống sẽ ghi nhận thanh toán và <b>ĐÓNG Folio #{folio.folioNumber}</b>, không thể hoàn tác.
+          Xác nhận đã nhận đủ khoản tiền <b>{formatVnd(balance)}</b>. Hệ thống sẽ ghi nhận <b>Folio {folio.folioNumber}</b> đã thanh toán, <b>không thể hoàn tác</b>.
         </>
       ),
       confirmLabel: 'Đã nhận đủ tiền',
@@ -85,7 +84,7 @@ export function FolioPaymentModal({
               Thanh toán đặt phòng
             </h2>
             <p className="mt-1 text-xs text-ink-500 sm:text-sm">
-              Quét mã QR bằng ứng dụng ngân hàng để thanh toán 100%. Đặt phòng thành công ngay khi hệ thống nhận đủ tiền.
+              Quét mã QR bằng ứng dụng ngân hàng để thanh toán.
             </p>
           </div>
 
@@ -99,7 +98,7 @@ export function FolioPaymentModal({
 
           <p className="text-center text-xs text-ink-400">
             Giữ nguyên nội dung chuyển khoản <b className="font-mono text-navy-900">{transferContent}</b>. Đơn chỉ được
-            xác nhận khi nhận đủ số tiền; hệ thống tự cập nhật sau vài giây.
+            xác nhận khi nhận đủ số tiền.
           </p>
 
           <Button

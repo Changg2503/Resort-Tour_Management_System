@@ -2,7 +2,7 @@ import { FileText } from 'lucide-react';
 import ActionButton from '@/components/common/ActionButton';
 import { hasBookingDetail } from '@/hooks/usePurgeBookingDetail';
 import Badge from '@/components/common/Badge';
-import { PURGE_STATUS_LABEL, PURGE_TRIGGER_LABEL, PURGE_URGENT_MS } from '@/constants/privacy.constant';
+import { PURGE_STATUS_LABEL, PURGE_TARGET_LABEL, PURGE_TRIGGER_LABEL, PURGE_URGENT_MS } from '@/constants/privacy.constant';
 import { formatDateTime, formatTimeLeft } from '@/lib/format';
 import type { HangChoXoaResponse, PurgeReasonMode } from '@/types';
 
@@ -54,7 +54,7 @@ export default function PurgeQueueRow({
         ) : (
           <p className="font-mono text-xs font-black text-navy-900">{entry.bookingCode ?? '—'}</p>
         )}
-        <p className="mt-0.5 text-xs text-ink-400">{entry.targetType === 'DAT_TOUR' ? 'Đặt tour' : 'Đặt phòng'}</p>
+        <p className="mt-0.5 text-xs text-ink-400">{PURGE_TARGET_LABEL[entry.targetType] ?? entry.targetType}</p>
       </td>
       <td className="px-4 py-3 text-xs text-ink-600">{PURGE_TRIGGER_LABEL[entry.triggerStatus] ?? entry.triggerStatus}</td>
       <td className="whitespace-nowrap px-4 py-3 text-xs text-ink-400">{formatDateTime(entry.enqueuedAt)}</td>

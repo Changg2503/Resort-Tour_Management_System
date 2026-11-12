@@ -45,6 +45,17 @@ public interface HangChoXoaDuLieuRepository extends JpaRepository<HangChoXoaDuLi
             """, nativeQuery = true)
     int enqueueEndedTourBookings(@Param("now") LocalDateTime now, @Param("dueAt") LocalDateTime dueAt);
 
+    /** Như trên cho đặt bàn nhà hàng đã kết thúc (COMPLETED / NO_SHOW / CANCELLED). */
+    @Modifying
+    @Query(value = """
+            INSERT IGNORE INTO hang_cho_xoa_du_lieu (id, target_type, target_id, trigger_status, enqueued_at, due_at, status, attempts)
+            SELECT UUID(), 'DAT_BAN', b.id, b.status, :now, :dueAt, 'SCHEDULED', 0
+            FROM dat_ban b
+            WHERE b.status IN ('COMPLETED', 'NO_SHOW', 'CANCELLED')
+              AND NOT EXISTS (SELECT 1 FROM hang_cho_xoa_du_lieu q WHERE q.target_type = 'DAT_BAN' AND q.target_id = b.id)
+            """, nativeQuery = true)
+    int enqueueEndedTableReservations(@Param("now") LocalDateTime now, @Param("dueAt") LocalDateTime dueAt);
+
     /** Các mục tới hạn để job xóa (theo thứ tự hạn, giới hạn mỗi lượt). */
     @Query("select q.id from HangChoXoaDuLieu q where q.status = :status and q.dueAt <= :now order by q.dueAt asc")
     List<String> findDueIds(@Param("status") PurgeQueueStatus status, @Param("now") LocalDateTime now, Pageable pageable);

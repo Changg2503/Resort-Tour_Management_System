@@ -111,7 +111,7 @@ app:
   data-retention:
     id-document-days-after-checkout: 30   # BR-LEGAL-08
     erasure-sla-hours: 72                 # BR-LEGAL-03
-    job-cron: "0 0 2 * * *"               # 02:00 hằng ngày
+    job-cron: ${JOB_CRON:0 0 2 * * *}              # 02:00 hằng ngày
   privacy:
     # Tự động xóa dữ liệu cá nhân theo đơn: số giờ từ lúc đơn kết thúc tới lúc xóa (168 = 7 ngày,
     # căn cứ: 04_Implement/08_Data_Erasure_Request_Design.md mục 2.4). Demo có thể đặt PRIVACY_PURGE_AFTER_HOURS=1.
@@ -119,7 +119,7 @@ app:
     purge-job-cron: ${PRIVACY_PURGE_JOB_CRON:0 15 * * * *}
   payment:
     # PAY-03: thời gian giữ phòng / chỗ tour chờ khách chuyển khoản; quá hạn -> hệ thống tự hủy đơn
-    hold-minutes: 8
+    hold-minutes: ${HOLD_BOOKING_MINUTES:8}
     sepay:
       # Giá trị thật đặt trong backend/.env (không commit) — xem 04_Implement/06_SePay_Integration_Guide.md
       webhook-api-key: ${SEPAY_WEBHOOK_API_KEY:}
@@ -130,7 +130,7 @@ app:
       payment-code-prefix: PN
       # CHỈ DÙNG KHI DEMO: > 0 (vd 2000) thì QR chỉ thu đúng số tiền này nhưng đơn vẫn tính là trả đủ 100%.
       # Production / mặc định: 0 (thu đúng tổng tiền đơn).
-      test-amount: ${SEPAY_TEST_AMOUNT:0}
+      test-amount: ${SEPAY_TEST_AMOUNT:2000}
       api-base-url: https://my.sepay.vn
 openweather:
   api-key: b156ac20544fde13a867459c307bca8c

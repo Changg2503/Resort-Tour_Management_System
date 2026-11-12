@@ -22,6 +22,11 @@ import java.util.Set;
 
 @Repository
 public interface DatBanRepository extends JpaRepository<DatBan, String> {
+
+    /** UC05: khách còn đặt bàn chưa diễn ra (từ hôm nay trở đi) thì chưa được xóa tài khoản. */
+    boolean existsByNguoiDung_IdAndStatusInAndReservationDateGreaterThanEqual(
+            String nguoiDungId, java.util.Collection<com.dev.backend.constant.enums.TableReservationStatus> statuses,
+            java.time.LocalDate fromDate);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select db from DatBan db left join fetch db.banAn where db.id = :id")
     java.util.Optional<DatBan> findByIdForUpdate(@Param("id") String id);
