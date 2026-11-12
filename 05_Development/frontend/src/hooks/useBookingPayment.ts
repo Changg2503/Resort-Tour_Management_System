@@ -7,9 +7,10 @@ import { getErrorMessage } from '@/services/http';
 import { readPendingPayment } from '@/components/payment/pendingPayment';
 import type { DatPhongCreateRequest, DatPhongResponse, HangPhongResponse, ThanhToanResponse } from '@/types';
 import PATH from '@/configs/path';
+import { PAYMENT_HOLD_MINUTES } from '@/constants/datPhong.constant';
 
-/** Thời gian đếm ngược giữ chỗ (8 phút = 480 giây) */
-export const BOOKING_TIMEOUT_SECONDS = 480;
+/** Thời gian đếm ngược giữ chỗ (giây), theo VITE_HOLD_BOOKING_MINUTES — phải khớp HOLD_BOOKING_MINUTES ở backend */
+export const BOOKING_TIMEOUT_SECONDS = PAYMENT_HOLD_MINUTES * 60;
 export const STORAGE_EXPIRES_KEY = 'phucnguyen_booking_expires_at';
 export const STORAGE_CHECKOUT_DATA_KEY = 'phucnguyen_booking_checkout_data';
 

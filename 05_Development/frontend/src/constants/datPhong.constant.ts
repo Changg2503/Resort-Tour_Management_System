@@ -36,7 +36,7 @@ export const BOOKING_STATUS_CONFIG: Record<
 };
 
 /** PAY-03: số phút giữ phòng / chỗ tour chờ thanh toán (khớp app.payment.hold-minutes ở backend). Không nhận cọc, không hủy / hoàn tiền. */
-export const PAYMENT_HOLD_MINUTES = 8;
+export const PAYMENT_HOLD_MINUTES = Number(import.meta.env.VITE_HOLD_BOOKING_MINUTES || 8);
 
 // Dữ liệu mẫu quét CCCD / Passport nhanh cho Lễ tân
 export const SAMPLE_OCR_DATA = [
