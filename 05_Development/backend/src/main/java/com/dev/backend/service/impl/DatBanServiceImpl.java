@@ -110,7 +110,8 @@ public class DatBanServiceImpl implements DatBanService {
         }
 
         DatBan datBan = DatBan.builder()
-                .nguoiDung(resolveNguoiDung(nguoiDungId))
+                // [UC12] Tài khoản nhân viên chỉ tạo hộ, không phải chủ đơn hay email dự phòng của khách.
+                .nguoiDung(staffRequest ? null : resolveNguoiDung(nguoiDungId))
                 .banAn(assignedTable)
                 .preferredZone(preferredZone)
                 .reservationDate(request.getReservationDate())
@@ -306,8 +307,8 @@ public class DatBanServiceImpl implements DatBanService {
         if (!staffRequest && phone == null) {
             return BaseResponse.error(400, "Số điện thoại không được để trống");
         }
-        if (phone != null && !phone.matches("^[0-9+()\\s.-]{8,20}$")) {
-            return BaseResponse.error(400, "Số điện thoại không hợp lệ");
+        if (phone != null && !phone.matches("^\\d{10,11}$")) {
+            return BaseResponse.error(400, "Số điện thoại không hợp lệ.");
         }
         String email = trimToNull(request.getContactEmail());
         if (email != null && (email.length() > 190 || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))) {

@@ -107,6 +107,7 @@ public class DonMonServiceImpl implements DonMonService {
         }
 
         DatPhongRepository.Module3BookingInfo bookingInfo = null;
+        DatPhongRepository.RoomServiceStayInfo roomServiceStay = null;
         DatPhong datPhong = null;
         BanAn banAn = null;
         DatBan datBan = null;
@@ -119,14 +120,14 @@ public class DonMonServiceImpl implements DonMonService {
                 if (request.getRoomId() == null || request.getRoomId().isBlank()) {
                     return BaseResponse.error(400, "Vui lòng chọn phòng đang lưu trú để tạo dịch vụ tại phòng.");
                 }
-                DatPhongRepository.RoomServiceStayInfo stay = datPhongRepository
+                roomServiceStay = datPhongRepository
                         .findModule3RoomServiceStayByRoomId(request.getRoomId().trim(), BookingStatus.CHECKED_IN.name())
                         .orElse(null);
-                if (stay == null) {
+                if (roomServiceStay == null) {
                     return BaseResponse.error(400, "Phòng đã chọn không có lượt lưu trú hợp lệ đang lưu trú.");
                 }
-                bookingInfo = datPhongRepository.findModule3BookingInfoById(stay.getDatPhongId()).orElse(null);
-                deliveryRoomNumber = stay.getRoomNumber();
+                bookingInfo = datPhongRepository.findModule3BookingInfoById(roomServiceStay.getDatPhongId()).orElse(null);
+                deliveryRoomNumber = roomServiceStay.getRoomNumber();
             } else {
                 bookingInfo = resolveCheckedInBooking(request, nguoiDungId);
             }
@@ -226,7 +227,7 @@ public class DonMonServiceImpl implements DonMonService {
 
         details.forEach(detail -> detail.setDonMon(donMon));
         DonMon saved = donMonRepository.save(donMon);
-        DonMonResponse response = toResponse(saved, bookingInfo);
+        DonMonResponse response = toResponse(saved, bookingInfo, roomServiceStay);
         kotRealtimeService.publishOrderCreated(response);
         return BaseResponse.<DonMonResponse>builder()
                 .code(201)
@@ -313,6 +314,10 @@ public class DonMonServiceImpl implements DonMonService {
                 .map(stay -> RoomServiceStayResponse.builder()
                         .roomId(stay.getRoomId())
                         .roomNumber(stay.getRoomNumber())
+                        .bookingCode(stay.getBookingCode())
+                        .contactName(stay.getContactName())
+                        .contactPhoneMasked(maskPhone(stay.getContactPhone()))
+                        .checkOutDate(stay.getCheckOutDate())
                         .build())
                 .toList();
         return BaseResponse.success(stays);
@@ -446,7 +451,7 @@ public class DonMonServiceImpl implements DonMonService {
                 LocalDate.now(),
                 trimToNull(nguoiDungId));
 
-        return BaseResponse.success(toResponse(donMon, bookingInfo));
+        return BaseResponse.success(toResponse(donMon, bookingInfo, resolveRoomServiceStay(donMon, datPhongId)));
     }
 
     private BaseResponse<DonMonResponse> validateBaseRequest(DonMonRequest request) {
@@ -587,10 +592,13 @@ public class DonMonServiceImpl implements DonMonService {
         DatPhongRepository.Module3BookingInfo bookingInfo = datPhongId == null
                 ? null
                 : datPhongRepository.findModule3BookingInfoById(datPhongId).orElse(null);
-        return toResponse(donMon, bookingInfo);
+        return toResponse(donMon, bookingInfo, resolveRoomServiceStay(donMon, datPhongId));
     }
 
-    private DonMonResponse toResponse(DonMon donMon, DatPhongRepository.Module3BookingInfo bookingInfo) {
+    private DonMonResponse toResponse(
+            DonMon donMon,
+            DatPhongRepository.Module3BookingInfo bookingInfo,
+            DatPhongRepository.RoomServiceStayInfo roomServiceStay) {
         String datPhongId = bookingInfo != null ? bookingInfo.getId() : resolveDatPhongId(donMon);
         return DonMonResponse.builder()
                 .id(donMon.getId())
@@ -607,11 +615,35 @@ public class DonMonServiceImpl implements DonMonService {
                 .datPhongId(datPhongId)
                 .bookingCode(bookingInfo != null ? bookingInfo.getBookingCode() : null)
                 .roomNumber(resolveRoomNumber(donMon, datPhongId))
+                .roomContactName(roomServiceStay != null ? roomServiceStay.getContactName() : null)
+                .roomContactPhoneMasked(roomServiceStay != null ? maskPhone(roomServiceStay.getContactPhone()) : null)
+                .roomCheckOutDate(roomServiceStay != null ? roomServiceStay.getCheckOutDate() : null)
                 .banAnId(donMon.getBanAn() != null ? donMon.getBanAn().getId() : null)
                 .datBanId(donMon.getDatBan() != null ? donMon.getDatBan().getId() : null)
                 .tableNumber(donMon.getBanAn() != null ? donMon.getBanAn().getTableNumber() : null)
                 .items(donMon.getItems().stream().map(this::toItemResponse).toList())
                 .build();
+    }
+
+    /** UC11: popup ghi nợ chỉ lấy thông tin xác minh từ projection Room Service riêng. */
+    private DatPhongRepository.RoomServiceStayInfo resolveRoomServiceStay(DonMon donMon, String datPhongId) {
+        if (donMon.getOrderType() != OrderType.ROOM_SERVICE || datPhongId == null || datPhongId.isBlank()) {
+            return null;
+        }
+        return datPhongRepository.findModule3RoomServiceStayByBookingId(
+                datPhongId,
+                BookingStatus.CHECKED_IN.name()).orElse(null);
+    }
+
+    /** [BR-LEGAL-06] Nhân viên chỉ cần đối chiếu SĐT, không cần nhận toàn bộ dữ liệu liên hệ. */
+    private String maskPhone(String phone) {
+        String value = trimToNull(phone);
+        if (value == null) {
+            return null;
+        }
+        int visibleLength = Math.min(4, value.length());
+        return "*".repeat(Math.max(4, value.length() - visibleLength))
+                + value.substring(value.length() - visibleLength);
     }
 
     private String resolveDatPhongId(DonMon donMon) {

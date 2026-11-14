@@ -34,31 +34,13 @@ const DINING_DESTINATIONS = [
       'Tại Hải Vân, mỗi bữa ăn không chỉ là trải nghiệm vị giác mà còn là dịp tận hưởng những phút giây thư thái và đáng nhớ.',
     ],
     details: [
-      ['KHÔNG GIAN', 'Trong nhà'],
+      ['KHÔNG GIAN', 'Rộng rãi'],
       ['TRẢI NGHIỆM', 'Ẩm thực tinh tế · Gặp gỡ · Sum vầy'],
       ['LIÊN HỆ', '086 123 4567'],
     ],
     highlights: 'Không gian riêng tư ✧ Kiến trúc trang nhã ✧ Trải nghiệm ẩm thực tinh tế',
     image: 'https://arcdecor.vn/wp-content/uploads/2022/03/khong-gian-thiet-ke-nha-hang-thumb-1.jpg',
     alt: 'Không gian trong nhà thanh lịch tại Nhà hàng Hải Vân',
-  },
-  {
-    number: '02',
-    title: 'Nhà hàng Sơn Trà',
-    summary: 'Thưởng vị biển khơi giữa thiên nhiên khoáng đạt.',
-    paragraphs: [
-      'Bên bờ biển xanh dịu êm, Nhà hàng Sơn Trà mang đến trải nghiệm ẩm thực ngoài trời đầy cảm hứng, nơi làn gió đại dương hòa cùng thanh âm sóng vỗ và vẻ đẹp khoáng đạt của thiên nhiên.',
-      'Giữa không gian mở hướng ra biển, thực khách có thể thong thả thưởng thức những hương vị tinh tế, tận hưởng ánh nắng dịu dàng ban chiều và chiêm ngưỡng khoảnh khắc hoàng hôn nhuộm vàng đường chân trời.',
-      'Từ những cuộc hẹn lãng mạn đến phút giây quây quần bên gia đình, Sơn Trà là điểm đến lý tưởng để lưu giữ những kỷ niệm đáng nhớ bên biển.',
-    ],
-    details: [
-      ['KHÔNG GIAN', 'Ngoài trời'],
-      ['TRẢI NGHIỆM', 'Gió biển · Hoàng hôn · Thư giãn'],
-      ['LIÊN HỆ', '096 123 4567'],
-    ],
-    highlights: 'Không gian biển trời ✧ Ẩm thực ngoài trời ✧ Khoảnh khắc hoàng hôn',
-    image: RESTAURANT_PROFILE.heroImage,
-    alt: 'Không gian ẩm thực của Nhà hàng Sơn Trà',
   },
 ] as const;
 
@@ -67,7 +49,7 @@ const SHARING_CARDS = [
     title: 'Bữa ăn ngon hơn khi có nhau',
     label: 'BÀN ĂN CỦA NHỮNG CUỘC SUM VẦY',
     image: 'https://images.unsplash.com/photo-1529543544282-ea669407fca3?auto=format&fit=crop&w=1300&q=85',
-    description: 'Có những cuộc gặp gỡ không cần một lý do đặc biệt. Tại Sơn Trà, từng chiếc bàn được sắp đặt để thực khách tận hưởng sự thoải mái và niềm vui được quây quần bên những người quan trọng.',
+    description: 'Có những cuộc gặp gỡ không cần một lý do đặc biệt. Tại Hải Vân, từng chiếc bàn được sắp đặt để thực khách tận hưởng sự thoải mái và niềm vui được quây quần bên những người quan trọng.',
     link: PATH.RESTAURANT_MENU,
     action: 'KHÁM PHÁ KHÔNG GIAN',
   },
@@ -106,7 +88,6 @@ export default function RestaurantLandingPage() {
           <h2 className="mt-4 text-4xl leading-[1.08] text-[#2B2115] sm:text-5xl">Nơi hương vị hòa cùng nhịp thở thiên nhiên</h2>
           <div className="mt-6 space-y-4 text-sm leading-7 text-[#625543] sm:text-base">
             <p>Ẩn mình giữa không gian yên bình của khu nghỉ dưỡng, Nhà hàng Hải Vân mở ra một hành trình ẩm thực được kể bằng hương vị, cảnh sắc và những khoảnh khắc sum vầy.</p>
-            <p>Nhà hàng Sơn Trà mở ra trải nghiệm ẩm thực ngoài trời đầy cảm hứng. Trong khung cảnh biển trời rộng mở, mỗi bữa ăn trở thành một khoảnh khắc thư thái và đáng nhớ.</p>
             <p>Ở đây, mỗi bữa ăn là một khoảng thời gian để chậm lại — từ buổi sáng đón nắng đầu ngày đến buổi tối khi ánh đèn dịu dàng phủ lên từng bàn tiệc.</p>
             <p>Từ nguyên liệu tươi ngon được lựa chọn cẩn thận đến cách chế biến tôn trọng hương vị nguyên bản, Hải Vân mang đến trải nghiệm vừa tinh tế, vừa thân thuộc.</p>
           </div>
@@ -121,8 +102,8 @@ export default function RestaurantLandingPage() {
       <section className="bg-[#F1E8D8] py-16 sm:py-20">
         <div className="container-page max-w-[1280px]">
           <p className="text-center text-xs font-semibold tracking-[0.3em] text-[#8f6c32]">ĐIỂM ĐẾN ẨM THỰC</p>
-          <h2 className="mx-auto mt-3 max-w-2xl text-center text-3xl text-[#2B2115] sm:text-5xl">Hai không gian, một hành trình vị giác</h2>
-          <p className="mx-auto mt-4 max-w-2xl text-center text-sm leading-7 text-[#625543] sm:text-base">Từ vẻ thanh lịch trong nhà đến khoảnh khắc thư thái bên biển, mỗi điểm đến đều sẵn sàng đón những câu chuyện đáng nhớ.</p>
+          <h2 className="mx-auto mt-3 max-w-2xl text-center text-3xl text-[#2B2115] sm:text-5xl">Một không gian, trọn vẹn hành trình vị giác</h2>
+          <p className="mx-auto mt-4 max-w-2xl text-center text-sm leading-7 text-[#625543] sm:text-base">Hải Vân là nơi những bữa ăn tinh tế và những câu chuyện đáng nhớ cùng hiện diện trong không gian thanh lịch của khu nghỉ dưỡng.</p>
 
           <div className="mt-12 space-y-14 lg:mt-16 lg:space-y-20">
             {DINING_DESTINATIONS.map((destination, index) => (

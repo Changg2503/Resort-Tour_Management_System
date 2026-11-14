@@ -25,7 +25,7 @@ import { toast } from 'sonner';
 
 const PAGE_SIZE = 9;
 const SERVER_FETCH_SIZE = 50;
-const STAFF_PHONE_PATTERN = /^[0-9+()\s.-]{8,20}$/;
+const STAFF_PHONE_PATTERN = /^\d{10,11}$/;
 type CancellationReasonOption = '' | 'Hết bàn' | 'OTHER';
 
 const STATUS_OPTIONS: Array<{ value: '' | TableReservationStatus; label: string }> = [
@@ -605,7 +605,7 @@ export default function ReservationBoard() {
     }
     const phone = createForm.contactPhone.trim();
     if (phone && !STAFF_PHONE_PATTERN.test(phone)) {
-      fieldErrors.contactPhone = 'Số điện thoại không hợp lệ. Vui lòng kiểm tra lại.';
+      fieldErrors.contactPhone = 'Số điện thoại không hợp lệ.';
     }
     const email = createForm.contactEmail.trim();
     if (email.length > 190 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
@@ -642,7 +642,7 @@ export default function ReservationBoard() {
     } catch (err) {
       const message = getErrorMessage(err);
       if (message.toLowerCase().includes('số điện thoại')) {
-        setCreateFieldErrors({ contactPhone: 'Số điện thoại không hợp lệ. Vui lòng kiểm tra lại.' });
+        setCreateFieldErrors({ contactPhone: 'Số điện thoại phải gồm 10 hoặc 11 chữ số.' });
         setCreateError('');
       } else {
         setCreateError(message);
@@ -928,7 +928,8 @@ export default function ReservationBoard() {
           <Input
             label="Số điện thoại"
             type="tel"
-            inputMode="tel"
+            inputMode="numeric"
+            maxLength={20}
             value={createForm.contactPhone}
             error={createFieldErrors.contactPhone}
             onChange={(event) => {

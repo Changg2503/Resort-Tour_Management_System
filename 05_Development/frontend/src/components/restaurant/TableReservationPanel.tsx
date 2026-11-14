@@ -175,7 +175,7 @@ export default function TableReservationPanel() {
 
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           <Input label="Họ tên người liên hệ" maxLength={150} required value={contactName} error={fieldErrors.contactName} onChange={(event) => { setContactName(event.target.value); clearFieldError('contactName'); }} />
-          <Input label="Số điện thoại" type="tel" inputMode="tel" maxLength={20} required value={contactPhone} error={fieldErrors.contactPhone} onChange={(event) => { setContactPhone(event.target.value); clearFieldError('contactPhone'); }} />
+          <Input label="Số điện thoại" type="tel" inputMode="numeric" maxLength={20} required value={contactPhone} error={fieldErrors.contactPhone} onChange={(event) => { setContactPhone(event.target.value); clearFieldError('contactPhone'); }} />
           <Input label="Email" type="email" maxLength={190} value={contactEmail} error={fieldErrors.contactEmail} onChange={(event) => { setContactEmail(event.target.value); clearFieldError('contactEmail'); }} />
         </div>
         <div className="mt-4">

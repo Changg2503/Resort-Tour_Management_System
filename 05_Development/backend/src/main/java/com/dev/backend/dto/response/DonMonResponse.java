@@ -6,6 +6,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -28,6 +29,9 @@ public class DonMonResponse {
     String datPhongId;
     String bookingCode;
     String roomNumber;
+    String roomContactName;
+    String roomContactPhoneMasked;
+    LocalDate roomCheckOutDate;
     String banAnId;
     String datBanId;
     String tableNumber;

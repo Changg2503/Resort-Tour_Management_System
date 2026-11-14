@@ -1101,3 +1101,43 @@ ALTER TABLE giao_dich_so_khach
 
 - ESLint, TypeScript và production build: PASS; Vite chỉ cảnh báo bundle sau minify lớn hơn 500 kB.
 - Không chạy backend test vì không sửa backend; không chạy SQL, migration, seed hoặc integration test ghi dữ liệu database thật.
+
+## M3-24 — Chuẩn hóa số điện thoại form đặt bàn
+
+- Đồng bộ validation số điện thoại cho đặt bàn phía khách, màn nhân viên và backend: chỉ chấp nhận chuỗi gồm đúng 10 hoặc 11 chữ số; không nhận dấu `+`, khoảng trắng, ngoặc, dấu chấm hoặc dấu gạch nối.
+- Giới hạn input của hai form ở 11 ký tự và dùng bàn phím số trên thiết bị di động.
+- Cập nhật Bean Validation của `DatBanRequest` và validation dự phòng trong `DatBanServiceImpl` để API vẫn chặn dữ liệu sai khi bỏ qua frontend.
+- Bổ sung test backend xác nhận chấp nhận 10/11 chữ số và từ chối số quá ngắn, quá dài hoặc có ký tự định dạng.
+- Không sửa database, schema, migration, API contract hoặc file ngoài Module 3.
+
+### Kiểm chứng
+
+- `mvnw.cmd -Dtest=DatBanServiceImplTest test`: PASS — 22 test, 0 failure, 0 error.
+- `npx eslint src/validations/restaurantReservation.validation.ts src/components/restaurant/TableReservationPanel.tsx src/page/admin/ReservationBoard.tsx`: PASS.
+- `git diff --check`: PASS — không có lỗi whitespace.
+
+## M3-26 — Xác minh khách lưu trú cho Room Service và ghi nợ phòng
+
+- Sau khi nhân viên chọn phòng giao Room Service, hiển thị số phòng, người liên hệ đơn lưu trú, SĐT đã che, mã đặt phòng và ngày trả dự kiến để đối chiếu với khách.
+- Popup xác nhận ghi nợ của đơn Room Service hiển thị cùng thông tin xác minh và tổng tiền trước khi ghi vào folio.
+- Chỉ mở rộng khối UC11/Room Service trong `DatPhongRepository`: projection Room Service và query riêng lấy lại thông tin xác minh của KOT theo lượt lưu trú. Không thay đổi projection `Module3BookingInfo` dùng chung, schema, luồng đặt phòng hoặc popup “Gộp vào folio” của hóa đơn tại bàn.
+- SĐT chỉ được trả về API dưới dạng đã che.
+
+### Kiểm chứng
+
+- `mvnw.cmd clean -Dtest=DonMonServiceImplTest test`: PASS — 19 test, 0 failure, 0 error.
+- `npx eslint src/components/restaurant/MenuOrderPanel.tsx src/page/admin/RestaurantBillingPage.tsx src/types/restaurant.interface.ts`: PASS.
+- `npx tsc -b --pretty false`: PASS.
+- `mvnw.cmd test`: FAIL ở 11 test có sẵn ngoài phạm vi M3 (đặt phòng, tour và folio); test `DatBanServiceImplTest` đạt.
+
+## M3-25 — Không gửi email đặt bàn vào tài khoản nhân viên
+
+- Đơn đặt bàn do FNB_STAFF/MANAGER/ADMIN tạo hộ không còn gắn `dat_ban.nguoi_dung_id` với tài khoản nhân viên đang đăng nhập.
+- Giữ nguyên email xác nhận khi nhân viên nhập `contactEmail` của khách; nếu bỏ trống, dịch vụ email không có người nhận và tự bỏ qua gửi thư, thay vì dùng email nhân viên làm dự phòng.
+- Đơn khách tự đặt vẫn gắn với tài khoản khách để giữ nguyên luồng email dự phòng và mục “Đặt chỗ của tôi”.
+- Bổ sung test hồi quy xác nhận đơn tạo hộ không lưu nhân viên là chủ đơn và không có email liên hệ khi trường này để trống.
+
+### Kiểm chứng
+
+- `mvnw.cmd -Dtest=DatBanServiceImplTest test`: PASS — 22 test, 0 failure, 0 error.
+- `git diff --check`: PASS — không có lỗi whitespace.

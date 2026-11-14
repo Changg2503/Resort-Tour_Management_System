@@ -104,6 +104,9 @@ export interface DonMonResponse {
   datPhongId: string | null;
   bookingCode: string | null;
   roomNumber: string | null;
+  roomContactName: string | null;
+  roomContactPhoneMasked: string | null;
+  roomCheckOutDate: string | null;
   banAnId: string | null;
   datBanId: string | null;
   tableNumber: string | null;
@@ -125,6 +128,10 @@ export interface DatBanRequest {
 export interface RoomServiceStayResponse {
   roomId: string;
   roomNumber: string;
+  bookingCode: string | null;
+  contactName: string | null;
+  contactPhoneMasked: string | null;
+  checkOutDate: string | null;
 }
 
 export interface DatBanResponse {

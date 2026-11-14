@@ -205,6 +205,9 @@ class DonMonServiceImplTest {
         MonAn item = menuItem();
         when(stay.getDatPhongId()).thenReturn("booking-id");
         when(stay.getRoomNumber()).thenReturn("201");
+        when(stay.getContactName()).thenReturn("Nguyễn Minh Anh");
+        when(stay.getContactPhone()).thenReturn("0901234567");
+        when(stay.getCheckOutDate()).thenReturn(LocalDate.of(2026, 11, 15));
         when(booking.getId()).thenReturn("booking-id");
         when(datPhongRepository.findModule3RoomServiceStayByRoomId("room-201", "CHECKED_IN"))
                 .thenReturn(Optional.of(stay));
@@ -231,6 +234,9 @@ class DonMonServiceImplTest {
         assertThat(captor.getValue().getDatPhong()).isSameAs(datPhong);
         assertThat(captor.getValue().getNote()).isEqualTo("Giao phòng 201 | Ít cay");
         assertThat(captor.getValue().getChargeToRoom()).isTrue();
+        assertThat(result.getData().getRoomContactName()).isEqualTo("Nguyễn Minh Anh");
+        assertThat(result.getData().getRoomContactPhoneMasked()).isEqualTo("******4567");
+        assertThat(result.getData().getRoomCheckOutDate()).isEqualTo(LocalDate.of(2026, 11, 15));
     }
 
     @Test
@@ -343,6 +349,10 @@ class DonMonServiceImplTest {
         DatPhongRepository.RoomServiceStayInfo secondStay = mock(DatPhongRepository.RoomServiceStayInfo.class);
         when(firstStay.getRoomId()).thenReturn("room-dgv-k5");
         when(firstStay.getRoomNumber()).thenReturn("DGV-K5");
+        when(firstStay.getBookingCode()).thenReturn("BK-TEST-001");
+        when(firstStay.getContactName()).thenReturn("Nguyễn Minh Anh");
+        when(firstStay.getContactPhone()).thenReturn("0901234567");
+        when(firstStay.getCheckOutDate()).thenReturn(LocalDate.of(2026, 11, 15));
         when(secondStay.getRoomId()).thenReturn("room-dov-k9");
         when(secondStay.getRoomNumber()).thenReturn("DOV-K9");
         when(datPhongRepository.findModule3RoomServiceStays("CHECKED_IN"))
@@ -351,6 +361,10 @@ class DonMonServiceImplTest {
         BaseResponse<List<com.dev.backend.dto.response.RoomServiceStayResponse>> result = service.getRoomServiceStays();
 
         assertThat(result.getData()).extracting("roomNumber").containsExactly("DGV-K5", "DOV-K9");
+        assertThat(result.getData().getFirst().getBookingCode()).isEqualTo("BK-TEST-001");
+        assertThat(result.getData().getFirst().getContactName()).isEqualTo("Nguyễn Minh Anh");
+        assertThat(result.getData().getFirst().getContactPhoneMasked()).isEqualTo("******4567");
+        assertThat(result.getData().getFirst().getCheckOutDate()).isEqualTo(LocalDate.of(2026, 11, 15));
     }
 
     @Test

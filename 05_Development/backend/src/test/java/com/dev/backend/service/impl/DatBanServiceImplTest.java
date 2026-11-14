@@ -37,6 +37,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -190,10 +191,35 @@ class DatBanServiceImplTest {
     }
 
     @Test
+    void datBanRequest_acceptsOnlyTenOrElevenDigitPhoneNumbers() {
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+        DatBanRequest request = validRequest(LocalTime.of(18, 0));
+
+        request.setContactPhone("0123456789");
+        assertThat(validator.validate(request)).isEmpty();
+
+        request.setContactPhone("01234567890");
+        assertThat(validator.validate(request)).isEmpty();
+
+        request.setContactPhone("012345678");
+        assertThat(validator.validate(request))
+                .anyMatch(violation -> violation.getMessage().equals("Số điện thoại phải gồm 10 hoặc 11 chữ số"));
+
+        request.setContactPhone("012345678901");
+        assertThat(validator.validate(request))
+                .anyMatch(violation -> violation.getMessage().equals("Số điện thoại phải gồm 10 hoặc 11 chữ số"));
+
+        request.setContactPhone("0123-456-789");
+        assertThat(validator.validate(request))
+                .anyMatch(violation -> violation.getMessage().equals("Số điện thoại phải gồm 10 hoặc 11 chữ số"));
+    }
+
+    @Test
     void createReservation_allowsStaffToOmitPhoneButKeepsItRequiredForCustomer() {
         BanAn table = table("table-4", "T04", 4, true);
         DatBanRequest request = validRequest(LocalTime.of(18, 0));
         request.setContactPhone("   ");
+        request.setContactEmail("   ");
         when(banAnRepository.findAllocationCandidatesForUpdate(3, "Sân vườn"))
                 .thenReturn(List.of(table));
         when(datBanRepository.findOccupiedTableIds(any(), any(), any(), anyList()))
@@ -201,11 +227,16 @@ class DatBanServiceImplTest {
         when(datBanRepository.saveAndFlush(any(DatBan.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        BaseResponse<DatBanResponse> staffResult = service.createReservation(request, null, true);
+        BaseResponse<DatBanResponse> staffResult = service.createReservation(request, "staff-id", true);
         BaseResponse<DatBanResponse> customerResult = service.createReservation(request, null, false);
 
         assertThat(staffResult.getCode()).isEqualTo(201);
         assertThat(staffResult.getData().getContactPhone()).isNull();
+        ArgumentCaptor<DatBan> saved = ArgumentCaptor.forClass(DatBan.class);
+        verify(datBanRepository).saveAndFlush(saved.capture());
+        verifyNoInteractions(nguoiDungRepository);
+        assertThat(saved.getValue().getNguoiDung()).isNull();
+        assertThat(saved.getValue().getContactEmail()).isNull();
         assertThat(customerResult.getCode()).isEqualTo(400);
     }
 

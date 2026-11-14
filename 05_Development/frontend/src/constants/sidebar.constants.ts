@@ -57,7 +57,7 @@ export const ADMIN_SIDE_BAR: SidebarItem[] = [
     items: [
       {
         to: PATH.ADMIN_KITCHEN,
-        label: "Bếp & Nhà hàng",
+        label: "Điều phối Bếp",
         roles: ["FNB_STAFF", "MANAGER", "ADMIN"],
       },
       {
@@ -67,7 +67,7 @@ export const ADMIN_SIDE_BAR: SidebarItem[] = [
       },
       {
         to: PATH.ADMIN_RESTAURANT_BILLING,
-        label: "Thanh toán F&B",
+        label: "Thanh toán Nhà hàng",
         roles: ["FNB_STAFF", "MANAGER", "ADMIN"],
       },
       {

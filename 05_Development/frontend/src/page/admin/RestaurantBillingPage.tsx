@@ -100,6 +100,39 @@ function roomMatches(order: DonMonResponse, keyword: string) {
   return value.toLowerCase().includes(keyword.toLowerCase());
 }
 
+function billingPriority(row: BillingRow) {
+  if (row.kind === 'SESSION') {
+    if (row.invoice.totalAmount <= 0
+      || row.reservation.status === 'COMPLETED'
+      || isSessionSettled(row.invoice)) return 1;
+    return 0;
+  }
+  return row.order.totalAmount <= 0 || row.order.folioCharged ? 1 : 0;
+}
+
+function billingTimestamp(row: BillingRow, useReservationStart: boolean) {
+  if (row.kind === 'ROOM_SERVICE') {
+    return Date.parse(row.order.orderedAt ?? '') || Number.MIN_SAFE_INTEGER;
+  }
+
+  if (useReservationStart) {
+    return Date.parse(`${row.reservation.reservationDate}T${row.reservation.slotStart}+07:00`)
+      || Number.MIN_SAFE_INTEGER;
+  }
+
+  const latestKotTime = row.invoice.kots.reduce<string | null>(
+    (latest, kot) => !latest || (kot.orderedAt && kot.orderedAt > latest) ? kot.orderedAt : latest,
+    null,
+  );
+  return Date.parse(latestKotTime ?? `${row.reservation.reservationDate}T${row.reservation.slotStart}+07:00`)
+    || Number.MIN_SAFE_INTEGER;
+}
+
+function billingRowId(row: BillingRow) {
+  return row.kind === 'SESSION' ? row.reservation.id : row.order.id;
+}
+
+/** @trace UC13, UC14 */
 export default function RestaurantBillingPage() {
   const [reservations, setReservations] = useState<DatBanResponse[]>([]);
   const [invoices, setInvoices] = useState<SessionInvoiceMap>({});
@@ -177,9 +210,14 @@ export default function RestaurantBillingPage() {
       .filter((order) => !status || (status === 'PENDING_ROOM' && !order.folioCharged) || (status === 'CHARGED_ROOM' && order.folioCharged))
       .map((order) => ({ kind: 'ROOM_SERVICE', order }));
     return [...sessionRows, ...roomRows].sort((left, right) => {
-      const leftTime = left.kind === 'SESSION' ? `${left.reservation.reservationDate}T${left.reservation.slotStart}` : left.order.orderedAt || '';
-      const rightTime = right.kind === 'SESSION' ? `${right.reservation.reservationDate}T${right.reservation.slotStart}` : right.order.orderedAt || '';
-      return rightTime.localeCompare(leftTime);
+      // [UC13, UC14] Thu ngân xử lý trước các khoản còn thu/ghi Folio; các dòng không còn cần xử lý đi sau theo thời gian giảm dần.
+      const leftPriority = billingPriority(left);
+      const rightPriority = billingPriority(right);
+      const priorityDifference = leftPriority - rightPriority;
+      if (priorityDifference !== 0) return priorityDifference;
+
+      const timestampDifference = billingTimestamp(right, leftPriority === 1) - billingTimestamp(left, leftPriority === 1);
+      return timestampDifference || billingRowId(left).localeCompare(billingRowId(right));
     });
   }, [invoices, keyword, orderType, reservations, roomOrders, selectedDate, status]);
 
@@ -196,7 +234,13 @@ export default function RestaurantBillingPage() {
   const chargeToRoom = async (order: DonMonResponse) => {
     const accepted = await confirm({
       title: 'Ghi nợ vào phòng?',
-      description: `Đơn ${order.orderCode || '—'} sẽ được ghi vào folio của ${sourceLabel(order)}.`,
+      description: <>
+        <span>Đơn <b>{order.orderCode || '—'}</b> sẽ được ghi vào folio của <b>{sourceLabel(order)}</b>.</span><br />
+        <span>Người liên hệ đơn lưu trú: <b>{order.roomContactName || '—'}</b></span><br />
+        <span>Số điện thoại: <b>{order.roomContactPhoneMasked || '—'}</b></span><br />
+        <span>Mã đặt phòng: <b>{order.bookingCode || '—'}</b> · Trả phòng dự kiến: <b>{order.roomCheckOutDate || '—'}</b></span><br />
+        <span>Tổng cần ghi nợ: <b>{formatVnd(order.totalAmount)}</b></span>
+      </>,
       confirmLabel: 'Ghi nợ phòng',
       cancelLabel: 'Hủy',
     });

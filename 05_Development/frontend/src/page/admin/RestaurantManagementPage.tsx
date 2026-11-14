@@ -733,12 +733,12 @@ function TablesPanel({
                   </Td>
                   <Td>{row.capacity} khách</Td>
                   <Td>{row.zone || '-'}</Td>
-                  <Td>{row.isActive ? <Badge tone="green">Đang dùng</Badge> : <Badge tone="slate">Tạm tắt</Badge>}</Td>
+                  <Td>{row.isActive ? <Badge tone="green">Đang dùng</Badge> : <Badge tone="slate">Tạm dừng</Badge>}</Td>
                   <Td className="text-right">
                     <ActionGroup>
                       <TableBtn onClick={() => onEdit(row)}>Sửa</TableBtn>
                       <TableBtn tone={row.isActive ? 'danger' : 'success'} onClick={() => onToggle(row)}>
-                        {row.isActive ? 'Tắt' : 'Bật'}
+                        {row.isActive ? 'Tắt' : 'Mở'}
                       </TableBtn>
                       <TableBtn tone="danger" onClick={() => onDelete(row)}>
                         Xóa
@@ -865,13 +865,13 @@ function MenuPanel({
                       />
                     </Td>
                     <Td className="max-w-80">
-                        <div className="min-w-0">
-                          <button className="truncate text-left font-bold text-navy-900 underline-offset-2 hover:text-gold-700 hover:underline" onClick={() => onEditItem(item)}>
-                            {item.name}
-                          </button>
-                          <p className="text-xs font-black text-gold-700">{item.code}</p>
-                          {item.description && <p className="max-w-64 truncate text-xs text-ink-400">{item.description}</p>}
-                        </div>
+                      <div className="min-w-0">
+                        <button className="truncate text-left font-bold text-navy-900 underline-offset-2 hover:text-gold-700 hover:underline" onClick={() => onEditItem(item)}>
+                          {item.name}
+                        </button>
+                        <p className="text-xs font-black text-gold-700">{item.code}</p>
+                        {item.description && <p className="max-w-64 truncate text-xs text-ink-400">{item.description}</p>}
+                      </div>
                     </Td>
                     <Td>
                       <Badge tone="slate">{item.nhomMonAnName}</Badge>
@@ -1109,9 +1109,8 @@ function TabButton({ active, children, onClick }: { active: boolean; children: R
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-lg px-4 py-2 text-sm font-bold transition ${
-        active ? 'bg-navy-900 text-white' : 'text-ink-500 hover:bg-cream-100 hover:text-navy-900'
-      }`}
+      className={`rounded-lg px-4 py-2 text-sm font-bold transition ${active ? 'bg-navy-900 text-white' : 'text-ink-500 hover:bg-cream-100 hover:text-navy-900'
+        }`}
     >
       {children}
     </button>

@@ -162,7 +162,11 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
     @Query(value = """
             select p.id as roomId,
                    p.room_number as roomNumber,
-                   dp.id as datPhongId
+                   dp.id as datPhongId,
+                   dp.booking_code as bookingCode,
+                   dp.contact_name as contactName,
+                   dp.contact_phone as contactPhone,
+                   dp.check_out_date as checkOutDate
             from chi_tiet_dat_phong ctdp
             join dat_phong dp on dp.id = ctdp.dat_phong_id
             join phong p on p.id = ctdp.phong_id
@@ -189,7 +193,11 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
     @Query(value = """
             select p.id as roomId,
                    p.room_number as roomNumber,
-                   dp.id as datPhongId
+                   dp.id as datPhongId,
+                   dp.booking_code as bookingCode,
+                   dp.contact_name as contactName,
+                   dp.contact_phone as contactPhone,
+                   dp.check_out_date as checkOutDate
             from chi_tiet_dat_phong ctdp
             join dat_phong dp on dp.id = ctdp.dat_phong_id
             join phong p on p.id = ctdp.phong_id
@@ -215,6 +223,30 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
             @Param("roomId") String roomId,
             @Param("status") String status);
 
+    /** UC11: lấy thông tin xác minh của lượt lưu trú liên kết với KOT Room Service. */
+    @Query(value = """
+            select p.id as roomId,
+                   p.room_number as roomNumber,
+                   dp.id as datPhongId,
+                   dp.booking_code as bookingCode,
+                   dp.contact_name as contactName,
+                   dp.contact_phone as contactPhone,
+                   dp.check_out_date as checkOutDate
+            from chi_tiet_dat_phong ctdp
+            join dat_phong dp on dp.id = ctdp.dat_phong_id
+            join phong p on p.id = ctdp.phong_id
+            where dp.id = :datPhongId
+              and dp.status = :status
+              and ctdp.phong_id is not null
+              and ctdp.actual_check_out is null
+              and (ctdp.actual_check_in is not null or p.occupancy_status = 'OCCUPIED')
+            order by p.room_number asc
+            limit 1
+            """, nativeQuery = true)
+    Optional<RoomServiceStayInfo> findModule3RoomServiceStayByBookingId(
+            @Param("datPhongId") String datPhongId,
+            @Param("status") String status);
+
     interface Module3BookingInfo {
         String getId();
 
@@ -229,5 +261,9 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, String>,
         String getRoomId();
         String getRoomNumber();
         String getDatPhongId();
+        String getBookingCode();
+        String getContactName();
+        String getContactPhone();
+        LocalDate getCheckOutDate();
     }
 }

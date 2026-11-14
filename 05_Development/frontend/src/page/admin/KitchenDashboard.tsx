@@ -286,7 +286,7 @@ export default function KitchenDashboard() {
     <div className="space-y-5">
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-gold-700">Dịch vụ nhà hàng</p>
-        <h1 className="text-2xl font-black text-navy-900">Điều phối Bếp (KOT)</h1>
+        <h1 className="text-2xl font-black text-navy-900">Điều phối Bếp</h1>
       </div>
 
       <div className="flex flex-col gap-3 rounded-sm bg-white p-4 shadow-soft xl:flex-row xl:items-center">

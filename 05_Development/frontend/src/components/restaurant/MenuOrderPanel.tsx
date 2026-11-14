@@ -291,9 +291,16 @@ export default function MenuOrderPanel({
             )}
           </div>
           {selectedRoom ? (
-            <p className="mt-3 text-sm font-semibold text-ink-600">
-              Đã chọn giao đến phòng {selectedRoom.roomNumber}. Chi phí sẽ được ghi vào hóa đơn phòng sau khi phục vụ.
-            </p>
+            <div className="mt-3 rounded-sm border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+              <p className="font-bold">Đã chọn giao đến phòng {selectedRoom.roomNumber}</p>
+              <div className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
+                <p>Người liên hệ đơn lưu trú: <span className="font-bold">{selectedRoom.contactName || '—'}</span></p>
+                <p>Số điện thoại: <span className="font-bold">{selectedRoom.contactPhoneMasked || '—'}</span></p>
+                <p>Mã đặt phòng: <span className="font-mono font-bold">{selectedRoom.bookingCode || '—'}</span></p>
+                <p>Ngày trả dự kiến: <span className="font-bold">{selectedRoom.checkOutDate || '—'}</span></p>
+              </div>
+              <p className="mt-2 text-xs font-semibold">Vui lòng đối chiếu với khách trước khi gửi đơn đến bếp. Chi phí sẽ được ghi vào hóa đơn phòng sau khi phục vụ.</p>
+            </div>
           ) : !roomServiceStaysLoading && roomServiceStays.length === 0 ? (
             <p className="mt-3 text-sm font-semibold text-ink-500">Không có phòng nào đang lưu trú hợp lệ để tạo dịch vụ tại phòng.</p>
           ) : null}
@@ -344,7 +351,7 @@ export default function MenuOrderPanel({
         tableLabel={tableLabel}
         roomServiceLabel={mode === 'ROOM_SERVICE' && staffRoomService
           ? selectedRoom
-            ? `Dịch vụ tại phòng · Giao phòng ${selectedRoom.roomNumber} · Chờ ghi phí vào hóa đơn phòng`
+            ? `Dịch vụ tại phòng · Giao phòng ${selectedRoom.roomNumber} · ${selectedRoom.contactName || 'Khách lưu trú'} · Chờ ghi phí vào hóa đơn phòng`
             : 'Dịch vụ tại phòng · Chọn phòng đang lưu trú trước khi đặt'
           : undefined}
         banAnId={banAnId}
